@@ -93,7 +93,18 @@ export interface Dialogue {
   speaker: string
   kind: string
   lines: string[]
+  /** Which line of the lot, from zero. */
   index: number
+  /**
+   * Which page of a long line, from zero. A line of text that does not fit the
+   * box is read a page at a time; nothing is ever cut off the bottom.
+   */
+  page?: number
+  /**
+   * How many pages that line takes at the size of the window. The drawing works
+   * it out every frame and writes it here; the engine only reads it.
+   */
+  pages?: number
 }
 
 /**
@@ -1766,9 +1777,21 @@ export function talk(state: GameState, project: Project): boolean {
   return speak(state, who, lines)
 }
 
-/** Next line, or close when that was the last one. */
+/**
+ * Next page of a long line, next line, or close when that was the last one.
+ * Reading is never skipped: a line that needed three pages takes three presses.
+ */
 export function advanceDialogue(state: GameState): void {
   if (!state.dialogue) return
+  const pages = Math.max(1, state.dialogue.pages ?? 1)
+  if ((state.dialogue.page ?? 0) + 1 < pages) {
+    state.dialogue.page = (state.dialogue.page ?? 0) + 1
+    return
+  }
+  // A new line has pages of its own, and the drawing will count them again: the
+  // count of the line before must not be believed for a moment.
+  state.dialogue.page = 0
+  state.dialogue.pages = undefined
   state.dialogue.index += 1
   if (state.dialogue.index >= state.dialogue.lines.length) state.dialogue = null
 }

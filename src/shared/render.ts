@@ -57,7 +57,13 @@ import { dollFrame } from './doll'
 import { directionRow, frameBox, shapeFor } from './assets'
 import { sheetImage } from './sheets'
 import { PALETTE } from './palette'
-import { drawPixelText, pixelWidth, type PixelFace } from './pixel-font'
+import {
+  GLYPH_GAP,
+  GLYPH_WIDTH,
+  drawPixelText,
+  pixelWidth,
+  type PixelFace
+} from './pixel-font'
 import { t } from './i18n'
 
 export interface Viewport {
@@ -243,8 +249,20 @@ function writeText(
   const align =
     ctx.textAlign === 'center' ? 'center' : ctx.textAlign === 'right' ? 'right' : 'left'
   const baseline = ctx.textBaseline === 'middle' ? 'middle' : 'top'
-  drawPixelText(ctx, text, x, y, {
-    scale: pixelScaleFor(mark.size),
+  let scale = pixelScaleFor(mark.size)
+  let line = text
+  // Nothing is ever cut by the edge of a box: the line is made smaller, and if
+  // even one pixel per pixel does not fit, it ends with a line of dots. A text
+  // that disappears is worse than a text that is shorter.
+  if (maxWidth !== undefined && maxWidth > 0) {
+    while (scale > 1 && pixelWidth(line) * scale > maxWidth) scale -= 1
+    if (pixelWidth(line) * scale > maxWidth) {
+      const room = Math.max(1, Math.floor(maxWidth / scale / (GLYPH_WIDTH + GLYPH_GAP)) - 1)
+      line = `${line.slice(0, room).trimEnd()}…`
+    }
+  }
+  drawPixelText(ctx, line, x, y, {
+    scale,
     face: mark.project.style.font as PixelFace,
     align,
     baseline
@@ -534,29 +552,49 @@ function roundRect(
 }
 
 /** Breaks a sentence into lines that fit, and draws them. */
-function wrapText(
+/**
+ * The lines a text breaks into, so a box can be measured before it is drawn.
+ * A word longer than the line is broken letter by letter instead of running
+ * past the edge: a name with no spaces is still a line that fits.
+ */
+export function wrapLines(
   ctx: CanvasRenderingContext2D,
   text: string,
-  x: number,
-  y: number,
-  maxWidth: number,
-  lineHeight: number
-): void {
-  const words = text.split(/\s+/)
-  let line = ''
-  let cursor = y
-  for (const word of words) {
-    const attempt = line ? `${line} ${word}` : word
-    if (textWidth(ctx, attempt) > maxWidth && line) {
-      writeText(ctx, line, x, cursor)
-      cursor += lineHeight
-      line = word
-    } else {
-      line = attempt
+  maxWidth: number
+): string[] {
+  const lines: string[] = []
+  for (const paragraph of String(text ?? '').split('\n')) {
+    const words = paragraph.split(/\s+/).filter((word) => word.length > 0)
+    if (!words.length) {
+      lines.push('')
+      continue
     }
+    let line = ''
+    for (let word of words) {
+      // A single word too long for the line: give it as many lines as it needs.
+      while (textWidth(ctx, word) > maxWidth) {
+        let cut = word.length - 1
+        while (cut > 1 && textWidth(ctx, word.slice(0, cut)) > maxWidth) cut -= 1
+        if (line) {
+          lines.push(line)
+          line = ''
+        }
+        lines.push(word.slice(0, cut))
+        word = word.slice(cut)
+      }
+      const attempt = line ? `${line} ${word}` : word
+      if (line && textWidth(ctx, attempt) > maxWidth) {
+        lines.push(line)
+        line = word
+      } else {
+        line = attempt
+      }
+    }
+    if (line) lines.push(line)
   }
-  if (line) writeText(ctx, line, x, cursor)
+  return lines
 }
+
 
 function drawDialogue(
   ctx: CanvasRenderingContext2D,
@@ -571,10 +609,27 @@ function drawDialogue(
 
   const look = boxLook(project)
   const padding = 16
-  const boxHeight = 108
+  const lineHeight = 23
   const x = padding
+  const boxWidth = Math.max(120, width - padding * 2)
+
+  // The text decides how big the box is, and if it is taller than the window it
+  // is read a page at a time instead of being cut. Nothing is ever lost.
+  ctx.textBaseline = 'top'
+  useText(ctx, project)
+  const lines = wrapLines(ctx, dialogue.lines[dialogue.index] ?? '', boxWidth - 44)
+  const room = Math.max(1, Math.floor((height - padding * 2 - 60) / lineHeight))
+  const pages = Math.max(1, Math.ceil(lines.length / room))
+  // The engine reads this back when the action key is pressed.
+  dialogue.pages = pages
+  const page = Math.max(0, Math.min(dialogue.page ?? 0, pages - 1))
+  const shown = lines.slice(page * room, page * room + room)
+
+  const boxHeight = Math.min(
+    height - padding * 2,
+    34 + (dialogue.speaker ? 26 : 8) + Math.max(1, shown.length) * lineHeight + 10
+  )
   const y = height - boxHeight - padding
-  const boxWidth = width - padding * 2
 
   ctx.fillStyle = look.fill
   if (look.radius > 0) {
@@ -585,28 +640,26 @@ function drawDialogue(
     ctx.stroke()
   } else {
     ctx.fillRect(x, y, boxWidth, boxHeight)
-    ctx.fillRect(x, y, boxWidth, boxHeight)
     ctx.strokeStyle = look.border
     ctx.lineWidth = look.line
     const half = look.line / 2
     ctx.strokeRect(x + half, y + half, boxWidth - look.line, boxHeight - look.line)
   }
 
-  ctx.textBaseline = 'top'
   ctx.fillStyle = look.speaker
-  useText(ctx, project)
-  if (dialogue.speaker) writeText(ctx, t(dialogue.speaker), x + 22, y + 18)
+  if (dialogue.speaker) writeText(ctx, t(dialogue.speaker), x + 22, y + 16, boxWidth - 44)
 
   ctx.fillStyle = look.body
-  wrapText(
-    ctx,
-    dialogue.lines[dialogue.index] ?? '',
-    x + 22,
-    dialogue.speaker ? y + 46 : y + 30,
-    boxWidth - 44,
-    23
-  )
-  ctx.letterSpacing = '0px'
+  const first = y + (dialogue.speaker ? 44 : 26)
+  shown.forEach((line, index) => {
+    if (line) writeText(ctx, line, x + 22, first + index * lineHeight, boxWidth - 44)
+  })
+
+  // Where you are in a long line: two of three, and it is not a secret.
+  if (pages > 1) {
+    ctx.fillStyle = look.speaker
+    writeText(ctx, `${page + 1}/${pages}`, x + boxWidth - 22, y + 16, boxWidth / 2)
+  }
 
   if (now % 900 < 500) {
     ctx.fillStyle = look.speaker
@@ -617,6 +670,7 @@ function drawDialogue(
     ctx.closePath()
     ctx.fill()
   }
+  ctx.letterSpacing = '0px'
 }
 
 /**
@@ -745,7 +799,7 @@ function drawBagList(
 
     useText(ctx, project, 11)
     ctx.fillStyle = look.body
-    writeText(ctx, item.name, x + 41, rowY)
+    writeText(ctx, item.name, x + 41, rowY, boxWidth - 100)
     if (entry.count > 1) {
       ctx.textAlign = 'right'
       writeText(ctx, `×${entry.count}`, x + boxWidth - 12, rowY)
@@ -907,7 +961,7 @@ function drawPause(
         ctx.fill()
       }
       ctx.fillStyle = index === run.index ? look.speaker : look.body
-      writeText(ctx, label, x + 18, rowY)
+      writeText(ctx, label, x + 18, rowY, boxWidth - 36)
     })
     return
   }
@@ -938,7 +992,7 @@ function drawPause(
       ctx.fill()
     }
     ctx.fillStyle = index === run.index ? look.speaker : look.body
-    writeText(ctx, label, x + 26, rowY)
+    writeText(ctx, label, x + 26, rowY, boxWidth - 52)
   })
   useText(ctx, project, 9)
   ctx.globalAlpha = 0.75
@@ -1001,11 +1055,11 @@ function drawPick(
     ctx.fillStyle = index === run.index ? look.speaker : look.body
     if (index === lines.length - 1) {
       ctx.globalAlpha = 0.85
-      writeText(ctx, line, x + 22, rowY + 2)
+      writeText(ctx, line, x + 22, rowY + 2, boxWidth - 44)
       ctx.globalAlpha = 1
       return
     }
-    writeText(ctx, line, x + 22, rowY)
+    writeText(ctx, line, x + 22, rowY, boxWidth - 44)
   })
 
   useText(ctx, project, 9)
@@ -1039,7 +1093,7 @@ function drawNotice(
   ctx.stroke()
   ctx.fillStyle = PALETTE.cream
   ctx.textBaseline = 'middle'
-  writeText(ctx, text, x + 14, y + 16)
+  writeText(ctx, text, x + 14, y + 16, boxWidth - 28)
   ctx.textBaseline = 'top'
   ctx.globalAlpha = 1
 }
@@ -1075,7 +1129,7 @@ function drawLogo(
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   useText(ctx, project, 30)
-  writeText(ctx, step.text, width / 2, height / 2 - 10)
+  writeText(ctx, step.text, width / 2, height / 2 - 10, width - 60)
   ctx.fillStyle = PALETTE.gold
   ctx.fillRect(width / 2 - 40, height / 2 + 18, 80, 2)
   ctx.globalAlpha = 1
@@ -1104,7 +1158,7 @@ function drawMenu(
   ctx.textBaseline = 'middle'
   ctx.fillStyle = PALETTE.cream
   useText(ctx, project, 28)
-  writeText(ctx, project.name, width / 2, height * 0.3)
+  writeText(ctx, project.name, width / 2, height * 0.3, width - 60)
   ctx.fillStyle = PALETTE.gold
   ctx.fillRect(width / 2 - 60, height * 0.3 + 24, 120, 2)
 

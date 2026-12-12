@@ -486,6 +486,21 @@ in un pannello in basso. È una pagina di qualcun altro: non ha il ponte, non ha
 Node, non ha i file, e solo `https`. Se la pagina non si può mostrare, si apre nel
 browser. Il creatore, da solo, non manda niente da nessuna parte.
 
+## Niente viene mai tagliato
+
+Il riquadro del dialogo non è una finestra fissa con il testo che cade fuori dal
+basso: **misura prima le parole** e cresce per contenerle. Se una battuta è più
+alta della finestra di gioco — una lunga, o una finestra piccola — si legge **una
+pagina alla volta**, con `2/3` nell'angolo, e il tasto azione gira la pagina prima
+di passare alla battuta dopo. Niente viene saltato e niente va perso.
+
+La stessa regola vale ovunque si disegni una parola: il titolo del gioco, il nome
+di un oggetto nello zaino, la riga di uno slot, una card dell'apertura. Una riga
+troppo larga per il suo riquadro viene rimpicciolita, e se nemmeno la misura più
+piccola basta finisce con dei puntini invece di uscire dal bordo. I caratteri pixel
+si disegnano a scale intere, quindi la misura più piccola è un pixel per pixel:
+leggibile, e dentro il riquadro.
+
 ## Le preferenze dell'officina, e l'aiutante nell'angolo
 
 La finestra Preferenze (l'ingranaggio nell'angolo) tiene quello che appartiene a
@@ -522,7 +537,12 @@ un personaggio sulla mappa e sotto il suo sprite trovi *Come appare*. Passa da *
 disegno che dà il programma* a *Una persona che compongo qui* e l'intera camminata
 da 48 × 96 viene disegnata per te, strato per strato:
 
-- un **corpo** e una **testa** in una delle quattro carnagioni;
+- un **corpo**, come una lettera sola: **M** (le spalle più larghe), **F** (la vita
+  più stretta, i fianchi più larghi) oppure **N** (senza spalle né fianchi — una
+  macchina, o un'armatura). Il template sotto è semplice di proposito: testa,
+  collo, spalle, due braccia, un busto, due gambe, e niente altro. Non c'è
+  anatomia da vedere in una bambola senza vestiti, e non ci sarà mai;
+- una **carnagione**, una delle quattro;
 - **capelli** — calvo, corti, lunghi, chignon, berretto — in uno dei sei colori;
 - cosa copre il **busto**: niente, una camicia, una tunica, una veste, un cappotto;
 - cosa copre le **gambe**: niente, pantaloni, pantaloncini, gonna;
@@ -569,7 +589,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 195 test automatici
+npm test             # 201 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 

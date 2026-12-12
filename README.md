@@ -471,6 +471,21 @@ the bottom of the window. It is somebody else's page: it gets no bridge, no Node
 no files, and only `https`. If the page cannot be shown, it opens in your browser
 instead. Nothing is sent anywhere by the maker itself.
 
+## Nothing is ever cut off
+
+A dialogue box is not a fixed window with text falling out of the bottom of it: it
+**measures the words first** and grows to hold them. If a line is taller than the
+game window — a long one, or a small window — it is read a **page at a time**, with
+`2/3` in the corner, and the action key turns the page before it turns the line.
+Nothing is skipped and nothing is lost.
+
+The same rule holds everywhere a word is drawn: the title of the game, the name of
+an item in the bag, a line of a save slot, a card of the opening. A line too wide
+for its box is made smaller, and if even the smallest size does not fit, it ends
+with a line of dots instead of running off the edge. The pixel faces are drawn at
+whole scales, so the smallest size is one pixel per pixel: still readable, still
+inside the box.
+
 ## The preferences of the workshop, and the helper in the corner
 
 The Preferences window (the gear in the corner) holds what belongs to **you** and
@@ -506,7 +521,12 @@ character on the map, and under their sprite there is *How this one looks*. Turn
 it from *the drawing that comes with the app* to *a person I shape here* and the
 whole 48 × 96 walk is drawn for you, layer by layer:
 
-- a **body** and a **head** in one of four skin tones;
+- a **body**, as one letter: **M** (the shoulders wider), **F** (the waist
+  narrower, the hips wider) or **N** (no shoulders, no hips — a machine, or a suit
+  of armour). The template underneath is plain on purpose: a head, a neck,
+  shoulders, two arms, a torso, two legs, and nothing else. There is no anatomy to
+  be seen in a doll that is not wearing anything, and there never will be;
+- a **skin tone**, one of four;
 - **hair** — bald, short, long, a bun, a cap — in one of six colours;
 - what covers the **body**: nothing, a shirt, a tunic, a robe, a coat;
 - what covers the **legs**: nothing, trousers, shorts, a skirt;
@@ -551,7 +571,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 195 unit tests
+npm test             # 201 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 

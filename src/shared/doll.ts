@@ -2,10 +2,19 @@
 //
 // The games this maker borrows from had a trick: one naked body, then clothes
 // drawn on top, so a hundred villagers came out of a dozen drawings. That is what
-// this file is. A person here is a recipe — sex, a skin tone, a haircut, a garment
-// for the body, one for the legs, and the colours of all of them — and the drawing
-// is built from the recipe every time it is needed. Nothing is downloaded, nothing
-// is imported, and a project that uses a thousand dolls is not one byte bigger.
+// this file is. A person here is a recipe — a body, a skin tone, a haircut, a
+// garment for the body, one for the legs, and the colours of all of them — and the
+// drawing is built from the recipe every time it is needed. Nothing is downloaded,
+// nothing is imported, and a project that uses a thousand dolls is not one byte
+// bigger.
+//
+// The template underneath is deliberately plain, and stays that way: a head, a
+// neck, shoulders, two arms, a torso, two legs. What a body changes is the
+// SILHOUETTE and nothing else — how wide the shoulders are, how much the waist
+// tapers, how wide the hips are. There is no anatomy to be seen in a doll that is
+// not wearing anything, and there never will be: these are three quarters of an
+// inch of pixels, and they are meant to be usable by anybody, in any game, at any
+// age.
 //
 // How it stays in the style:
 // - the frame is 16 by 24, the same as every character that comes with the app,
@@ -18,6 +27,7 @@
 // without a canvas, and the order of the array is the order of the layers.
 
 import type { Direction } from './doc'
+import { t } from './i18n'
 import { PALETTE } from './palette'
 
 /** How wide a doll frame is: one tile, like every character of the app. */
@@ -33,12 +43,25 @@ export const DOLL_HEIGHT = 24
 /** The pixels a doll stands on. A doll is always a person, so it never changes. */
 export const DOLL_FEET = { x: 5, y: 18, w: 6, h: 6 }
 
-export type DollSex = 'woman' | 'man'
+/**
+ * The body, as one letter of metadata: M and F for the two human silhouettes, N
+ * for a neutral one — a robot, a suit of armour, anything that is not a person.
+ * It is the same letter a voice uses, so a character can be given a voice that
+ * matches how they look.
+ */
+export type DollBody = 'M' | 'F' | 'N'
 export type DollHair = 'bald' | 'short' | 'long' | 'bun' | 'cap'
 export type DollTop = 'bare' | 'shirt' | 'tunic' | 'robe' | 'coat'
 export type DollBottom = 'bare' | 'trousers' | 'shorts' | 'skirt'
 
-export const DOLL_SEXES: DollSex[] = ['woman', 'man']
+export const DOLL_BODIES: DollBody[] = ['M', 'F', 'N']
+
+/** How a body says itself in a menu: the letter, and one plain word. */
+export function bodyName(body: DollBody): string {
+  if (body === 'M') return t('M: the shoulders wider')
+  if (body === 'F') return t('F: the waist narrower, the hips wider')
+  return t('N: no shoulders, no hips — a machine, or a suit of armour')
+}
 export const DOLL_HAIRS: DollHair[] = ['bald', 'short', 'long', 'bun', 'cap']
 export const DOLL_TOPS: DollTop[] = ['bare', 'shirt', 'tunic', 'robe', 'coat']
 export const DOLL_BOTTOMS: DollBottom[] = ['bare', 'trousers', 'shorts', 'skirt']
@@ -71,7 +94,7 @@ export const CLOTH = [
 
 /** One person, as a recipe. Every number is an index into the lists above. */
 export interface Doll {
-  sex: DollSex
+  body: DollBody
   skin: number
   hair: DollHair
   hairColour: number
@@ -83,7 +106,7 @@ export interface Doll {
 
 /** What a new doll looks like: the villager next door, not a stranger. */
 export const DEFAULT_DOLL: Doll = {
-  sex: 'woman',
+  body: 'F',
   skin: 0,
   hair: 'short',
   hairColour: 1,
@@ -111,10 +134,19 @@ function oneOf<T extends string>(value: unknown, list: readonly T[], fallback: T
 }
 
 /** Reads a recipe from a file: anything missing or odd comes back as the default. */
+/** The letter of a body, from the letter itself or from the old word for it. */
+function readBody(value: unknown): DollBody {
+  if (value === 'M' || value === 'F' || value === 'N') return value
+  // A project written before the letters existed said "woman" or "man".
+  if (value === 'woman') return 'F'
+  if (value === 'man') return 'M'
+  return DEFAULT_DOLL.body
+}
+
 export function normalizeDoll(raw: unknown): Doll {
-  const data = (raw ?? {}) as Partial<Doll>
+  const data = (raw ?? {}) as Partial<Doll> & { sex?: unknown }
   return {
-    sex: oneOf(data.sex, DOLL_SEXES, DEFAULT_DOLL.sex),
+    body: readBody(data.body ?? data.sex),
     skin: index(data.skin, SKINS, DEFAULT_DOLL.skin),
     hair: oneOf(data.hair, DOLL_HAIRS, DEFAULT_DOLL.hair),
     hairColour: index(data.hairColour, HAIRS, DEFAULT_DOLL.hairColour),
@@ -128,7 +160,7 @@ export function normalizeDoll(raw: unknown): Doll {
 /** A name for the recipe, used to keep the drawn frames in a drawer. */
 export function dollKey(doll: Doll): string {
   return [
-    doll.sex,
+    doll.body,
     doll.skin,
     doll.hair,
     doll.hairColour,
@@ -149,7 +181,7 @@ export function randomDoll(seed: number): Doll {
   }
   const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]
   return {
-    sex: pick(DOLL_SEXES),
+    body: pick(DOLL_BODIES),
     skin: Math.floor(next() * SKINS.length),
     hair: pick(DOLL_HAIRS),
     hairColour: Math.floor(next() * HAIRS.length),
@@ -193,13 +225,20 @@ export function dollPlan(doll: Doll, direction: Direction, step: number): DollRe
   })
   const plan: DollRect[] = []
 
-  const woman = doll.sex === 'woman'
-  // A woman is a little narrower at the waist and stands with the arms closer.
-  const torso = (y: number, h: number): DollRect =>
-    woman && y >= 14
-      ? rect(5, y, 6, h, top === 'bare' ? skin : top)
-      : rect(4, y, 8, h, top === 'bare' ? skin : top)
-  const armX = woman ? { left: 3, right: 11 } : { left: 2, right: 12 }
+  // The three silhouettes, and nothing else about a body: where the shoulders
+  // start and end, how much the waist narrows, how wide the hips are, and how far
+  // from the middle the arms hang. No anatomy hides in here, and a bare doll is
+  // a plain shape: it is meant to be used by anybody, at any age.
+  const shapes: Record<DollBody, { shoulders: [number, number]; waist: [number, number]; hips: [number, number]; arms: [number, number] }> = {
+    M: { shoulders: [4, 8], waist: [4, 8], hips: [4, 8], arms: [2, 12] },
+    F: { shoulders: [4, 8], waist: [5, 6], hips: [4, 8], arms: [3, 11] },
+    N: { shoulders: [5, 6], waist: [5, 6], hips: [5, 6], arms: [3, 11] }
+  }
+  const shape = shapes[doll.body] ?? shapes.F
+  const cloth = doll.top === 'bare' ? skin : top
+  const torso = (part: [number, number], y: number, h: number): DollRect =>
+    rect(part[0], y, part[1], h, cloth)
+  const armX = { left: shape.arms[0], right: shape.arms[1] }
   const stepLeft = step === 1 ? -1 : 0
   const stepRight = step === 2 ? 1 : 0
   const legLeft = 5 + stepLeft
@@ -207,8 +246,8 @@ export function dollPlan(doll: Doll, direction: Direction, step: number): DollRe
 
   // Hair that hangs behind the face is the first thing drawn: everything else
   // covers the middle of it, and what is left is the hair around the head.
-  if (doll.hair === 'long') plan.push(rect(4, 3, 8, direction === 'up' ? 8 : 9, hair))
-  if (doll.hair === 'bun') plan.push(rect(6, 0, 4, 4, hair))
+  if (doll.hair === 'long') plan.push(rect(4, 2, 8, direction === 'up' ? 8 : 9, hair))
+  if (doll.hair === 'bun') plan.push(rect(6, 0, 4, 3, hair))
 
   // Legs and what covers them. A skirt is a shape of its own, drawn over them.
   const legColour = doll.bottom === 'trousers' ? bottom : skin
@@ -223,14 +262,19 @@ export function dollPlan(doll: Doll, direction: Direction, step: number): DollRe
   // Boots: two pixels of ink at the bottom, and the line that separates the legs.
   plan.push(rect(legLeft, 22, 2, 2, ink), rect(legRight, 22, 2, 2, ink))
 
-  // The body, from the shoulders to the waist, and the belt when there is one.
-  if (woman) {
-    plan.push(torso(10, 4), torso(14, 4))
+  // The body, in three bands: shoulders, waist, hips. Where the bands are equal
+  // they are drawn as one, so a straight body costs one rectangle.
+  const same = (a: [number, number], b: [number, number]): boolean =>
+    a[0] === b[0] && a[1] === b[1]
+  const { shoulders, waist, hips } = shape
+  plan.push(torso(shoulders, 10, 4))
+  if (same(waist, shoulders) && same(hips, shoulders)) {
+    plan.push(torso(shoulders, 14, 4))
   } else {
-    plan.push(torso(10, 8))
+    plan.push(torso(waist, 14, 2), torso(hips, 16, 2))
   }
   if (doll.top === 'shirt' || doll.top === 'tunic' || doll.top === 'coat') {
-    plan.push(rect(4, 17, 8, 1, ink))
+    plan.push(rect(hips[0], 17, hips[1], 1, ink))
   }
 
   // A long garment goes over the legs: that is what makes a robe a robe.
@@ -254,26 +298,29 @@ export function dollPlan(doll: Doll, direction: Direction, step: number): DollRe
     if (sleeveRows < 5) plan.push(rect(x, 11 + sleeveRows, 2, 5 - sleeveRows, skin))
   }
 
-  // The head, and the face when it is turned towards us.
-  plan.push(rect(5, 4, 6, 6, skin))
+  // The neck, the head, and the face when it is turned towards us. The neck is
+  // one row of skin between the chin and the shoulders: it is what makes the
+  // silhouette read as a person and not as a box.
+  plan.push(rect(7, 9, 2, 1, skin))
+  plan.push(rect(5, 3, 6, 6, skin))
   if (direction === 'down') {
-    plan.push(rect(6, 7, 1, 1, ink), rect(9, 7, 1, 1, ink))
+    plan.push(rect(6, 6, 1, 1, ink), rect(9, 6, 1, 1, ink))
   } else if (direction === 'left') {
-    plan.push(rect(6, 7, 1, 1, ink))
+    plan.push(rect(6, 6, 1, 1, ink))
   }
 
   // Hair over the head. From behind it covers everything: that is the point.
   if (direction === 'up') {
     // From behind the hair covers the head and nothing else: the neck and the
     // shoulders have to stay, or the person turns into a ball.
-    if (doll.hair !== 'bald') plan.push(rect(4, 2, 8, 8, hair))
-    if (doll.hair === 'cap') plan.push(rect(3, 4, 10, 2, hair))
+    if (doll.hair !== 'bald') plan.push(rect(4, 1, 8, 8, hair))
+    if (doll.hair === 'cap') plan.push(rect(3, 3, 10, 2, hair))
   } else if (doll.hair === 'cap') {
-    plan.push(rect(3, 4, 10, 1, hair), rect(4, 1, 8, 3, hair))
+    plan.push(rect(3, 3, 10, 1, hair), rect(4, 0, 8, 3, hair))
   } else if (doll.hair !== 'bald') {
     // The crown, a fringe on the forehead, and a little at the sides.
-    plan.push(rect(4, 2, 8, 3, hair), rect(5, 4, 6, 1, hair))
-    plan.push(rect(4, 5, 1, 3, hair), rect(11, 5, 1, 3, hair))
+    plan.push(rect(4, 1, 8, 2, hair), rect(5, 3, 6, 1, hair))
+    plan.push(rect(4, 4, 1, 3, hair), rect(11, 4, 1, 3, hair))
   }
 
   return plan

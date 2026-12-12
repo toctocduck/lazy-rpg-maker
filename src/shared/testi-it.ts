@@ -910,8 +910,11 @@ export const ITALIAN: Record<string, string> = {
   'Search a field': 'Cerca un campo',
   'This field': 'Questo campo',
   // La bambola: una persona fatta a strati
-  Woman: 'Donna',
-  Man: 'Uomo',
+  Body: 'Corpo',
+  'M: the shoulders wider': 'M: le spalle più larghe',
+  'F: the waist narrower, the hips wider': 'F: la vita più stretta, i fianchi più larghi',
+  'N: no shoulders, no hips — a machine, or a suit of armour':
+    'N: senza spalle né fianchi — una macchina, o un\'armatura',
   Bald: 'Calvo',
   Short: 'Corti',
   Long: 'Lunghi',
@@ -947,7 +950,6 @@ export const ITALIAN: Record<string, string> = {
     'Uno sprite importato vince su questo: rimetti Sprite sul disegno del programma per comporre qui una persona.',
   'Three steps for each of the four directions, as in a sprite sheet.':
     'Tre passi per ognuna delle quattro direzioni, come in un foglio di sprite.',
-  Sex: 'Sesso',
   Skin: 'Carnagione',
   Hair: 'Capelli',
   'Hair colour': 'Colore dei capelli',

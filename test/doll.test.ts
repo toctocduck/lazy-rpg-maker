@@ -8,13 +8,13 @@ import { CHARACTER_HEIGHT, TILE_SIZE, type Direction } from '../src/shared/doc'
 import {
   CLOTH,
   DEFAULT_DOLL,
+  DOLL_BODIES,
   canWearDoll,
   DOLL_BOTTOMS,
   DOLL_FEET,
   DOLL_HAIRS,
   DOLL_HEIGHT,
   DOLL_ROWS,
-  DOLL_SEXES,
   DOLL_STEPS,
   DOLL_TOPS,
   DOLL_WIDTH,
@@ -31,7 +31,8 @@ import { PALETTE } from '../src/shared/palette'
 /** A few people to walk the drawing with: every corner of the recipe. */
 const PEOPLE: Doll[] = [
   DEFAULT_DOLL,
-  { ...DEFAULT_DOLL, sex: 'man' },
+  { ...DEFAULT_DOLL, body: 'M' },
+  { ...DEFAULT_DOLL, body: 'N' },
   { ...DEFAULT_DOLL, hair: 'long', hairColour: 5 },
   { ...DEFAULT_DOLL, hair: 'cap', top: 'robe', bottom: 'skirt' },
   { ...DEFAULT_DOLL, hair: 'bald', top: 'bare', bottom: 'bare', skin: 3 },
@@ -58,7 +59,7 @@ describe('the doll', () => {
     expect(normalizeDoll(null)).toEqual(DEFAULT_DOLL)
     expect(normalizeDoll('a person')).toEqual(DEFAULT_DOLL)
     const odd = normalizeDoll({
-      sex: 'elf',
+      body: 'elf',
       skin: 99,
       hair: 'mohawk',
       hairColour: -3,
@@ -122,7 +123,8 @@ describe('the doll', () => {
   it('changes the drawing when any part of the recipe changes', () => {
     const base = JSON.stringify(dollPlan(DEFAULT_DOLL, 'down', 0))
     const variants: Array<Partial<Doll>> = [
-      { sex: 'man' },
+      { body: 'M' },
+      { body: 'N' },
       { skin: 3 },
       { hair: 'bun' },
       { hairColour: 4 },
@@ -140,7 +142,7 @@ describe('the doll', () => {
   it('shows a face from the front, one eye in profile, and none from behind', () => {
     const eyes = (direction: Direction): number =>
       dollPlan(DEFAULT_DOLL, direction, 0).filter(
-        (box) => box.colour === PALETTE.ink && box.w === 1 && box.h === 1 && box.y === 7
+        (box) => box.colour === PALETTE.ink && box.w === 1 && box.h === 1 && box.y === 6
       ).length
     expect(eyes('down')).toBe(2)
     expect(eyes('left')).toBe(1)
@@ -163,10 +165,40 @@ describe('the doll', () => {
     expect(dollPlan(DEFAULT_DOLL, 'down', 2)).toEqual(dollPlan({ ...DEFAULT_DOLL }, 'down', 2))
   })
 
+  it('changes only the silhouette between the three bodies', () => {
+    const widthAt = (doll: Doll, row: number): number => {
+      const box = dollPlan(doll, 'down', 0).find(
+        (one) => one.y <= row && row < one.y + one.h && one.x >= 4 && one.x + one.w <= 12
+      )
+      return box ? box.w : 0
+    }
+    const man = { ...DEFAULT_DOLL, body: 'M' as const }
+    const woman = { ...DEFAULT_DOLL, body: 'F' as const }
+    const machine = { ...DEFAULT_DOLL, body: 'N' as const }
+    // A straight body: shoulders, waist and hips are the same width.
+    expect(widthAt(man, 11)).toBe(widthAt(man, 15))
+    expect(widthAt(man, 15)).toBe(widthAt(man, 17))
+    // A woman: the waist narrower than the hips, which are as wide as the
+    // shoulders.
+    expect(widthAt(woman, 15)).toBeLessThan(widthAt(woman, 11))
+    expect(widthAt(woman, 17)).toBe(widthAt(woman, 11))
+    // A machine: narrower than a man, and with no waist at all.
+    expect(widthAt(machine, 11)).toBeLessThan(widthAt(man, 11))
+    expect(widthAt(machine, 15)).toBe(widthAt(machine, 11))
+    // Nothing but the outline of a person: no extra shapes hide in a body.
+    for (const doll of [man, woman, machine]) {
+      const bare = { ...doll, top: 'bare' as const, bottom: 'bare' as const, hair: 'bald' as const }
+      const colours = new Set(dollPlan(bare, 'down', 0).map((box) => box.colour))
+      expect([...colours].sort()).toEqual([SKINS[bare.skin], PALETTE.ink].sort())
+      // Head, neck, body, two arms, two legs, two boots: a template, not a person.
+      expect(dollPlan(bare, 'down', 0).length).toBeLessThanOrEqual(13)
+    }
+  })
+
   it('invents a person nobody designed, and keeps to the lists', () => {
     for (const seed of [1, 7, 42, 1000, 99991]) {
       const doll = randomDoll(seed)
-      expect(DOLL_SEXES).toContain(doll.sex)
+      expect(DOLL_BODIES).toContain(doll.body)
       expect(DOLL_HAIRS).toContain(doll.hair)
       expect(DOLL_TOPS).toContain(doll.top)
       expect(DOLL_BOTTOMS).toContain(doll.bottom)
@@ -181,5 +213,83 @@ describe('the doll', () => {
       expect(randomDoll(seed)).toEqual(doll)
     }
     expect(randomDoll(1)).not.toEqual(randomDoll(2))
+  })
+})
+
+// --------------------------------- text that fits -----------------------------
+// The box grows with the text, and a line too long for the window is read a page
+// at a time: nothing is ever cut off the bottom of a dialogue.
+
+import { advanceDialogue, type Dialogue } from '../src/shared/game'
+import { wrapLines } from '../src/shared/render'
+
+/** A canvas that measures six pixels per letter and nothing else. */
+function measurer(): CanvasRenderingContext2D {
+  return {
+    measureText: (text: string) => ({ width: text.length * 6 })
+  } as unknown as CanvasRenderingContext2D
+}
+
+describe('text in a box', () => {
+  it('breaks a line where the box ends, and keeps every word', () => {
+    const lines = wrapLines(measurer(), 'one two three four five six', 60)
+    expect(lines.length).toBeGreaterThan(1)
+    for (const line of lines) expect(line.length * 6).toBeLessThanOrEqual(60)
+    expect(lines.join(' ').replace(/\s+/g, ' ')).toBe('one two three four five six')
+  })
+
+  it('breaks a word with no spaces instead of running past the edge', () => {
+    const lines = wrapLines(measurer(), 'supercalifragilisticexpialidocious', 60)
+    expect(lines.length).toBeGreaterThan(1)
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(10)
+    expect(lines.join('')).toBe('supercalifragilisticexpialidocious')
+  })
+
+  it('keeps the paragraphs a maker typed', () => {
+    expect(wrapLines(measurer(), 'first\nsecond', 200)).toEqual(['first', 'second'])
+    expect(wrapLines(measurer(), '', 200)).toEqual([''])
+    // An empty paragraph is a line of its own, not a vanished one.
+    expect(wrapLines(measurer(), 'a\n\nb', 200)).toEqual(['a', '', 'b'])
+  })
+
+  it('reads a long line a page at a time before going on', () => {
+    const state = {
+      dialogue: {
+        speaker: 'Farmer',
+        kind: 'farmer',
+        lines: ['a long one', 'a short one'],
+        index: 0,
+        page: 0,
+        pages: 3
+      } as Dialogue
+    } as unknown as Parameters<typeof advanceDialogue>[0]
+    advanceDialogue(state)
+    expect(state.dialogue?.page).toBe(1)
+    expect(state.dialogue?.index).toBe(0)
+    advanceDialogue(state)
+    expect(state.dialogue?.page).toBe(2)
+    advanceDialogue(state)
+    // The third press leaves the line; the next one starts at its first page and
+    // does not trust the page count of the line before.
+    expect(state.dialogue?.index).toBe(1)
+    expect(state.dialogue?.page).toBe(0)
+    expect(state.dialogue?.pages).toBeUndefined()
+    advanceDialogue(state)
+    expect(state.dialogue).toBeNull()
+  })
+
+  it('does not stop on a page that does not exist', () => {
+    const state = {
+      dialogue: {
+        speaker: '',
+        kind: 'hero',
+        lines: ['only'],
+        index: 0,
+        page: 4,
+        pages: 1
+      } as Dialogue
+    } as unknown as Parameters<typeof advanceDialogue>[0]
+    advanceDialogue(state)
+    expect(state.dialogue).toBeNull()
   })
 })

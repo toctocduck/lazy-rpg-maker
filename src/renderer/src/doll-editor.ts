@@ -9,9 +9,9 @@
 import {
   CLOTH,
   DEFAULT_DOLL,
+  DOLL_BODIES,
   DOLL_BOTTOMS,
   DOLL_HAIRS,
-  DOLL_SEXES,
   DOLL_TOPS,
   DOLL_WIDTH,
   DOLL_HEIGHT,
@@ -20,22 +20,18 @@ import {
   HAIRS,
   SKINS,
   dollSheet,
+  bodyName,
   randomDoll,
   type Doll,
+  type DollBody,
   type DollBottom,
   type DollHair,
-  type DollSex,
   type DollTop
 } from '../../shared/doll'
 import { t } from '../../shared/i18n'
 
 export interface DollHandlers {
   setDoll(id: string, doll: Doll | null): void
-}
-
-const SEX_NAMES: Record<DollSex, () => string> = {
-  woman: () => t('Woman'),
-  man: () => t('Man')
 }
 
 const HAIR_NAMES: Record<DollHair, () => string> = {
@@ -173,12 +169,12 @@ export function buildDollEditor(
 
   container.append(
     field(
-      t('Sex'),
+      t('Body'),
       picker(
-        'sex',
-        DOLL_SEXES.map((sex) => ({ value: sex, label: SEX_NAMES[sex]() })),
-        doll.sex,
-        (value) => set({ sex: value as DollSex })
+        'body',
+        DOLL_BODIES.map((body) => ({ value: body, label: bodyName(body) })),
+        doll.body,
+        (value) => set({ body: value as DollBody })
       )
     ),
     field(
