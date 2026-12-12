@@ -14,12 +14,76 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { deflateSync } from 'node:zlib'
 
 const ROOT = new URL('..', import.meta.url).pathname
 const SHOTS = '/tmp/lazy-rpg-maker-shots'
 const ELECTRON = join(ROOT, 'node_modules/electron/dist/electron')
 
 mkdirSync(SHOTS, { recursive: true })
+
+// ------------------------------ a real PNG to import -------------------------
+// A black and white logo, 64 by 32, drawn here so the test carries no fixture
+// and the importer meets a file made from nothing but bytes.
+
+const CRC_TABLE = (() => {
+  const table = new Int32Array(256)
+  for (let n = 0; n < 256; n++) {
+    let c = n
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+    table[n] = c
+  }
+  return table
+})()
+
+function crc32(bytes) {
+  let c = -1
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8)
+  return (c ^ -1) >>> 0
+}
+
+function pngChunk(type, data) {
+  const length = Buffer.alloc(4)
+  length.writeUInt32BE(data.length, 0)
+  const body = Buffer.concat([Buffer.from(type, 'latin1'), data])
+  const crc = Buffer.alloc(4)
+  crc.writeUInt32BE(crc32(body), 0)
+  return Buffer.concat([length, body, crc])
+}
+
+function makeLogoPng() {
+  const width = 64
+  const height = 32
+  const raw = Buffer.alloc((width * 4 + 1) * height)
+  for (let y = 0; y < height; y++) {
+    const row = y * (width * 4 + 1)
+    raw[row] = 0
+    for (let x = 0; x < width; x++) {
+      const border = y < 3 || y > height - 4 || x < 3 || x > width - 4
+      const word = y >= 12 && y <= 19 && x >= 14 && x <= 49
+      const at = row + 1 + x * 4
+      const ink = border || word
+      // A white logo on a transparent field: it stands on the black card and on
+      // the black menu, which is where the test looks for it.
+      raw[at] = 240
+      raw[at + 1] = 240
+      raw[at + 2] = 244
+      raw[at + 3] = ink ? 255 : 0
+    }
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr[8] = 8
+  ihdr[9] = 6
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  return Buffer.concat([
+    signature,
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateSync(raw)),
+    pngChunk('IEND', Buffer.alloc(0))
+  ])
+}
 
 // -------------------------------- CDP plumbing --------------------------------
 
@@ -359,7 +423,22 @@ async function run(language, port, expected) {
       (await page.evaluate('!document.getElementById("mascot").classList.contains("hidden")')) ===
         true
     )
-    await page.evaluate('document.getElementById("game-name").focus()')
+    // A click, not a programmatic focus: the note follows the person, and a
+    // window that lost the operating system's focus still answers a click.
+    const nameBox = await page.evaluate(`(() => {
+      const box = document.getElementById('game-name').getBoundingClientRect()
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+    })()`)
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await page.send('Input.dispatchMouseEvent', {
+        type,
+        x: nameBox.x,
+        y: nameBox.y,
+        button: 'left',
+        buttons: type === 'mouseReleased' ? 0 : 1,
+        clickCount: 1
+      })
+    }
     await sleep(250)
     const note = String(await page.evaluate('document.getElementById("mascot-text").textContent'))
     check(
@@ -744,6 +823,80 @@ async function run(language, port, expected) {
       `${expected.lang}: a step can be added`,
       (await page.evaluate('document.querySelectorAll("#scene-steps .step").length')) === 6
     )
+    // --- A picture: a real PNG, measured, and put on the stage
+    const logoPath = join(tmpdir(), 'lazy-e2e-logo.png')
+    writeFileSync(logoPath, makeLogoPng())
+    // The step just added is the one to edit: pick it, then make it a picture.
+    await page.evaluate(
+      '(() => { const rows = [...document.querySelectorAll("#scene-steps .step .step-title")]; rows[rows.length - 1].click() })()'
+    )
+    await sleep(350)
+    await page.evaluate(
+      '(() => { const pick = document.querySelector(".step-editor select[data-field=\'What happens\']"); pick.value = "picture"; pick.dispatchEvent(new Event("change")) })()'
+    )
+    await sleep(400)
+    check(
+      `${expected.lang}: a picture card browses the pictures of the world`,
+      (await page.evaluate(
+        'document.querySelectorAll(".step-editor select[data-field=\'Picture\']").length'
+      )) === 1
+    )
+    // A native file dialog would stop the test, so the click is swallowed and
+    // the file is handed to the same input the button would have opened.
+    await page.evaluate(`(() => {
+      const real = HTMLInputElement.prototype.click
+      HTMLInputElement.prototype.click = function () {
+        if (this.type === 'file') return
+        return real.call(this)
+      }
+    })()`)
+    await page.evaluate('document.querySelector(".step-editor button.import-picture").click()')
+    await sleep(300)
+    const tree = await page.send('DOM.getDocument', { depth: -1, pierce: true })
+    const input = await page.send('DOM.querySelector', {
+      nodeId: tree.root.nodeId,
+      selector: '#picture-file'
+    })
+    await page.send('DOM.setFileInputFiles', { files: [logoPath], nodeId: input.nodeId })
+    await sleep(1000)
+    const withPicture = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: the PNG is measured from its own bytes`,
+      withPicture.pictures.length === 1 &&
+        withPicture.pictures[0].width === 64 &&
+        withPicture.pictures[0].height === 32,
+      `pictures ${JSON.stringify(withPicture.pictures.map((one) => [one.width, one.height]))}`
+    )
+    const pictureStep = withPicture.scenes
+      .flatMap((scene) => scene.steps)
+      .find((step) => step.kind === 'picture')
+    check(
+      `${expected.lang}: and it lands in the step that asked for it`,
+      Boolean(pictureStep) && pictureStep.pictureId === withPicture.pictures[0]?.id,
+      `step ${JSON.stringify(pictureStep)}`
+    )
+    // The same picture becomes the logo of the menu, instead of the typed name.
+    await page.evaluate('document.getElementById("scenes-close").click()')
+    await sleep(200)
+    await page.evaluate('document.getElementById("rules").click()')
+    await sleep(250)
+    await page.evaluate('document.querySelector(".rules-tabs .tab-opening").click()')
+    await sleep(250)
+    await page.evaluate(
+      '(() => { const node = [...document.querySelectorAll("#rules-body select")].find((entry) => entry.dataset.field === "Title logo"); node.value = node.options[1].value; node.dispatchEvent(new Event("change")) })()'
+    )
+    await sleep(700)
+    const withLogo = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: the title can wear a logo instead of the name`,
+      Boolean(withLogo.title.logoPictureId) &&
+        withLogo.pictures.some((one) => one.id === withLogo.title.logoPictureId),
+      `logo ${withLogo.title.logoPictureId}`
+    )
+    await page.evaluate('document.getElementById("rules-close").click()')
+    await sleep(300)
+    await page.evaluate('document.getElementById("scenes").click()')
+    await sleep(350)
     await page.screenshot(`${language}-scenes.png`)
     await page.evaluate('document.getElementById("scenes-close").click()')
     await sleep(200)
@@ -1149,6 +1302,25 @@ async function run(language, port, expected) {
       `${expected.lang}: after the cards the game asks, on a black screen`,
       behindTheMenu > 0.5,
       `dark ${behindTheMenu}`
+    )
+    // The logo of the title, imported as a PNG, is what the menu shows: bright
+    // pixels in the band where the name would have been.
+    const logoInk = await page.evaluate(`(() => {
+      const canvas = document.getElementById('play-canvas')
+      const ink = canvas.getContext('2d')
+      const x = Math.round(canvas.width * 0.2)
+      const y = Math.round(canvas.height * 0.14)
+      const data = ink.getImageData(x, y, Math.round(canvas.width * 0.6), Math.round(canvas.height * 0.28)).data
+      let bright = 0
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] > 180 && data[i + 1] > 180 && data[i + 2] > 180) bright += 1
+      }
+      return bright
+    })()`)
+    check(
+      `${expected.lang}: the menu wears the logo, not the typed name`,
+      logoInk > 200,
+      `bright pixels ${logoInk}`
     )
     await page.screenshot(`${language}-menu.png`)
     await press('Enter', 'Enter', 13)

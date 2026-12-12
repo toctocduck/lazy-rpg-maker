@@ -1255,6 +1255,7 @@ function stepDuration(step: SceneStep): number {
     case 'disappear':
     case 'move':
     case 'logo':
+    case 'picture':
     case 'wait':
     case 'fade':
     case 'shake':

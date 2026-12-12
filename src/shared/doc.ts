@@ -668,9 +668,18 @@ export interface TitleConfig {
   menu: boolean
   /** A story scene played after "new game", before the world, or null. */
   introSceneId: string | null
+  /**
+   * A picture standing in for the typed title on the menu: a logo of your own.
+   * Null means the name of the game, drawn in the pixel face of the world.
+   */
+  logoPictureId: string | null
 }
 
-export const DEFAULT_TITLE: TitleConfig = { menu: false, introSceneId: null }
+export const DEFAULT_TITLE: TitleConfig = {
+  menu: false,
+  introSceneId: null,
+  logoPictureId: null
+}
 
 /** What a container in the world gives you, once. */
 export interface Gift {
@@ -778,6 +787,29 @@ export function voiceName(body: DollBody): string {
 
 /** The two shapes a sprite sheet can have. See docs/ASSET-FORMAT.md. */
 export type SheetKind = 'walker' | 'prop'
+
+/**
+ * A picture: a PNG of any size, kept for the scenes. A logo, a card, a map of
+ * the kingdom. It is drawn fitted into the frame, never stretched by an accident
+ * of arithmetic, and it is measured once when it is imported.
+ */
+export interface Picture {
+  id: string
+  name: string
+  /** The PNG itself, as a data URL. */
+  png: string
+  /** The size of the file, in pixels: the fitting is worked out from these. */
+  width: number
+  height: number
+}
+
+/** How a picture fills the frame it is drawn in. */
+export type PictureFit = 'contain' | 'cover' | 'stretch'
+
+export const PICTURE_FITS: PictureFit[] = ['contain', 'cover', 'stretch']
+
+/** How many pictures one world carries: enough for a story, not for a gallery. */
+export const MAX_PICTURES = 40
 
 /**
  * A sprite sheet imported from a PNG file and carried inside the project, so a
@@ -1004,6 +1036,7 @@ export const ACTOR_EFFECTS: ActorEffect[] = [
 export type SceneStep =
   | { kind: 'say'; speaker: string; lines: string[] }
   | { kind: 'logo'; text: string; duration: number }
+  | { kind: 'picture'; pictureId: string; fit: PictureFit; duration: number }
   | { kind: 'appear'; characterId: string; effect: ActorEffect; duration: number }
   | { kind: 'disappear'; characterId: string; effect: ActorEffect; duration: number }
   | { kind: 'move'; characterId: string; col: number; row: number; duration: number }
@@ -1018,6 +1051,7 @@ export type SceneStepKind = SceneStep['kind']
 export const STEP_KINDS: SceneStepKind[] = [
   'say',
   'logo',
+  'picture',
   'appear',
   'disappear',
   'move',
@@ -1050,6 +1084,8 @@ export interface Project {
   map: GameMap
   characters: Character[]
   assets: Sheet[]
+  /** PNG pictures for the scenes and the title: measured, carried, fitted. */
+  pictures: Picture[]
   rooms: Room[]
   portals: Portal[]
   scenes: Scene[]
@@ -1586,6 +1622,7 @@ export function cloneProject(project: Project): Project {
       gives: c.gives ? { ...c.gives } : null
     })),
     assets: project.assets.map((s) => ({ ...s, feet: { ...s.feet } })),
+    pictures: project.pictures.map((picture) => ({ ...picture })),
     rooms: project.rooms.map((room) => ({ ...room })),
     portals: project.portals.map((p) => ({ ...p })),
     scenes: project.scenes.map((s) => ({ ...s, steps: s.steps.map(cloneStep) })),
@@ -1751,6 +1788,8 @@ export type IssueKey =
   | 'quest-same-giver'
   | 'quest-no-fight'
   | 'quest-nowhere'
+  | 'picture-missing'
+  | 'title-logo-missing'
 
 export interface Issue {
   level: 'error' | 'info'
@@ -1908,6 +1947,20 @@ export function checkProject(project: Project): Issue[] {
     if (!used.has(scene.id)) {
       issues.push({ level: 'info', key: 'scene-unused', values: { name: scene.name } })
     }
+  }
+
+  // A picture card with no picture is a black screen with a wait in it, and a
+  // title logo that points at nothing is a title with a hole in it.
+  for (const scene of project.scenes) {
+    for (const step of scene.steps) {
+      if (step.kind !== 'picture') continue
+      if (!findPicture(project, step.pictureId)) {
+        issues.push({ level: 'error', key: 'picture-missing', values: { name: scene.name } })
+      }
+    }
+  }
+  if (project.title.logoPictureId && !findPicture(project, project.title.logoPictureId)) {
+    issues.push({ level: 'error', key: 'title-logo-missing', values: {} })
   }
 
   return issues
@@ -2083,6 +2136,49 @@ function normalizeAssets(data: unknown): Sheet[] {
   return sheets
 }
 
+/**
+ * Reads the pictures, keeping the ones that are PNGs with a size. A broken entry
+ * is dropped rather than repaired: a picture nobody can draw is not a picture.
+ */
+function normalizePictures(data: unknown): Picture[] {
+  if (!Array.isArray(data)) return []
+  const pictures: Picture[] = []
+  const seen = new Set<string>()
+  for (const entry of data) {
+    const raw = (entry ?? {}) as Partial<Picture>
+    if (typeof raw.png !== 'string' || !raw.png.startsWith('data:image/png;base64,')) continue
+    const width = typeof raw.width === 'number' ? Math.round(raw.width) : 0
+    const height = typeof raw.height === 'number' ? Math.round(raw.height) : 0
+    if (width < 1 || height < 1 || width > 4096 || height > 4096) continue
+    // A picture can be large; a runaway file must not end up in every autosave.
+    if (raw.png.length > 6_000_000) continue
+    let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : ''
+    if (!id || seen.has(id)) {
+      let n = pictures.length + 1
+      while (seen.has(`g${n}`)) n += 1
+      id = `g${n}`
+    }
+    seen.add(id)
+    const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : id
+    pictures.push({ id, name: name.slice(0, 40), png: raw.png, width, height })
+    if (pictures.length >= MAX_PICTURES) break
+  }
+  return pictures
+}
+
+/** Looks a picture up by id, or null. */
+export function findPicture(project: Project, id: string | null): Picture | null {
+  if (!id) return null
+  return project.pictures.find((picture) => picture.id === id) ?? null
+}
+
+/** The next free id for a picture: g1, g2, g3. */
+export function nextPictureId(project: Project): string {
+  let n = project.pictures.length + 1
+  while (project.pictures.some((picture) => picture.id === `g${n}`)) n += 1
+  return `g${n}`
+}
+
 function normalizeRooms(data: unknown, map: GameMap): Room[] {
   if (!Array.isArray(data)) return []
   const rooms: Room[] = []
@@ -2149,7 +2245,12 @@ function normalizePortals(
   return portals
 }
 
-function normalizeSteps(data: unknown, cols: number, rows: number): SceneStep[] {
+function normalizeSteps(
+  data: unknown,
+  cols: number,
+  rows: number,
+  pictures: Set<string>
+): SceneStep[] {
   if (!Array.isArray(data)) return []
   const steps: SceneStep[] = []
   for (const entry of data) {
@@ -2204,6 +2305,17 @@ function normalizeSteps(data: unknown, cols: number, rows: number): SceneStep[] 
         steps.push({ kind: 'logo', text, duration })
         break
       }
+      case 'picture': {
+        // A picture card that names no picture is a black screen: drop it.
+        const pictureId = typeof raw.pictureId === 'string' ? raw.pictureId : ''
+        if (!pictures.has(pictureId)) continue
+        const fit =
+          typeof raw.fit === 'string' && (PICTURE_FITS as string[]).includes(raw.fit)
+            ? (raw.fit as PictureFit)
+            : 'contain'
+        steps.push({ kind: 'picture', pictureId, fit, duration })
+        break
+      }
       case 'wait':
         steps.push({ kind: 'wait', duration })
         break
@@ -2238,7 +2350,7 @@ function normalizeSteps(data: unknown, cols: number, rows: number): SceneStep[] 
   return steps
 }
 
-function normalizeScenes(data: unknown, map: GameMap): Scene[] {
+function normalizeScenes(data: unknown, map: GameMap, pictures: Set<string>): Scene[] {
   if (!Array.isArray(data)) return []
   const scenes: Scene[] = []
   const seen = new Set<string>()
@@ -2255,7 +2367,7 @@ function normalizeScenes(data: unknown, map: GameMap): Scene[] {
     scenes.push({
       id,
       name: name.slice(0, 40),
-      steps: normalizeSteps(raw.steps, map.cols, map.rows),
+      steps: normalizeSteps(raw.steps, map.cols, map.rows, pictures),
       transition: isTransition(raw.transition) ? raw.transition : null,
       kind:
         raw.kind === 'battle' ? 'battle' : raw.kind === 'title' ? 'title' : 'story'
@@ -2382,14 +2494,17 @@ function normalizeMenu(data: unknown): MenuConfig {
   }
 }
 
-function normalizeTitle(data: unknown, scenes: Scene[]): TitleConfig {
+function normalizeTitle(data: unknown, scenes: Scene[], pictures: Set<string>): TitleConfig {
   const raw = (data ?? {}) as Partial<TitleConfig>
   const wanted = typeof raw.introSceneId === 'string' ? raw.introSceneId : null
   // An introduction is a story scene: a fight is not how a game begins.
   const intro = wanted ? scenes.find((scene) => scene.id === wanted && scene.kind === 'story') : null
+  const logo = typeof raw.logoPictureId === 'string' ? raw.logoPictureId : null
   return {
     menu: raw.menu === true,
-    introSceneId: intro ? intro.id : null
+    introSceneId: intro ? intro.id : null,
+    // A logo that points at a picture that is gone is no logo: the name returns.
+    logoPictureId: logo && pictures.has(logo) ? logo : null
   }
 }
 
@@ -2525,8 +2640,10 @@ export function normalizeProject(data: unknown): Project {
   const raw = (data ?? {}) as Partial<Project>
   const map = normalizeMap(raw.map)
   const assets = normalizeAssets(raw.assets)
+  const pictures = normalizePictures(raw.pictures)
+  const pictureIds = new Set(pictures.map((picture) => picture.id))
   const rooms = normalizeRooms(raw.rooms, map)
-  const scenes = normalizeScenes(raw.scenes, map)
+  const scenes = normalizeScenes(raw.scenes, map, pictureIds)
   const characters = normalizeCharacters(
     raw.characters,
     map,
@@ -2574,6 +2691,7 @@ export function normalizeProject(data: unknown): Project {
     map,
     characters,
     assets,
+    pictures,
     rooms,
     portals,
     scenes,
@@ -2581,7 +2699,7 @@ export function normalizeProject(data: unknown): Project {
     bag: normalizeBag(raw.bag),
     coins,
     combat: normalizeCombat(raw.combat),
-    title: normalizeTitle(raw.title, scenes),
+    title: normalizeTitle(raw.title, scenes, pictureIds),
     quests: normalizeQuests(raw.quests, characters, items, coins, map),
     time: normalizeTime(raw.time),
     journal: normalizeJournal(raw.journal),

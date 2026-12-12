@@ -514,6 +514,34 @@ button that brings it back, and then it is gone until you come back to
 Preferences. While Play mode is running the corner belongs to the player, so the
 helper steps out of the way.
 
+## Pictures, and a logo instead of a name
+
+A scene can be made of **pictures**: PNG files of any size, imported from your disk
+and carried inside the project as data, so the exported game is still one HTML file
+that opens alone.
+
+- A world holds up to **forty pictures**. The import measures the file from its own
+  bytes — the size is written in the PNG header — so nothing has to be typed and
+  nothing can be typed wrong.
+- In a scene, a step of the kind **A picture** browses them, with the name and the
+  size of each, and chooses how it fills the frame: *fit inside* (the whole picture,
+  centred, black around it), *fill the frame* (cropping the edges, no bands) or
+  *stretch* (for the rare case that asks for it).
+- The drawing is nearest-neighbour and never smoothed: a one pixel line stays one
+  pixel at every size, which is what a black and white logo wants when it grows to
+  fill a handheld screen.
+- The card fades in and out on its own length, exactly like a card of words, so the
+  two can sit next to each other in an opening without a seam.
+
+**The title can be a logo too.** Rules → the opening → *The title of the menu*: pick
+a picture, or import one on the spot. With no logo the name is drawn in the pixel
+face of the world, as before; with one, the menu shows your logo. A logo that goes
+missing brings the name back, and the Checks tab says what happened.
+
+A picture is capped at 4096 pixels a side and a few megabytes: a runaway file must
+not end up in every autosave. Nothing is uploaded, nothing is smoothed, and nothing
+stays behind on disk when the project moves to another machine.
+
 ## Voices, from three letters
 
 The game can read its dialogue aloud, and the whole system is one letter per
@@ -607,7 +635,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 207 unit tests
+npm test             # 213 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -621,7 +649,7 @@ opens the quests window and makes a quest with the wizard, checks the autosave f
 cover the screen in Play mode, walks into the front door in Play mode to see the
 room and the cutscene, then builds a game file from the export and plays
 *that* — so the promise "one file that works" is checked, not assumed. There are
-266 checks, in English and in Italian. Screenshots land in
+276 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and

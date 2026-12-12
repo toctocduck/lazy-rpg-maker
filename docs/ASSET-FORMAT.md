@@ -165,6 +165,35 @@ travels with the game, and the exported HTML stays one file.
   "doll": { "body": "F", "hair": "long" }, "voice": "F" }
 ```
 
+## Pictures: any size, fitted
+
+A **picture** is a PNG that is not a sprite: a logo, a title card, a map of the
+kingdom. It has no grid and no frames, so the format is short.
+
+| what | rule |
+| --- | --- |
+| file | PNG, RGBA, 8 bit, not interlaced |
+| size | any, up to 4096 pixels a side |
+| weight | under about 6 MB of file |
+| how many | 40 per project |
+
+The size is read from the file's own header when it is imported — nobody types
+numbers, and the drawing is fitted from the real pixels. In a scene a picture is
+drawn inside the frame in one of three ways:
+
+- **contain** — the whole picture, centred, the same shape it was drawn in;
+- **cover** — it fills the frame and the edges are cropped, with no black bands;
+- **stretch** — it takes the frame and changes shape; use it only when you mean it.
+
+Nothing is ever smoothed (`imageSmoothingEnabled = false`), so a one pixel line in a
+small logo stays one pixel when the picture grows to fill a handheld's screen. The
+same PNG becomes the logo of the title screen: Rules → the opening → *The title of
+the menu*.
+
+A picture travels inside the project file as a data URL, the way a sprite sheet
+does, so an exported game is still one HTML file and a project opened on another
+machine is still complete.
+
 ## Ground and other art
 
 Ground tiles are not imported: they are drawn by the program, one function per

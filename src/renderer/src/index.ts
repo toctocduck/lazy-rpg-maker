@@ -14,6 +14,8 @@ import {
   buildInterior,
   nextPortalId,
   nextRoomId,
+  MAX_PICTURES,
+  nextPictureId,
   nextSceneId,
   nextSheetId,
   normalizeProject,
@@ -23,6 +25,7 @@ import {
   removeScene,
   resizeMap,
   type CharacterKind,
+  type Picture,
   type Portal,
   type PortalKind,
   type Project,
@@ -30,7 +33,7 @@ import {
   type SceneStep,
   type TransitionId
 } from '../../shared/doc'
-import type { SheetProblem } from '../../shared/assets'
+import { pngSize, type SheetProblem } from '../../shared/assets'
 import { importSheet } from '../../shared/sheets'
 import {
   currentLanguage,
@@ -72,6 +75,7 @@ import {
   buildQuests,
   buildRules,
   buildScenes,
+  currentStep,
   buildWorld,
   closeDialog,
   closePortalWizard,
@@ -198,6 +202,48 @@ function sheetProblemText(problem: SheetProblem): string {
     '{width}×{height} is not a size a sprite can be. A sheet is 48×96 pixels (a character who walks) or 16×24 (a thing that stays put).',
     { width: problem.width, height: problem.height }
   )
+}
+
+/**
+ * What to do with the next picture imported: the scene step or the title that
+ * opened the browser. The file input is shared, so this is the note it carries.
+ */
+let wantPicture: ((picture: Picture) => void) | null = null
+
+async function importPictureFile(file: File): Promise<void> {
+  try {
+    if (state.project.pictures.length >= MAX_PICTURES) {
+      showToast(t('This world already carries {count} pictures: that is the most a project holds.', { count: MAX_PICTURES }))
+      return
+    }
+    const png = await readAsDataUrl(file)
+    const size = pngSize(png)
+    if (!size) {
+      showToast(t('That file is not a PNG.'))
+      return
+    }
+    if (size.width > 4096 || size.height > 4096) {
+      showToast(t('That picture is {width}×{height}: the most a scene can hold is 4096 pixels a side.', { width: size.width, height: size.height }))
+      return
+    }
+    state.history.begin(state.project)
+    const picture: Picture = {
+      id: nextPictureId(state.project),
+      name: file.name.replace(/\.png$/i, '').slice(0, 40) || t('Imported picture'),
+      png,
+      width: size.width,
+      height: size.height
+    }
+    state.project.pictures.push(picture)
+    state.history.commit(state.project)
+    const then = wantPicture
+    wantPicture = null
+    then?.(picture)
+    scheduleSave()
+    showToast(t('Imported {name}: {width}×{height}.', { name: picture.name, width: picture.width, height: picture.height }))
+  } catch {
+    showToast(t('That file could not be opened.'))
+  }
 }
 
 function readAsDataUrl(file: File): Promise<string> {
@@ -626,6 +672,16 @@ const sceneHandlers: SceneHandlers = {
     buildScenes(state.project, sceneHandlers)
     scheduleSave()
   },
+  importPicture() {
+    const where = currentStep()
+    if (!where) return
+    // The new picture goes straight into the step that asked for it: an import
+    // that lands in a list somewhere else is a chore, not a tool.
+    wantPicture = (picture) => {
+      sceneHandlers.changeStep(where.sceneId, where.step, { kind: 'picture', pictureId: picture.id, fit: 'contain', duration: 2 })
+    }
+    element<HTMLInputElement>('picture-file').click()
+  },
   changeStep(sceneId, index, step) {
     const scene = state.project.scenes.find((entry) => entry.id === sceneId)
     if (!scene || !scene.steps[index]) return
@@ -720,6 +776,10 @@ const rulesHandlers: RulesHandlers = {
     buildRules(state.project, rulesHandlers)
     renderCardNow()
     scheduleSave()
+  },
+  importLogo() {
+    wantPicture = (picture) => rulesHandlers.setTitle('logoPictureId', picture.id)
+    element<HTMLInputElement>('picture-file').click()
   },
   setTitle(key, value) {
     state.history.begin(state.project)
@@ -1108,6 +1168,12 @@ function bindButtons(): void {
     const file = input.files?.[0]
     input.value = ''
     if (file) void importSpriteFile(file)
+  })
+  element<HTMLInputElement>('picture-file').addEventListener('change', (event) => {
+    const input = event.target as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (file) void importPictureFile(file)
   })
   element('export').addEventListener('click', () => void exportGame())
   element('about').addEventListener('click', () => void showAbout())

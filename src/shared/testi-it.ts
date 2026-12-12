@@ -836,6 +836,26 @@ export const ITALIAN: Record<string, string> = {
   'Its button': 'Il suo pulsante',
   'Its voice': 'La sua voce',
   'Its tone': 'Il suo tono',
+  Picture: 'Immagine',
+  'A picture': "Un'immagine",
+  'No picture': 'Nessuna immagine',
+  'How it fills the frame': 'Come riempie il riquadro',
+  'Fit inside the frame': 'Entra intera nel riquadro',
+  'Fill the frame, cropping the edges': 'Riempie il riquadro, tagliando i bordi',
+  'Stretch to the frame': 'Si stira sul riquadro',
+  'Import a PNG': 'Importa un PNG',
+  'Imported picture': 'Immagine importata',
+  'Imported {name}: {width}×{height}.': 'Importata {name}: {width}×{height}.',
+  'The name, typed': 'Il nome, scritto',
+  'The title of the menu': 'Il titolo del menu',
+  'The scene {name} has a picture card with no picture in it.':
+    "La scena {name} ha una card immagine senza nessuna immagine dentro.",
+  'The title points at a logo that is not in this world any more.':
+    'Il titolo punta a un logo che non è più in questo mondo.',
+  'That picture is {width}×{height}: the most a scene can hold is 4096 pixels a side.':
+    "Quell'immagine è {width}×{height}: il massimo che una scena tiene è 4096 pixel per lato.",
+  'This world already carries {count} pictures: that is the most a project holds.':
+    'Questo mondo porta già {count} immagini: è il massimo che un progetto tiene.',
   Speaking: 'La voce',
   Voice: 'Voce',
   'As the body says': 'Come dice il corpo',

@@ -20,6 +20,8 @@ import {
   createMap,
   defaultLines,
   findHero,
+  findPicture,
+  nextPictureId,
   voiceName,
   voiceOf,
   DEFAULT_BAG,
@@ -148,7 +150,7 @@ import {
   voiceTick
 } from '../src/shared/voice'
 import { Controller, DEAD_ZONE, readPad, type PadLike } from '../src/shared/gamepad'
-import { MIN_VIEW_COLS, MIN_VIEW_ROWS, chooseViewport } from '../src/shared/render'
+import { MIN_VIEW_COLS, MIN_VIEW_ROWS, chooseViewport, fitBox } from '../src/shared/render'
 import {
   applySave,
   captureSave,
@@ -1405,7 +1407,7 @@ describe('old projects and new fields', () => {
     expect(findHero(project)?.sheetId).toBeNull()
     expect(project.characters[1].direction).toBe('down')
     // A world written before openings existed opens with nothing before it.
-    expect(project.title).toEqual({ menu: false, introSceneId: null })
+    expect(project.title).toEqual({ menu: false, introSceneId: null, logoPictureId: null })
     // And one written before the clock keeps no hours, and shows no journal.
     expect(project.time).toEqual({ mode: 'off', startHour: 9, daySeconds: 600, tint: true })
     expect(project.journal).toEqual({ enabled: false })
@@ -3777,5 +3779,142 @@ describe('the voices', () => {
     expect(pauseEntries(state, loud).length).toBe(rows)
     expect(pauseChoose(state, loud)).toBe(true)
     expect(state.voiceOn).toBe(true)
+  })
+})
+
+describe('the pictures', () => {
+  const logo = {
+    id: 'g1',
+    name: 'Studio logo',
+    png: 'data:image/png;base64,iVBORw0KGgo=',
+    width: 320,
+    height: 96
+  }
+
+  function pictured(extra: Record<string, unknown> = {}): Project {
+    return normalizeProject({
+      name: 'Pictured',
+      map: { cols: 8, rows: 8, ground: new Array(64).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      pictures: [logo],
+      ...extra
+    })
+  }
+
+  it('keeps a PNG with a size, and drops anything else', () => {
+    const project = pictured()
+    expect(project.pictures).toHaveLength(1)
+    expect(project.pictures[0]).toEqual(logo)
+    expect(findPicture(project, 'g1')?.name).toBe('Studio logo')
+    expect(findPicture(project, null)).toBeNull()
+    expect(findPicture(project, 'nope')).toBeNull()
+    // A picture needs a PNG and a size: nothing else is measurable or drawable.
+    const broken = normalizeProject({
+      pictures: [
+        { id: 'a', png: 'data:image/jpeg;base64,AAAA', width: 10, height: 10 },
+        { id: 'b', png: 'data:image/png;base64,AAAA', width: 0, height: 10 },
+        { id: 'c', png: 'data:image/png;base64,AAAA', width: 10, height: 10 }
+      ]
+    })
+    expect(broken.pictures.map((one) => one.id)).toEqual(['c'])
+  })
+
+  it('gives the next picture a free id', () => {
+    const project = pictured()
+    expect(nextPictureId(project)).toBe('g2')
+    project.pictures.push({ ...logo, id: 'g2' })
+    expect(nextPictureId(project)).toBe('g3')
+  })
+
+  it('drops a picture card with no picture behind it', () => {
+    const good = pictured({
+      scenes: [
+        {
+          id: 's1',
+          name: 'Intro',
+          kind: 'story',
+          transition: null,
+          steps: [{ kind: 'picture', pictureId: 'g1', fit: 'cover', duration: 2 }]
+        }
+      ]
+    })
+    expect(good.scenes[0].steps).toEqual([
+      { kind: 'picture', pictureId: 'g1', fit: 'cover', duration: 2 }
+    ])
+    const gone = pictured({
+      scenes: [
+        {
+          id: 's1',
+          name: 'Intro',
+          kind: 'story',
+          transition: null,
+          steps: [{ kind: 'picture', pictureId: 'ghost', fit: 'contain', duration: 2 }]
+        }
+      ]
+    })
+    expect(gone.scenes[0].steps).toEqual([])
+    // The checks say it out loud when a step points at nothing.
+    const holed = pictured({
+      scenes: [
+        {
+          id: 's1',
+          name: 'Intro',
+          kind: 'story',
+          transition: null,
+          steps: [{ kind: 'picture', pictureId: 'g1', fit: 'contain', duration: 2 }]
+        }
+      ]
+    })
+    holed.pictures = []
+    expect(checkProject(holed).map((issue) => issue.key)).toContain('picture-missing')
+  })
+
+  it('keeps a title logo only while the picture is there', () => {
+    const withLogo = pictured({ title: { menu: true, introSceneId: null, logoPictureId: 'g1' } })
+    expect(withLogo.title.logoPictureId).toBe('g1')
+    const without = pictured({ title: { menu: true, introSceneId: null, logoPictureId: 'ghost' } })
+    expect(without.title.logoPictureId).toBeNull()
+    expect(checkProject(pictured()).map((issue) => issue.key)).not.toContain('title-logo-missing')
+  })
+
+  it('fits a picture into a frame without bending it', () => {
+    // A wide logo in a square frame: contained it keeps its shape and is centred.
+    const contain = fitBox('contain', 320, 96, 300, 200)
+    expect(contain.w).toBe(300)
+    expect(contain.h).toBe(90)
+    expect(contain.x).toBe(0)
+    expect(contain.y).toBe(55)
+    // Cover fills the frame and runs over the sides, and the sides are cropped.
+    const cover = fitBox('cover', 320, 96, 300, 200)
+    expect(cover.w).toBeCloseTo(666.67, 1)
+    expect(cover.h).toBeCloseTo(200, 5)
+    expect(cover.x).toBeLessThan(0)
+    // Stretch takes the frame, whatever it does to the picture: the author asked.
+    expect(fitBox('stretch', 320, 96, 300, 200)).toEqual({ x: 0, y: 0, w: 300, h: 200 })
+    // A picture with no size does not divide by zero.
+    expect(fitBox('contain', 0, 0, 100, 100).w).toBe(100)
+  })
+
+  it('holds a picture card on screen for its own seconds', () => {
+    const project = pictured({
+      scenes: [
+        {
+          id: 's1',
+          name: 'Intro',
+          kind: 'story',
+          transition: null,
+          steps: [{ kind: 'picture', pictureId: 'g1', fit: 'contain', duration: 0.3 }]
+        }
+      ]
+    })
+    const state = createState(project)
+    expect(startScene(state, project, 's1')).toBe(true)
+    expect(state.cutscene?.step).toBe(0)
+    const still = { up: false, down: false, left: false, right: false }
+    advance(state, project, still, 0.1)
+    // The card is still there: a picture needs its time like a card of words.
+    expect(state.cutscene?.step).toBe(0)
+    for (let i = 0; i < 10 && state.cutscene; i++) advance(state, project, still, 0.1)
+    expect(state.cutscene).toBeNull()
   })
 })

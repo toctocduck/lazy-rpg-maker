@@ -144,6 +144,14 @@ export function sheetImage(id: string, png: string): HTMLImageElement | null {
   return null
 }
 
+/**
+ * A picture is a PNG of any size and it shares the cache with the sheets: the
+ * same lazy load, the same refusal to try a broken file twice.
+ */
+export function pictureImage(picture: { id: string; png: string }): HTMLImageElement | null {
+  return sheetImage(picture.id, picture.png)
+}
+
 /** Loads every sheet of a project before the first frame is drawn. */
 export async function preloadSheets(sheets: Array<{ id: string; png: string }>): Promise<void> {
   await Promise.all(

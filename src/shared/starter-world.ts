@@ -249,6 +249,7 @@ export function createStarterProject(): Project {
     map: createStarterMap(),
     characters: [],
     assets: [],
+    pictures: [],
     rooms: [
       {
         id: 'room1',
@@ -404,6 +405,7 @@ export function createEmptyProject(): Project {
     map: createMap(),
     characters: [],
     assets: [],
+    pictures: [],
     rooms: [],
     portals: [],
     scenes: [],

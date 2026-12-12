@@ -742,6 +742,13 @@ button.danger.small {
   justify-content: flex-end;
 }
 
+.inline-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
 .field {
   display: flex;
   flex-direction: column;

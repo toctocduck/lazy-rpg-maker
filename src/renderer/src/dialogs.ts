@@ -37,8 +37,10 @@ import {
   WATER_RULES,
   checkProject,
   edgeDestination,
+  findPicture,
   nextQuestId,
   openingScene,
+  PICTURE_FITS,
   isSolidTile,
   roomAt,
   tileAt,
@@ -50,6 +52,7 @@ import {
   type FontStyle,
   type BagConfig,
   type Currency,
+  type PictureFit,
   type HealthRule,
   type InventoryStyle,
   type Issue,
@@ -183,12 +186,21 @@ export function effectName(effect: ActorEffect): string {
   }
 }
 
+/** How a picture fills its frame, in words a maker can choose between. */
+export function fitName(fit: PictureFit): string {
+  if (fit === 'cover') return t('Fill the frame, cropping the edges')
+  if (fit === 'stretch') return t('Stretch to the frame')
+  return t('Fit inside the frame')
+}
+
 export function stepName(kind: SceneStepKind): string {
   switch (kind) {
     case 'say':
       return t('Say')
     case 'logo':
       return t('A card of words')
+    case 'picture':
+      return t('A picture')
     case 'appear':
       return t('Appear')
     case 'disappear':
@@ -311,11 +323,18 @@ export interface SceneHandlers {
   removeStep(sceneId: string, index: number): void
   moveStep(sceneId: string, index: number, delta: number): void
   changeStep(sceneId: string, index: number, step: SceneStep): void
+  /** Opens the file picker for a picture: it lands in the scene being edited. */
+  importPicture(): void
 }
 
 /** Which scene and which step the window is showing. It survives a rebuild. */
 let openSceneId: string | null = null
 let openStep = 0
+
+/** The step the window is on, for a file that arrives from the picker. */
+export function currentStep(): { sceneId: string; step: number } | null {
+  return openSceneId ? { sceneId: openSceneId, step: openStep } : null
+}
 
 function summary(project: Project, step: SceneStep): string {
   const who = (id: string): string => {
@@ -327,6 +346,10 @@ function summary(project: Project, step: SceneStep): string {
       return `${t('Say')}: ${step.lines[0] ?? ''}`
     case 'logo':
       return `${t('A card of words')}: ${step.text} · ${step.duration}s`
+    case 'picture': {
+      const picture = findPicture(project, step.pictureId)
+      return `${t('A picture')}: ${picture ? picture.name : '?'} · ${step.duration}s`
+    }
     case 'appear':
       return `${t('Appear')}: ${who(step.characterId)} · ${effectName(step.effect)} · ${step.duration}s`
     case 'disappear':
@@ -368,6 +391,9 @@ function stepEditor(
       ? { kind: 'say', speaker: '', lines: [''] }
       : chosen === 'logo'
         ? { kind: 'logo', text: project.name, duration: 1.4 }
+      : chosen === 'picture'
+        ? { kind: 'picture', pictureId: project.pictures[0]?.id ?? '', fit: 'contain', duration: 2 }
+
       : chosen === 'face'
         ? { kind: 'face', characterId: project.characters[0]?.id ?? '', direction: 'down' }
         : chosen === 'move'
@@ -415,6 +441,41 @@ function stepEditor(
     duration.step = '0.1'
     duration.addEventListener('change', () => change({ ...step, duration: Number(duration.value) }))
     box.append(field(t('The words on the card'), text), field(t('Seconds'), duration))
+    return box
+  }
+
+  if (step.kind === 'picture') {
+    const picture = selectOf(
+      [
+        { value: '', label: t('No picture') },
+        ...project.pictures.map((one) => ({
+          value: one.id,
+          label: `${one.name} (${one.width}×${one.height})`
+        }))
+      ],
+      step.pictureId
+    )
+    // The browser of the assets is this list: it shows what a world has, with
+    // the size of each file, and the import button beside it adds another.
+    picture.dataset.field = 'Picture'
+    picture.addEventListener('change', () => change({ ...step, pictureId: picture.value }))
+    const fit = selectOf(
+      PICTURE_FITS.map((one) => ({ value: one, label: fitName(one) })),
+      step.fit
+    )
+    fit.dataset.field = 'Fit'
+    fit.addEventListener('change', () => change({ ...step, fit: fit.value as PictureFit }))
+    const duration = numberInput(step.duration, 0.1, 20)
+    duration.step = '0.1'
+    duration.addEventListener('change', () => change({ ...step, duration: Number(duration.value) }))
+    box.append(
+      field(t('Picture'), picture),
+      field(t('How it fills the frame'), fit),
+      field(t('Seconds'), duration)
+    )
+    const importButton = button('ghost small import-picture', t('Import a PNG'))
+    importButton.addEventListener('click', () => handlers.importPicture())
+    box.append(importButton)
     return box
   }
 
@@ -469,6 +530,9 @@ function stepEditor(
   }
 
   // Everything left has a character in it.
+  if (step.kind !== 'appear' && step.kind !== 'disappear' && step.kind !== 'move' && step.kind !== 'face') {
+    return box
+  }
   const who = selectOf(characterOptions(project), step.characterId)
   who.addEventListener('change', () => change({ ...step, characterId: who.value }))
   box.append(field(t('Who'), who))
@@ -1053,6 +1117,8 @@ export interface RulesHandlers {
   /** How the game opens: the menu, and the introduction after a new game. */
   setTitle<K extends keyof TitleConfig>(key: K, value: TitleConfig[K]): void
   makeOpeningScene(): void
+  /** Opens the picker for the logo standing in for the typed title. */
+  importLogo(): void
   /** The clock, and the journal the player can open. */
   setTime<K extends keyof TimeConfig>(key: K, value: TimeConfig[K]): void
   setJournal(enabled: boolean): void
@@ -1110,6 +1176,10 @@ export function issueText(issue: Issue): string {
       return t('The quest {name} has nothing to say: write what the giver asks for.', issue.values)
     case 'quest-same-giver':
       return t('{name} hands out two quests: only {other} will be offered.', issue.values)
+    case 'picture-missing':
+      return t('The scene {name} has a picture card with no picture in it.', issue.values)
+    case 'title-logo-missing':
+      return t('The title points at a logo that is not in this world any more.')
     case 'quest-no-fight':
       return t('The quest {name} asks to beat {target}, who has no battle scene.', issue.values)
     case 'quest-nowhere':
@@ -1315,8 +1385,26 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   intro.addEventListener('change', () =>
     handlers.setTitle('introSceneId', intro.value || null)
   )
+  // A logo instead of the typed name: the browser of the pictures is here too,
+  // and the import button puts a new one straight into the title.
+  const logo = selectOf(
+    [
+      { value: '', label: t('The name, typed') },
+      ...project.pictures.map((picture) => ({ value: picture.id, label: picture.name }))
+    ],
+    project.title.logoPictureId ?? ''
+  )
+  logo.dataset.field = 'Title logo'
+  logo.addEventListener('change', () =>
+    handlers.setTitle('logoPictureId', logo.value || null)
+  )
+  const importLogo = button('ghost small import-picture', t('Import a PNG'))
+  importLogo.addEventListener('click', () => handlers.importLogo())
+  const logoRow = make('div', 'inline-row')
+  logoRow.append(logo, importLogo)
   panel.append(field(t('At the start'), menu))
   panel.append(field(t('After a new game'), intro))
+  panel.append(field(t('The title of the menu'), logoRow))
 
   const opening = openingScene(project)
   if (opening) {

@@ -10,6 +10,7 @@ import {
   PHASE_NAMES,
   QUEST_KINDS,
   TILE_SIZE,
+  findPicture,
   findScene,
   findSheet,
   phaseLight,
@@ -19,6 +20,7 @@ import {
   type Character,
   type Direction,
   type FontStyle,
+  type PictureFit,
   type Project
 } from './doc'
 import {
@@ -55,7 +57,7 @@ import {
 } from './art'
 import { dollFrame } from './doll'
 import { directionRow, frameBox, shapeFor } from './assets'
-import { sheetImage } from './sheets'
+import { pictureImage, sheetImage } from './sheets'
 import { PALETTE } from './palette'
 import {
   GLYPH_GAP,
@@ -1139,6 +1141,70 @@ function drawLogo(
   ctx.textBaseline = 'top'
 }
 
+/** Where a picture lands inside a frame, for each way of filling it. */
+export function fitBox(
+  fit: PictureFit,
+  sourceWidth: number,
+  sourceHeight: number,
+  frameWidth: number,
+  frameHeight: number
+): { x: number; y: number; w: number; h: number } {
+  const width = Math.max(1, sourceWidth)
+  const height = Math.max(1, sourceHeight)
+  if (fit === 'stretch') return { x: 0, y: 0, w: frameWidth, h: frameHeight }
+  const scale =
+    fit === 'cover'
+      ? Math.max(frameWidth / width, frameHeight / height)
+      : Math.min(frameWidth / width, frameHeight / height)
+  const w = width * scale
+  const h = height * scale
+  return { x: (frameWidth - w) / 2, y: (frameHeight - h) / 2, w, h }
+}
+
+/**
+ * A card made of a picture: a logo, a map, a thank you. Its own black
+ * background, and the same fade in and out as a card of words, so the two can
+ * sit next to each other in a scene without a seam. The pixels are never
+ * smoothed: a one pixel line stays one pixel.
+ */
+function drawPicture(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  width: number,
+  height: number
+): void {
+  const run = state.cutscene
+  if (!run) return
+  const scene = findScene(project, run.sceneId)
+  const step = scene?.steps[run.step]
+  if (!step || step.kind !== 'picture') return
+
+  ctx.fillStyle = BACKGROUND
+  ctx.fillRect(0, 0, width, height)
+  const picture = findPicture(project, step.pictureId)
+  const image = picture ? pictureImage(picture) : null
+  if (!picture || !image) return
+
+  const duration = Math.max(0.1, step.duration)
+  const elapsed = Math.min(1, Math.max(0, run.elapsed / duration))
+  const fade = Math.min(1, Math.min(elapsed, 1 - elapsed) / 0.2)
+  const box = fitBox(step.fit, picture.width, picture.height, width, height)
+
+  ctx.save()
+  // A picture that fills the frame crops its edges, and only its edges.
+  if (step.fit === 'cover') {
+    ctx.beginPath()
+    ctx.rect(0, 0, width, height)
+    ctx.clip()
+  }
+  ctx.globalAlpha = Math.max(0, fade)
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(image, box.x, box.y, box.w, box.h)
+  ctx.restore()
+  ctx.globalAlpha = 1
+}
+
 /**
  * The opening menu: the name of the game and its two doors, on black. Drawn in
  * world pixels like everything else that lies over the world, so it is the same
@@ -1158,11 +1224,24 @@ function drawMenu(
 
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillStyle = PALETTE.cream
-  useText(ctx, project, 28)
-  writeText(ctx, project.name, width / 2, height * 0.3, width - 60)
+  // A logo of your own, when there is one, takes the place of the typed name.
+  const logo = findPicture(project, project.title.logoPictureId)
+  const logoImage = logo ? pictureImage(logo) : null
+  if (logo && logoImage) {
+    const frameWidth = width - 80
+    const frameHeight = Math.round(height * 0.34)
+    const box = fitBox('contain', logo.width, logo.height, frameWidth, frameHeight)
+    const left = width / 2 - frameWidth / 2
+    const top = height * 0.3 - frameHeight / 2
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(logoImage, left + box.x, top + box.y, box.w, box.h)
+  } else {
+    ctx.fillStyle = PALETTE.cream
+    useText(ctx, project, 28)
+    writeText(ctx, project.name, width / 2, height * 0.3, width - 60)
+  }
   ctx.fillStyle = PALETTE.gold
-  ctx.fillRect(width / 2 - 60, height * 0.3 + 24, 120, 2)
+  ctx.fillRect(width / 2 - 60, height * 0.3 + Math.round(height * 0.17) + 6, 120, 2)
 
   const entries: MenuChoice[] = menuEntries(state)
   useText(ctx, project, 17)
@@ -1507,6 +1586,7 @@ export function drawScene(
   drawJournal(ctx, project, state, worldWidth, worldHeight)
   drawNotice(ctx, project, state, worldWidth)
   drawLogo(ctx, project, state, worldWidth, worldHeight)
+  drawPicture(ctx, project, state, worldWidth, worldHeight)
   drawMenu(ctx, project, state, worldWidth, worldHeight)
   drawPause(ctx, project, state, worldWidth, worldHeight)
   // The slots are on top of the menu: they are what the menu just opened.

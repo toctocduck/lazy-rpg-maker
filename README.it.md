@@ -530,6 +530,35 @@ il pulsante che lo riporta, e allora sparisce finché non torni nelle Preferenze
 Mentre la modalità Gioco è in corso l'angolo è di chi gioca, e l'aiutante si fa da
 parte.
 
+## Immagini, e un logo al posto del nome
+
+Una scena può essere fatta di **immagini**: file PNG di qualunque dimensione,
+importati dal disco e portati dentro il progetto come dati, così il gioco esportato
+resta un unico file HTML che si apre da solo.
+
+- Un mondo tiene fino a **quaranta immagini**. L'import misura il file dai suoi
+  stessi byte — la dimensione è scritta nell'intestazione del PNG — così non c'è
+  niente da digitare e niente da sbagliare.
+- In una scena, un passo del tipo **Un'immagine** le sfoglia, con nome e dimensione
+  di ognuna, e sceglie come riempie il riquadro: *entra intera* (tutta l'immagine,
+  centrata, nero intorno), *riempi il riquadro* (tagliando i bordi, senza bande) o
+  *stira* (per i rari casi che lo chiedono).
+- Il disegno è al pixel più vicino e non viene mai sfumato: una linea di un pixel
+  resta di un pixel a ogni dimensione, che è quello che vuole un logo bianco e nero
+  quando cresce fino a riempire lo schermo di una console portatile.
+- La card entra ed esce sul suo tempo, esattamente come una card di parole, così le
+  due possono stare una dopo l'altra in un'apertura senza cuciture.
+
+**Anche il titolo può essere un logo.** Regole → l'apertura → *Il titolo del menu*:
+scegli un'immagine, o importane una sul momento. Senza logo il nome viene disegnato
+con il carattere pixel del mondo, come prima; con un logo, il menu mostra il tuo.
+Un logo che sparisce riporta il nome, e la scheda Controlli dice cos'è successo.
+
+Un'immagine è limitata a 4096 pixel per lato e a pochi megabyte: un file scappato
+non deve finire in ogni salvataggio automatico. Non si carica nulla da nessuna
+parte, non si sfuma nulla, e non resta niente sul disco quando il progetto si sposta
+su un'altra macchina.
+
 ## Le voci, da tre lettere
 
 Il gioco può leggere i dialoghi ad alta voce, e tutto il sistema sta in una lettera
@@ -626,7 +655,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 207 test automatici
+npm test             # 213 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -643,7 +672,7 @@ modalità Gioca, apre il menu del gioco e salva in uno slot, chiude e ricarica, 
 dalla porta in
 modalità Gioca per vedere la stanza e la cutscene, poi costruisce un file di gioco
 dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 266 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 276 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
