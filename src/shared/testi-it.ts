@@ -770,6 +770,28 @@ export const ITALIAN: Record<string, string> = {
 
   // L'ora del mondo e il diario
   'The hour, and the journal': "L'ora, e il diario",
+  // Le preferenze del programma (non del progetto)
+  Preferences: 'Preferenze',
+  'These belong to the editor, not to the game you are making.':
+    "Sono dell'editor, non del gioco che stai facendo.",
+  'The language of the system': 'La lingua del sistema',
+  English: 'Inglese',
+  Italiano: 'Italiano',
+  Language: 'Lingua',
+  Theme: 'Tema',
+  'A language change reopens the window, so every corner speaks it.':
+    'Cambiando lingua la finestra si riapre, così ogni angolo la parla.',
+  'The helper in the corner': "L'aiutante nell'angolo",
+  'Show the helper': "Mostra l'aiutante",
+  'No helper': "Niente aiutante",
+  'The palettes are the well known schemes; the values are colours, and nothing else comes with them.':
+    "Le palette sono gli schemi che tutti conoscono; i valori sono colori, e non arriva nient'altro con loro.",
+
+  // Le schede della finestra Regole
+  'Water and life': 'Acqua e vita',
+  'The hour': "L'ora",
+  'The menu': 'Il menu',
+  'The words': 'Le parole',
   'How the day goes by': 'Come passa la giornata',
   'No clock: always day': 'Nessun orologio: sempre giorno',
   'The clock of the machine': "L'orologio della macchina",
@@ -795,5 +817,97 @@ export const ITALIAN: Record<string, string> = {
   'Not taken yet': 'Non ancora preso',
   'In progress': 'In corso',
   Ready: 'Pronto',
-  Done: 'Fatto'
+  Done: 'Fatto',
+  'Text size': 'Dimensione del testo',
+  'Hello! How are you?': 'Ciao! Come va?',
+  'The pixel faces are drawn by the maker itself: no files, nothing to license, nothing to credit.':
+    'I caratteri pixel sono disegnati dal maker stesso: nessun file, niente da licenziare, niente da citare.',
+  'Pocket, thin': 'Pocket, sottile',
+  'Pocket, bold': 'Pocket, grasso',
+  'Pocket, round': 'Pocket, arrotondato',
+  Small: 'Piccolo',
+  Large: 'Grande',
+  Normal: 'Normale',
+  'Keep its button in the corner': "Tieni il suo pulsante nell'angolo",
+  'Hide the button too': 'Nascondi anche il pulsante',
+  'Read the notes aloud': 'Leggi le note ad alta voce',
+  'Only when I ask': 'Solo quando lo chiedo io',
+  'The first voice of the system': 'La prima voce del sistema',
+  'Its button': 'Il suo pulsante',
+  'Its voice': 'La sua voce',
+  Speaking: 'La voce',
+  'The voices are the ones your system already has: nothing is downloaded and nothing leaves the machine.':
+    'Le voci sono quelle che il sistema ha già: non si scarica nulla e nulla esce dalla macchina.',
+  'The title of the game: it is the first thing a player reads, the name of the screen and the name of the file you export.':
+    'Il titolo del gioco: è la prima cosa che legge chi gioca, il nome della schermata e il nome del file che esporti.',
+  'Water is only a tile painted on the map; what it means is a rule of the whole project, chosen here. Pick what happens when the hero touches it, then paint water freely.':
+    "L'acqua è solo una tessera dipinta sulla mappa; quello che significa è una regola di tutto il progetto, scelta qui. Decidi cosa succede quando l'eroe la tocca, poi dipingi acqua liberamente.",
+  'Where a hero who fell comes back to: the start of the map, a bed, a save point of yours. A game that kills twice is a game that lies, so choose one place and keep it.':
+    "Dove torna un eroe che è caduto: l'inizio della mappa, un letto, un punto di salvataggio tuo. Un gioco che uccide due volte è un gioco che mente: scegli un posto e tienilo.",
+  'The mechanic of every fight in this world. It changes what you have to draw, what the player does with their fingers, and the panels of the game: choose it before the creatures, not after.':
+    'La meccanica di ogni scontro in questo mondo. Cambia cosa devi disegnare, cosa fa chi gioca con le dita e i pannelli del gioco: sceglila prima delle creature, non dopo.',
+  'A page of errands, opened with J. It is built from the quests you wrote, so nothing has to be kept twice.':
+    'Una pagina di incarichi, che si apre con J. È costruita dalle missioni che hai scritto, così niente va tenuto due volte.',
+  'The menu of the game: the bag, the journal, the save. A panel on the side is quieter; the whole screen is how a handheld did it in 1998.':
+    'Il menu del gioco: lo zaino, il diario, il salvataggio. Un pannello di lato è più discreto; tutto lo schermo è come faceva una console portatile nel 1998.',
+  'The box around every line of dialogue. It is the surface a player looks at the most, so it is worth the one minute it takes.':
+    'Il riquadro intorno a ogni battuta. È la superficie che chi gioca guarda di più: vale il minuto che costa.',
+  'The typeface of the whole game. The three pixel faces are drawn by this maker, one pixel at a time: no file, no licence, nothing to credit, and they survive the export.':
+    "Il carattere di tutto il gioco. I tre caratteri pixel sono disegnati da questo maker, pixel per pixel: nessun file, nessuna licenza, niente da citare, e sopravvivono all'esportazione.",
+  'A small set of sizes, so titles, dialogues and menus stay in proportion. The pixel faces are drawn at whole scales: the size is rounded to the nearest one that keeps squares square.':
+    'Un piccolo set di dimensioni, perché titoli, dialoghi e menu restino in proporzione. I caratteri pixel sono disegnati a scale intere: la dimensione viene arrotondata a quella che tiene quadrati i quadrati.',
+  'The colour of the words inside the box. Read your own dialogue on the box before you paint twelve scenes with it.':
+    'Il colore delle parole dentro il riquadro. Leggi un tuo dialogo sul riquadro prima di dipingere dodici scene con quel colore.',
+  'The language of the editor only. Each project has its own language for its texts, and a game can be in English while the workshop is in Italian.':
+    "Solo la lingua dell'editor. Ogni progetto ha la sua lingua per i testi, e un gioco può essere in inglese mentre l'officina è in italiano.",
+  'The colours of the window you work in. It is your taste and nothing else: palettes are named after the schemes they come from, and none of them reaches the game.':
+    'I colori della finestra in cui lavori. È solo questione di gusto: le palette portano il nome dello schema da cui vengono e nessuna arriva al gioco.',
+  'This wisp. Hide it and the corner is yours; the button can hide as well, and then the helper is gone until you come back here.':
+    "Questo fuoco fatuo. Nascondilo e l'angolo è tuo; anche il pulsante può sparire, e allora l'aiutante resta via finché non torni qui.",
+  'Reads this note with a voice of your operating system: nothing is downloaded. If the list has no voice for your language, the note stays quiet.':
+    "Legge questa nota con una voce del tuo sistema operativo: non si scarica nulla. Se l'elenco non ha una voce per la tua lingua, la nota resta muta.",
+  'When the note is not enough: it opens the panel of the assistants. The helper itself never calls a server.':
+    "Quando la nota non basta: apre il pannello degli assistenti. L'aiutante in sé non chiama mai un server.",
+  'The hero walks over the water as over grass: cheap, odd, and fine for a city of canals that is not about water.':
+    "L'eroe cammina sull'acqua come sull'erba: costa poco, è strano, e va benissimo per una città di canali che non parla d'acqua.",
+  'The hero swims, and the game asks for a second sprite of them in the water. Use it when the sea is a road you want the player to take.':
+    "L'eroe nuota, e il gioco chiede un secondo sprite di lui in acqua. Usalo quando il mare è una strada che vuoi far prendere.",
+  'Water is a wall with a nice picture: the hero stops at the shoreline and nothing is said about it.':
+    "L'acqua è un muro con un bel disegno: l'eroe si ferma sulla riva e non viene detto niente.",
+  'A wall that answers: pressing the action key at the shoreline says one line you write yourself. Good for a ferry that is not running yet.':
+    'Un muro che risponde: premendo il tasto azione sulla riva esce una battuta che scrivi tu. Buono per un traghetto che non parte ancora.',
+  'The water kills, and the game says where you come back. It is a rule with teeth: pair it with hearts and a place to respawn, or the player learns nothing.':
+    "L'acqua uccide, e il gioco dice dove torni. È una regola con i denti: abbinala ai cuori e a un punto di ritorno, o chi gioca non impara niente.",
+  'Nothing can hurt the hero: there are fights, if you want them, but nobody dies. The safest way to ship a first game.':
+    "Niente può ferire l'eroe: ci sono scontri, se li vuoi, ma nessuno muore. Il modo più sicuro di pubblicare un primo gioco.",
+  'Hearts, damage and death. The world needs a place to come back to, and the player needs a reason to care about the hearts.':
+    'Cuori, danni e morte. Il mondo ha bisogno di un posto dove tornare, e chi gioca di un motivo per tenere ai cuori.',
+  'A fall takes the hero back to the first room of the game, as if the game had just been opened.':
+    "Una caduta riporta l'eroe nella prima stanza del gioco, come se il gioco fosse appena stato aperto.",
+  'A fall takes the hero to the last ground where they stood dry: kinder, and the one most games of 1998 used.':
+    "Una caduta riporta l'eroe sull'ultimo terreno asciutto dove stava: più gentile, e la scelta della maggior parte dei giochi del 1998.",
+  'A list of choices: one of them is chosen, and the note beside it says what the choice you are looking at does.':
+    'Un elenco di scelte: una è quella attiva, e la nota accanto dice cosa fa la scelta che stai guardando.',
+  'A number. It has a smallest and a largest value, and the maker will not let a world break by typing past them.':
+    'Un numero. Ha un valore minimo e uno massimo, e il maker non lascia rompere un mondo scrivendo fuori dai limiti.',
+  'A line of text. Keep it short: a box of dialogue on a handheld has room for about forty characters before it has to wrap.':
+    'Una riga di testo. Tienila corta: un riquadro di dialogo da portatile ha spazio per circa quaranta caratteri prima di andare a capo.',
+  'A button. The helper will not press it for you: it can only take you to the field and tell you what it is for.':
+    "Un pulsante. L'aiutante non lo preme per te: può solo portarti al campo e dirti a cosa serve.",
+  '{name}: {what}': '{name}: {what}',
+  'I have nothing on this one yet. Search the window, or ask an AI from the panel at the bottom.':
+    "Su questo non ho ancora niente. Cerca nella finestra, o chiedi a un'AI dal pannello in basso.",
+  'Nothing of that name in the window. Try a shorter word, or ask an AI.':
+    "Niente con quel nome nella finestra. Prova una parola più corta, o chiedi a un'AI.",
+  'Touch a field and I will tell you what it does. Type in the box to find one, anywhere in the window.':
+    'Tocca un campo e ti dico cosa fa. Scrivi nella casella per trovarne uno, ovunque nella finestra.',
+  '×': '×',
+  '♪': '♪',
+  'Ask an AI instead': "Chiedi piuttosto a un'AI",
+  'The helper': "L'aiutante",
+  'Put it away': 'Mettilo via',
+  'Ask about a field': 'Cerca un campo',
+  'Search a field': 'Cerca un campo',
+  'This field': 'Questo campo',
+  'Read it aloud': 'Leggilo ad alta voce'
 }

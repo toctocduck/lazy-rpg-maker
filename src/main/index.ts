@@ -6,7 +6,8 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { buildGameHtml, safeFileName } from '../shared/export-html'
 import { normalizeProject } from '../shared/doc'
-import { languageFromSystem, setLanguage, t } from '../shared/i18n'
+import { normalizePrefs, prefsLanguage, type AppPrefs } from '../shared/prefs'
+import { setLanguage, t } from '../shared/i18n'
 import type { FileResult, MenuAction, OpenResult, SystemInfo } from '../shared/api'
 
 const APP_NAME = 'Lazy RPG Maker'
@@ -18,6 +19,21 @@ let mainWindow: BrowserWindow | null = null
 /** Where the automatic save lives. Not in the project: in the app folder. */
 function autosavePath(): string {
   return join(app.getPath('userData'), 'draft.json')
+}
+
+/** Where the preferences of the editor live: beside the automatic save. */
+function prefsPath(): string {
+  return join(app.getPath('userData'), 'prefs.json')
+}
+
+/** What the editor should wear and speak, read before the window is made. */
+async function readPrefs(): Promise<AppPrefs> {
+  try {
+    const raw = await fs.readFile(prefsPath(), 'utf8')
+    return normalizePrefs(JSON.parse(raw))
+  } catch {
+    return normalizePrefs(null)
+  }
 }
 
 /** The bundled game engine, pasted into every exported HTML file. */
@@ -229,6 +245,23 @@ function registerHandlers(): void {
     arch: process.arch
   }))
 
+  ipcMain.handle('prefs:read', async () => {
+    try {
+      return await fs.readFile(prefsPath(), 'utf8')
+    } catch {
+      return null
+    }
+  })
+
+  ipcMain.handle('prefs:write', async (_event, json: string) => {
+    const prefs = normalizePrefs(JSON.parse(String(json)))
+    await fs.writeFile(prefsPath(), JSON.stringify(prefs, null, 2), 'utf8')
+    // The application menu is built with t() as well: a language change has to
+    // reach it, or half the app would keep speaking the old one.
+    setLanguage(prefsLanguage(prefs, app.getLocale()))
+    createMenu()
+  })
+
   ipcMain.handle('system:showFile', async (_event, path: string) => {
     shell.showItemInFolder(path)
   })
@@ -239,7 +272,8 @@ function registerHandlers(): void {
 }
 
 app.whenReady().then(async () => {
-  setLanguage(languageFromSystem(app.getLocale()))
+  const prefs = await readPrefs()
+  setLanguage(prefsLanguage(prefs, app.getLocale()))
   registerHandlers()
   createMenu()
   createWindow()

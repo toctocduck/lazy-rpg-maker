@@ -161,9 +161,34 @@ export type BoxStyle = 'rounded' | 'gba' | 'plain' | 'parchment'
 
 export const BOX_STYLES: BoxStyle[] = ['rounded', 'gba', 'plain', 'parchment']
 
-export type FontStyle = 'system' | 'mono' | 'serif' | 'wide'
+/**
+ * The fonts of the game. Two families: the ones the system already has (so a
+ * project never depends on a download) and the three pixel faces drawn by this
+ * app, which need no file, no licence and no credit — they are ours.
+ */
+export type FontStyle =
+  | 'system'
+  | 'mono'
+  | 'serif'
+  | 'wide'
+  | 'pocket'
+  | 'pocket-bold'
+  | 'pocket-round'
 
-export const FONT_STYLES: FontStyle[] = ['system', 'mono', 'serif', 'wide']
+export const FONT_STYLES: FontStyle[] = [
+  'system',
+  'mono',
+  'serif',
+  'wide',
+  'pocket',
+  'pocket-bold',
+  'pocket-round'
+]
+
+/** The three sizes of the text of a game: a short set, so it stays harmonious. */
+export type TextSize = 'small' | 'normal' | 'large'
+
+export const TEXT_SIZES: TextSize[] = ['small', 'normal', 'large']
 
 export type TextTone = 'cream' | 'white' | 'ink'
 
@@ -173,9 +198,15 @@ export interface Style {
   box: BoxStyle
   font: FontStyle
   text: TextTone
+  size: TextSize
 }
 
-export const DEFAULT_STYLE: Style = { box: 'rounded', font: 'system', text: 'cream' }
+export const DEFAULT_STYLE: Style = {
+  box: 'rounded',
+  font: 'system',
+  text: 'cream',
+  size: 'normal'
+}
 
 // -------------------------------- Things you carry ----------------------------
 // An item is a name, a little picture and what it does. Nothing more: the bag is
@@ -2339,7 +2370,11 @@ function normalizeStyle(data: unknown): Style {
     text:
       typeof raw.text === 'string' && (TEXT_TONES as string[]).includes(raw.text)
         ? (raw.text as TextTone)
-        : DEFAULT_STYLE.text
+        : DEFAULT_STYLE.text,
+    size:
+      typeof raw.size === 'string' && (TEXT_SIZES as string[]).includes(raw.size)
+        ? (raw.size as TextSize)
+        : DEFAULT_STYLE.size
   }
 }
 

@@ -453,9 +453,26 @@ gioco.
 
 L'aspetto delle parole è un'impostazione del progetto, non una fatica riga per
 riga: quattro riquadri (arrotondato, semplice, chiaro come su una console
-portatile, pergamena), quattro caratteri (sistema, macchina da scrivere, libro,
-spaziato) e tre colori del testo. Menu, dialoghi, titoli e finestra di gioco
-seguono tutti la stessa scelta.
+portatile, pergamena), sette caratteri, tre dimensioni e tre colori del testo.
+Menu, dialoghi, titoli e finestra di gioco seguono tutti la stessa scelta, e la
+finestra Regole mostra una striscia del risultato vero mentre scegli.
+
+I sette caratteri sono di due famiglie. Quattro sono quelli che il sistema ha —
+quello predefinito, una macchina da scrivere, un libro, uno spaziato — e quindi
+somigliano alla macchina su cui gira. Gli altri tre sono **caratteri pixel
+disegnati da questo maker, un pixel alla volta**: *Pocket* sottile, *Pocket*
+grasso e *Pocket* arrotondato, quest'ultimo dietro ai menu tondi e cicciosi di una
+console portatile del 1992. Non c'è nessun file di font: i glifi sono cinque per
+sette bit nel codice, quindi non costano niente da spedire, funzionano nel file
+unico esportato e **non c'è niente da licenziare né nessuno da citare**. Anche le
+accentate sono disegnate, perché l'italiano ne ha bisogno. Le dimensioni sono un
+set corto — piccola, normale, grande — e i caratteri pixel si disegnano a scale
+intere, così un quadrato resta un quadrato.
+
+La finestra delle impostazioni ora ha **sette schede** (acqua e vita, lo scontro,
+l'apertura, l'ora, il menu, le parole, i controlli) invece di un unico lungo
+scorrimento. Ogni scheda resta nella pagina, così una ricerca o un test trova
+comunque quello che cerca.
 
 Anche il **menu del gioco** ha il suo aspetto: *un riquadro di lato*, come la
 console portatile che apriva una scatola nell'angolo, o *tutto lo schermo*, come fa
@@ -468,6 +485,35 @@ profilo di te, poi Mistral, Claude, Gemini e ChatGPT — e la pagina scelta si a
 in un pannello in basso. È una pagina di qualcun altro: non ha il ponte, non ha
 Node, non ha i file, e solo `https`. Se la pagina non si può mostrare, si apre nel
 browser. Il creatore, da solo, non manda niente da nessuna parte.
+
+## Le preferenze dell'officina, e l'aiutante nell'angolo
+
+La finestra Preferenze (l'ingranaggio nell'angolo) tiene quello che appartiene a
+**te** e non al gioco: la lingua dell'editor, i colori che indossa e il piccolo
+aiutante. Le due finestre dicono alla prima riga di che cosa si tratta — una
+regola parla del gioco, una preferenza dell'officina — e niente passa da una
+all'altra.
+
+I **temi** sono le palette che tutti conoscono: Midnight, Monokai, Tokyo Night,
+Everforest, Gruvbox, Nord, Solarized light. I valori sono colori; i nomi sono
+quelli degli schemi da cui vengono, e nessuno di loro arriva mai al gioco che stai
+facendo.
+
+L'**aiutante** è un fuoco fatuo che sta dove lo lasci — trascinalo dalla testa e
+ricorda il posto anche dopo un riavvio. Tocca un campo e ti dice a cosa serve, e
+che cosa fa in particolare la scelta che hai selezionato. Scrivi nella sua casella
+e cerca nella finestra: nomina i campi che corrispondono, apre la finestra e la
+scheda che li contiene e ci mette il cursore. Non preme mai un pulsante al posto
+tuo — è così che una ricerca resta sicura — e non parla mai con un server. Quando
+una nota non basta c'è una sola via onesta: il link *Chiedi aiuto a un'AI*, che
+apre lo stesso elenco delle schede del dialogo.
+
+Può leggere una nota ad alta voce con le voci che **il sistema operativo ha già**:
+non si scarica nulla, nulla esce dalla macchina, e un sistema senza voce per la
+tua lingua semplicemente resta muto. Spegnerlo lo nasconde; puoi nascondere anche
+il pulsante che lo riporta, e allora sparisce finché non torni nelle Preferenze.
+Mentre la modalità Gioco è in corso l'angolo è di chi gioca, e l'aiutante si fa da
+parte.
 
 ## Portare i propri sprite
 
@@ -499,7 +545,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 172 test automatici
+npm test             # 185 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -516,7 +562,7 @@ modalità Gioca, apre il menu del gioco e salva in uno slot, chiude e ricarica, 
 dalla porta in
 modalità Gioca per vedere la stanza e la cutscene, poi costruisce un file di gioco
 dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 198 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 238 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
@@ -524,7 +570,8 @@ di sprite e i rifiuti, la lettura dell'intestazione PNG, un viaggio fra portali 
 la regola che evita il rimbalzo, il sentiero che esce da una stanza e rientra dal
 lato opposto della successiva, ogni regola dell'acqua e l'orologio
 dell'annegamento, i cuori e i due ritorni, i controlli stessi, i quattro riquadri
-e i quattro caratteri, la telecamera della stanza e i suoi muri, ogni tipo di passo
+e i sette caratteri, le tre dimensioni del testo e la striscia di anteprima, la
+telecamera della stanza e i suoi muri, ogni tipo di passo
 di una scena, le transizioni, il ridimensionamento della mappa, la borsa e le sue
 due tasche, il dono che un baule fa una volta sola, il portafoglio e le sue monete,
 le quindici meccaniche di combattimento e la scena di battaglia che ogni famiglia
@@ -534,8 +581,9 @@ suoi due orologi, l'ordine del diario e il suo tasto, l'ora che viaggia in un
 salvataggio, i tredici tipi di portale e il ponte che una nave si costruisce, gli
 slot, il nome di un file di salvataggio, il menu che ferma il mondo e il titolo che
 offre solo quello che esiste, le scritte d'apertura e il menu,
-un salvataggio che torna con la sua borsa e i suoi bauli già
-svuotati, un salvataggio rifiutato dalla memoria del browser che ripiega sulla
+i glifi dei tre caratteri pixel e le accentate che portano, il modo in cui una nota
+si ritrova partendo dalla sua traduzione italiana, un salvataggio che torna con la
+sua borsa e i suoi bauli già svuotati, un salvataggio rifiutato dalla memoria del browser che ripiega sulla
 sessione, e la lettura di un progetto salvato con la versione 1.
 
 ## Licenza

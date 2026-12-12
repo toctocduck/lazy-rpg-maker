@@ -1,0 +1,495 @@
+// The helper in the corner: a wisp with a small lamp.
+//
+// The idea is old (a paperclip that would not leave you alone) and it went
+// wrong for one reason only: it guessed. This one does not guess. It knows a
+// short list of fields, in the words of this application, and for everything
+// else it says plainly what kind of control you are looking at. It never presses
+// a button on your behalf, it never sends anything anywhere, and the one place a
+// real answer can come from is the AI you choose yourself.
+//
+// It also searches the window: type a word, it finds the field, opens the window
+// that holds it and puts the cursor in it. That is the "lazy user" part, and it
+// is honest, because a search of a list of fields is a search, not an oracle.
+//
+// Voice: the speaking is done by the browser speaking the voices the operating
+// system already has. Nothing is downloaded, nothing is phoned home; if the
+// system has no Italian voice, the helper says so and stays quiet.
+
+import { COMBAT_SYSTEMS, type CombatKind } from '../../shared/doc'
+import { englishOf, t } from '../../shared/i18n'
+import type { AppPrefs } from '../../shared/prefs'
+
+/** What the search hands back: a control it found, or a field it knows by name. */
+export interface MascotTarget {
+  control?: HTMLElement
+  name?: string
+}
+
+export interface MascotHandlers {
+  /** Keeps where the helper was left and what it must remember. */
+  remember(patch: Partial<AppPrefs>): void
+  /** Opens the window that holds a field, and puts the cursor in it. */
+  reveal(target: MascotTarget): void
+  /** The one honest source of an answer: a web page the maker picks. */
+  askAi(): void
+}
+
+/** What each field is for, keyed by the English label the field was built with. */
+const FIELD_HELP: Record<string, () => string> = {
+  'Game name': () =>
+    t(
+      'The title of the game: it is the first thing a player reads, the name of the screen and the name of the file you export.'
+    ),
+  'When the hero walks into water': () =>
+    t(
+      'Water is only a tile painted on the map; what it means is a rule of the whole project, chosen here. Pick what happens when the hero touches it, then paint water freely.'
+    ),
+  'After a drowning or a death': () =>
+    t(
+      'Where a hero who fell comes back to: the start of the map, a bed, a save point of yours. A game that kills twice is a game that lies, so choose one place and keep it.'
+    ),
+  'Fighting style': () =>
+    t(
+      'The mechanic of every fight in this world. It changes what you have to draw, what the player does with their fingers, and the panels of the game: choose it before the creatures, not after.'
+    ),
+  'The journal': () =>
+    t(
+      'A page of errands, opened with J. It is built from the quests you wrote, so nothing has to be kept twice.'
+    ),
+  'How the menu opens': () =>
+    t(
+      'The menu of the game: the bag, the journal, the save. A panel on the side is quieter; the whole screen is how a handheld did it in 1998.'
+    ),
+  'Dialogue box': () =>
+    t(
+      'The box around every line of dialogue. It is the surface a player looks at the most, so it is worth the one minute it takes.'
+    ),
+  Font: () =>
+    t(
+      'The typeface of the whole game. The three pixel faces are drawn by this maker, one pixel at a time: no file, no licence, nothing to credit, and they survive the export.'
+    ),
+  'Text size': () =>
+    t(
+      'A small set of sizes, so titles, dialogues and menus stay in proportion. The pixel faces are drawn at whole scales: the size is rounded to the nearest one that keeps squares square.'
+    ),
+  'Text colour': () =>
+    t('The colour of the words inside the box. Read your own dialogue on the box before you paint twelve scenes with it.'),
+  Language: () =>
+    t(
+      'The language of the editor only. Each project has its own language for its texts, and a game can be in English while the workshop is in Italian.'
+    ),
+  Theme: () =>
+    t(
+      'The colours of the window you work in. It is your taste and nothing else: palettes are named after the schemes they come from, and none of them reaches the game.'
+    ),
+  'The helper in the corner': () =>
+    t(
+      'This wisp. Hide it and the corner is yours; the button can hide as well, and then the helper is gone until you come back here.'
+    ),
+  'Read it aloud': () =>
+    t(
+      'Reads this note with a voice of your operating system: nothing is downloaded. If the list has no voice for your language, the note stays quiet.'
+    ),
+  'Ask an AI instead': () =>
+    t(
+      'When the note is not enough: it opens the panel of the assistants. The helper itself never calls a server.'
+    )
+}
+
+/**
+ * What a choice means, for the few selects where the name is not enough. The
+ * key is the English label of the field and the value of the option, so it does
+ * not matter which language is on screen.
+ */
+const OPTION_HELP: Record<string, () => string> = {
+  'When the hero walks into water|walk': () =>
+    t(
+      'The hero walks over the water as over grass: cheap, odd, and fine for a city of canals that is not about water.'
+    ),
+  'When the hero walks into water|swim': () =>
+    t(
+      'The hero swims, and the game asks for a second sprite of them in the water. Use it when the sea is a road you want the player to take.'
+    ),
+  'When the hero walks into water|block': () =>
+    t('Water is a wall with a nice picture: the hero stops at the shoreline and nothing is said about it.'),
+  'When the hero walks into water|warn': () =>
+    t(
+      'A wall that answers: pressing the action key at the shoreline says one line you write yourself. Good for a ferry that is not running yet.'
+    ),
+  'When the hero walks into water|drown': () =>
+    t(
+      'The water kills, and the game says where you come back. It is a rule with teeth: pair it with hearts and a place to respawn, or the player learns nothing.'
+    ),
+  'Health|none': () =>
+    t(
+      'Nothing can hurt the hero: there are fights, if you want them, but nobody dies. The safest way to ship a first game.'
+    ),
+  'Health|hearts': () =>
+    t(
+      'Hearts, damage and death. The world needs a place to come back to, and the player needs a reason to care about the hearts.'
+    ),
+  'After a drowning or a death|start': () =>
+    t('A fall takes the hero back to the first room of the game, as if the game had just been opened.'),
+  'After a drowning or a death|safe': () =>
+    t('A fall takes the hero to the last ground where they stood dry: kinder, and the one most games of 1998 used.')
+}
+
+const GENERIC: Record<string, () => string> = {
+  select: () =>
+    t('A list of choices: one of them is chosen, and the note beside it says what the choice you are looking at does.'),
+  number: () =>
+    t('A number. It has a smallest and a largest value, and the maker will not let a world break by typing past them.'),
+  text: () =>
+    t(
+      'A line of text. Keep it short: a box of dialogue on a handheld has room for about forty characters before it has to wrap.'
+    ),
+  button: () =>
+    t(
+      'A button. The helper will not press it for you: it can only take you to the field and tell you what it is for.'
+    )
+}
+
+let handlers: MascotHandlers | null = null
+let prefs: AppPrefs | null = null
+let started = false
+
+function node<T extends HTMLElement>(id: string): T {
+  const found = document.getElementById(id)
+  if (!found) throw new Error(`Missing element: ${id}`)
+  return found as T
+}
+
+/** Fields built somewhere without a label of their own, by id. */
+const BY_ID: Record<string, string> = {
+  'game-name': 'Game name'
+}
+
+/**
+ * The English label a field was built with, whatever language is on screen: the
+ * notes below are keyed by that, so a window in Italian finds them too.
+ */
+function keyOf(control: HTMLElement): string | null {
+  const marked = control.dataset.field
+  if (marked) return marked
+  if (control.id && BY_ID[control.id]) return BY_ID[control.id]
+  const label = control.closest('label.field')?.querySelector('span')?.textContent?.trim()
+  if (label) return englishOf(label)
+  const name = control.getAttribute('aria-label') ?? control.getAttribute('title') ?? ''
+  return name.trim() ? englishOf(name.trim()) : null
+}
+
+function explain(control: HTMLElement): string {
+  const key = keyOf(control)
+  const fromLabel = key ? FIELD_HELP[key] : undefined
+  const known = fromLabel ? fromLabel() : ''
+  const value = control instanceof HTMLSelectElement ? control.value : ''
+  const fromOption = key ? OPTION_HELP[`${key}|${value}`] : undefined
+
+  const fromCombat =
+    control instanceof HTMLSelectElement && key === 'Fighting style'
+      ? t(COMBAT_SYSTEMS[control.value as CombatKind]?.pitch ?? '')
+      : ''
+
+  if (known && fromOption) return `${known} — ${fromOption()}`
+  if (known && fromCombat) return `${known} — ${fromCombat}`
+  if (known) return known
+  if (fromOption) return fromOption()
+
+  const kind =
+    control instanceof HTMLSelectElement
+      ? 'select'
+      : control instanceof HTMLButtonElement
+        ? 'button'
+        : control instanceof HTMLInputElement && control.type === 'number'
+          ? 'number'
+          : control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement
+            ? 'text'
+            : ''
+  const name = key ? t(key) : t('This field')
+  const generic = kind ? GENERIC[kind]?.() ?? '' : ''
+  return generic
+    ? t('{name}: {what}', { name, what: generic })
+    : t('I have nothing on this one yet. Search the window, or ask an AI from the panel at the bottom.')
+}
+
+/** Says something, and reads it aloud if the maker asked for that. */
+function say(text: string, aloud = false): void {
+  const line = node<HTMLParagraphElement>('mascot-text')
+  line.textContent = text
+  if (aloud || prefs?.speak) speak(text)
+}
+
+/** The voices of the operating system, and nothing else. */
+export function mascotVoices(): SpeechSynthesisVoice[] {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return []
+  return window.speechSynthesis.getVoices()
+}
+
+function speak(text: string): void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
+  const line = text.trim()
+  if (!line) return
+  const synth = window.speechSynthesis
+  synth.cancel()
+  const utterance = new SpeechSynthesisUtterance(line)
+  const wanted = prefs?.voice ?? null
+  const voices = mascotVoices()
+  const language = document.documentElement.lang || 'en'
+  const pick =
+    (wanted ? voices.find((voice) => voice.name === wanted) : undefined) ??
+    voices.find((voice) => voice.lang.toLowerCase().startsWith(language)) ??
+    voices.find((voice) => voice.lang.toLowerCase().startsWith('en'))
+  if (pick) utterance.voice = pick
+  utterance.lang = pick?.lang ?? (language === 'it' ? 'it-IT' : 'en-US')
+  utterance.rate = 1
+  synth.speak(utterance)
+}
+
+// --------------------------------- the search --------------------------------
+
+interface Hit {
+  label: string
+  control?: HTMLElement
+  name?: string
+  rank: number
+}
+
+/** A label for a control, in the language of the window. */
+function labelOf(control: HTMLElement): string {
+  const key = keyOf(control)
+  if (key) return t(key)
+  const text = control.textContent?.trim()
+  if (text) return text
+  return control.id || control.tagName.toLowerCase()
+}
+
+/** How good a target is: a labelled field first, then anything else. */
+function rankOf(control: HTMLElement): number {
+  if (control.dataset.field) return 0
+  if (control.closest('label.field')) return 1
+  return 2
+}
+
+function searchable(): HTMLElement[] {
+  const all = Array.from(
+    document.querySelectorAll<HTMLElement>('input, select, textarea, button')
+  )
+  return all.filter((control) => {
+    if (control.closest('.mascot')) return false
+    // Tabs are navigation, not fields: the helper has no note on them.
+    if (control.closest('.rules-tabs')) return false
+    if (control instanceof HTMLInputElement && control.type === 'file') return false
+    return control.getClientRects().length > 0 || control.closest('.overlay') !== null
+  })
+}
+
+function search(query: string): Hit[] {
+  const words = query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((word) => word.length > 1)
+  if (!words.length) return []
+  const hits: Hit[] = []
+  const seen = new Set<string>()
+  // A field the helper already knows, even before its window was ever opened.
+  for (const key of Object.keys(FIELD_HELP)) {
+    const label = t(key)
+    const haystack = `${key} ${label}`.toLowerCase()
+    if (!words.every((word) => haystack.includes(word))) continue
+    seen.add(label)
+    hits.push({ label, name: key, rank: 0 })
+  }
+  for (const control of searchable()) {
+    const key = keyOf(control) ?? ''
+    const label = labelOf(control)
+    // Both languages are searched: the note is keyed in English, the window may
+    // be speaking Italian.
+    const haystack = `${label} ${key} ${t(key)} ${control.id}`.toLowerCase()
+    if (!words.every((word) => haystack.includes(word))) continue
+    if (seen.has(label)) continue
+    seen.add(label)
+    hits.push({ label, control, rank: rankOf(control) })
+  }
+  // A field of the project first; a button later. Never press anything.
+  hits.sort((a, b) => a.rank - b.rank)
+  return hits.slice(0, 6)
+}
+
+function drawHits(hits: Hit[]): void {
+  const list = node<HTMLUListElement>('mascot-hits')
+  list.replaceChildren()
+  for (const hit of hits) {
+    const item = document.createElement('li')
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'mascot-hit'
+    button.textContent = hit.label
+    button.addEventListener('click', () => {
+      handlers?.reveal({ control: hit.control, name: hit.name })
+      if (hit.control) say(explain(hit.control))
+    })
+    item.append(button)
+    list.append(item)
+  }
+}
+
+// --------------------------------- the face ----------------------------------
+// A wisp: a small flame over a rounded body, four colours, no image file. It is
+// the mascot of this maker and it is ours, which is the point of drawing it here.
+
+function drawFace(): void {
+  const canvas = node<HTMLCanvasElement>('mascot-face')
+  const ink = canvas.getContext('2d')
+  if (!ink) return
+  const pixel = 2
+  ink.clearRect(0, 0, canvas.width, canvas.height)
+  const paint = (x: number, y: number, w: number, h: number, colour: string): void => {
+    ink.fillStyle = colour
+    ink.fillRect(x * pixel, y * pixel, w * pixel, h * pixel)
+  }
+  const body = '#f4e7c3'
+  const shade = '#d9c48c'
+  const dark = '#2a2f3a'
+  const flame = '#f2b46b'
+  // The flame, two rows of pixels and a tip.
+  paint(7, 0, 2, 2, flame)
+  paint(6, 2, 4, 1, flame)
+  paint(5, 3, 6, 1, flame)
+  // The body: a rounded box, corners cut by hand.
+  paint(4, 5, 8, 9, body)
+  paint(3, 6, 10, 7, body)
+  paint(2, 8, 12, 3, body)
+  paint(2, 11, 12, 2, shade)
+  // Eyes and a small line of a mouth.
+  paint(5, 8, 2, 2, dark)
+  paint(9, 8, 2, 2, dark)
+  paint(7, 11, 2, 1, dark)
+  // The wisp of a tail under it.
+  paint(6, 14, 4, 1, shade)
+  paint(7, 15, 2, 1, shade)
+}
+
+// ------------------------------- the position --------------------------------
+
+function place(at: { x: number; y: number } | null): void {
+  const panel = node<HTMLElement>('mascot')
+  const home = at ?? { x: window.innerWidth - 320, y: window.innerHeight - 240 }
+  const left = Math.max(4, Math.min(home.x, window.innerWidth - panel.offsetWidth - 4))
+  const top = Math.max(4, Math.min(home.y, window.innerHeight - panel.offsetHeight - 4))
+  panel.style.left = `${left}px`
+  panel.style.top = `${top}px`
+  panel.style.right = 'auto'
+  panel.style.bottom = 'auto'
+}
+
+/** Drags the helper by its head, and remembers where it was left. */
+function makeDraggable(): void {
+  const panel = node<HTMLElement>('mascot')
+  let grab: { dx: number; dy: number } | null = null
+
+  const start = (event: PointerEvent): void => {
+    const target = event.target as HTMLElement
+    if (target.closest('button, input, a')) return
+    const box = panel.getBoundingClientRect()
+    grab = { dx: event.clientX - box.left, dy: event.clientY - box.top }
+    panel.classList.add('dragging')
+    panel.setPointerCapture(event.pointerId)
+  }
+  const move = (event: PointerEvent): void => {
+    if (!grab) return
+    const left = Math.max(4, Math.min(event.clientX - grab.dx, window.innerWidth - 80))
+    const top = Math.max(4, Math.min(event.clientY - grab.dy, window.innerHeight - 60))
+    panel.style.left = `${Math.round(left)}px`
+    panel.style.top = `${Math.round(top)}px`
+  }
+  const end = (event: PointerEvent): void => {
+    if (!grab) return
+    grab = null
+    panel.classList.remove('dragging')
+    if (panel.hasPointerCapture(event.pointerId)) panel.releasePointerCapture(event.pointerId)
+    handlers?.remember({
+      mascotAt: {
+        x: Math.round(panel.getBoundingClientRect().left),
+        y: Math.round(panel.getBoundingClientRect().top)
+      }
+    })
+  }
+
+  panel.addEventListener('pointerdown', start)
+  panel.addEventListener('pointermove', move)
+  panel.addEventListener('pointerup', end)
+  panel.addEventListener('pointercancel', end)
+}
+
+// --------------------------------- the wiring --------------------------------
+
+/** Starts the helper once: from here on it only listens. */
+export function mascotStart(next: MascotHandlers): void {
+  if (started) return
+  started = true
+  handlers = next
+  drawFace()
+  makeDraggable()
+
+  node('mascot-hide').addEventListener('click', () => {
+    handlers?.remember({ mascot: false })
+    mascotApply({ ...(prefs as AppPrefs), mascot: false })
+  })
+  node('mascot-say').addEventListener('click', () => speak(node('mascot-text').textContent ?? ''))
+  node('mascot-ai').addEventListener('click', () => handlers?.askAi())
+
+  const ask = node<HTMLInputElement>('mascot-ask')
+  const run = (): void => {
+    const hits = search(ask.value)
+    drawHits(hits)
+    if (ask.value.trim() && !hits.length) {
+      say(t('Nothing of that name in the window. Try a shorter word, or ask an AI.'))
+    }
+  }
+  ask.addEventListener('input', run)
+  ask.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    const first = document.querySelector<HTMLButtonElement>('.mascot-hit')
+    if (first) first.click()
+  })
+
+  // The point of the whole thing: read the field the maker just touched.
+  document.addEventListener('focusin', (event) => {
+    const target = event.target as HTMLElement | null
+    if (!target) return
+    if (target.closest('.mascot')) return
+    if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return
+    if (target.type === 'file') return
+    say(explain(target))
+  })
+
+  window.addEventListener('resize', () => place(prefs?.mascotAt ?? null))
+}
+
+/** Puts the helper where the preferences say it should be. */
+export function mascotApply(next: AppPrefs): void {
+  prefs = next
+  const panel = document.getElementById('mascot')
+  const button = document.getElementById('mascot-button')
+  if (!panel || !button) return
+  panel.classList.toggle('hidden', !next.mascot)
+  button.classList.toggle('hidden', !next.mascotButton)
+  if (next.mascot) {
+    place(next.mascotAt)
+    const line = node<HTMLParagraphElement>('mascot-text')
+    if (!line.textContent?.trim()) {
+      say(
+        t(
+          'Touch a field and I will tell you what it does. Type in the box to find one, anywhere in the window.'
+        )
+      )
+    }
+  }
+}
+
+/** A note from another part of the application, if the helper is up. */
+export function mascotNote(text: string): void {
+  if (!prefs?.mascot) return
+  say(text)
+}

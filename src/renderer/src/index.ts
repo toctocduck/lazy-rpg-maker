@@ -34,12 +34,12 @@ import type { SheetProblem } from '../../shared/assets'
 import { importSheet } from '../../shared/sheets'
 import {
   currentLanguage,
-  languageFromSystem,
   setLanguage,
   t,
   translationCount
 } from '../../shared/i18n'
 import { History } from '../../shared/history'
+import { THEMES, findTheme, normalizePrefs, prefsLanguage, type AppPrefs } from '../../shared/prefs'
 import { createEmptyProject, createStarterProject } from '../../shared/starter-world'
 import { cachedDrawings } from '../../shared/art'
 import type { MenuAction } from '../../shared/api'
@@ -60,8 +60,15 @@ import {
 } from './panels'
 import { findAi } from '../../shared/ai'
 import {
+  mascotApply,
+  mascotStart,
+  mascotVoices,
+  type MascotTarget
+} from './mascot'
+import {
   buildAiPicker,
   buildBag,
+  buildPrefs,
   buildQuests,
   buildRules,
   buildScenes,
@@ -75,6 +82,7 @@ import {
   openQuestWizard,
   showStep,
   type BagHandlers,
+  type PrefsHandlers,
   type QuestHandlers,
   type RulesHandlers,
   type SceneHandlers,
@@ -165,6 +173,9 @@ function translatePage(): void {
   }
   for (const node of document.querySelectorAll<HTMLElement>('[data-i18n-title]')) {
     node.title = t(node.title)
+  }
+  for (const node of document.querySelectorAll<HTMLInputElement>('[data-i18n-placeholder]')) {
+    if (node.placeholder) node.placeholder = t(node.placeholder)
   }
 }
 
@@ -763,6 +774,71 @@ function openRulesWindow(): void {
   openDialog('rules-overlay')
 }
 
+/** The voices the system has: the helper speaks with one of these, or none. */
+function prefsVoices(): Array<{ name: string; lang: string }> {
+  const seen = new Set<string>()
+  const list: Array<{ name: string; lang: string }> = []
+  for (const voice of mascotVoices()) {
+    const key = `${voice.name}|${voice.lang}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    list.push({ name: voice.name, lang: voice.lang })
+  }
+  return list
+}
+
+function openPrefsWindow(): void {
+  buildPrefs(prefs, prefsHandlers, prefsVoices())
+  openDialog('prefs-overlay')
+}
+
+/** The windows that hold a labelled field, in the order it is worth trying. */
+const FIELD_WINDOWS: Array<{ open: () => void; close: string }> = [
+  { open: openRulesWindow, close: 'rules-overlay' },
+  { open: openPrefsWindow, close: 'prefs-overlay' },
+  { open: openBagWindow, close: 'bag-overlay' },
+  { open: openQuestsWindow, close: 'quest-overlay' },
+  { open: openWorldWindow, close: 'world-overlay' },
+  { open: openScenesWindow, close: 'scenes-overlay' }
+]
+
+/** The field labelled with this English name, in whichever language it speaks. */
+function findField(name: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-field="${CSS.escape(name)}"]`)
+}
+
+/**
+ * Takes the helper to a field: opens the window that holds it, the tab it is in,
+ * and puts the cursor where the maker asked. It scrolls and focuses, and it
+ * never presses anything: a search that clicks buttons is a trap.
+ */
+function revealField(target: MascotTarget): void {
+  let control = target.control && target.control.isConnected ? target.control : null
+  if (!control && target.name) {
+    // A window is opened, and if the field is not there it is closed again: all
+    // of this happens before the window is painted, so nothing flickers.
+    for (const entry of FIELD_WINDOWS) {
+      entry.open()
+      const found = findField(target.name)
+      if (found) {
+        control = found
+        break
+      }
+      closeDialog(entry.close)
+    }
+  }
+  if (control && target.name && !control.dataset.field) {
+    control = findField(target.name) ?? control
+  }
+  if (!control) return
+  const tab = control.closest<HTMLElement>('.rules-panel')?.dataset.tab
+  if (tab) {
+    document.querySelector<HTMLElement>(`.rules-tabs .tab[data-tab="${tab}"]`)?.click()
+  }
+  control.scrollIntoView({ block: 'center' })
+  control.focus()
+}
+
 /** Which page is in the panel at the bottom, so it is not reloaded twice. */
 let shownAi: string | null = null
 
@@ -1019,6 +1095,15 @@ function bindButtons(): void {
   element('about-close').addEventListener('click', () => {
     element('about-overlay').classList.add('hidden')
   })
+  element('prefs').addEventListener('click', () => openPrefsWindow())
+  element('mascot-button').addEventListener('click', () => {
+    // The button in the corner is the quick way in and out: it remembers.
+    prefs = { ...prefs, mascot: !prefs.mascot }
+    mascotApply(prefs)
+    buildPrefs(prefs, prefsHandlers, prefsVoices())
+    void savePrefs()
+  })
+  element('prefs-close').addEventListener('click', () => prefsHandlers.close())
   element('play-exit').addEventListener('click', () => play.stop())
   undoButton.addEventListener('click', () => undo())
   redoButton.addEventListener('click', () => redo())
@@ -1226,14 +1311,66 @@ async function loadStarterOrDraft(): Promise<void> {
   }
 }
 
-async function boot(): Promise<void> {
-  try {
-    const systemLanguage = await window.lazy.system.language()
-    setLanguage(languageFromSystem(systemLanguage))
-  } catch {
-    setLanguage('en')
-  }
+/** The preferences of the editor: language, palette, the helper in the corner. */
+let prefs: AppPrefs = normalizePrefs(null)
 
+/** Puts the chosen palette on the window: the CSS reads these variables. */
+function applyTheme(): void {
+  const theme = findTheme(prefs.theme) ?? THEMES[0]
+  for (const [name, value] of Object.entries(theme.vars)) {
+    document.documentElement.style.setProperty(name, value)
+  }
+  document.documentElement.dataset.theme = theme.id
+}
+
+async function savePrefs(): Promise<void> {
+  try {
+    await window.lazy.prefs.write(JSON.stringify(prefs))
+  } catch {
+    // A preference that cannot be written is a preference for this session.
+  }
+}
+
+async function loadPrefs(): Promise<void> {
+  let system = ''
+  try {
+    system = await window.lazy.system.language()
+  } catch {
+    system = ''
+  }
+  try {
+    const raw = await window.lazy.prefs.read()
+    prefs = normalizePrefs(raw ? JSON.parse(raw) : null)
+  } catch {
+    prefs = normalizePrefs(null)
+  }
+  setLanguage(prefsLanguage(prefs, system))
+  applyTheme()
+}
+
+const prefsHandlers: PrefsHandlers = {
+  set(key, value) {
+    // The language needs every screen rebuilt, and one corner of the app is the
+    // application menu, which lives in the main process: a reload is the only
+    // honest way to get all of it.
+    const wasLanguage = key === 'language' && prefs.language !== value
+    prefs = { ...prefs, [key]: value }
+    applyTheme()
+    mascotApply(prefs)
+    void savePrefs()
+    if (wasLanguage) {
+      window.location.reload()
+      return
+    }
+    buildPrefs(prefs, prefsHandlers, prefsVoices())
+  },
+  close() {
+    closeDialog('prefs-overlay')
+  }
+}
+
+async function boot(): Promise<void> {
+  await loadPrefs()
   translatePage()
 
   state = {
@@ -1341,6 +1478,23 @@ async function boot(): Promise<void> {
   bindButtons()
   bindKeys()
   window.lazyMenu.listen(onMenu)
+
+  // The helper in the corner: it listens from now on, and only reads the window.
+  mascotStart({
+    remember(patch) {
+      prefs = { ...prefs, ...patch }
+      void savePrefs()
+    },
+    reveal: revealField,
+    askAi: () => openAiPicker()
+  })
+  mascotApply(prefs)
+  // A voice list can arrive a moment after the window opens.
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.addEventListener('voiceschanged', () => {
+      if (isDialogOpen('prefs-overlay')) buildPrefs(prefs, prefsHandlers, prefsVoices())
+    })
+  }
 
   // Saving waits a moment so that a drag is one write, not forty. If the window
   // loses focus in the meantime, write straight away: a closed laptop lid must

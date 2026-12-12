@@ -158,7 +158,14 @@ import { History } from '../src/shared/history'
 import { buildGameHtml, safeFileName } from '../src/shared/export-html'
 import { createEmptyProject, createStarterProject } from '../src/shared/starter-world'
 import { ITALIAN } from '../src/shared/testi-it'
-import { languageFromSystem, setLanguage, t } from '../src/shared/i18n'
+import {
+  DEFAULT_PREFS,
+  THEMES,
+  normalizePrefs,
+  prefsLanguage,
+  type ThemeId
+} from '../src/shared/prefs'
+import { englishOf, languageFromSystem, setLanguage, t } from '../src/shared/i18n'
 
 /** Nobody pressed anything. */
 const NO_INPUT = { up: false, down: false, left: false, right: false }
@@ -829,6 +836,17 @@ describe('the Italian translation', () => {
     expect(missing).toEqual([])
   })
 
+  it('walks back from a translation to the English phrase a note is kept under', () => {
+    // The helper in the corner keeps its notes by English label, so an Italian
+    // window has to find them from what is written on screen.
+    expect(englishOf('Font')).toBe('Font')
+    expect(englishOf('Carattere')).toBe('Font')
+    expect(englishOf('Dimensione del testo')).toBe('Text size')
+    expect(englishOf('Il diario')).toBe('The journal')
+    // Something never translated comes back untouched instead of vanishing.
+    expect(englishOf('A phrase nobody translated')).toBe('A phrase nobody translated')
+  })
+
   it('has no translations for phrases that no longer exist', () => {
     const phrases = allPhrases()
     const stale = Object.keys(ITALIAN).filter((key) => !phrases.has(key))
@@ -902,6 +920,13 @@ function collectPhrases(): string[] {
   }
   for (const match of html.matchAll(/data-i18n-title[^>]*\btitle="([^"]+)"/g)) {
     add(match[1])
+  }
+  // A placeholder is the only text of a field that is not a title and not a
+  // label: the helper's search box has one. The attribute may come either way
+  // round, so the tag is taken whole and read for it.
+  for (const tag of html.matchAll(/<[^>]*data-i18n-placeholder[^>]*>/g)) {
+    const placeholder = /\bplaceholder="([^"]+)"/.exec(tag[0])
+    if (placeholder) add(placeholder[1])
   }
 
   return found
@@ -1685,6 +1710,9 @@ describe('water, hearts and coming back', () => {
     const old = normalizeProject({ name: 'Old', version: 1 })
     expect(old.rules).toEqual(DEFAULT_RULES)
     expect(old.style).toEqual(DEFAULT_STYLE)
+    // A project from before the pixel faces and the sizes gets both.
+    expect(old.style.size).toBe('normal')
+    expect(old.style.font).toBe(DEFAULT_STYLE.font)
     const strange = normalizeProject({
       name: 'Strange',
       rules: { water: 'fly', health: 'hearts', hearts: 99, respawn: 'moon' },
@@ -1696,6 +1724,12 @@ describe('water, hearts and coming back', () => {
     expect(strange.style.box).toBe(DEFAULT_STYLE.box)
     expect(strange.style.font).toBe(DEFAULT_STYLE.font)
     expect(strange.style.text).toBe(DEFAULT_STYLE.text)
+    expect(strange.style.size).toBe('normal')
+    // A face the maker knows, and a size, are kept as they are.
+    const pixel = normalizeProject({ name: 'Pixel', style: { font: 'pocket-round', size: 'large' } })
+    expect(pixel.style.font).toBe('pocket-round')
+    expect(pixel.style.size).toBe('large')
+    expect(normalizeProject({ name: 'Odd', style: { size: 'enormous' } }).style.size).toBe('normal')
   })
 })
 
@@ -3499,5 +3533,69 @@ describe('the slots, the menu and the files', () => {
     expect(project.menu.style).toBe('full')
     const broken = normalizeProject({ ...project, menu: { style: 'round' } })
     expect(broken.menu.style).toBe('sidebar')
+  })
+})
+
+describe('the preferences of the editor', () => {
+  it('offers palettes, each with every colour the window reads', () => {
+    const ids = new Set<string>()
+    for (const theme of THEMES) {
+      expect(ids.has(theme.id)).toBe(false)
+      ids.add(theme.id)
+      for (const name of [
+        '--bg',
+        '--panel',
+        '--panel-2',
+        '--line',
+        '--text',
+        '--muted',
+        '--mint',
+        '--amber',
+        '--danger',
+        '--edge'
+      ]) {
+        expect(theme.vars[name]).toMatch(/^#[0-9a-f]{6}$/i)
+      }
+      expect(theme.name.length).toBeGreaterThan(2)
+    }
+    // The well known schemes the user asked for are in the list.
+    for (const id of ['monokai', 'tokyo-night', 'everforest', 'gruvbox', 'nord'] as ThemeId[]) {
+      expect(ids.has(id)).toBe(true)
+    }
+  })
+
+  it('starts from sane defaults, and refuses rubbish', () => {
+    expect(normalizePrefs(null)).toEqual(DEFAULT_PREFS)
+    expect(DEFAULT_PREFS.mascot).toBe(true)
+    const broken = normalizePrefs({ theme: 'not-a-theme', language: 'klingon', mascot: 'yes' })
+    expect(broken.theme).toBe(DEFAULT_PREFS.theme)
+    expect(broken.language).toBe('system')
+    // Only an explicit false turns the helper off.
+    expect(broken.mascot).toBe(true)
+    const chosen = normalizePrefs({ theme: 'gruvbox', language: 'it', mascot: false, voice: 'Paola' })
+    expect(chosen).toEqual({
+      language: 'it',
+      theme: 'gruvbox',
+      mascot: false,
+      mascotButton: true,
+      mascotAt: null,
+      speak: false,
+      voice: 'Paola'
+    })
+    // Where the helper was left is a pair of whole numbers, or nothing at all.
+    expect(normalizePrefs({ mascotAt: { x: 12.4, y: 30.6 } }).mascotAt).toEqual({ x: 12, y: 31 })
+    expect(normalizePrefs({ mascotAt: { x: 'left', y: 3 } }).mascotAt).toBeNull()
+    expect(normalizePrefs({ mascotAt: { x: Infinity, y: 3 } }).mascotAt).toBeNull()
+    // Speaking has to be asked for, and the button hides only when told so.
+    expect(normalizePrefs({ speak: 'yes' }).speak).toBe(false)
+    expect(normalizePrefs({ mascotButton: false }).mascotButton).toBe(false)
+  })
+
+  it('asks the system when nobody chose a language', () => {
+    expect(prefsLanguage(DEFAULT_PREFS, 'it-IT')).toBe('it')
+    expect(prefsLanguage(DEFAULT_PREFS, 'en-GB')).toBe('en')
+    expect(prefsLanguage(DEFAULT_PREFS, '')).toBe('en')
+    expect(prefsLanguage({ ...DEFAULT_PREFS, language: 'it' }, 'en-US')).toBe('it')
+    expect(prefsLanguage({ ...DEFAULT_PREFS, language: 'en' }, 'it-IT')).toBe('en')
   })
 })

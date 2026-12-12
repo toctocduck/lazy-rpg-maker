@@ -56,6 +56,7 @@ import {
 import { directionRow, frameBox, shapeFor } from './assets'
 import { sheetImage } from './sheets'
 import { PALETTE } from './palette'
+import { drawPixelText, pixelWidth, type PixelFace } from './pixel-font'
 import { t } from './i18n'
 
 export interface Viewport {
@@ -104,11 +105,34 @@ const FONTS: Record<FontStyle, string> = {
   system: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
   mono: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
   serif: 'Georgia, "Times New Roman", serif',
-  wide: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif'
+  wide: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
+  // The pixel faces are drawn, not written: the family never reaches the canvas.
+  pocket: 'monospace',
+  'pocket-bold': 'monospace',
+  'pocket-round': 'monospace'
 }
 
-const FONT_SIZE: Record<FontStyle, number> = { system: 17, mono: 16, serif: 17, wide: 17 }
-const TRACKING: Record<FontStyle, number> = { system: 0, mono: 0, serif: 0, wide: 1.6 }
+const FONT_SIZE: Record<FontStyle, number> = {
+  system: 17,
+  mono: 16,
+  serif: 17,
+  wide: 17,
+  pocket: 17,
+  'pocket-bold': 17,
+  'pocket-round': 17
+}
+const TRACKING: Record<FontStyle, number> = {
+  system: 0,
+  mono: 0,
+  serif: 0,
+  wide: 1.6,
+  pocket: 0,
+  'pocket-bold': 0,
+  'pocket-round': 0
+}
+
+/** The three faces that are drawn pixel by pixel instead of asked to the system. */
+const PIXEL_FACES = new Set<FontStyle>(['pocket', 'pocket-bold', 'pocket-round'])
 
 interface BoxLook {
   fill: string
@@ -163,10 +187,104 @@ function boxLook(project: Project): BoxLook {
   }
 }
 
-function fontOf(project: Project, size = 17): string {
+/** The three sizes of the text of a game, as a multiplier. */
+function sizeFactor(project: Project): number {
+  if (project.style.size === 'small') return 0.86
+  if (project.style.size === 'large') return 1.18
+  return 1
+}
+
+/** What every text call needs to know about the font it is drawing with. */
+interface TextMark {
+  project: Project
+  size: number
+}
+
+const textMarks = new WeakMap<CanvasRenderingContext2D, TextMark>()
+
+/**
+ * Picks the font for the next lines of text. A system face goes through the
+ * canvas as it always did; a pixel face is remembered and drawn by hand, because
+ * there is no font file to load and there never will be.
+ */
+function useText(ctx: CanvasRenderingContext2D, project: Project, size = 17): void {
+  const real = Math.max(7, Math.round(size * sizeFactor(project)))
+  textMarks.set(ctx, { project, size: real })
+  if (PIXEL_FACES.has(project.style.font)) {
+    ctx.letterSpacing = '0px'
+    return
+  }
   const family = FONTS[project.style.font]
   const base = FONT_SIZE[project.style.font]
-  return `${Math.round((size / 17) * base)}px ${family}`
+  ctx.font = `${Math.round((real / 17) * base)}px ${family}`
+  ctx.letterSpacing = `${TRACKING[project.style.font]}px`
+}
+
+/** How many of its own pixels a pixel glyph takes: whole, always. */
+function pixelScaleFor(size: number): number {
+  return Math.max(1, Math.min(4, Math.round(size / 7)))
+}
+
+/** Draws a line of text with the font of the world, align and baseline included. */
+function writeText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth?: number
+): void {
+  const mark = textMarks.get(ctx)
+  if (!mark || !PIXEL_FACES.has(mark.project.style.font)) {
+    if (maxWidth === undefined) ctx.fillText(text, x, y)
+    else ctx.fillText(text, x, y, maxWidth)
+    return
+  }
+  const align =
+    ctx.textAlign === 'center' ? 'center' : ctx.textAlign === 'right' ? 'right' : 'left'
+  const baseline = ctx.textBaseline === 'middle' ? 'middle' : 'top'
+  drawPixelText(ctx, text, x, y, {
+    scale: pixelScaleFor(mark.size),
+    face: mark.project.style.font as PixelFace,
+    align,
+    baseline
+  })
+}
+
+/** How wide a line is in the font of the world: pixels, or a measure. */
+function textWidth(ctx: CanvasRenderingContext2D, text: string): number {
+  const mark = textMarks.get(ctx)
+  if (mark && PIXEL_FACES.has(mark.project.style.font)) {
+    return pixelWidth(text) * pixelScaleFor(mark.size)
+  }
+  return ctx.measureText(text).width
+}
+
+/**
+ * The preview strip in the rules window: the box, the face and the size of the
+ * game, drawn with the very code that draws a dialogue, so the two cannot drift
+ * apart. One line, no wrapping: the point is the look of the letters.
+ */
+export function drawTextPreview(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  text: string,
+  width: number,
+  height: number
+): void {
+  const look = boxLook(project)
+  ctx.save()
+  ctx.clearRect(0, 0, width, height)
+  ctx.fillStyle = look.fill
+  ctx.fillRect(0, 0, width, height)
+  ctx.strokeStyle = look.border
+  ctx.lineWidth = look.line
+  ctx.strokeRect(look.line / 2, look.line / 2, width - look.line, height - look.line)
+  ctx.fillStyle = look.body
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  useText(ctx, project)
+  writeText(ctx, text, 8, Math.round(height / 2) - 5)
+  ctx.restore()
 }
 
 /** How wide the drawn scene is, in real pixels. */
@@ -423,15 +541,15 @@ function wrapText(
   let cursor = y
   for (const word of words) {
     const attempt = line ? `${line} ${word}` : word
-    if (ctx.measureText(attempt).width > maxWidth && line) {
-      ctx.fillText(line, x, cursor)
+    if (textWidth(ctx, attempt) > maxWidth && line) {
+      writeText(ctx, line, x, cursor)
       cursor += lineHeight
       line = word
     } else {
       line = attempt
     }
   }
-  if (line) ctx.fillText(line, x, cursor)
+  if (line) writeText(ctx, line, x, cursor)
 }
 
 function drawDialogue(
@@ -469,10 +587,9 @@ function drawDialogue(
   }
 
   ctx.textBaseline = 'top'
-  ctx.letterSpacing = `${TRACKING[project.style.font]}px`
   ctx.fillStyle = look.speaker
-  ctx.font = fontOf(project)
-  if (dialogue.speaker) ctx.fillText(t(dialogue.speaker), x + 22, y + 18)
+  useText(ctx, project)
+  if (dialogue.speaker) writeText(ctx, t(dialogue.speaker), x + 22, y + 18)
 
   ctx.fillStyle = look.body
   wrapText(
@@ -524,16 +641,16 @@ function drawBag(
   paintPanel(ctx, x, y, boxWidth, boxHeight, look, look.fill)
 
   ctx.textBaseline = 'top'
-  ctx.font = fontOf(project, 11)
+  useText(ctx, project, 11)
   ctx.fillStyle = look.speaker
-  ctx.fillText(t('Bag').toUpperCase(), x + 10, y + 7)
+  writeText(ctx, t('Bag').toUpperCase(), x + 10, y + 7)
 
   // How full it is, right after the title: a number, not a scolding.
-  ctx.font = fontOf(project, 10)
+  useText(ctx, project, 10)
   ctx.fillStyle = look.body
-  const titleWidth = ctx.measureText(t('Bag').toUpperCase()).width
+  const titleWidth = textWidth(ctx, t('Bag').toUpperCase())
   ctx.globalAlpha = 0.75
-  ctx.fillText(`${load.used}/${load.total}`, x + 16 + titleWidth, y + 8)
+  writeText(ctx, `${load.used}/${load.total}`, x + 16 + titleWidth, y + 8)
   ctx.globalAlpha = 1
 
   // The money, on the right, only when the world has any.
@@ -541,20 +658,20 @@ function drawBag(
     const purse = project.coins.currencies
       .map((currency) => `${state.purse[currency.id] ?? 0} ${currency.symbol}`)
       .join('   ')
-    ctx.font = fontOf(project, 10)
+    useText(ctx, project, 10)
     ctx.textAlign = 'right'
     ctx.fillStyle = look.speaker
-    ctx.fillText(purse, x + boxWidth - 10, y + 8)
+    writeText(ctx, purse, x + boxWidth - 10, y + 8)
     ctx.textAlign = 'left'
   }
 
   const listTop = y + 24
   const listBottom = y + boxHeight - 16
   if (!rows.length) {
-    ctx.font = fontOf(project, 11)
+    useText(ctx, project, 11)
     ctx.fillStyle = look.body
     ctx.globalAlpha = 0.8
-    ctx.fillText(t('Nothing in the bag.'), x + 12, listTop + 6)
+    writeText(ctx, t('Nothing in the bag.'), x + 12, listTop + 6)
     ctx.globalAlpha = 1
   } else if (project.bag.style === 'slots') {
     drawBagSlots(ctx, project, state, rows, look, x, listTop, boxWidth, listBottom)
@@ -562,10 +679,10 @@ function drawBag(
     drawBagList(ctx, project, state, rows, look, x, listTop, boxWidth, listBottom)
   }
 
-  ctx.font = fontOf(project, 9)
+  useText(ctx, project, 9)
   ctx.fillStyle = look.speaker
   ctx.globalAlpha = 0.8
-  ctx.fillText(t('Enter: use · X: drop · I: close'), x + 10, y + boxHeight - 13)
+  writeText(ctx, t('Enter: use · X: drop · I: close'), x + 10, y + boxHeight - 13)
   ctx.globalAlpha = 1
 }
 
@@ -620,12 +737,12 @@ function drawBagList(
 
     ctx.drawImage(itemImage(item.icon), x + 24, rowY - 2, 12, 12)
 
-    ctx.font = fontOf(project, 11)
+    useText(ctx, project, 11)
     ctx.fillStyle = look.body
-    ctx.fillText(item.name, x + 41, rowY)
+    writeText(ctx, item.name, x + 41, rowY)
     if (entry.count > 1) {
       ctx.textAlign = 'right'
-      ctx.fillText(`×${entry.count}`, x + boxWidth - 12, rowY)
+      writeText(ctx, `×${entry.count}`, x + boxWidth - 12, rowY)
       ctx.textAlign = 'left'
     }
   }
@@ -686,10 +803,10 @@ function drawBagSlots(
       ctx.fillRect(cellX + 3, cellY + cell - 5, cell - 6, 2)
     }
     if (entry.count > 1) {
-      ctx.font = fontOf(project, 9)
+      useText(ctx, project, 9)
       ctx.fillStyle = look.body
       ctx.textAlign = 'right'
-      ctx.fillText(String(entry.count), cellX + cell - 3, cellY + cell - 10)
+      writeText(ctx, String(entry.count), cellX + cell - 3, cellY + cell - 10)
       ctx.textAlign = 'left'
     }
   }
@@ -764,10 +881,10 @@ function drawPause(
     paintPanel(ctx, x, y, boxWidth, boxHeight, look, look.fill)
     ctx.textBaseline = 'top'
     ctx.textAlign = 'left'
-    ctx.font = fontOf(project, 9)
+    useText(ctx, project, 9)
     ctx.fillStyle = look.speaker
-    ctx.fillText(t('Menu').toUpperCase(), x + 8, y + 6)
-    ctx.font = fontOf(project, 10)
+    writeText(ctx, t('Menu').toUpperCase(), x + 8, y + 6)
+    useText(ctx, project, 10)
     labels.forEach((label, index) => {
       const rowY = y + 22 + index * rowHeight
       if (index === run.index) {
@@ -784,7 +901,7 @@ function drawPause(
         ctx.fill()
       }
       ctx.fillStyle = index === run.index ? look.speaker : look.body
-      ctx.fillText(label, x + 18, rowY)
+      writeText(ctx, label, x + 18, rowY)
     })
     return
   }
@@ -796,9 +913,9 @@ function drawPause(
   paintPanel(ctx, x, y, boxWidth, boxHeight, look, look.fill)
   ctx.textBaseline = 'top'
   ctx.textAlign = 'left'
-  ctx.font = fontOf(project, 13)
+  useText(ctx, project, 13)
   ctx.fillStyle = look.speaker
-  ctx.fillText(t('Menu').toUpperCase(), x + 12, y + 10)
+  writeText(ctx, t('Menu').toUpperCase(), x + 12, y + 10)
   labels.forEach((label, index) => {
     const rowY = y + 40 + index * 24
     if (index === run.index) {
@@ -815,12 +932,12 @@ function drawPause(
       ctx.fill()
     }
     ctx.fillStyle = index === run.index ? look.speaker : look.body
-    ctx.fillText(label, x + 26, rowY)
+    writeText(ctx, label, x + 26, rowY)
   })
-  ctx.font = fontOf(project, 9)
+  useText(ctx, project, 9)
   ctx.globalAlpha = 0.75
   ctx.fillStyle = look.speaker
-  ctx.fillText(t('Enter: choose · Esc: back'), x + 12, y + boxHeight - 14)
+  writeText(ctx, t('Enter: choose · Esc: back'), x + 12, y + boxHeight - 14)
   ctx.globalAlpha = 1
 }
 
@@ -845,9 +962,9 @@ function drawPick(
 
   ctx.textBaseline = 'top'
   ctx.textAlign = 'left'
-  ctx.font = fontOf(project, 12)
+  useText(ctx, project, 12)
   ctx.fillStyle = look.speaker
-  ctx.fillText(run.mode === 'save' ? t('SAVE GAME') : t('LOAD A GAME'), x + 10, y + 8)
+  writeText(ctx, run.mode === 'save' ? t('SAVE GAME') : t('LOAD A GAME'), x + 10, y + 8)
 
   const rowHeight = 26
   const top = y + 32
@@ -874,21 +991,21 @@ function drawPick(
       ctx.closePath()
       ctx.fill()
     }
-    ctx.font = fontOf(project, 10)
+    useText(ctx, project, 10)
     ctx.fillStyle = index === run.index ? look.speaker : look.body
     if (index === lines.length - 1) {
       ctx.globalAlpha = 0.85
-      ctx.fillText(line, x + 22, rowY + 2)
+      writeText(ctx, line, x + 22, rowY + 2)
       ctx.globalAlpha = 1
       return
     }
-    ctx.fillText(line, x + 22, rowY)
+    writeText(ctx, line, x + 22, rowY)
   })
 
-  ctx.font = fontOf(project, 9)
+  useText(ctx, project, 9)
   ctx.globalAlpha = 0.75
   ctx.fillStyle = look.speaker
-  ctx.fillText(t('Enter: choose · Esc: back'), x + 10, y + boxHeight - 14)
+  writeText(ctx, t('Enter: choose · Esc: back'), x + 10, y + boxHeight - 14)
   ctx.globalAlpha = 1
 }
 
@@ -901,9 +1018,9 @@ function drawNotice(
   const notice = state.notice
   if (!notice) return
   const text = t(notice.text)
-  ctx.font = fontOf(project, 14)
-  const textWidth = ctx.measureText(text).width
-  const boxWidth = textWidth + 28
+  useText(ctx, project, 14)
+  const noticeWidth = textWidth(ctx, text)
+  const boxWidth = noticeWidth + 28
   const x = (width - boxWidth) / 2
   const y = 14
   const fade = Math.min(1, notice.left / 0.4)
@@ -916,7 +1033,7 @@ function drawNotice(
   ctx.stroke()
   ctx.fillStyle = PALETTE.cream
   ctx.textBaseline = 'middle'
-  ctx.fillText(text, x + 14, y + 16)
+  writeText(ctx, text, x + 14, y + 16)
   ctx.textBaseline = 'top'
   ctx.globalAlpha = 1
 }
@@ -951,8 +1068,8 @@ function drawLogo(
   ctx.fillStyle = PALETTE.cream
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.font = fontOf(project, 30)
-  ctx.fillText(step.text, width / 2, height / 2 - 10)
+  useText(ctx, project, 30)
+  writeText(ctx, step.text, width / 2, height / 2 - 10)
   ctx.fillStyle = PALETTE.gold
   ctx.fillRect(width / 2 - 40, height / 2 + 18, 80, 2)
   ctx.globalAlpha = 1
@@ -980,24 +1097,24 @@ function drawMenu(
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillStyle = PALETTE.cream
-  ctx.font = fontOf(project, 28)
-  ctx.fillText(project.name, width / 2, height * 0.3)
+  useText(ctx, project, 28)
+  writeText(ctx, project.name, width / 2, height * 0.3)
   ctx.fillStyle = PALETTE.gold
   ctx.fillRect(width / 2 - 60, height * 0.3 + 24, 120, 2)
 
   const entries: MenuChoice[] = menuEntries(state)
-  ctx.font = fontOf(project, 17)
+  useText(ctx, project, 17)
   entries.forEach((choice, index) => {
     const y = height * 0.5 + index * 28
     const label =
       choice === 'continue' ? t('Continue') : choice === 'load' ? t('Load a save') : t('New game')
     const chosen = index === run.index
     ctx.fillStyle = chosen ? PALETTE.white : PALETTE.stone
-    ctx.fillText(label, width / 2, y)
+    writeText(ctx, label, width / 2, y)
     if (!chosen) return
     // A cursor in blocks, like everything else in this app.
-    const textWidth = ctx.measureText(label).width
-    const x = width / 2 - textWidth / 2 - 16
+    const labelWidth = textWidth(ctx, label)
+    const x = width / 2 - labelWidth / 2 - 16
     ctx.fillStyle = PALETTE.gold
     ctx.beginPath()
     ctx.moveTo(x, y - 6)
@@ -1085,11 +1202,11 @@ function drawOverlay(
   const card = state.transition?.card
   if (card && paint.cover > 0.75) {
     ctx.globalAlpha = 1
-    ctx.font = fontOf(project, 11)
+    useText(ctx, project, 11)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillStyle = paint.tone === 'white' ? ink : paper
-    ctx.fillText(card, width / 2, height / 2, width - 40)
+    writeText(ctx, card, width / 2, height / 2, width - 40)
     ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
   }
@@ -1181,17 +1298,17 @@ function drawJournal(
 
   ctx.textBaseline = 'top'
   ctx.textAlign = 'left'
-  ctx.font = fontOf(project, 11)
+  useText(ctx, project, 11)
   ctx.fillStyle = look.speaker
-  ctx.fillText(t('Journal').toUpperCase(), x + 10, y + 8)
+  writeText(ctx, t('Journal').toUpperCase(), x + 10, y + 8)
 
   // The hour, on the right: the journal is also where you look to know whether
   // it is late. Silent when the world has no clock.
   if (project.time.mode !== 'off') {
-    ctx.font = fontOf(project, 10)
+    useText(ctx, project, 10)
     ctx.fillStyle = look.body
     ctx.textAlign = 'right'
-    ctx.fillText(
+    writeText(ctx, 
       `${clockText(state.minutes)}  ${t(PHASE_NAMES[currentPhase(state)])}`,
       x + boxWidth - 10,
       y + 9
@@ -1205,10 +1322,10 @@ function drawJournal(
   const visible = Math.max(2, Math.floor((bottom - top) / rowHeight))
 
   if (!rows.length) {
-    ctx.font = fontOf(project, 11)
+    useText(ctx, project, 11)
     ctx.fillStyle = look.body
     ctx.globalAlpha = 0.8
-    ctx.fillText(t('Nothing to do yet.'), x + 12, top + 4)
+    writeText(ctx, t('Nothing to do yet.'), x + 12, top + 4)
     ctx.globalAlpha = 1
   } else {
     let first = 0
@@ -1233,37 +1350,37 @@ function drawJournal(
         ctx.closePath()
         ctx.fill()
       }
-      ctx.font = fontOf(project, 10)
+      useText(ctx, project, 10)
       ctx.fillStyle = chosen ? look.speaker : look.body
-      ctx.fillText(fitText(ctx, quest.name, boxWidth - 90), x + 20, rowY)
-      ctx.font = fontOf(project, 9)
+      writeText(ctx, fitText(ctx, quest.name, boxWidth - 90), x + 20, rowY)
+      useText(ctx, project, 9)
       ctx.fillStyle = look.body
       ctx.globalAlpha = chosen ? 1 : 0.75
       ctx.textAlign = 'right'
-      ctx.fillText(t(JOURNAL_STATE_NAMES[state.quests[quest.id] ?? 'offered']), x + boxWidth - 10, rowY + 1)
+      writeText(ctx, t(JOURNAL_STATE_NAMES[state.quests[quest.id] ?? 'offered']), x + boxWidth - 10, rowY + 1)
       ctx.textAlign = 'left'
       ctx.globalAlpha = 1
       // What kind of errand it is, under the name: a little reminder of what the
       // giver asked for.
-      ctx.font = fontOf(project, 9)
+      useText(ctx, project, 9)
       ctx.globalAlpha = 0.7
-      ctx.fillText(t(QUEST_KINDS[quest.kind].name), x + 20, rowY + 12)
+      writeText(ctx, t(QUEST_KINDS[quest.kind].name), x + 20, rowY + 12)
       ctx.globalAlpha = 1
     }
   }
 
-  ctx.font = fontOf(project, 9)
+  useText(ctx, project, 9)
   ctx.fillStyle = look.speaker
   ctx.globalAlpha = 0.8
-  ctx.fillText(t('J: close'), x + 10, y + boxHeight - 13)
+  writeText(ctx, t('J: close'), x + 10, y + boxHeight - 13)
   ctx.globalAlpha = 1
 }
 
 /** A name that would run into the word on the right, cut to fit. */
 function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
-  if (ctx.measureText(text).width <= maxWidth) return text
+  if (textWidth(ctx, text) <= maxWidth) return text
   let cut = text
-  while (cut.length > 1 && ctx.measureText(cut).width > maxWidth) cut = cut.slice(0, -1)
+  while (cut.length > 1 && textWidth(ctx, cut) > maxWidth) cut = cut.slice(0, -1)
   return cut.trimEnd()
 }
 

@@ -41,6 +41,11 @@ export interface LazyApi {
     /** Opens a saved project. Returns its content, or null if you cancel. */
     importJson(): Promise<OpenResult>
   }
+  /** The preferences of the software: language, theme, the helper. */
+  prefs: {
+    read(): Promise<string | null>
+    write(json: string): Promise<void>
+  }
   system: {
     language(): Promise<string>
     info(): Promise<SystemInfo>

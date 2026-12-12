@@ -196,8 +196,164 @@ async function run(language, port, expected) {
     check(
       `${expected.lang}: the API is exposed`,
       (await page.evaluate('Object.keys(window.lazy).sort().join(",")')) ===
-        'autosave,game,project,system'
+        'autosave,game,prefs,project,system'
     )
+
+    // --- The rules window: tabs, the fonts, the text size, the live preview
+    await page.evaluate('document.getElementById("rules").click()')
+    await sleep(250)
+    check(
+      `${expected.lang}: the rules window has seven tabs`,
+      (await page.evaluate('document.querySelectorAll(".rules-tabs .tab").length')) === 7
+    )
+    check(
+      `${expected.lang}: one tab is open and the rest are out of the way`,
+      (await page.evaluate('document.querySelectorAll(".rules-panel:not([hidden])").length')) === 1
+    )
+    await page.evaluate('document.querySelector(".rules-tabs .tab-words").click()')
+    await sleep(200)
+    check(
+      `${expected.lang}: the words tab holds seven fonts`,
+      (await page.evaluate(
+        '[...document.querySelectorAll("select")].find((node) => node.dataset.field === "Font").options.length'
+      )) === 7
+    )
+    check(
+      `${expected.lang}: and three sizes for them`,
+      (await page.evaluate(
+        '[...document.querySelectorAll("select")].find((node) => node.dataset.field === "Text size").options.length'
+      )) === 3
+    )
+    check(
+      `${expected.lang}: the preview draws something, not an empty box`,
+      (await page.evaluate(
+        '(() => { const node = document.querySelector(".text-preview"); if (!node) return false; const ink = node.getContext("2d").getImageData(0, 0, node.width, node.height).data; let dark = 0; for (let i = 0; i < ink.length; i += 4) { if (ink[i] + ink[i + 1] + ink[i + 2] < 300) dark += 1 } return dark > 40 })()'
+      )) === true
+    )
+    // Choose the chunky pixel face at the large size, the way a maker would.
+    await page.evaluate(
+      '(() => { const pick = (name, value) => { const node = [...document.querySelectorAll("select")].find((entry) => entry.dataset.field === name); node.value = value; node.dispatchEvent(new Event("change")) }; pick("Font", "pocket-round"); pick("Text size", "large") })()'
+    )
+    await sleep(500)
+    check(
+      `${expected.lang}: the pixel face and the size stick`,
+      (await page.evaluate(
+        '[...document.querySelectorAll("select")].find((node) => node.dataset.field === "Font").value'
+      )) === 'pocket-round' &&
+        (await page.evaluate(
+          '[...document.querySelectorAll("select")].find((node) => node.dataset.field === "Text size").value'
+        )) === 'large'
+    )
+    check(
+      `${expected.lang}: changing a setting does not throw you back to the first tab`,
+      (await page.evaluate(
+        'document.querySelector(".rules-tabs .tab.active").classList.contains("tab-words")'
+      )) === true
+    )
+    check(
+      `${expected.lang}: the round face is not the thin one`,
+      (await page.evaluate(
+        '(() => { const node = document.querySelector(".text-preview"); return node.width > 100 })()'
+      )) === true
+    )
+    await page.evaluate('document.getElementById("rules-close").click()')
+    await sleep(600)
+    const styled = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: the game is saved with the pixel face`,
+      styled.style.font === 'pocket-round' && styled.style.size === 'large',
+      `saved ${styled.style.font} / ${styled.style.size}`
+    )
+
+    // --- The preferences: they belong to the editor, and they are written down
+    await page.evaluate('document.getElementById("prefs").click()')
+    await sleep(250)
+    check(
+      `${expected.lang}: the preferences open`,
+      (await page.evaluate(
+        '!document.getElementById("prefs-overlay").classList.contains("hidden")'
+      )) === true
+    )
+    check(
+      `${expected.lang}: seven palettes to choose from`,
+      (await page.evaluate(
+        '[...document.querySelectorAll("#prefs-body select")].find((node) => node.dataset.field === "Theme").options.length'
+      )) === 7
+    )
+    check(
+      `${expected.lang}: the helper has its own switches`,
+      (await page.evaluate(
+        '[...document.querySelectorAll("#prefs-body select")].filter((node) => ["The helper in the corner", "Its button", "Its voice", "Speaking"].includes(node.dataset.field)).length'
+      )) === 4
+    )
+    await page.evaluate(
+      '(() => { const node = [...document.querySelectorAll("#prefs-body select")].find((entry) => entry.dataset.field === "Theme"); node.value = "gruvbox"; node.dispatchEvent(new Event("change")) })()'
+    )
+    await sleep(500)
+    check(
+      `${expected.lang}: the window changes palette at once`,
+      (await page.evaluate(
+        'document.documentElement.style.getPropertyValue("--bg")'
+      )) === '#282828'
+    )
+    const written = JSON.parse(readFileSync(join(app.userData, 'prefs.json'), 'utf8'))
+    check(
+      `${expected.lang}: the preference is written beside the draft`,
+      written.theme === 'gruvbox',
+      `written ${written.theme}`
+    )
+    await page.evaluate('document.getElementById("prefs-close").click()')
+    await sleep(200)
+
+    // --- The helper in the corner: it reads the field, it finds the field
+    check(
+      `${expected.lang}: the helper is there`,
+      (await page.evaluate('!document.getElementById("mascot").classList.contains("hidden")')) ===
+        true
+    )
+    await page.evaluate('document.getElementById("game-name").focus()')
+    await sleep(250)
+    const note = String(await page.evaluate('document.getElementById("mascot-text").textContent'))
+    check(
+      `${expected.lang}: it explains the field you touched`,
+      note.length > 40 && note.toLowerCase().includes(expected.titleWord),
+      note.slice(0, 60)
+    )
+    await page.evaluate(
+      '(() => { const node = document.getElementById("mascot-ask"); node.value = "water"; node.dispatchEvent(new Event("input")) })()'
+    )
+    await sleep(250)
+    check(
+      `${expected.lang}: it finds a field by its name`,
+      (await page.evaluate('document.querySelectorAll(".mascot-hit").length')) > 0
+    )
+    await page.evaluate('document.querySelector(".mascot-hit").click()')
+    await sleep(350)
+    check(
+      `${expected.lang}: and it opens the window where that field lives`,
+      (await page.evaluate(
+        '!document.getElementById("rules-overlay").classList.contains("hidden") && document.querySelector(".rules-tabs .tab-water").classList.contains("active")'
+      )) === true
+    )
+    await page.evaluate('document.getElementById("rules-close").click()')
+    await sleep(200)
+    await page.evaluate('document.getElementById("mascot-hide").click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: hiding it puts it away and remembers`,
+      (await page.evaluate('document.getElementById("mascot").classList.contains("hidden")')) ===
+        true &&
+        JSON.parse(readFileSync(join(app.userData, 'prefs.json'), 'utf8')).mascot === false
+    )
+    await page.evaluate('document.getElementById("mascot-button").click()')
+    await sleep(300)
+    check(
+      `${expected.lang}: the button in the corner brings it back`,
+      (await page.evaluate('!document.getElementById("mascot").classList.contains("hidden")')) ===
+        true
+    )
+    await page.evaluate('document.getElementById("mascot-button").click()')
+    await sleep(300)
 
     // --- Painting: pick water, drag on the map
     const paintedCount = async () => {
@@ -1240,6 +1396,7 @@ await run('en-US', 9341, {
   painted: 'painted',
   starterName: 'The lazy village',
   farmer: 'Farmer',
+  titleWord: 'title',
   door: 'Door',
   nothing: 'Nothing selected.'
 })
@@ -1250,6 +1407,7 @@ await run('it-IT', 9342, {
   painted: 'dipinte',
   starterName: 'Il villaggio dei pigri',
   farmer: 'Contadino',
+  titleWord: 'titolo',
   door: 'Porta',
   nothing: 'Niente selezionato.'
 })

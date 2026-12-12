@@ -18,6 +18,10 @@ const api: LazyApi = {
       ipcRenderer.invoke('project:export', projectJson, name),
     importJson: () => ipcRenderer.invoke('project:import')
   },
+  prefs: {
+    read: () => ipcRenderer.invoke('prefs:read'),
+    write: (json: string) => ipcRenderer.invoke('prefs:write', json)
+  },
   system: {
     language: () => ipcRenderer.invoke('system:language'),
     info: () => ipcRenderer.invoke('system:info'),

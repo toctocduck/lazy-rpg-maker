@@ -440,9 +440,24 @@ the game.
 ## The box, the font, and the world outside
 
 The look of the words is a project setting, not a per-line chore: four box
-styles (rounded, plain, light like a handheld, parchment), four fonts (system,
-typewriter, book, spaced out) and three text colours. Menus, dialogue, titles and
-the play window all follow it.
+styles (rounded, plain, light like a handheld, parchment), seven fonts and three
+sizes and three text colours. Menus, dialogue, titles and the play window all
+follow it, and the Rules window shows a strip of the real thing while you choose.
+
+The seven fonts are in two families. Four are the fonts your system has — the
+default one, a typewriter, a book, a spaced one — so they look like the machine
+they run on. The other three are **pixel faces drawn by this maker, one pixel at
+a time**: *Pocket* thin, *Pocket bold* and *Pocket round*, the last one aiming at
+the chunky, soft menus of a 1992 handheld. There is no font file: the glyphs are
+five by seven bits in the source, so they cost nothing to ship, work in the
+exported single file, and there is **nothing to license and nobody to credit**.
+Accents are drawn too, because Italian needs them. Sizes are a short set — small,
+normal, large — and the pixel faces are drawn at whole scales, so a square stays
+a square.
+
+The settings window is now **seven tabs** (water and life, the fight, the
+opening, the hour, the menu, the words, the checks) instead of one long scroll.
+Every tab stays in the page, so a search or a test still finds what it wants.
 
 The **menu of the game** has a look of its own as well: *a panel on the side*, the
 way a handheld opened a small box in the corner, or *the whole screen*, the way a
@@ -455,6 +470,34 @@ then Mistral, Claude, Gemini and ChatGPT — and the chosen page opens in a pane
 the bottom of the window. It is somebody else's page: it gets no bridge, no Node,
 no files, and only `https`. If the page cannot be shown, it opens in your browser
 instead. Nothing is sent anywhere by the maker itself.
+
+## The preferences of the workshop, and the helper in the corner
+
+The Preferences window (the gear in the corner) holds what belongs to **you** and
+not to the game: the language of the editor, the colours it wears, and the small
+helper. The two windows say on their first line which is which — a rule speaks
+about the game, a preference about the workshop — and nothing crosses over.
+
+The **themes** are the palettes people already know: Midnight, Monokai, Tokyo
+Night, Everforest, Gruvbox, Nord, Solarized light. The values are colours; the
+names are the schemes' own names, and none of them ever reaches the game you are
+making.
+
+The **helper** is a wisp that sits where you leave it — drag it by the head, and it
+remembers the place across restarts. Touch a field and it says what the field is
+for, and what the choice you have selected does in particular. Type in its box and
+it searches the window: it names the fields that match, opens the window and the
+tab that holds them, and puts the cursor there. It never presses a button for you
+— that is how a search stays safe — and it never talks to a server. When a note is
+not enough there is one honest way out: the *Ask an AI* link, which opens the same
+picker the dialogue cards use.
+
+It can read a note aloud with the voices **your operating system already has**:
+nothing is downloaded, nothing leaves the machine, and a system with no voice for
+your language simply stays quiet. Switching it off hides it; you can also hide the
+button that brings it back, and then it is gone until you come back to
+Preferences. While Play mode is running the corner belongs to the player, so the
+helper steps out of the way.
 
 ## Bringing your own sprites
 
@@ -484,7 +527,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 172 unit tests
+npm test             # 185 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -498,7 +541,7 @@ opens the quests window and makes a quest with the wizard, checks the autosave f
 cover the screen in Play mode, walks into the front door in Play mode to see the
 room and the cutscene, then builds a game file from the export and plays
 *that* — so the promise "one file that works" is checked, not assumed. There are
-198 checks, in English and in Italian. Screenshots land in
+238 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
@@ -514,7 +557,8 @@ giver plays, the three parts of a day and its two clocks, the journal's order an
 its key, the hour that travels in a save, the thirteen kinds of portal and the
 deck a ship builds for itself, the slots, the file name of a save, the menu that
 freezes the world and the title that only offers what exists, the opening cards
-and the menu, a save that comes back
+and the menu, the glyphs of the three pixel fonts and the accents they carry, the way
+a note is found again from its Italian translation, a save that comes back
 with its bag and its emptied chests, a save that is refused by the storage and
 falls back to memory, and the reading of a project saved by version 1.
 

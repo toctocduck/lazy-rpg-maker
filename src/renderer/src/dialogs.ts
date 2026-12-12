@@ -4,6 +4,7 @@
 // Both are plain forms. They read the project through a getter and tell the app
 // what to change; the drawing happens somewhere else, as usual.
 
+import { LANGUAGE_CHOICES, THEMES, type AppPrefs } from '../../shared/prefs'
 import {
   ACTOR_EFFECTS,
   BOX_STYLES,
@@ -30,6 +31,7 @@ import {
   PORTAL_KINDS,
   SCENE_KINDS,
   STEP_KINDS,
+  TEXT_SIZES,
   TEXT_TONES,
   TIME_MODES,
   WATER_RULES,
@@ -71,6 +73,7 @@ import {
   type SceneStep,
   type SceneStepKind,
   type Style,
+  type TextSize,
   type TextTone,
   type TitleConfig,
   type TransitionId,
@@ -79,7 +82,8 @@ import {
 } from '../../shared/doc'
 import { AI_SITES, DEFAULT_AI } from '../../shared/ai'
 import { itemImage, tileImage } from '../../shared/art'
-import { t } from '../../shared/i18n'
+import { drawTextPreview } from '../../shared/render'
+import { englishOf, t } from '../../shared/i18n'
 import { aiLink, transitionOptions, transitionName } from './panels'
 
 function el(id: string): HTMLElement {
@@ -105,8 +109,14 @@ function button(className: string, label: string): HTMLButtonElement {
   return node
 }
 
+/**
+ * A labelled field. The English text also goes on the control, so the helper in
+ * the corner and the tests can ask for a field by name whatever language is on
+ * screen; the visible label is translated as always.
+ */
 function field(text: string, control: HTMLElement): HTMLLabelElement {
   const wrapper = make('label', 'field')
+  if (text) control.dataset.field = englishOf(text)
   wrapper.append(make('span', '', text), control)
   return wrapper
 }
@@ -1128,11 +1138,68 @@ export function spriteNeedName(sprite: CombatSprite): string {
   return t('No extra art: no fight needs a sprite of its own')
 }
 
+/** The tab bar of the rules window: one panel per group, all of them in the page. */
+export type RulesTab = 'water' | 'combat' | 'opening' | 'time' | 'menu' | 'words' | 'checks'
+
+/** The tab that is open: a setting may rebuild the window, and it must stay put. */
+let activeTab: RulesTab = 'water'
+
+function rulesTabs(body: HTMLElement): Record<RulesTab, HTMLElement> {
+  const order: Array<{ id: RulesTab; label: string }> = [
+    { id: 'water', label: t('Water and life') },
+    { id: 'combat', label: t('The fight') },
+    { id: 'opening', label: t('The opening') },
+    { id: 'time', label: t('The hour') },
+    { id: 'menu', label: t('The menu') },
+    { id: 'words', label: t('The words') },
+    { id: 'checks', label: t('Checks') }
+  ]
+  const bar = make('div', 'rules-tabs')
+  const panels = {} as Record<RulesTab, HTMLElement>
+  const buttons: HTMLButtonElement[] = []
+
+  const show = (id: RulesTab): void => {
+    activeTab = id
+    for (const entry of order) {
+      const chosen = entry.id === id
+      panels[entry.id].hidden = !chosen
+      const node = buttons[order.indexOf(entry)]
+      node.classList.toggle('active', chosen)
+      node.setAttribute('aria-selected', chosen ? 'true' : 'false')
+    }
+  }
+
+  for (const entry of order) {
+    const tabButton = button('ghost small tab tab-' + entry.id, entry.label)
+    tabButton.type = 'button'
+    tabButton.dataset.tab = entry.id
+    tabButton.setAttribute('role', 'tab')
+    tabButton.addEventListener('click', () => show(entry.id))
+    bar.append(tabButton)
+    buttons.push(tabButton)
+
+    const panel = make('div', 'rules-panel')
+    panel.dataset.tab = entry.id
+    panel.hidden = true
+    body.append(panel)
+    panels[entry.id] = panel
+  }
+  body.prepend(bar)
+  show(activeTab)
+  return panels
+}
+
 export function buildRules(project: Project, handlers: RulesHandlers): void {
   const body = el('rules-body')
   body.replaceChildren()
 
-  body.append(make('h3', '', t('Water')))
+  // Eight sections in one window were becoming a scroll of their own: the
+  // settings live in tabs, and every panel stays in the page so a search or a
+  // test finds it.
+  const panels = rulesTabs(body)
+  let panel = panels.water
+
+  panel.append(make('h3', '', t('Water and life')))
   const water = selectOf(
     WATER_RULES.map((rule) => ({ value: rule, label: waterName(rule) })),
     project.rules.water
@@ -1140,9 +1207,10 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   water.addEventListener('change', () =>
     handlers.setRule('water', water.value as WaterRule)
   )
-  body.append(field(t('When the hero walks into water'), water))
+  panel.append(field(t('When the hero walks into water'), water))
 
-  body.append(make('h3', '', t('Life and coming back')))
+  panel = panels.water
+  panel.append(make('h3', '', t('Life and coming back')))
   const health = selectOf(
     [
       { value: 'none', label: t('No hearts: pure exploration') },
@@ -1165,33 +1233,34 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   respawn.addEventListener('change', () =>
     handlers.setRule('respawn', respawn.value as RespawnRule)
   )
-  body.append(field(t('Health'), health))
+  panel.append(field(t('Health'), health))
   // Only ask what does not apply: a number of hearts with no hearts is noise,
   // and a respawn point in a world where nothing can go wrong is a riddle.
   if (project.rules.health === 'hearts') {
-    body.append(field(t('How many hearts'), hearts))
+    panel.append(field(t('How many hearts'), hearts))
   }
   if (project.rules.water === 'drown') {
-    body.append(field(t('After a drowning or a death'), respawn))
+    panel.append(field(t('After a drowning or a death'), respawn))
   }
 
-  body.append(make('h3', '', t('How this world fights')))
+  panel = panels.combat
+  panel.append(make('h3', '', t('How this world fights')))
   const system = COMBAT_SYSTEMS[project.combat.kind]
   const combat = selectOf(
     COMBAT_KINDS.map((kind) => ({ value: kind, label: combatName(kind) })),
     project.combat.kind
   )
   combat.addEventListener('change', () => handlers.setCombat(combat.value as CombatKind))
-  body.append(field(t('Fighting style'), combat))
-  body.append(make('p', 'muted', t(system.pitch)))
+  panel.append(field(t('Fighting style'), combat))
+  panel.append(make('p', 'muted', t(system.pitch)))
   if (system.parts.length) {
-    body.append(make('p', 'muted', t('What it needs from you:')))
+    panel.append(make('p', 'muted', t('What it needs from you:')))
     const parts = make('ul', 'parts')
     for (const part of system.parts) parts.append(make('li', '', t(part)))
-    body.append(parts)
+    panel.append(parts)
   }
   if (system.sprite !== 'none') {
-    body.append(make('p', 'muted', spriteNeedName(system.sprite)))
+    panel.append(make('p', 'muted', spriteNeedName(system.sprite)))
   }
   if (system.scene) {
     const battles = project.scenes.filter((scene) => scene.kind === 'battle')
@@ -1214,12 +1283,13 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       makeScene.addEventListener('click', () => handlers.makeBattleScene(project.combat.kind))
       hint.append(makeScene)
     }
-    body.append(hint)
+    panel.append(hint)
   } else if (system.family !== 'none') {
-    body.append(make('p', 'muted', t('No battle scene: this fight happens on the map itself.')))
+    panel.append(make('p', 'muted', t('No battle scene: this fight happens on the map itself.')))
   }
 
-  body.append(make('h3', '', t('How the game opens')))
+  panel = panels.opening
+  panel.append(make('h3', '', t('How the game opens')))
   const menu = selectOf(
     [
       { value: 'off', label: t('Straight into the world') },
@@ -1242,12 +1312,12 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   intro.addEventListener('change', () =>
     handlers.setTitle('introSceneId', intro.value || null)
   )
-  body.append(field(t('At the start'), menu))
-  body.append(field(t('After a new game'), intro))
+  panel.append(field(t('At the start'), menu))
+  panel.append(field(t('After a new game'), intro))
 
   const opening = openingScene(project)
   if (opening) {
-    body.append(
+    panel.append(
       make(
         'p',
         'muted',
@@ -1257,25 +1327,26 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       )
     )
   } else {
-    body.append(
+    panel.append(
       make('p', 'muted', t('No opening scene: the game begins without a card first.'))
     )
     const makeOpening = button('ghost small', t('Make the opening scene'))
     makeOpening.addEventListener('click', () => handlers.makeOpeningScene())
-    body.append(makeOpening)
+    panel.append(makeOpening)
   }
 
-  body.append(make('h3', '', t('The hour, and the journal')))
+  panel = panels.time
+  panel.append(make('h3', '', t('The hour, and the journal')))
   const time = selectOf(
     TIME_MODES.map((mode) => ({ value: mode, label: timeName(mode) })),
     project.time.mode
   )
   time.addEventListener('change', () => handlers.setTime('mode', time.value as TimeMode))
-  body.append(field(t('How the day goes by'), time))
+  panel.append(field(t('How the day goes by'), time))
   if (project.time.mode !== 'off') {
     // The three parts of a day are the same as the handhelds of the era, so the
     // maker says where they are instead of inventing new ones.
-    body.append(
+    panel.append(
       make(
         'p',
         'muted',
@@ -1290,11 +1361,11 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       String(project.time.startHour)
     )
     hour.addEventListener('change', () => handlers.setTime('startHour', Number(hour.value)))
-    body.append(field(t('The hour a new game starts at'), hour))
+    panel.append(field(t('The hour a new game starts at'), hour))
     if (project.time.mode === 'game') {
       const day = numberInput(project.time.daySeconds, 30, 3600)
       day.addEventListener('change', () => handlers.setTime('daySeconds', Number(day.value)))
-      body.append(field(t('Seconds for a whole day'), day))
+      panel.append(field(t('Seconds for a whole day'), day))
     }
     const tint = selectOf(
       [
@@ -1304,7 +1375,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       project.time.tint ? 'on' : 'off'
     )
     tint.addEventListener('change', () => handlers.setTime('tint', tint.value === 'on'))
-    body.append(field(t('Change the light with the hour'), tint))
+    panel.append(field(t('Change the light with the hour'), tint))
   }
   const journal = selectOf(
     [
@@ -1314,21 +1385,22 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     project.journal.enabled ? 'on' : 'off'
   )
   journal.addEventListener('change', () => handlers.setJournal(journal.value === 'on'))
-  body.append(field(t('The journal'), journal))
+  panel.append(field(t('The journal'), journal))
   if (project.journal.enabled) {
-    body.append(
+    panel.append(
       make('p', 'muted', t('The player opens it with J: what is done, what is waiting, what is behind.'))
     )
   }
 
-  body.append(make('h3', '', t('The menu of the game')))
+  panel = panels.menu
+  panel.append(make('h3', '', t('The menu of the game')))
   const menuStyle = selectOf(
     MENU_STYLES.map((style) => ({ value: style, label: menuStyleName(style) })),
     project.menu.style
   )
   menuStyle.addEventListener('change', () => handlers.setMenu(menuStyle.value as MenuStyle))
-  body.append(field(t('How the menu opens'), menuStyle))
-  body.append(
+  panel.append(field(t('How the menu opens'), menuStyle))
+  panel.append(
     make(
       'p',
       'muted',
@@ -1336,7 +1408,8 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     )
   )
 
-  body.append(make('h3', '', t('How the words look')))
+  panel = panels.words
+  panel.append(make('h3', '', t('How the words look')))
   const box = selectOf(
     BOX_STYLES.map((style) => ({ value: style, label: boxName(style) })),
     project.style.box
@@ -1352,23 +1425,40 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     project.style.text
   )
   text.addEventListener('change', () => handlers.setStyle('text', text.value as TextTone))
-  body.append(
+  const size = selectOf(
+    TEXT_SIZES.map((value) => ({ value, label: sizeName(value) })),
+    project.style.size
+  )
+  size.addEventListener('change', () => handlers.setStyle('size', size.value as TextSize))
+  panel.append(
     field(t('Dialogue box'), box),
     field(t('Font'), font),
+    field(t('Text size'), size),
     field(t('Text colour'), text)
   )
 
+  const strip = document.createElement('canvas')
+  strip.className = 'text-preview'
+  strip.width = 320
+  strip.height = 56
+  const ink = strip.getContext('2d')
+  // Short on purpose: the strip shows the face and the size, and a long line
+  // would be cut in the middle of a letter at the largest size.
+  if (ink) drawTextPreview(ink, project, t('Hello! How are you?'), 320, 56)
+  panel.append(strip, make('p', 'muted', t('The pixel faces are drawn by the maker itself: no files, nothing to license, nothing to credit.')))
+
   const issues = checkProject(project)
-  body.append(make('h3', '', t('Checks')))
+  panel = panels.checks
+  panel.append(make('h3', '', t('Checks')))
   if (!issues.length) {
-    body.append(make('p', 'muted', t('Nothing to report: the world is consistent.')))
+    panel.append(make('p', 'muted', t('Nothing to report: the world is consistent.')))
   } else {
     const list = make('ul', 'issues')
     for (const issue of issues) {
       const item = make('li', issue.level === 'error' ? 'error' : 'info', issueText(issue))
       list.append(item)
     }
-    body.append(list)
+    panel.append(list)
   }
 }
 
@@ -1380,6 +1470,120 @@ export function timeName(mode: TimeMode): string {
 }
 
 /** The two ways the menu of the game can look. */
+// ------------------------------- preferences ---------------------------------
+// The preferences of the editor itself, not of the game being made: the language
+// it speaks and the palette it wears.
+
+export interface PrefsHandlers {
+  set<K extends keyof AppPrefs>(key: K, value: AppPrefs[K]): void
+  close(): void
+}
+
+/** The three answers to "which language": the system, English, Italian. */
+function languageName(choice: string): string {
+  if (choice === 'en') return t('English')
+  if (choice === 'it') return t('Italiano')
+  return t('The language of the system')
+}
+
+export interface VoiceChoice {
+  name: string
+  lang: string
+}
+
+export function buildPrefs(
+  prefs: AppPrefs,
+  handlers: PrefsHandlers,
+  voices: VoiceChoice[] = []
+): void {
+  const body = el('prefs-body')
+  body.replaceChildren()
+
+  const language = selectOf(
+    LANGUAGE_CHOICES.map((choice) => ({ value: choice, label: languageName(choice) })),
+    prefs.language
+  )
+  language.addEventListener('change', () =>
+    handlers.set('language', language.value as AppPrefs['language'])
+  )
+
+  // The themes go by their own names: Monokai is Monokai everywhere. A small
+  // swatch of each shows what it does to the window.
+  const theme = selectOf(
+    THEMES.map((entry) => ({ value: entry.id, label: entry.name })),
+    prefs.theme
+  )
+  theme.addEventListener('change', () => handlers.set('theme', theme.value as AppPrefs['theme']))
+  const swatch = make('div', 'theme-swatch')
+  for (const entry of THEMES) {
+    const dot = make('span', 'dot')
+    dot.style.background = entry.vars['--mint'] ?? '#7ec8a0'
+    dot.title = entry.name
+    swatch.append(dot)
+  }
+
+  const mascot = selectOf(
+    [
+      { value: 'on', label: t('Show the helper') },
+      { value: 'off', label: t('No helper') }
+    ],
+    prefs.mascot ? 'on' : 'off'
+  )
+  mascot.addEventListener('change', () => handlers.set('mascot', mascot.value === 'on'))
+
+  const mascotButton = selectOf(
+    [
+      { value: 'on', label: t('Keep its button in the corner') },
+      { value: 'off', label: t('Hide the button too') }
+    ],
+    prefs.mascotButton ? 'on' : 'off'
+  )
+  mascotButton.addEventListener('change', () =>
+    handlers.set('mascotButton', mascotButton.value === 'on')
+  )
+
+  const speak = selectOf(
+    [
+      { value: 'on', label: t('Read the notes aloud') },
+      { value: 'off', label: t('Only when I ask') }
+    ],
+    prefs.speak ? 'on' : 'off'
+  )
+  speak.addEventListener('change', () => handlers.set('speak', speak.value === 'on'))
+
+  // The voices are the ones the operating system already has: nothing is
+  // downloaded, and a system without an Italian voice simply has none.
+  const voice = selectOf(
+    [
+      { value: '', label: t('The first voice of the system') },
+      ...voices.map((entry) => ({ value: entry.name, label: `${entry.name} (${entry.lang})` }))
+    ],
+    prefs.voice ?? ''
+  )
+  voice.addEventListener('change', () => handlers.set('voice', voice.value || null))
+
+  body.append(
+    field(t('Language'), language),
+    make('p', 'muted', t('A language change reopens the window, so every corner speaks it.')),
+    field(t('Theme'), theme),
+    swatch,
+    field(t('The helper in the corner'), mascot),
+    field(t('Its button'), mascotButton),
+    field(t('Its voice'), voice),
+    field(t('Speaking'), speak),
+    make(
+      'p',
+      'muted',
+      t('The voices are the ones your system already has: nothing is downloaded and nothing leaves the machine.')
+    ),
+    make(
+      'p',
+      'muted',
+      t('The palettes are the well known schemes; the values are colours, and nothing else comes with them.')
+    )
+  )
+}
+
 export function menuStyleName(style: MenuStyle): string {
   return style === 'full' ? t('The whole screen') : t('A panel on the side')
 }
@@ -1395,7 +1599,16 @@ export function fontName(style: FontStyle): string {
   if (style === 'mono') return t('Typewriter')
   if (style === 'serif') return t('Book')
   if (style === 'wide') return t('Spaced out')
+  if (style === 'pocket') return t('Pocket, thin')
+  if (style === 'pocket-bold') return t('Pocket, bold')
+  if (style === 'pocket-round') return t('Pocket, round')
   return t('System')
+}
+
+export function sizeName(size: TextSize): string {
+  if (size === 'small') return t('Small')
+  if (size === 'large') return t('Large')
+  return t('Normal')
 }
 
 export function toneName(tone: TextTone): string {
