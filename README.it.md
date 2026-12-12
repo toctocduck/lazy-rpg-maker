@@ -604,6 +604,46 @@ modo oggi e in un altro domani, e spegnendola si riprende il disegno pixel per
 pixel. Il gioco esportato porta lo stesso codice, quindi il file che dai a qualcuno
 somiglia a quello che hai provato.
 
+## Quattro canali, e una battuta che si legge
+
+La finestra Musica è un tracker e un piano roll insieme, perché è così che i due
+mestieri disegnavano la stessa cosa: **il tempo scorre da sinistra a destra, la
+nota dal basso verso l'alto**, una corsia per canale, le quattro corsie impilate
+così che una battuta si legga in verticale come su un tracker. Una nota è una
+barretta che si clicca, si allunga trascinando e si cancella cliccandola di nuovo.
+
+Quattro canali, e non uno di più, perché tanti ne aveva una console portatile:
+**due quadre, un triangolo, un rumore**. Le due quadre scelgono uno dei quattro
+duty cycle dell'hardware (12, 25, 50, 75 per cento), ogni canale ha un volume da
+zero a quindici, e un brano fissa la velocità in battiti al minuto, la lunghezza in
+righe (una riga è un sedicesimo di battito) e se gira o si ferma. **Un canale suona
+una nota alla volta**, come il silicio: una nota nuova taglia quella che incontra,
+quindi la griglia non può contenere un accordo che non sarebbe potuto esistere.
+
+Non serve cercare le note col mouse. Clicca una casella e il canale ha un cursore:
+le frecce lo spostano, `Invio` scrive e toglie, `Pagina su` e `Pagina giù` cambiano
+canale, e la testa della corsia dice su che nota e su che riga sei. `Inquadra`
+sposta la finestra del canale sulle note che ha già, e i pulsanti dell'ottava la
+spostano di dodici. Quando restano note sopra o sotto l'ottava visibile la corsia
+lo dice (`↑2`), così niente si perde fuori da una striscia che ne mostra una sola.
+
+**Gioca** fa partire il brano sul posto e una riga ambra cammina sulla griglia
+insieme a lui. La stessa finestra rende il brano in un **file wave** da tenere o da
+mandare: il lavoro avviene fuori dall'orologio audio, quindi funziona anche con
+l'audio spento e dà gli stessi byte su qualunque macchina.
+
+Nel gioco i brani sono del mondo. *Regole → La musica* accende o spegne la musica e
+sceglie il brano con cui comincia una partita nuova, e una scena può cambiarlo con
+un passo (`Cambia la musica`, oppure silenzio). I brani viaggiano dentro il file del
+progetto e dentro l'HTML esportato: sono numeri, non registrazioni, quindi un brano
+di quattro canali e due battute pesa meno di una riga di questo README, e il file
+singolo che mandi lo suona lo stesso.
+
+Quello che non è: non c'è importazione MIDI e non c'è un editor di effetti. Un
+brano si scrive a mano, come si faceva sulle macchine a cui questo maker somiglia.
+La forma di un brano dentro il file del progetto è scritta in
+[docs/MUSIC-FORMAT.md](docs/MUSIC-FORMAT.md).
+
 ## Le preferenze dell'officina, e l'aiutante nell'angolo
 
 La finestra Preferenze (l'ingranaggio nell'angolo) tiene quello che appartiene a
@@ -781,7 +821,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 239 test automatici
+npm test             # 262 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -798,9 +838,11 @@ salvataggio, accende un orologio e un diario e guarda il diario coprire lo scher
 modalità Gioca, apre il menu del gioco e salva in uno slot, chiude e ricarica, posa
 un cavallo, legge i campi della cavalcatura sulla sua scheda, toglie il cavalcare e
 lo rimette, toglie il cavallo dal mondo, entra dalla porta in modalità Gioca per
-vedere la stanza e la cutscene, poi costruisce un file di gioco
-dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 304 controlli, in inglese e in italiano. Gli
+vedere la stanza e la cutscene, apre la finestra Musica, scrive una nota sulla
+griglia col mouse, fa suonare il brano e lo ferma, spegne e riaccende la musica
+nelle regole, dà a una scena un passo che cambia il motivo, poi costruisce un file
+di gioco dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
+verificata, non data per buona. Sono 330 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
@@ -829,7 +871,39 @@ sessione, la lettura di un progetto salvato con la versione 1, e la finitura del
 quadro: che un colore piatto finisca su un inchiostro solo, che gli otto inchiostri
 e i quattro verdi siano gli unici colori rimasti, e che un progetto che chiede una
 finitura che questa versione non ha ripieghi sul disegno invece che su uno schermo
-bianco.
+bianco; e la musica: un canale che resta monofonico qualunque cosa ci si scriva
+sopra, una nota tagliata invece che buttata quando il brano si accorcia, le quattro
+tracce che un file rotto chiede e che riceve lo stesso, i secondi di una battuta a
+due velocità, gli eventi che un canale muto non produce, gli oscillatori e il
+rumore che una passata prenota su un contesto che li conta, l'intestazione di un
+file wave, e il brano con cui il gioco comincia.
+
+## Crediti
+
+Il maker è scritto da zero e non contiene codice di terzi. Questi sono i lavori
+letti mentre si costruivano le parti difficili da azzeccare, e che cosa è stato
+preso da ciascuno. Nominarli costa un paragrafo ed è la cosa onesta da fare.
+
+- **TinyMusic** (MIT, Kevin Ennis): la forma di un piccolo scheduler su WebAudio —
+  un orologio, un lookahead, le note prenotate in anticipo. Quello che c'è qui sono
+  poche decine di righe scritte per questo progetto, ma sono state scritte dopo
+  aver letto quello.
+- **BeepBox** (MIT, John Nesky): di che cosa è fatto uno strumento chiptune, e
+  quanto può fare un browser con una manciata di oscillatori. Non è stato copiato
+  codice, né tabelle di accordatura, né preset di strumenti.
+- **Bosca Ceoil** (FreeBSD, Terry Cavanagh) e il player GBT di **GB Studio** (MIT,
+  Chris Maltby): la griglia di un tracker — una corsia per canale, il tempo in
+  orizzontale, le righe in verticale — e la disciplina di quattro canali e non uno
+  di più.
+- **Pan Docs**, la documentazione pubblica della console portatile: i quattro duty
+  cycle, il canale di rumore come registro a scorrimento, il volume da zero a
+  quindici. I fatti di una macchina non appartengono a nessuno.
+- I **caratteri pixel** li disegna questo maker, un pixel alla volta, quindi non
+  portano licenze e non chiedono crediti; le **voci** sono quelle già installate
+  sulla tua macchina.
+
+Niente di tutto questo è una dipendenza: la licenza qui sotto resta MIT, e il gioco
+esportato non porta codice preso in prestito.
 
 ## Licenza
 

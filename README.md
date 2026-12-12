@@ -584,6 +584,47 @@ way tomorrow, and turning it off gives back the drawing pixel for pixel. The
 exported game carries the same code, so the file you hand to somebody looks like
 the one you tested.
 
+## Four channels, and a bar you can read
+
+The Music window is a tracker and a piano roll at the same time, because that is
+how the two trades drew the same thing: **time runs left to right, pitch bottom
+to top**, one lane per channel, the four lanes stacked so a bar reads down the
+page like a tracker. A note is a bar you can click, drag longer, and delete by
+clicking it again.
+
+Four channels, and no more, because that is what a handheld had: **two pulse, one
+triangle, one noise**. The two pulse channels choose one of the four duty cycles
+of the hardware (12, 25, 50, 75 percent), every channel has a volume from zero to
+fifteen, and a song sets its speed in beats per minute, its length in rows (a row
+is a sixteenth of a beat) and whether it goes round or stops. **A channel plays one
+note at a time**, as the silicon did: a new note cuts whatever it runs into, so the
+grid can never hold a chord that could not have existed.
+
+You do not have to find the notes with the mouse. Click a cell and the channel has
+a cursor: arrows move it, `Enter` writes and takes away, `Page Up` and `Page Down`
+change channel, and the head of the lane says which note and which row you are on.
+`Fit` moves the window of a channel onto the notes it already holds, and the
+octave buttons move it by twelve. When notes are left above or below the visible
+octave the lane says so (`↑2`), so nothing is ever lost off the edge of a strip
+that only shows one octave.
+
+**Play** starts the song on the spot and an amber line walks the grid with it. The
+same window renders the song to a **wave file** you can keep or send: it is done
+off the audio clock, so it works with the sound switched off and gives the same
+bytes on any machine.
+
+In the game the songs belong to the world. *Rules → The music* turns music on or
+off and chooses the song a new game starts with, and a scene can change it with a
+step (`Change the music`, or silence). The songs travel inside the project file
+and inside the exported HTML: they are numbers, not recordings, so a four channel
+song of two bars weighs less than a single line of the README, and the single file
+you send still plays it.
+
+What it is not: there is no MIDI import and no sound effect editor. A song is
+written by hand, as it was on the machines this maker looks like. The shape of a
+song inside the project file is written down in
+[docs/MUSIC-FORMAT.md](docs/MUSIC-FORMAT.md).
+
 ## The preferences of the workshop, and the helper in the corner
 
 The Preferences window (the gear in the corner) holds what belongs to **you** and
@@ -755,7 +796,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 239 unit tests
+npm test             # 262 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -770,9 +811,11 @@ places a horse, reads the ride fields on its card, takes the ride away and gives
 back, takes the horse out of the world again,
 opens the quests window and makes a quest with the wizard, checks the autosave file, sets a clock and a journal and sees the journal
 cover the screen in Play mode, walks into the front door in Play mode to see the
-room and the cutscene, then builds a game file from the export and plays
-*that* — so the promise "one file that works" is checked, not assumed. There are
-304 checks, in English and in Italian. Screenshots land in
+room and the cutscene, opens the music window, writes a note on the grid with the
+mouse, plays the song and stops it, turns music off in the rules and on again,
+gives a scene a step that changes the tune, then builds a game file from the export
+and plays *that* — so the promise "one file that works" is checked, not assumed.
+There are 330 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
@@ -798,7 +841,37 @@ with its bag and its emptied chests, a save that is refused by the storage and
 falls back to memory, the reading of a project saved by version 1, and the finish
 of the picture: that a flat colour lands on one ink, that the eight inks and the
 four greens are the only colours left, and that a project asking for a finish this
-version does not have falls back to the drawing instead of to a blank screen.
+version does not have falls back to the drawing instead of to a blank screen; and
+the music: a channel that stays monophonic whatever is written on it, a note cut
+instead of dropped when a song is made shorter, the four tracks a broken file asks
+for and gets anyway, the seconds of a bar at two speeds, the events a silent
+channel does not produce, the oscillators and the noise a pass books on a context
+that counts them, the header of a wave file, and the song the game starts with.
+
+## Credits
+
+The maker is written from scratch and carries no third-party code. These are the
+works that were read while building the parts that are hard to get right, and what
+was taken from each. Naming them costs a paragraph and is the honest thing to do.
+
+- **TinyMusic** (MIT, Kevin Ennis): the shape of a small scheduler over WebAudio —
+  a clock, a lookahead, notes booked ahead of it. The one here is a few dozen lines
+  written for this project, but it was written after reading that one.
+- **BeepBox** (MIT, John Nesky): what a chiptune instrument is made of, and how
+  much a browser can do with a handful of oscillators. No code, no tuning tables
+  and no instrument presets were copied.
+- **Bosca Ceoil** (FreeBSD, Terry Cavanagh) and the GBT player of **GB Studio**
+  (MIT, Chris Maltby): the grid of a tracker — one lane per channel, time across,
+  rows down — and the discipline of four channels and no more.
+- **Pan Docs**, the public documentation of the handheld: the four duty cycles,
+  the noise channel as a shift register, the volume from zero to fifteen. The
+  facts of a machine are not owned by anybody.
+- The **pixel fonts** are drawn by this maker, one pixel at a time, so they carry
+  no licence and need no credit; the **voices** are the ones already installed on
+  your machine.
+
+None of that is a dependency: the licence below stays MIT, and the exported game
+carries no borrowed code.
 
 ## Licence
 

@@ -44,6 +44,7 @@
         <button id="quests" class="ghost" data-i18n>Quests</button>
         <button id="world" class="ghost" data-i18n>World</button>
         <button id="scenes" class="ghost" data-i18n>Scenes</button>
+        <button id="music" class="ghost" data-i18n>Music</button>
         <button id="export" class="ghost" data-i18n>Export game</button>
         <button id="play" class="primary" data-i18n-title title="Play (F5)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
@@ -242,6 +243,17 @@
         </div>
         <div class="row end">
           <button id="scenes-close" class="primary" data-i18n>Close</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="music-overlay" class="overlay hidden">
+      <div class="dialog music">
+        <h2 data-i18n>Music</h2>
+        <p class="muted" data-i18n>Four channels, as many as a handheld had: two of them pulse, one triangle, one noise. Write a bar, hear it, keep it in the world.</p>
+        <div id="music-body" class="music-body"></div>
+        <div class="row end">
+          <button id="music-close" class="primary" data-i18n>Close</button>
         </div>
       </div>
     </div>

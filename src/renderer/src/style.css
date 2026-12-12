@@ -1123,7 +1123,9 @@ button.wide {
   border-radius: 10px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   font-size: 12.5px;
-  z-index: 30;
+  /* Under the windows: a note about where a portal starts is not a comment on
+     the music the player is writing. */
+  z-index: 15;
 }
 
 /* The doll: one naked body, then clothes, drawn here and not imported. */
@@ -1358,6 +1360,281 @@ button.wide {
    overlay sits above the header, and this keeps it above the helper too. */
 #play-overlay:not(.hidden) ~ #mascot {
   display: none;
+}
+
+
+/* ----------------------------------- music ---------------------------------- */
+
+.dialog.music {
+  display: flex;
+  flex-direction: column;
+  width: min(1040px, calc(100vw - 40px));
+  max-height: calc(100vh - 40px);
+  overflow: hidden;
+}
+
+/* The body takes the room that is left and scrolls itself, so the button that
+   closes the window is always on the screen. */
+.dialog.music .music-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.music-body {
+  display: grid;
+  grid-template-columns: 268px minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 10px;
+  align-items: start;
+}
+
+.music-side {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.music-side h3,
+.music-rolls h3 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.song-list {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.song-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-start;
+  padding: 5px 8px;
+  background: var(--panel-2);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.song-row.active {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+
+.song-star {
+  margin-left: auto;
+  color: var(--amber);
+  font-size: 11px;
+}
+
+.music-fields {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.music-mixer {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.mix-row {
+  display: grid;
+  grid-template-columns: 82px 44px 62px minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+}
+
+.mix-name {
+  padding: 3px 6px;
+  font-size: 12px;
+  text-align: left;
+  background: var(--panel-2);
+  border: 1px solid transparent;
+  border-radius: 5px;
+}
+
+.mix-name.active {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+
+.mix-row input[type='number'] {
+  padding: 3px 6px;
+}
+
+.small-text {
+  font-size: 11px;
+}
+
+.music-rolls {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.roll-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.lane {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--panel-2);
+}
+
+.lane.active {
+  border-color: var(--edge);
+}
+
+.lane-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.lane-name {
+  font-size: 12px;
+  min-width: 66px;
+}
+
+.lane.active .lane-name {
+  color: var(--mint);
+}
+
+.lane-range {
+  font-size: 11px;
+  color: var(--muted);
+  min-width: 56px;
+}
+
+.lane-cell {
+  margin-left: auto;
+  padding-right: 4px;
+  font-size: 10.5px;
+  color: var(--amber);
+  font-variant-numeric: tabular-nums;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.lane-rows {
+  display: flex;
+}
+
+.lane-keys {
+  display: grid;
+  grid-auto-rows: 9px;
+  width: 42px;
+  flex: 0 0 42px;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.key {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 4px;
+  font-size: 9px;
+  color: var(--muted);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.key.black {
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.lane-roll {
+  position: relative;
+  cursor: crosshair;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: calc(12 * 9px);
+  background-color: rgba(0, 0, 0, 0.16);
+  outline: none;
+}
+
+.lane-roll:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--mint);
+}
+
+.grid-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  pointer-events: none;
+}
+
+.grid-row.black {
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.lane-notes,
+.playhead {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.note {
+  position: absolute;
+  background: var(--mint);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35) inset;
+  opacity: 0.92;
+}
+
+/* One colour per channel, the way a tracker painted its columns. */
+.lane[data-track='1'] .note {
+  background: #8fc7e8;
+}
+
+.lane[data-track='2'] .note {
+  background: var(--amber);
+}
+
+.lane[data-track='3'] .note {
+  background: #c9a7e8;
+}
+
+.playhead {
+  width: 1px;
+  right: auto;
+  background: var(--amber);
+  opacity: 0.9;
+}
+
+.cursor-ring {
+  position: absolute;
+  border: 1px solid var(--text);
+  border-radius: 2px;
+  pointer-events: none;
+  opacity: 0.55;
 }
 
 /* Last rule on purpose: it has to win over every display set above, or a hidden

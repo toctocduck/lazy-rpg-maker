@@ -53,6 +53,22 @@ const FIELD_HELP: Record<string, () => string> = {
     t(
       'The mechanic of every fight in this world. It changes what you have to draw, what the player does with their fingers, and the panels of the game: choose it before the creatures, not after.'
     ),
+  'Music in the game': () =>
+    t(
+      'Music is a rule of the project, like water: off here means silence everywhere, even in a world that has songs. The songs themselves are written in the music window.'
+    ),
+  'The song a new game starts with': () =>
+    t(
+      'The tune that plays when a new game begins, and the one a loaded save goes back to. A scene can change it with a step, and silence is always one of the options.'
+    ),
+  'Song speed': () =>
+    t(
+      'Beats per minute, and a beat is a quarter note. Four rows of the grid make a beat, so doubling this number halves the song.'
+    ),
+  'Song rows': () =>
+    t(
+      'How long one pass lasts, counted in rows: a row is a sixteenth of a beat, so a bar in four-four time is sixteen rows. Eight to one hundred and twenty-eight.'
+    ),
   'The journal': () =>
     t(
       'A page of errands, opened with J. It is built from the quests you wrote, so nothing has to be kept twice.'

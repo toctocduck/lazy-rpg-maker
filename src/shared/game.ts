@@ -227,6 +227,11 @@ export interface GameState {
   riding: string | null
   /** A short message on screen, like "you cannot swim". */
   notice: { text: string; left: number } | null
+  /**
+   * The song the world should be playing, by id, or null for silence. A scene
+   * writes it and the host reads it: the engine never touches an audio device.
+   */
+  song: string | null
   /** Seconds since the game started: only for effects that need a clock. */
   clock: number
   /** What the hero is carrying: one entry per kind of thing, with a count. */
@@ -345,6 +350,7 @@ export function createState(
     swimming: false,
     riding: null,
     notice: null,
+    song: project.music.enabled ? project.music.defaultSongId : null,
     clock: 0,
     bag: startingBag(project),
     purse: startingPurse(project),
@@ -1031,6 +1037,8 @@ export function resumeFrom(state: GameState, project: Project, data: SaveData | 
   state.pick = null
   state.menu = null
   state.fileTask = null
+  // A save does not carry a song: a loaded game hums the theme of the world.
+  state.song = project.music.enabled ? project.music.defaultSongId : null
   tell(state, t('Loaded.'))
   return true
 }
@@ -1333,6 +1341,9 @@ function beginStep(state: GameState, project: Project, scene: Scene, index: numb
   } else if (step.kind === 'face') {
     const who = characterById(project, step.characterId)
     if (who) actorView(state, who.id).direction = step.direction
+  } else if (step.kind === 'music') {
+    // Music is a wish, not a sound: the host reads this and plays it.
+    state.song = step.songId
   }
 }
 

@@ -1604,7 +1604,7 @@ describe('old projects and new fields', () => {
       ]
     }
     const project = normalizeProject(old)
-    expect(project.version).toBe(7)
+    expect(project.version).toBe(8)
     expect(project.assets).toEqual([])
     expect(project.rooms).toEqual([])
     expect(project.portals).toEqual([])

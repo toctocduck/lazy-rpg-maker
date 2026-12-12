@@ -216,6 +216,8 @@ export function stepName(kind: SceneStepKind): string {
       return t('Shake the screen')
     case 'look':
       return t('Move the camera')
+    case 'music':
+      return t('Change the music')
     default:
       return kind
   }
@@ -365,6 +367,10 @@ function summary(project: Project, step: SceneStep): string {
       return `${t('Shake the screen')} ${step.strength} · ${step.duration}s`
     case 'look':
       return `${t('Move the camera')}: ${step.col}, ${step.row} · ${step.duration}s`
+    case 'music': {
+      const song = project.music.songs.find((one) => one.id === step.songId)
+      return `${t('Change the music')}: ${song ? song.name : t('Silence')}`
+    }
     default:
       return ''
   }
@@ -405,7 +411,9 @@ function stepEditor(
                 ? { kind: 'shake', strength: 3, duration: 0.4 }
                 : chosen === 'look'
                   ? { kind: 'look', col: 0, row: 0, duration: 0.8 }
-                  : { kind: 'wait', duration: 0.5 }
+                  : chosen === 'music'
+                    ? { kind: 'music', songId: project.music.songs[0]?.id ?? null }
+                    : { kind: 'wait', duration: 0.5 }
     change(fallback)
   })
   box.append(field(t('What happens'), kind))
@@ -525,6 +533,22 @@ function stepEditor(
     row.addEventListener('change', () => change({ ...step, row: Number(row.value) }))
     duration.addEventListener('change', () => change({ ...step, duration: Number(duration.value) }))
     box.append(field(t('Column'), col), field(t('Row'), row), field(t('Seconds'), duration))
+    return box
+  }
+
+  if (step.kind === 'music') {
+    const song = selectOf(
+      [
+        { value: '', label: t('Silence') },
+        ...project.music.songs.map((one) => ({ value: one.id, label: one.name }))
+      ],
+      step.songId ?? ''
+    )
+    song.addEventListener('change', () => change({ ...step, songId: song.value || null }))
+    box.append(field(t('Which song'), song))
+    if (!project.music.songs.length) {
+      box.append(make('p', 'muted', t('There are no songs yet: the music window makes the first one.')))
+    }
     return box
   }
 
@@ -1123,6 +1147,11 @@ export interface RulesHandlers {
   setJournal(enabled: boolean): void
   /** How the menu of the game looks. */
   setMenu(style: MenuStyle): void
+  /** The songs of the world: whether they play, and which one starts. */
+  setMusic(enabled: boolean): void
+  setDefaultSong(id: string | null): void
+  /** Opens the window where the songs are written. */
+  openMusic(): void
 }
 
 export function waterName(rule: WaterRule): string {
@@ -1215,7 +1244,15 @@ export function spriteNeedName(sprite: CombatSprite): string {
 }
 
 /** The tab bar of the rules window: one panel per group, all of them in the page. */
-export type RulesTab = 'water' | 'combat' | 'opening' | 'time' | 'menu' | 'words' | 'checks'
+export type RulesTab =
+  | 'water'
+  | 'combat'
+  | 'opening'
+  | 'time'
+  | 'menu'
+  | 'words'
+  | 'music'
+  | 'checks'
 
 /** The tab that is open: a setting may rebuild the window, and it must stay put. */
 let activeTab: RulesTab = 'water'
@@ -1228,6 +1265,7 @@ function rulesTabs(body: HTMLElement): Record<RulesTab, HTMLElement> {
     { id: 'time', label: t('The hour') },
     { id: 'menu', label: t('The menu') },
     { id: 'words', label: t('The words') },
+    { id: 'music', label: t('The music') },
     { id: 'checks', label: t('Checks') }
   ]
   const bar = make('div', 'rules-tabs')
@@ -1269,9 +1307,8 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   const body = el('rules-body')
   body.replaceChildren()
 
-  // Eight sections in one window were becoming a scroll of their own: the
-  // settings live in tabs, and every panel stays in the page so a search or a
-  // test finds it.
+  // Too many settings for one scroll: they live in tabs, and every panel stays
+  // in the page so a search or a test finds it.
   const panels = rulesTabs(body)
   let panel = panels.water
 
@@ -1609,6 +1646,48 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
         'muted',
         t('Voices come from the system: nothing is downloaded or packed into the game.')
       )
+    )
+  }
+
+  // Music: four channels of a handheld, written in the music window. A scene can
+  // change the song with a step, so this is only where the world's own tune is
+  // chosen.
+  panel = panels.music
+  panel.append(make('h3', '', t('The music')))
+  const music = selectOf(
+    [
+      { value: 'off', label: t('Silent: no music') },
+      { value: 'on', label: t('Music: the songs of the world') }
+    ],
+    project.music.enabled ? 'on' : 'off'
+  )
+  music.addEventListener('change', () => handlers.setMusic(music.value === 'on'))
+  panel.append(field(t('Music in the game'), music))
+
+  const songs = project.music.songs.map((song) => ({ value: song.id, label: song.name }))
+  const theme = selectOf(
+    [{ value: '', label: t('Nothing in particular') }, ...songs],
+    project.music.defaultSongId ?? ''
+  )
+  theme.addEventListener('change', () => handlers.setDefaultSong(theme.value || null))
+  panel.append(field(t('The song a new game starts with'), theme))
+
+  const open = button('ghost small', t('Open the music window'))
+  open.addEventListener('click', () => handlers.openMusic())
+  panel.append(open)
+
+  panel.append(
+    make(
+      'p',
+      'muted',
+      t(
+        'A song is four channels, as many as a handheld had: two pulse, one triangle, one noise. Write it in the music window, then let the world play it, or a scene with a step.'
+      )
+    )
+  )
+  if (!project.music.songs.length) {
+    panel.append(
+      make('p', 'warning', t('This world has no songs yet. The music window makes the first one.'))
     )
   }
 

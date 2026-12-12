@@ -5,6 +5,7 @@
 import { canWearDoll, DOLL_BODIES, normalizeDoll, type Doll, type DollBody } from './doll'
 import { FINISHES, type FinishId } from './look'
 import { t } from './i18n'
+import { cloneSong, normalizeMusic, type MusicConfig } from './music'
 
 /** Side of one tile, in pixels. 16 is the size the art was drawn for. */
 export const TILE_SIZE = 16
@@ -1135,6 +1136,8 @@ export type SceneStep =
   | { kind: 'fade'; colour: 'black' | 'white'; alpha: number; duration: number }
   | { kind: 'shake'; strength: number; duration: number }
   | { kind: 'look'; col: number; row: number; duration: number }
+  /** Changes the music of the world. A null song is silence. */
+  | { kind: 'music'; songId: string | null }
 
 export type SceneStepKind = SceneStep['kind']
 
@@ -1149,7 +1152,8 @@ export const STEP_KINDS: SceneStepKind[] = [
   'wait',
   'fade',
   'shake',
-  'look'
+  'look',
+  'music'
 ]
 
 /**
@@ -1203,10 +1207,12 @@ export interface Project {
   journal: JournalConfig
   /** How the menu of the game looks. */
   menu: MenuConfig
+  /** The songs of the world, and which one starts with a new game. */
+  music: MusicConfig
 }
 
 export const FORMAT = 'lazy-rpg-maker'
-export const FORMAT_VERSION = 7
+export const FORMAT_VERSION = 8
 
 /** An empty world: all grass, hero in the middle. */
 export function createMap(cols = DEFAULT_COLS, rows = DEFAULT_ROWS): GameMap {
@@ -1729,6 +1735,11 @@ export function cloneProject(project: Project): Project {
     time: { ...project.time },
     journal: { ...project.journal },
     menu: { ...project.menu },
+    music: {
+      enabled: project.music.enabled,
+      defaultSongId: project.music.defaultSongId,
+      songs: project.music.songs.map(cloneSong)
+    },
     quests: project.quests.map((quest) => ({
       ...quest,
       offer: [...quest.offer],
@@ -2385,7 +2396,8 @@ function normalizeSteps(
   data: unknown,
   cols: number,
   rows: number,
-  pictures: Set<string>
+  pictures: Set<string>,
+  songs: Set<string>
 ): SceneStep[] {
   if (!Array.isArray(data)) return []
   const steps: SceneStep[] = []
@@ -2478,6 +2490,13 @@ function normalizeSteps(
           duration
         })
         break
+      case 'music':
+        steps.push({
+          kind: 'music',
+          songId:
+            typeof raw.songId === 'string' && songs.has(raw.songId) ? raw.songId : null
+        })
+        break
       default:
         break
     }
@@ -2486,7 +2505,12 @@ function normalizeSteps(
   return steps
 }
 
-function normalizeScenes(data: unknown, map: GameMap, pictures: Set<string>): Scene[] {
+function normalizeScenes(
+  data: unknown,
+  map: GameMap,
+  pictures: Set<string>,
+  songs: Set<string>
+): Scene[] {
   if (!Array.isArray(data)) return []
   const scenes: Scene[] = []
   const seen = new Set<string>()
@@ -2503,7 +2527,7 @@ function normalizeScenes(data: unknown, map: GameMap, pictures: Set<string>): Sc
     scenes.push({
       id,
       name: name.slice(0, 40),
-      steps: normalizeSteps(raw.steps, map.cols, map.rows, pictures),
+      steps: normalizeSteps(raw.steps, map.cols, map.rows, pictures, songs),
       transition: isTransition(raw.transition) ? raw.transition : null,
       kind:
         raw.kind === 'battle' ? 'battle' : raw.kind === 'title' ? 'title' : 'story'
@@ -2783,7 +2807,13 @@ export function normalizeProject(data: unknown): Project {
   const pictures = normalizePictures(raw.pictures)
   const pictureIds = new Set(pictures.map((picture) => picture.id))
   const rooms = normalizeRooms(raw.rooms, map)
-  const scenes = normalizeScenes(raw.scenes, map, pictureIds)
+  const music = normalizeMusic(raw.music)
+  const scenes = normalizeScenes(
+    raw.scenes,
+    map,
+    pictureIds,
+    new Set(music.songs.map((song) => song.id))
+  )
   const characters = normalizeCharacters(
     raw.characters,
     map,
@@ -2844,6 +2874,7 @@ export function normalizeProject(data: unknown): Project {
     quests: normalizeQuests(raw.quests, characters, items, coins, map),
     time: normalizeTime(raw.time),
     journal: normalizeJournal(raw.journal),
-    menu: normalizeMenu(raw.menu)
+    menu: normalizeMenu(raw.menu),
+    music
   }
 }

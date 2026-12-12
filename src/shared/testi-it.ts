@@ -1044,4 +1044,72 @@ export const ITALIAN: Record<string, string> = {
   'There is no room to get off here.': "Qui non c'è spazio per scendere.",
   '{name} can be ridden and also holds an item. The action key mounts, so the item never comes out.':
     '{name} si può cavalcare e tiene anche un oggetto. Il tasto azione fa salire, quindi l\'oggetto non esce mai.',
-  '{name} floats, but this world has no water.': '{name} galleggia, ma in questo mondo non c\'è acqua.',}
+  '{name} floats, but this world has no water.': '{name} galleggia, ma in questo mondo non c\'è acqua.',  // La musica: quattro canali, un brano per mondo
+  'Pulse 1': 'Quadra 1',
+  'Pulse 2': 'Quadra 2',
+  'Triangle': 'Triangolo',
+  'Noise': 'Rumore',
+  '1 note': '1 nota',
+  '{count} notes': '{count} note',
+  'No notes': 'Nessuna nota',
+  'Songs': 'Brani',
+  'Song': 'Brano',
+  'Song {n}': 'Brano {n}',
+  'Song name': 'Nome del brano',
+  'New song': 'Nuovo brano',
+  'Copy': 'Copia',
+  'Delete': 'Elimina',
+  'This one starts with a new game': 'Questo comincia con una partita nuova',
+  'Speed': 'Velocità',
+  'Loop': 'Ripete',
+  'Round and round': 'Gira e rigira',
+  'Once, then stop': 'Una volta, poi basta',
+  '{seconds} seconds long': '{seconds} secondi',
+  'Channels': 'Canali',
+  'Volume, from 0 to 15': 'Volume, da 0 a 15',
+  "The shape of the wave": "La forma dell'onda",
+  'Stop': 'Ferma',
+  'Download a wave file': 'Scarica un file wave',
+  'Note length: {rows}': 'Lunghezza della nota: {rows}',
+  'Shorter notes': 'Note più corte',
+  'Longer notes': 'Note più lunghe',
+  'Click a cell to write a note; drag to the right to make it longer. Arrows move, Enter writes, Page Up and Down change channel.':
+    'Clicca una casella per scrivere una nota; trascina a destra per allungarla. Le frecce spostano, Invio scrive, Pagina su e giù cambiano canale.',
+  'An octave lower': "Un'ottava sotto",
+  'An octave higher': "Un'ottava sopra",
+  'Fit': 'Inquadra',
+  'Show the notes of this channel': 'Mostra le note di questo canale',
+  'No songs yet. Make one: a melody of four channels, from silence.':
+    'Ancora nessun brano. Fanne uno: una melodia di quattro canali, dal silenzio.',
+  'Writing the file…': 'Sto scrivendo il file…',
+  'That did not work': 'Non ha funzionato',
+  '{name} again': '{name} di nuovo',
+  'Music': 'Musica',
+  'The music': 'La musica',
+  'The village tune': 'Il motivo del villaggio',
+  'Music is a rule of the project, like water: off here means silence everywhere, even in a world that has songs. The songs themselves are written in the music window.':
+    "La musica è una regola del progetto, come l'acqua: spenta qui significa silenzio ovunque, anche in un mondo che ha dei brani. I brani si scrivono nella finestra Musica.",
+  'The tune that plays when a new game begins, and the one a loaded save goes back to. A scene can change it with a step, and silence is always one of the options.':
+    'Il motivo che suona quando comincia una partita nuova, e quello a cui torna un salvataggio caricato. Una scena può cambiarlo con un passo, e il silenzio è sempre una delle opzioni.',
+  'Beats per minute, and a beat is a quarter note. Four rows of the grid make a beat, so doubling this number halves the song.':
+    'Battiti al minuto, e un battito è un quarto. Quattro righe della griglia fanno un battito, quindi raddoppiare questo numero dimezza il brano.',
+  'How long one pass lasts, counted in rows: a row is a sixteenth of a beat, so a bar in four-four time is sixteen rows. Eight to one hundred and twenty-eight.':
+    'Quanto dura una passata, contata in righe: una riga è un sedicesimo di battito, quindi una battuta in quattro quarti sono sedici righe. Da otto a centoventotto.',
+  'Four channels, as many as a handheld had: two of them pulse, one triangle, one noise. Write a bar, hear it, keep it in the world.':
+    'Quattro canali, quanti ne aveva una console portatile: due quadre, un triangolo, un rumore. Scrivi una battuta, ascoltala, tienila nel mondo.',
+  'Music in the game': 'Musica nel gioco',
+  'Silent: no music': 'Silenzio: niente musica',
+  'Music: the songs of the world': 'Musica: i brani del mondo',
+  'Nothing in particular': 'Nessuno in particolare',
+  'The song a new game starts with': 'Il brano con cui comincia una partita nuova',
+  'Open the music window': 'Apri la finestra Musica',
+  'A song is four channels, as many as a handheld had: two pulse, one triangle, one noise. Write it in the music window, then let the world play it, or a scene with a step.':
+    'Un brano ha quattro canali, quanti ne aveva una console portatile: due quadre, un triangolo, un rumore. Si scrive nella finestra Musica, poi lo suona il mondo, oppure una scena con un passo.',
+  'This world has no songs yet. The music window makes the first one.':
+    'Questo mondo non ha ancora brani. Il primo lo fa la finestra Musica.',
+  'Change the music': 'Cambia la musica',
+  'Which song': 'Quale brano',
+  'Silence': 'Silenzio',
+  'There are no songs yet: the music window makes the first one.':
+    "Non c'è ancora nessun brano: il primo lo fa la finestra Musica.",
+}

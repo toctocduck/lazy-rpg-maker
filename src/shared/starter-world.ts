@@ -27,6 +27,7 @@ import {
   type GameMap,
   type Project
 } from './doc'
+import { DEFAULT_MUSIC, starterSong } from './music'
 
 /** Grounds are looked up by name: adding a tile never shifts this world. */
 function indexOf(name: string): number {
@@ -293,6 +294,11 @@ export function createStarterProject(): Project {
     time: { mode: 'off', startHour: 9, daySeconds: 600, tint: true },
     journal: { enabled: true },
     menu: { ...DEFAULT_MENU },
+    music: {
+      enabled: true,
+      songs: [{ ...starterSong(), name: t('The village tune') }],
+      defaultSongId: 'm1'
+    },
     quests: []
   }
 
@@ -417,6 +423,7 @@ export function createEmptyProject(): Project {
     time: { ...DEFAULT_TIME },
     journal: { ...DEFAULT_JOURNAL },
     menu: { ...DEFAULT_MENU },
+    music: { ...DEFAULT_MUSIC, songs: [] },
     quests: []
   }
   placeCharacter(project, 'hero', Math.floor(project.map.cols / 2), Math.floor(project.map.rows / 2))

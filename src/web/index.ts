@@ -38,6 +38,7 @@ import {
 import { askForSaveFile, downloadSave } from '../shared/save-file'
 import { Controller } from '../shared/gamepad'
 import { voiceTick } from '../shared/voice'
+import { musicTick, stopMusic } from '../shared/sound'
 import {
   chooseViewport,
   drawScene,
@@ -152,6 +153,7 @@ function start(): void {
     drawScene(context, project, state, { cols, rows, scale, now })
     // After the drawing, because the drawing is what paginates a long line.
     voiceTick(state)
+    musicTick(state, project)
     requestAnimationFrame(frame)
   }
 
@@ -172,7 +174,11 @@ function start(): void {
   })
   // Leaving the page is the last moment a save can be written, and on a phone
   // it is often the only one worth having.
-  window.addEventListener('pagehide', () => saveNow(state))
+  window.addEventListener('pagehide', () => {
+    saveNow(state)
+    // A closed tab is a silent one: no fade to wait for.
+    stopMusic()
+  })
   window.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') saveNow(state)
   })

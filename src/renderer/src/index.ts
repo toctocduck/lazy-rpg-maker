@@ -33,6 +33,12 @@ import {
   type SceneStep,
   type TransitionId
 } from '../../shared/doc'
+import {
+  MAX_SONGS,
+  cloneSong,
+  emptySong,
+  nextSongId
+} from '../../shared/music'
 import { pngSize, type SheetProblem } from '../../shared/assets'
 import { importSheet } from '../../shared/sheets'
 import {
@@ -68,6 +74,7 @@ import {
   mascotVoices,
   type MascotTarget
 } from './mascot'
+import { buildMusic, musicKeys, stopMusicWindow, type MusicHandlers } from './music'
 import {
   buildAiPicker,
   buildBag,
@@ -417,6 +424,62 @@ const questHandlers: QuestHandlers = {
   openWizard() {
     openQuestWizard(state.project, questHandlers)
   }
+}
+
+const musicHandlers: MusicHandlers = {
+  begin() {
+    state.history.begin(state.project)
+  },
+  commit() {
+    if (state.history.commit(state.project)) scheduleSave()
+  },
+  addSong() {
+    const project = state.project
+    if (project.music.songs.length >= MAX_SONGS) return
+    state.history.begin(project)
+    const song = emptySong(
+      nextSongId(project.music),
+      t('Song {n}', { n: project.music.songs.length + 1 })
+    )
+    project.music.songs.push(song)
+    // The first song is also the one a new game hums: a world with music and
+    // nothing chosen would be a world with music nobody hears.
+    if (!project.music.defaultSongId) project.music.defaultSongId = song.id
+    // A world with songs has music: choosing a song is choosing to hear it.
+    project.music.enabled = true
+    state.history.commit(project)
+    scheduleSave()
+    buildMusic(project, musicHandlers)
+  },
+  duplicateSong(id) {
+    const project = state.project
+    const source = project.music.songs.find((song) => song.id === id)
+    if (!source || project.music.songs.length >= MAX_SONGS) return
+    state.history.begin(project)
+    const copy = cloneSong(source)
+    copy.id = nextSongId(project.music)
+    copy.name = t('{name} again', { name: source.name }).slice(0, 40)
+    project.music.songs.push(copy)
+    state.history.commit(project)
+    scheduleSave()
+    buildMusic(project, musicHandlers)
+  },
+  removeSong(id) {
+    const project = state.project
+    state.history.begin(project)
+    project.music.songs = project.music.songs.filter((song) => song.id !== id)
+    if (project.music.defaultSongId === id) {
+      project.music.defaultSongId = project.music.songs[0]?.id ?? null
+    }
+    state.history.commit(project)
+    scheduleSave()
+    buildMusic(project, musicHandlers)
+  }
+}
+
+function openMusicWindow(): void {
+  buildMusic(state.project, musicHandlers)
+  openDialog('music-overlay')
 }
 
 function openQuestsWindow(): void {
@@ -818,6 +881,24 @@ const rulesHandlers: RulesHandlers = {
     buildRules(state.project, rulesHandlers)
     scheduleSave()
   },
+  setMusic(enabled) {
+    state.history.begin(state.project)
+    state.project.music.enabled = enabled
+    state.history.commit(state.project)
+    buildRules(state.project, rulesHandlers)
+    scheduleSave()
+  },
+  setDefaultSong(id) {
+    state.history.begin(state.project)
+    state.project.music.defaultSongId = id
+    state.history.commit(state.project)
+    buildRules(state.project, rulesHandlers)
+    scheduleSave()
+  },
+  openMusic() {
+    closeDialog('rules-overlay')
+    openMusicWindow()
+  },
   makeOpeningScene() {
     const project = state.project
     state.history.begin(project)
@@ -1170,6 +1251,11 @@ function bindButtons(): void {
   element('rules-close').addEventListener('click', () => closeDialog('rules-overlay'))
   element('world').addEventListener('click', () => openWorldWindow())
   element('scenes').addEventListener('click', () => openScenesWindow())
+  element('music').addEventListener('click', () => openMusicWindow())
+  element('music-close').addEventListener('click', () => {
+    closeDialog('music-overlay')
+    stopMusicWindow()
+  })
   element('world-close').addEventListener('click', () => closeDialog('world-overlay'))
   element('scenes-close').addEventListener('click', () => closeDialog('scenes-overlay'))
   element<HTMLInputElement>('sprite-file').addEventListener('change', (event) => {
@@ -1289,6 +1375,18 @@ function bindKeys(): void {
       }
       return
     }
+    // The grid of the music window owns the arrows and the page keys while one
+    // of its channels has the cursor: a note is written there, not on the map.
+    if (
+      isDialogOpen('music-overlay') &&
+      target &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      musicKeys(event, target)
+    ) {
+      event.preventDefault()
+      return
+    }
     const control = event.ctrlKey || event.metaKey
 
     if (event.key === 'F5') {
@@ -1392,6 +1490,10 @@ function bindKeys(): void {
       else if (isDialogOpen('rules-overlay')) closeDialog('rules-overlay')
       else if (isDialogOpen('bag-overlay')) closeDialog('bag-overlay')
       else if (isDialogOpen('world-overlay')) closeDialog('world-overlay')
+      else if (isDialogOpen('music-overlay')) {
+        closeDialog('music-overlay')
+        stopMusicWindow()
+      }
       else if (state.portalStart) {
         state.portalStart = null
         editor.requestDraw()

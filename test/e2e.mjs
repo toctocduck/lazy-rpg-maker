@@ -276,8 +276,8 @@ async function run(language, port, expected) {
     await page.evaluate('document.getElementById("rules").click()')
     await sleep(250)
     check(
-      `${expected.lang}: the rules window has seven tabs`,
-      (await page.evaluate('document.querySelectorAll(".rules-tabs .tab").length')) === 7
+      `${expected.lang}: the rules window has eight tabs`,
+      (await page.evaluate('document.querySelectorAll(".rules-tabs .tab").length')) === 8
     )
     check(
       `${expected.lang}: one tab is open and the rest are out of the way`,
@@ -1821,6 +1821,144 @@ async function run(language, port, expected) {
       `${expected.lang}: and the horse can be taken out of the world again`,
       !noHorse.characters.some((one) => one.kind === 'horse')
     )
+
+    // --- Music: four channels, a grid, and a song the world can play
+    await page.evaluate('document.getElementById("music").click()')
+    await sleep(500)
+    check(
+      `${expected.lang}: the music window opens`,
+      (await page.evaluate('document.getElementById("music-overlay").classList.contains("hidden")')) ===
+        false
+    )
+    check(
+      `${expected.lang}: it has a lane for each of the four channels`,
+      (await page.evaluate('document.querySelectorAll("#music-body [data-roll]").length')) === 4
+    )
+    check(
+      `${expected.lang}: the starter world comes with a song`,
+      (await page.evaluate('document.querySelectorAll("#music-body .song-row").length')) >= 1
+    )
+    check(
+      `${expected.lang}: the song opens looking at its notes`,
+      (await page.evaluate('document.querySelectorAll("#music-body .note").length')) > 10
+    )
+    await page.screenshot(`${language}-music.png`)
+
+    // A click on the grid writes a note, in the channel the click was in.
+    const drawnNotes = () =>
+      page.evaluate('document.querySelectorAll("#music-body .note").length')
+    const gridBefore = await drawnNotes()
+    const cell = await page.evaluate(`(() => {
+      const r = document.querySelector('[data-roll="1"]').getBoundingClientRect()
+      return { x: r.left + r.width * 0.42, y: r.top + r.height * 0.45 }
+    })()`)
+    await mouse('mousePressed', cell.x, cell.y)
+    await mouse('mouseReleased', cell.x, cell.y)
+    await sleep(600)
+    check(
+      `${expected.lang}: clicking the grid writes a note`,
+      (await drawnNotes()) === gridBefore + 1,
+      `${gridBefore} → ${await drawnNotes()}`
+    )
+    const withNote = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: and the note is kept in the world`,
+      withNote.music.songs[0].tracks[1].notes.length >= 1,
+      `notes ${withNote.music.songs[0].tracks.map((track) => track.notes.length)}`
+    )
+
+    // Play, and the button turns into a way to stop: the song is running.
+    await page.evaluate('document.querySelector(\'[data-act="play"]\').click()')
+    await sleep(700)
+    check(
+      `${expected.lang}: the song plays`,
+      /stop|ferma/i.test(
+        (await page.evaluate('document.querySelector(\'[data-act="play"]\').textContent')) || ''
+      )
+    )
+    await page.screenshot(`${language}-music-playing.png`)
+    await page.evaluate('document.querySelector(\'[data-act="play"]\').click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: and it can be stopped`,
+      /^(play|gioca)$/i.test(
+        ((await page.evaluate('document.querySelector(\'[data-act="play"]\').textContent')) || '').trim()
+      )
+    )
+    await page.evaluate('document.getElementById("music-close").click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: the music window closes`,
+      (await page.evaluate('document.getElementById("music-overlay").classList.contains("hidden")')) ===
+        true
+    )
+
+    // The rule: a world either has music or it does not.
+    await page.evaluate('document.getElementById("rules").click()')
+    await sleep(350)
+    await page.evaluate('document.querySelector(".rules-tabs .tab-music").click()')
+    await sleep(350)
+    check(
+      `${expected.lang}: music is a rule of the world`,
+      (await page.evaluate(
+        '[...document.querySelectorAll("#rules-body select")].some((one) => one.dataset.field === "Music in the game")'
+      )) === true
+    )
+    await page.evaluate(`(() => {
+      const select = [...document.querySelectorAll('#rules-body select')].find((one) => one.dataset.field === 'Music in the game')
+      select.value = 'off'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(700)
+    const silent = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: a world can be saved without music`,
+      silent.music.enabled === false,
+      `music ${JSON.stringify(silent.music.enabled)}`
+    )
+    await page.evaluate(`(() => {
+      const select = [...document.querySelectorAll('#rules-body select')].find((one) => one.dataset.field === 'Music in the game')
+      select.value = 'on'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(500)
+    await page.evaluate('document.getElementById("rules-close").click()')
+    await sleep(250)
+
+    // A scene can change the song, with a step of its own.
+    await page.evaluate('document.getElementById("scenes").click()')
+    await sleep(400)
+    await page.evaluate('document.querySelector("#scene-steps button.ghost").click()')
+    await sleep(450)
+    await page.evaluate(
+      '(() => { const rows = [...document.querySelectorAll("#scene-steps .step .step-title")]; rows[rows.length - 1].click() })()'
+    )
+    await sleep(350)
+    await page.evaluate(
+      '(() => { const pick = document.querySelector(".step-editor select[data-field=\'What happens\']"); pick.value = "music"; pick.dispatchEvent(new Event("change")) })()'
+    )
+    await sleep(450)
+    check(
+      `${expected.lang}: a step can change the music`,
+      (await page.evaluate(
+        'document.querySelectorAll(".step-editor select[data-field=\'Which song\']").length'
+      )) === 1
+    )
+    await page.evaluate(`(() => {
+      const pick = document.querySelector('.step-editor select[data-field="Which song"]')
+      pick.value = pick.options[1].value
+      pick.dispatchEvent(new Event('change'))
+    })()`)
+    await sleep(700)
+    const withStep = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    const musicStep = withStep.scenes.flatMap((scene) => scene.steps).find((step) => step.kind === 'music')
+    check(
+      `${expected.lang}: and the song of the step is the one that was chosen`,
+      Boolean(musicStep) && musicStep.songId === withStep.music.songs[0].id,
+      `step ${JSON.stringify(musicStep)}`
+    )
+    await page.evaluate('document.getElementById("scenes-close").click()')
+    await sleep(300)
 
     check(
       `${expected.lang}: the editor ran without errors`,
