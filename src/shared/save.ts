@@ -1,13 +1,8 @@
-// What a game remembers between two sessions.
+// What a game keeps between sessions: where the hero is, what it carries, what
+// it has taken from the world. The world itself stays in the game file.
 //
-// A save is small on purpose. It holds where the hero is, what it carries, and
-// what it has already taken from the world; the world itself is the game file,
-// and a save that also copied the world would go stale the moment the file is
-// exported again.
-//
-// Nothing here needs a browser: a store is anything with read, write and clear,
-// so the same code runs in the exported page, in the editor's Play mode, and in
-// a test with a variable for storage.
+// A store is anything with read, write and clear, so the same code runs in the
+// exported page, in Play mode and in a test.
 
 import {
   DIRECTIONS,

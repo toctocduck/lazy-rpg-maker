@@ -495,7 +495,9 @@ L'aspetto delle parole è un'impostazione del progetto, non una fatica riga per
 riga: quattro riquadri (arrotondato, semplice, chiaro come su una console
 portatile, pergamena), sette caratteri, tre dimensioni e tre colori del testo.
 Menu, dialoghi, titoli e finestra di gioco seguono tutti la stessa scelta, e la
-finestra Regole mostra una striscia del risultato vero mentre scegli.
+finestra Regole mostra una striscia del risultato vero mentre scegli. Il riquadro
+è pieno: quello che sta dietro si ferma al suo bordo, perché un prato letto
+attraverso una riga di testo è una riga di testo da indovinare.
 
 I sette caratteri sono di due famiglie. Quattro sono quelli che il sistema ha —
 quello predefinito, una macchina da scrivere, un libro, uno spaziato — e quindi
@@ -540,6 +542,15 @@ troppo larga per il suo riquadro viene rimpicciolita, e se nemmeno la misura pi�
 piccola basta finisce con dei puntini invece di uscire dal bordo. I caratteri pixel
 si disegnano a scale intere, quindi la misura più piccola è un pixel per pixel:
 leggibile, e dentro il riquadro.
+
+Il fondo di un riquadro si misura, non si indovina. Ogni riga che sta contro il
+bordo basso del menu, degli slot, del diario e del dialogo si posiziona partendo
+dall'altezza delle lettere davvero disegnate: cambiare carattere o misura non
+lascia mai una riga di piedi appoggiata sul bordo. Il contatore delle pagine di una
+battuta lunga (`1/2`) si scrive da destra verso sinistra, per la stessa ragione. E
+la striscia dei tasti in fondo alla finestra di gioco ha una riga sua: il quadro si
+misura su quello che resta, quindi la barra non può coprire l'ultima riga di un
+riquadro.
 
 ## La finitura del quadro
 
@@ -725,7 +736,10 @@ da 48 × 96 viene disegnata per te, strato per strato:
 - cosa copre il **busto**: niente, una camicia, una tunica, una veste, un cappotto;
 - cosa copre le **gambe**: niente, pantaloni, pantaloncini, gonna;
 - il **colore del capo** e quello dei pantaloni, otto per ciascuno;
-- un **sesso** che cambia la silhouette: spalle, vita, dove pendono le braccia.
+- un **profilo** per le due viste laterali: la testa si sposta in avanti, un
+  occhio, un naso, un orecchio, un braccio solo, e le gambe si scambiano con il
+  passo. I tre disegni che vengono col programma fanno lo stesso, così camminare
+  a sinistra sembra camminare a sinistra e non un fronte con un occhio in meno.
 
 È il trucco di tutti i giochi di ruolo di fine anni Novanta: un corpo nudo e i
 vestiti sopra, così venti abitanti escono da un disegno solo. Non costa niente —
@@ -767,7 +781,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 237 test automatici
+npm test             # 239 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 

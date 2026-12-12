@@ -149,6 +149,29 @@ describe('the doll', () => {
     expect(eyes('up')).toBe(0)
   })
 
+  it('turns the head for a profile instead of taking an eye off the front', () => {
+    const head = (direction: Direction): number =>
+      dollPlan(DEFAULT_DOLL, direction, 0).find((box) => box.y === 3 && box.h === 6)?.w ?? 0
+    // Edge on a head is narrower, and it stands a pixel further forward.
+    expect(head('down')).toBe(6)
+    expect(head('left')).toBe(5)
+    const leftmost = (direction: Direction): number =>
+      Math.min(
+        ...dollPlan(DEFAULT_DOLL, direction, 0)
+          .filter((box) => box.y >= 3 && box.y <= 8)
+          .map((box) => box.x)
+      )
+    expect(leftmost('left')).toBe(3)
+    expect(leftmost('down')).toBe(4)
+  })
+
+  it('shows one arm from the side, where two are one behind the other', () => {
+    const arms = (direction: Direction): number =>
+      dollPlan(DEFAULT_DOLL, direction, 0).filter((box) => box.y === 11 && box.w === 2).length
+    expect(arms('down')).toBe(2)
+    expect(arms('left')).toBe(1)
+  })
+
   it('walks: the two steps move the legs, and they move differently', () => {
     const legs = (step: number): number[] =>
       dollPlan(DEFAULT_DOLL, 'down', step)

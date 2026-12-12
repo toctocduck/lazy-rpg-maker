@@ -2,15 +2,15 @@
 //
 // The games this maker borrows from had a trick: one naked body, then clothes
 // drawn on top, so a hundred villagers came out of a dozen drawings. That is what
-// this file is. A person here is a recipe — a body, a skin tone, a haircut, a
-// garment for the body, one for the legs, and the colours of all of them — and the
+// this file is. A person here is a recipe, a body, a skin tone, a haircut, a
+// garment for the body, one for the legs, and the colours of all of them, and the
 // drawing is built from the recipe every time it is needed. Nothing is downloaded,
 // nothing is imported, and a project that uses a thousand dolls is not one byte
 // bigger.
 //
 // The template underneath is deliberately plain, and stays that way: a head, a
 // neck, shoulders, two arms, a torso, two legs. What a body changes is the
-// SILHOUETTE and nothing else — how wide the shoulders are, how much the waist
+// SILHOUETTE and nothing else, how wide the shoulders are, how much the waist
 // tapers, how wide the hips are. There is no anatomy to be seen in a doll that is
 // not wearing anything, and there never will be: these are three quarters of an
 // inch of pixels, and they are meant to be usable by anybody, in any game, at any
@@ -45,7 +45,7 @@ export const DOLL_FEET = { x: 5, y: 18, w: 6, h: 6 }
 
 /**
  * The body, as one letter of metadata: M and F for the two human silhouettes, N
- * for a neutral one — a robot, a suit of armour, anything that is not a person.
+ * for a neutral one, a robot, a suit of armour, anything that is not a person.
  * It is the same letter a voice uses, so a character can be given a voice that
  * matches how they look.
  */
@@ -60,13 +60,13 @@ export const DOLL_BODIES: DollBody[] = ['M', 'F', 'N']
 export function bodyName(body: DollBody): string {
   if (body === 'M') return t('M: the shoulders wider')
   if (body === 'F') return t('F: the waist narrower, the hips wider')
-  return t('N: no shoulders, no hips — a machine, or a suit of armour')
+  return t('N: no shoulders or hips (machine, armour)')
 }
 /** A body in one line, for a list that has no room for a sentence. */
 export function bodyShort(body: DollBody): string {
   if (body === 'M') return t('M · broad shoulders')
-  if (body === 'F') return t('F · narrow waist, wide hips')
-  return t('N · a machine, or a suit of armour')
+  if (body === 'F') return t('F: narrow waist, wide hips')
+  return t('N: no shoulders or hips (machine, armour)')
 }
 
 /** The names of the layers, in the language of the window. */
@@ -237,11 +237,103 @@ export interface DollRect {
 /**
  * The rectangles of one frame, back to front.
  *
- * Three directions are planned — down, left, up — because facing right is the
+ * Three directions are planned, down, left, up, because facing right is the
  * drawing of facing left, mirrored, which is how a handheld did it and how the
  * rest of this app does it.
  */
+/**
+ * A person seen from the side. The head is narrower than from the front and sits
+ * towards the way they are looking, the face is on the leading edge with one eye
+ * and a nose, and the hair covers the back of the head instead of framing it.
+ *
+ * This is a drawing of its own, not the front one with an eye taken away: that
+ * shortcut is what makes a side view look like a mask.
+ */
+function sidePlan(doll: Doll, step: number): DollRect[] {
+  const skin = SKINS[doll.skin] ?? SKINS[0]
+  const hair = HAIRS[doll.hairColour] ?? HAIRS[0]
+  const top = CLOTH[doll.topColour] ?? CLOTH[0]
+  const bottom = CLOTH[doll.bottomColour] ?? CLOTH[0]
+  const ink = PALETTE.ink
+  const rect = (x: number, y: number, w: number, h: number, colour: string): DollRect => ({
+    x,
+    y,
+    w,
+    h,
+    colour
+  })
+  const plan: DollRect[] = []
+
+  // The silhouette from the side: a body is thinner seen edge on, and the body
+  // type moves the chest and the hips a pixel, not the whole width.
+  const widths: Record<DollBody, { chest: [number, number]; waist: [number, number]; hips: [number, number] }> = {
+    M: { chest: [5, 6], waist: [5, 6], hips: [5, 6] },
+    F: { chest: [5, 6], waist: [6, 5], hips: [5, 6] },
+    N: { chest: [6, 4], waist: [6, 4], hips: [6, 4] }
+  }
+  const shape = widths[doll.body] ?? widths.F
+  const cloth = doll.top === 'bare' ? skin : top
+
+  // Hair that hangs behind the head is the first thing down, as from the front.
+  if (doll.hair === 'long') plan.push(rect(7, 3, 3, 10, hair))
+
+  // Legs: the one in front and the one behind, and the step swaps them.
+  const front = step === 1 ? -1 : 0
+  const back = step === 2 ? 1 : 0
+  const legFront = 6 + front
+  const legBack = 9 + back
+  const legColour = doll.bottom === 'trousers' ? bottom : skin
+  plan.push(rect(legFront, 18, 2, 5, legColour), rect(legBack, 18, 2, 5, legColour))
+  if (doll.bottom === 'shorts') {
+    plan.push(rect(legFront, 18, 2, 2, bottom), rect(legBack, 18, 2, 2, bottom))
+  }
+  if (doll.bottom === 'skirt') {
+    plan.push(rect(4, 17, 8, 4, bottom), rect(5, 16, 6, 1, bottom))
+    plan.push(rect(4, 20, 8, 1, ink))
+  }
+  plan.push(rect(legFront, 22, 2, 2, ink), rect(legBack, 22, 2, 2, ink))
+
+  // The body: three bands, one behind the other.
+  const band = (part: [number, number], y: number, h: number): DollRect =>
+    rect(part[0], y, part[1], h, cloth)
+  plan.push(band(shape.chest, 10, 4))
+  plan.push(band(shape.waist, 14, 2), band(shape.hips, 16, 2))
+  if (doll.top === 'shirt' || doll.top === 'tunic' || doll.top === 'coat') {
+    plan.push(rect(shape.hips[0], 17, shape.hips[1], 1, ink))
+  }
+  if (doll.top === 'robe') {
+    plan.push(rect(4, 17, 8, 3, top), rect(3, 19, 10, 2, top), rect(3, 20, 10, 1, ink))
+  } else if (doll.top === 'coat') {
+    plan.push(rect(4, 17, 8, 2, top), rect(4, 19, 8, 1, ink))
+  }
+
+  // One arm, at the front of the body, where a side view can see it.
+  const sleeve = doll.top === 'bare' ? skin : top
+  const sleeveRows = doll.top === 'robe' || doll.top === 'coat' ? 5 : doll.top === 'tunic' ? 2 : 0
+  if (sleeveRows > 0 && doll.top !== 'bare') plan.push(rect(4, 11, 2, sleeveRows, sleeve))
+  if (sleeveRows < 5) plan.push(rect(4, 11 + sleeveRows, 2, 5 - sleeveRows, skin))
+
+  // The head: five wide, set forward, with the neck under it.
+  plan.push(rect(7, 9, 2, 1, skin))
+  plan.push(rect(4, 3, 5, 6, skin))
+  // The face is a profile: one eye near the leading edge, a nose, an ear.
+  plan.push(rect(5, 6, 1, 1, ink))
+  plan.push(rect(3, 6, 1, 1, skin))
+  plan.push(rect(7, 6, 1, 1, skin))
+
+  // Hair, from the side: a crown, a fringe at the front, the rest at the back.
+  if (doll.hair === 'cap') {
+    plan.push(rect(2, 3, 8, 1, hair), rect(4, 0, 6, 3, hair))
+  } else if (doll.hair !== 'bald') {
+    plan.push(rect(4, 1, 5, 2, hair), rect(4, 3, 3, 1, hair))
+    plan.push(rect(7, 3, 2, 4, hair))
+    if (doll.hair === 'bun') plan.push(rect(8, 1, 2, 2, hair))
+  }
+  return plan
+}
+
 export function dollPlan(doll: Doll, direction: Direction, step: number): DollRect[] {
+  if (direction === 'left') return sidePlan(doll, step)
   const skin = SKINS[doll.skin] ?? SKINS[0]
   const hair = HAIRS[doll.hairColour] ?? HAIRS[0]
   const top = CLOTH[doll.topColour] ?? CLOTH[0]
@@ -334,10 +426,8 @@ export function dollPlan(doll: Doll, direction: Direction, step: number): DollRe
   // silhouette read as a person and not as a box.
   plan.push(rect(7, 9, 2, 1, skin))
   plan.push(rect(5, 3, 6, 6, skin))
-  if (direction === 'down') {
+  if (direction !== 'up') {
     plan.push(rect(6, 6, 1, 1, ink), rect(9, 6, 1, 1, ink))
-  } else if (direction === 'left') {
-    plan.push(rect(6, 6, 1, 1, ink))
   }
 
   // Hair over the head. From behind it covers everything: that is the point.

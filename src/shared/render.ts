@@ -1,8 +1,5 @@
-// Drawing the game: what the player sees, both in the editor preview and in the
-// exported HTML page.
-//
-// One function, used twice. That is the whole trick behind "what you see when
-// you press Play is what you get in the file".
+// Drawing. One entry point, called by the editor preview and by the exported
+// page, so the two cannot drift apart.
 
 import {
   FEET_IN_CELL,
@@ -79,6 +76,7 @@ import {
   GLYPH_GAP,
   GLYPH_WIDTH,
   drawPixelText,
+  pixelHeight,
   pixelWidth,
   type PixelFace
 } from './pixel-font'
@@ -174,7 +172,7 @@ function boxLook(project: Project): BoxLook {
   const tone = project.style.text
   if (style === 'gba') {
     return {
-      fill: 'rgba(242, 231, 205, 0.97)',
+      fill: '#f2e7cd',
       border: PALETTE.stoneDark,
       line: 3,
       radius: 4,
@@ -184,7 +182,7 @@ function boxLook(project: Project): BoxLook {
   }
   if (style === 'parchment') {
     return {
-      fill: 'rgba(230, 216, 184, 0.97)',
+      fill: '#e6d8b8',
       border: PALETTE.woodDark,
       line: 3,
       radius: 2,
@@ -194,7 +192,7 @@ function boxLook(project: Project): BoxLook {
   }
   if (style === 'plain') {
     return {
-      fill: 'rgba(12, 14, 19, 0.94)',
+      fill: '#0c0e13',
       border: PALETTE.stoneDark,
       line: 1,
       radius: 0,
@@ -203,7 +201,7 @@ function boxLook(project: Project): BoxLook {
     }
   }
   return {
-    fill: 'rgba(12, 14, 19, 0.93)',
+    fill: '#0c0e13',
     border: PALETTE.stoneDark,
     line: 2,
     radius: 10,
@@ -285,6 +283,19 @@ function writeText(
     align,
     baseline
   })
+}
+
+/**
+ * How tall a line of text is, in the world's own pixels, with the font that was
+ * just picked. Panels lay themselves out with this instead of guessing: a pixel
+ * face draws whole multiples of its glyphs, so a footer placed thirteen pixels
+ * from a border has its feet cut off the moment the size setting changes.
+ */
+function lineBox(ctx: CanvasRenderingContext2D): number {
+  const mark = textMarks.get(ctx)
+  if (!mark) return 12
+  if (PIXEL_FACES.has(mark.project.style.font)) return pixelHeight() * pixelScaleFor(mark.size)
+  return Math.round(mark.size * 1.25)
 }
 
 /** How wide a line is in the font of the world: pixels, or a measure. */
@@ -494,7 +505,7 @@ function drawCharacters(
 
   // The mount carries the hero: same cell, same direction, same step. Which of
   // the two is drawn first depends on where you are looking from: sideways the
-  // rider is in front of the animal, and facing the camera — or away from it —
+  // rider is in front of the animal, and facing the camera, or away from it,
   // the head and the rump of the animal are nearer to you than the rider is.
   if (mount) {
     const facing = state.hero.direction === 'down' || state.hero.direction === 'up'
@@ -707,10 +718,13 @@ function drawDialogue(
     if (line) writeText(ctx, line, x + 22, first + index * lineHeight, boxWidth - 44)
   })
 
-  // Where you are in a long line: two of three, and it is not a secret.
+  // Where you are in a long line: two of three, and it is not a secret. It is
+  // written from the right edge inwards, or it would be printed outside the box.
   if (pages > 1) {
     ctx.fillStyle = look.speaker
+    ctx.textAlign = 'right'
     writeText(ctx, `${page + 1}/${pages}`, x + boxWidth - 22, y + 16, boxWidth / 2)
+    ctx.textAlign = 'left'
   }
 
   if (now % 900 < 500) {
@@ -777,8 +791,14 @@ function drawBag(
     ctx.textAlign = 'left'
   }
 
-  const listTop = y + 24
-  const listBottom = y + boxHeight - 16
+  useText(ctx, project, 9)
+  const small = lineBox(ctx)
+  const footerTop = y + boxHeight - small - 7
+  // The grid of slots has no room for names beside the icons, so the chosen one
+  // is written in full under the grid, where a list would have put it.
+  const nameTop = footerTop - small - 4
+  const listTop = y + 30
+  const listBottom = (project.bag.style === 'slots' ? nameTop : footerTop) - 8
   if (!rows.length) {
     useText(ctx, project, 11)
     ctx.fillStyle = look.body
@@ -791,10 +811,17 @@ function drawBag(
     drawBagList(ctx, project, state, rows, look, x, listTop, boxWidth, listBottom)
   }
 
+  if (project.bag.style === 'slots') {
+    const chosen = rows[state.bagIndex] ? itemById(project, rows[state.bagIndex].id) : null
+    useText(ctx, project, 10)
+    ctx.fillStyle = look.body
+    if (chosen) writeText(ctx, chosen.name, x + 10, nameTop, boxWidth - 20)
+  }
+
   useText(ctx, project, 9)
   ctx.fillStyle = look.speaker
   ctx.globalAlpha = 0.8
-  writeText(ctx, t('Enter: use · X: drop · I: close'), x + 10, y + boxHeight - 13)
+  writeText(ctx, t('Enter: use · X: drop · I: close'), x + 10, footerTop)
   ctx.globalAlpha = 1
 }
 
@@ -1051,7 +1078,7 @@ function drawPause(
   useText(ctx, project, 9)
   ctx.globalAlpha = 0.75
   ctx.fillStyle = look.speaker
-  writeText(ctx, t('Enter: choose · Esc: back'), x + 12, y + boxHeight - 14)
+  writeText(ctx, t('Enter: choose · Esc: back'), x + 12, y + boxHeight - lineBox(ctx) - 8)
   ctx.globalAlpha = 1
 }
 
@@ -1119,7 +1146,7 @@ function drawPick(
   useText(ctx, project, 9)
   ctx.globalAlpha = 0.75
   ctx.fillStyle = look.speaker
-  writeText(ctx, t('Enter: choose · Esc: back'), x + 10, y + boxHeight - 14)
+  writeText(ctx, t('Enter: choose · Esc: back'), x + 10, y + boxHeight - lineBox(ctx) - 8)
   ctx.globalAlpha = 1
 }
 
@@ -1310,7 +1337,7 @@ function drawCreator(
   ctx.textBaseline = 'top'
   ctx.fillStyle = PALETTE.cream
   useText(ctx, project, 12)
-  writeText(ctx, t('Who is walking into this story?'), 10, 8, width - 20)
+  writeText(ctx, t('Who walks in this story?'), 10, 8, width - 20)
 
   // The preview walks in place, so a choice can be seen from the side too.
   const frame = dollFrame(run.doll, 'down', Math.floor(state.clock * 6) % 3)
@@ -1508,8 +1535,8 @@ function drawOverlay(
 }
 
 /**
- * The box behind a screen of its own: filled twice, because those fills are a
- * little see-through and a list has to be read, not guessed at.
+ * The box behind a screen of its own. The fill is solid: a list has to be read,
+ * not guessed at through the meadow behind it.
  */
 function paintPanel(
   ctx: CanvasRenderingContext2D,
@@ -1524,14 +1551,11 @@ function paintPanel(
   if (look.radius > 0) {
     roundRect(ctx, x, y, width, height, look.radius)
     ctx.fill()
-    roundRect(ctx, x, y, width, height, look.radius)
-    ctx.fill()
     ctx.strokeStyle = look.border
     ctx.lineWidth = look.line
     ctx.stroke()
     return
   }
-  ctx.fillRect(x, y, width, height)
   ctx.fillRect(x, y, width, height)
   ctx.strokeStyle = look.border
   ctx.lineWidth = look.line
@@ -1610,9 +1634,10 @@ function drawJournal(
     ctx.textAlign = 'left'
   }
 
-  const rowHeight = 24
-  const top = y + 28
-  const bottom = y + boxHeight - 18
+  useText(ctx, project, 9)
+  const rowHeight = 26
+  const top = y + 30
+  const bottom = y + boxHeight - lineBox(ctx) - 14
   const visible = Math.max(2, Math.floor((bottom - top) / rowHeight))
 
   if (!rows.length) {
@@ -1666,7 +1691,7 @@ function drawJournal(
   useText(ctx, project, 9)
   ctx.fillStyle = look.speaker
   ctx.globalAlpha = 0.8
-  writeText(ctx, t('J: close'), x + 10, y + boxHeight - 13)
+  writeText(ctx, t('J: close'), x + 10, y + boxHeight - lineBox(ctx) - 7)
   ctx.globalAlpha = 1
 }
 

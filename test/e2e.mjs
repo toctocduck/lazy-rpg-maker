@@ -824,7 +824,7 @@ async function run(language, port, expected) {
     await sleep(400)
     check(
       `${expected.lang}: a ship asks for a room to open into`,
-      await page.evaluate(`(() => /room of its own|stanza sua/i.test(document.getElementById('portal-body').textContent || ''))()`)
+      await page.evaluate(`(() => /own room|stanza propria/i.test(document.getElementById('portal-body').textContent || ''))()`)
     )
     check(
       `${expected.lang}: and the wizard can build the deck for you`,
@@ -953,7 +953,7 @@ async function run(language, port, expected) {
     )
     // The same tab decides who makes the hero.
     await page.evaluate(
-      '(() => { const node = [...document.querySelectorAll("#rules-body select")].find((entry) => entry.dataset.field === "Who makes the hero"); node.value = "on"; node.dispatchEvent(new Event("change")) })()'
+      '(() => { const node = [...document.querySelectorAll("#rules-body select")].find((entry) => entry.dataset.field === "Hero builder"); node.value = "on"; node.dispatchEvent(new Event("change")) })()'
     )
     await sleep(700)
     const withLogo = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
@@ -1288,7 +1288,7 @@ async function run(language, port, expected) {
     const journalSelect = async (value) =>
       page.evaluate(`(() => {
         const select = [...document.querySelectorAll('#rules-body select')]
-          .find((one) => [...one.options].some((option) => /errand|incarich/i.test(option.textContent || '')))
+          .find((one) => [...one.options].some((option) => /quests|missioni/i.test(option.textContent || '')))
         if (!select) return false
         select.value = '${value}'
         select.dispatchEvent(new Event('change', { bubbles: true }))

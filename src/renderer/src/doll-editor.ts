@@ -135,8 +135,8 @@ export function buildDollEditor(
   const mode = picker(
     'looks',
     [
-      { value: 'drawing', label: t('The drawing that comes with the app') },
-      { value: 'doll', label: t('A person I shape here') }
+      { value: 'drawing', label: t('Built-in drawing') },
+      { value: 'doll', label: t('A person shaped here') }
     ],
     doll ? 'doll' : 'drawing',
     (value) => handlers.setDoll(id, value === 'doll' ? { ...DEFAULT_DOLL } : null)
@@ -148,7 +148,7 @@ export function buildDollEditor(
       make(
         'p',
         'muted',
-        t('An imported sprite wins over this: set Sprite back to the drawing of the app to shape a person here.')
+        t('An imported sprite takes precedence. Set Sprite back to the built-in drawing to shape this person.')
       )
     )
   }
@@ -270,7 +270,7 @@ export function buildDollEditor(
     make(
       'p',
       'muted',
-      t('A person is a recipe, not a file: the drawing is made here every time, and the export carries it as it is — {cols} by {rows} pixels of walk, like a sprite sheet.', {
+      t('A person is a recipe, not a file. The walk is drawn here ({cols}×{rows} pixels) and the export carries it like a sprite sheet.', {
         cols: DOLL_WIDTH * DOLL_STEPS,
         rows: DOLL_HEIGHT * DOLL_ROWS.length
       })

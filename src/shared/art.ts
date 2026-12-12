@@ -1,12 +1,6 @@
-// The art: tiles and characters drawn by code, at 16 pixels a tile.
-//
-// Two rules, both borrowed from the games this is trying to look like:
-// - every drawing uses at most four colours from the palette (see palette.ts);
-// - nothing is downloaded: the game draws its own graphics, so a fresh install
-//   already has a full palette.
-//
-// The shapes that block movement are imported from collision.ts, so what you
-// see and what you bump into are the same numbers.
+// Tiles and characters, drawn by code at 16 pixels per tile. Two rules: at most
+// four colours per drawing (see palette.ts), and no downloaded files. The
+// collision shapes come from collision.ts, so what you see is what blocks.
 
 import {
   CHARACTER_HEIGHT,
@@ -292,6 +286,24 @@ function drawHero(ctx: Ctx, direction: Direction, step: number): void {
   const shiftLeft = step === 1 ? -1 : 0
   const shiftRight = step === 2 ? 1 : 0
 
+  // From the side a person is drawn again, not narrowed: the face is on the
+  // leading edge, one eye, a nose, and the hair at the back of the head.
+  if (direction === 'left') {
+    rect(ctx, 5 + shiftLeft, 18, 2, 5, P.tunicDark)
+    rect(ctx, 9 + shiftRight, 18, 2, 5, P.tunicDark)
+    rect(ctx, 5 + shiftLeft, 22, 2, 2, P.ink)
+    rect(ctx, 9 + shiftRight, 22, 2, 2, P.ink)
+    rect(ctx, 5, 10, 6, 7, P.tunic)
+    rect(ctx, 5, 15, 6, 1, P.tunicDark)
+    rect(ctx, 4, 11, 2, 4, P.skin)
+    rect(ctx, 4, 4, 5, 6, P.skin)
+    rect(ctx, 4, 1, 5, 3, P.ink)
+    rect(ctx, 7, 3, 2, 4, P.ink)
+    px(ctx, 5, 7, P.ink)
+    px(ctx, 3, 7, P.skin)
+    return
+  }
+
   rect(ctx, feet.x + shiftLeft, 18, 2, 5, P.tunicDark)
   rect(ctx, feet.x + 4 + shiftRight, 18, 2, 5, P.tunicDark)
   rect(ctx, feet.x + shiftLeft, 22, 2, 2, P.ink)
@@ -310,8 +322,6 @@ function drawHero(ctx: Ctx, direction: Direction, step: number): void {
   if (direction === 'up') {
     // From behind: hair, no face.
     rect(ctx, 5, 4, 6, 6, P.ink)
-  } else if (direction === 'left') {
-    px(ctx, 6, 7, P.ink)
   } else {
     px(ctx, 6, 7, P.ink)
     px(ctx, 9, 7, P.ink)
@@ -322,6 +332,22 @@ function drawFarmer(ctx: Ctx, direction: Direction, step: number): void {
   const feet = CHARACTER_FEET.farmer
   const shiftLeft = step === 1 ? -1 : 0
   const shiftRight = step === 2 ? 1 : 0
+
+  if (direction === 'left') {
+    rect(ctx, 5 + shiftLeft, 18, 2, 5, P.shirt)
+    rect(ctx, 9 + shiftRight, 18, 2, 5, P.shirt)
+    rect(ctx, 5 + shiftLeft, 22, 2, 2, P.ink)
+    rect(ctx, 9 + shiftRight, 22, 2, 2, P.ink)
+    rect(ctx, 5, 10, 6, 7, P.shirt)
+    rect(ctx, 4, 11, 2, 4, P.skin)
+    rect(ctx, 4, 5, 5, 5, P.skin)
+    // A hat from the side: the brim sticks out in front of the face.
+    rect(ctx, 2, 3, 10, 1, P.sand)
+    rect(ctx, 4, 1, 6, 2, P.sand)
+    px(ctx, 5, 7, P.ink)
+    px(ctx, 3, 7, P.skin)
+    return
+  }
 
   rect(ctx, feet.x + shiftLeft, 18, 2, 5, P.shirt)
   rect(ctx, feet.x + 4 + shiftRight, 18, 2, 5, P.shirt)
@@ -337,17 +363,32 @@ function drawFarmer(ctx: Ctx, direction: Direction, step: number): void {
   rect(ctx, 5, 1, 6, 2, P.sand)
 
   if (direction !== 'up') {
-    if (direction === 'left') px(ctx, 6, 7, P.ink)
-    else {
-      px(ctx, 6, 7, P.ink)
-      px(ctx, 9, 7, P.ink)
-    }
+    px(ctx, 6, 7, P.ink)
+    px(ctx, 9, 7, P.ink)
   }
 }
 
 function drawMage(ctx: Ctx, direction: Direction, step: number): void {
   const feet = CHARACTER_FEET.mage
   const hem = step === 0 ? 0 : 1
+
+  if (direction === 'left') {
+    const back = step === 1 ? 1 : 0
+    rect(ctx, 4, 10, 8, 8, P.robe)
+    rect(ctx, 3, 17, 10, 6 - hem, P.robe)
+    rect(ctx, 3, 22 - hem, 10, 2, P.robeLit)
+    rect(ctx, 5 + back, 21, 2, 2, P.ink)
+    rect(ctx, 9 - back, 21, 2, 2, P.ink)
+    rect(ctx, 3, 11, 2, 5, P.skin)
+    rect(ctx, 4, 5, 5, 5, P.skin)
+    // The hood comes down over the back of the head and leaves the face out.
+    rect(ctx, 4, 1, 6, 3, P.robe)
+    rect(ctx, 8, 3, 2, 5, P.robe)
+    rect(ctx, 4, 3, 1, 1, P.robeLit)
+    px(ctx, 5, 7, P.ink)
+    px(ctx, 3, 7, P.skin)
+    return
+  }
 
   rect(ctx, 4, 10, 8, 8, P.robe)
   rect(ctx, 3, 17, 10, 6 - hem, P.robe)
@@ -364,11 +405,8 @@ function drawMage(ctx: Ctx, direction: Direction, step: number): void {
   rect(ctx, 3, 3, 10, 1, P.robeLit)
 
   if (direction !== 'up') {
-    if (direction === 'left') px(ctx, 6, 7, P.ink)
-    else {
-      px(ctx, 6, 7, P.ink)
-      px(ctx, 9, 7, P.ink)
-    }
+    px(ctx, 6, 7, P.ink)
+    px(ctx, 9, 7, P.ink)
   }
 }
 
@@ -435,8 +473,8 @@ function drawGem(ctx: Ctx): void {
 
 /**
  * A horse, saddled and patient: four legs with hooves, a long back, a head that
- * leans over the cell in front. Side on for left and right — the mirror draws
- * the other side — and head on or from behind for down and up.
+ * leans over the cell in front. Side on for left and right, the mirror draws
+ * the other side, and head on or from behind for down and up.
  *
  * The rider is not part of this drawing: the engine puts the hero on the saddle
  * at the height the ride says, so one horse carries whoever is playing.
@@ -466,7 +504,7 @@ function drawHorse(ctx: Ctx, direction: Direction, step: number): void {
   }
   if (direction === 'up') {
     // From behind: two ears, a back that bulges at the flanks, and a tail
-    // hanging down the middle — a box with a stripe is a crate.
+    // hanging down the middle, a box with a stripe is a crate.
     rect(ctx, 5, 2, 2, 3, P.wood)
     rect(ctx, 9, 2, 2, 3, P.wood)
     rect(ctx, 5, 5, 6, 1, P.wood)

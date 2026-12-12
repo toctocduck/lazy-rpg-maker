@@ -1,25 +1,12 @@
-// The finish of the picture: how the whole game looks once it is drawn.
+// The finish of the screen: the whole frame is reduced to a small palette with
+// an ordered dither, either the eight colours of the house palette or the four
+// greens of a DMG.
 //
-// A Game Boy Color had a screen with a handful of inks, and half of what makes
-// those games look like themselves is that finish. This file is a post card: the
-// frame is drawn at its own size, then every pixel is put through one of a few
-// honest finishes — the eight colours of the house palette, the four greens of a
-// DMG — each with a light ordered dither over the shades in between.
-//
-// What is *not* here, on purpose, because it was built, looked at, and thrown
-// away: a five ink ramp (with so few inks the hero's shirt and the meadow land on
-// the same one, and the hero disappears); the grid of an LCD and the scanlines of
-// a television (effects of a screen, not of a picture: at the size the game is
-// drawn they cover half the pixels and a meadow turns into a moiré); the curved
-// corners of a tube. A finish may make a game look older, never worse.
-//
-// Nothing here is a shader program: it is arithmetic over the pixels of a frame
-// that is already small, so it costs nothing on a machine with 8 GB of memory
-// and works inside the exported file.
-//
-// The rule of the house stays: a finish may make the game look older, never
-// unreadable. The dithering is ordered (Bayer) rather than random, so a still
-// frame is stable and a sprite on it stays legible.
+// Tried and rejected after looking at the result: five inks (the hero's shirt
+// and the meadow land on the same colour), LCD grids, scanlines, vignetting and
+// tube corners (effects of a screen rather than a picture: at 320x224 they cover
+// half the pixels), and real shader programs (not needed, and they do not run in
+// the single exported file).
 
 import { t } from './i18n'
 
@@ -40,7 +27,7 @@ export interface FinishSpec {
   /**
    * How a pixel chooses its ink. `luma` walks a ramp of brightness, which is
    * what a monochrome screen did; `rgb` looks for the nearest colour in the three
-   * dimensions, which is what a palette with hues needs — by brightness alone a
+   * dimensions, which is what a palette with hues needs, by brightness alone a
    * green meadow would dither between cream and red.
    */
   mode: 'luma' | 'rgb'
@@ -146,7 +133,7 @@ function inkFor(ramp: { lumas: number[] }, luma: number): number {
 
 /**
  * Puts a frame through a finish, in place. `data` is the RGBA of a frame that is
- * already at the size of the world — 320 by 224 — so this is arithmetic over
+ * already at the size of the world, 320 by 224, so this is arithmetic over
  * seventy thousand pixels, not over a screen.
  */
 export function finishPixels(

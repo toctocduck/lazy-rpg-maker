@@ -278,7 +278,7 @@ export function createStarterProject(): Project {
         icon: 'key',
         pocket: 'quest',
         effect: 'message',
-        lines: [t('It must open something, somewhere.')],
+        lines: [t('It has to open into something.')],
         start: 0
       }
     ],
@@ -336,11 +336,11 @@ export function createStarterProject(): Project {
       col: 0,
       row: 0,
       offer: [
-        t('The old key is still in that chest, somewhere past the water.'),
-        t('Bring it to me and I will pay you.')
+        t('The old key is in that chest, past the water.'),
+        t('Bring me the key and you will be paid.')
       ],
-      remind: [t('Past the bridge, in the meadow. The chest is there.')],
-      done: [t('That is the one. Here, for your trouble.')],
+      remind: [t('The chest is across the bridge.')],
+      done: [t('That is the key. Here is your payment.')],
       reward: { itemId: null, currencyId: 'c1', count: 20 }
     })
   }

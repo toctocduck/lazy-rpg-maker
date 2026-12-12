@@ -1,9 +1,6 @@
-// The game model: the map, the ground types, the characters, the portals, the
-// scenes and the imported sprite sheets.
-//
-// No drawing and no windows here, only data and arithmetic. That is why the
-// unit tests can check it, and why the editor, play mode and the exported HTML
-// game all read the very same model.
+// The project model: map, ground, characters, portals, scenes, sprite sheets.
+// Data and arithmetic only, shared by the editor, Play mode, the exported game
+// and the tests.
 
 import { canWearDoll, DOLL_BODIES, normalizeDoll, type Doll, type DollBody } from './doll'
 import { FINISHES, type FinishId } from './look'
@@ -80,8 +77,8 @@ export type CharacterKind =
   | 'boat'
 
 /**
- * Something the hero can climb on: it changes the sprite, the speed, and — for
- * the things that float — which ground will carry the hero.
+ * Something the hero can climb on: it changes the sprite, the speed, and, for
+ * the things that float, which ground will carry the hero.
  *
  * No physics and no second body: while the hero rides, they stand on the
  * vehicle's cell and are drawn with the vehicle's picture, which is exactly how
@@ -262,7 +259,7 @@ export const BOX_STYLES: BoxStyle[] = ['rounded', 'gba', 'plain', 'parchment']
 /**
  * The fonts of the game. Two families: the ones the system already has (so a
  * project never depends on a download) and the three pixel faces drawn by this
- * app, which need no file, no licence and no credit — they are ours.
+ * app, which need no file, no licence and no credit, they are ours.
  */
 export type FontStyle =
   | 'system'
@@ -873,9 +870,9 @@ export function voiceOf(who: Character): DollBody {
 
 /** How a voice says itself in a menu: the letter first, so the metadata shows. */
 export function voiceName(body: DollBody): string {
-  if (body === 'M') return t('M — deeper')
-  if (body === 'F') return t('F — lighter')
-  return t('N — neutral')
+  if (body === 'M') return t('M: deeper')
+  if (body === 'F') return t('F: lighter')
+  return t('N: neutral')
 }
 
 /** The two shapes a sprite sheet can have. See docs/ASSET-FORMAT.md. */
@@ -1511,7 +1508,7 @@ export function findRoomSpot(
 }
 
 /**
- * The inside of a place that is also a way in — a ship, a big enough carriage: a
+ * The inside of a place that is also a way in, a ship, a big enough carriage: a
  * room with a deck floor, a wall around it and a door in its bottom wall that
  * leads back to where the hero came from.
  *

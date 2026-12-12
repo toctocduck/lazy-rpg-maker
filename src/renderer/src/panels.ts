@@ -1,8 +1,5 @@
-// The side panels: the palette you paint and place with, and the little card
-// that tells you what the selected thing is.
-//
-// Everything here is plain DOM: no framework, no build magic. The palette is
-// built when the project changes, the card when the selection changes.
+// The side panels: the palette and the card that describes the selection. Plain
+// DOM, rebuilt when the project or the selection changes.
 
 import {
   CHARACTERS,
@@ -426,10 +423,10 @@ function renderCharacterCard(
     if (selected.battleSceneId) {
       note(container, t('Talking to this one starts the fight instead of a conversation.'))
     } else if (!battles.length) {
-      note(container, t('No battle scene yet: make one in the Rules window, then come back.'))
+      note(container, t('No battle scene yet. Create one in the Rules window.'))
     }
     if (selected.gives && selected.battleSceneId) {
-      note(container, t('First it hands over what it holds, then it fights.'))
+      note(container, t('It gives its item first, then it fights.'))
     }
   }
 
@@ -454,7 +451,7 @@ function giftField(
   box.className = 'gift'
 
   const options: Array<{ value: string; label: string }> = [
-    { value: '', label: t('Nothing: just something to talk to') }
+    { value: '', label: t('Nothing: only dialogue') }
   ]
   for (const item of project.items) {
     options.push({ value: `item:${item.id}`, label: item.name })
@@ -505,9 +502,9 @@ function giftField(
       })
     })
     box.append(label(t('How many'), count))
-    note(box, t('It is given once: after that, it is just a thing to talk to.'))
+    note(box, t('Given once. After that it is only something to talk to.'))
   } else if (!project.items.length) {
-    note(box, t('Add an item in the Bag window to put something in here.'))
+    note(box, t('Create an item in the Bag window first.'))
   }
 
   return box
@@ -534,10 +531,10 @@ function rideField(character: Character, handlers: PanelHandlers): HTMLElement {
     const fresh = defaultRide(character.kind) ?? { speed: 2, floats: false }
     handlers.setRide(character.id, on.checked ? { ...fresh } : null)
   })
-  box.append(label(t('The hero can ride this one'), on))
+  box.append(label(t('The hero can ride this'), on))
 
   if (!character.ride) {
-    note(box, t('Off: talking to this one says what it says, and nothing else.'))
+    note(box, t('Off: this one only talks.'))
     return box
   }
 
@@ -565,8 +562,8 @@ function rideField(character: Character, handlers: PanelHandlers): HTMLElement {
   note(
     box,
     character.ride.floats
-      ? t('Ride it and the rules about water have nothing to say: that is how a lake gets crossed.')
-      : t('It goes faster, and the water rules still apply to the ground under it.')
+      ? t('While riding, the water rules do not apply.')
+      : t('It moves faster. The water rules still apply.')
   )
   return box
 }
@@ -694,9 +691,9 @@ export function renderCard(
   tips.className = 'tips'
   for (const tip of [
     t('Pick a ground on the left and drag on the map.'),
-    t('Pick a character and click: they already have something to say.'),
-    t('A portal is a wizard: pick the cell, then where it comes out.'),
-    t('Press Play whenever you want. There is no save button: it saves itself.'),
+    t('Pick a character and click the map.'),
+    t('Pick the cell, then where the portal comes out.'),
+    t('Press Play to test. There is no save button: the project saves itself.'),
     t('Without a mouse: arrows move the cursor, space paints, X erases.')
   ]) {
     const item = document.createElement('li')

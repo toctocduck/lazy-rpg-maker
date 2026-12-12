@@ -1,6 +1,6 @@
 // The preferences of the software itself: not of the project.
 //
-// A project says how a game looks; this file says how the workshop looks —
+// A project says how a game looks; this file says how the workshop looks,
 // which language the editor speaks and which colours it wears. They live in a
 // small file in the user folder, beside the automatic save, because a
 // preference belongs to the person, not to the game they are making.

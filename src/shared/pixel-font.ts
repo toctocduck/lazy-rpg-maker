@@ -5,7 +5,7 @@
 // themselves. Here there is no font file to download, to license or to ship:
 // every character is a small grid of bits written in this file, so the same
 // text is drawn in the editor, in Play mode and in the exported game, and the
-// whole thing stays ours — MIT, nothing to credit, nothing to fetch.
+// whole thing stays ours, MIT, nothing to credit, nothing to fetch.
 //
 // One set of shapes, three faces:
 // - POCKET: the thin one, five by seven, the patient workhorse;

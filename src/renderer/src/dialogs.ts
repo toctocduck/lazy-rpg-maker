@@ -1,8 +1,5 @@
-// The two windows that do not fit in the side panel: the world (size, default
-// transition, rooms) and the scenes (the cutscenes, step by step).
-//
-// Both are plain forms. They read the project through a getter and tell the app
-// what to change; the drawing happens somewhere else, as usual.
+// The windows: world and rooms, scenes, rules, quests, items, preferences.
+// Plain forms: they read the project and report changes, they draw nothing.
 
 import { LANGUAGE_CHOICES, THEMES, type AppPrefs } from '../../shared/prefs'
 import {
@@ -265,7 +262,7 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
     make(
       'p',
       'muted',
-      t('A portal or a scene can pick its own; this is what they use when they do not.')
+      t('A portal or a scene can set its own. This is the default.')
     )
   )
 
@@ -606,7 +603,7 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
 
   const scene = project.scenes.find((entry) => entry.id === openSceneId)
   if (!scene) {
-    detail.append(make('p', 'muted', t('No scenes yet. A scene is a cutscene: a list of things that happen, one after the other.')))
+    detail.append(make('p', 'muted', t('No scenes yet. A scene is a cutscene: steps played in order.')))
     return
   }
 
@@ -638,7 +635,7 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
       make(
         'p',
         'muted',
-        t('A battle scene is played by talking to a foe. Pick it in the character card, under Fight scene.')
+        t('A battle scene starts when the hero talks to a foe. Choose it in the character card, under Fight scene.')
       )
     )
   }
@@ -647,7 +644,7 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
       make(
         'p',
         'muted',
-        t('The opening is played before the menu: logos, title cards, a thank you. Only the first one counts.')
+        t('The opening plays before the menu. Only the first one counts.')
       )
     )
   }
@@ -753,7 +750,7 @@ export interface PortalWizardHandlers {
   create(portal: Omit<Portal, 'id'>): void
   cancel(): void
   /**
-   * Builds the inside of a place that is also a way in — a ship's deck — and
+   * Builds the inside of a place that is also a way in, a ship's deck, and
    * says where the hero lands. Null when the map has no room left for it.
    */
   buildInside?(kind: PortalKind): { col: number; row: number } | null
@@ -860,7 +857,7 @@ function drawPortalWizard(
       make(
         'p',
         'muted',
-        t('A way of travelling, not a place: the player gets in, the trip goes by, the player gets out.')
+        t('A means of transport: the player boards, the trip plays, the player arrives.')
       )
     )
   }
@@ -872,14 +869,14 @@ function drawPortalWizard(
         make(
           'p',
           'muted',
-          t('An edge portal has to sit on the border of a room: this cell is in the open world.')
+          t('An edge portal must sit on a room border. This cell is in the open world.')
         )
       )
     } else {
       const targets = project.rooms.filter((room) => room.id !== source.id)
       if (!targets.length) {
         body.append(
-          make('p', 'muted', t('There is no other room to continue into yet.'))
+          make('p', 'muted', t('There is no other room to continue into.'))
         )
       } else {
         const current =
@@ -911,7 +908,7 @@ function drawPortalWizard(
           make(
             'p',
             'muted',
-            t('It comes out at {col},{row} of {room}, looking {direction}.', {
+            t('Comes out at {col},{row} of {room}, facing {direction}.', {
               col: dest.col,
               row: dest.row,
               room: current.name,
@@ -972,12 +969,12 @@ function drawPortalWizard(
         make(
           'p',
           'muted',
-          t('Cabins are more rooms: place a door inside this one and point it at them.')
+          t('The cabins are separate rooms. Put a door inside this one and point it at them.')
         )
       )
     } else {
       body.append(
-        make('p', 'warning', t('A ship opens into a room of its own: this cell is in the open world.'))
+        make('p', 'warning', t('The ship opens into its own room. This cell is in the open world.'))
       )
       if (handlers.buildInside) {
         const build = button('ghost small', t('Make the inside of the ship'))
@@ -1016,7 +1013,7 @@ function drawPortalWizard(
   // 5. What would go wrong, before it goes wrong.
   const problems: string[] = []
   if (isSolidTile(tileAt(project.map, draft.toCol, draft.toRow))) {
-    problems.push(t('That cell is solid: you would arrive inside a wall.'))
+    problems.push(t('That cell is solid. The hero would arrive inside a wall.'))
   }
   if (draft.toCol === start.col && draft.toRow === start.row) {
     problems.push(t('A portal that comes out where it starts goes nowhere.'))
@@ -1147,49 +1144,49 @@ export function waterName(rule: WaterRule): string {
 export function issueText(issue: Issue): string {
   switch (issue.key) {
     case 'portal-in-wall':
-      return t('Portal {id} comes out on solid ground at {col},{row}.', issue.values)
+      return t('Portal {id} lands on solid ground at {col},{row}.', issue.values)
     case 'portal-same-cell':
-      return t('Portal {id} comes out where it starts.', issue.values)
+      return t('Portal {id} lands where it starts.', issue.values)
     case 'portal-twice':
-      return t('Two portals sit on the same cell ({cell}): {first} and {second}.', issue.values)
+      return t('Two portals share the cell {cell}: {first} and {second}.', issue.values)
     case 'edge-not-on-border':
-      return t('The edge portal {id} is not on the border of a room.', issue.values)
+      return t('Edge portal {id} is not on a room border.', issue.values)
     case 'water-walk':
-      return t('The hero walks on water. Make sure that is what you want.')
+      return t('The hero can walk on water.')
     case 'hearts-no-danger':
-      return t('Nothing in this world can hurt the hero, so the hearts will never go down.')
+      return t('Nothing in this world can hurt the hero, so hearts never go down.')
     case 'drown-back-to-start':
-      return t('Drowning sends the hero back to the start, however far they had walked.')
+      return t('Drowning sends the hero back to the start, wherever they were.')
     case 'scene-unused':
       return t('The scene {name} is not used by any portal.', issue.values)
     case 'combat-no-scene':
-      return t('{name} is played out in a battle scene, and there is none yet.', issue.values)
+      return t('{name} plays in a battle scene, and there is none yet.', issue.values)
     case 'combat-none-with-battle-scene':
       return t('{name} is a battle scene, but this world has no fighting.', issue.values)
     case 'combat-without-hearts':
       return t('{name} needs something that can hurt the hero, but health is off.', issue.values)
     case 'battle-without-fighters':
-      return t('The battle scene {name} has nobody in it.', issue.values)
+      return t('The battle scene {name} has no characters in it.', issue.values)
     case 'battle-sprite-missing':
       return t('{name} fights in {scene} and has no combat sprite.', issue.values)
     case 'title-twice':
-      return t('{name} is a second opening scene, and only the first one is played.', issue.values)
+      return t('{name} is a second opening scene. Only the first one plays.', issue.values)
     case 'quest-no-lines':
-      return t('The quest {name} has nothing to say: write what the giver asks for.', issue.values)
+      return t('The quest {name} has no dialogue. Write what the giver asks for.', issue.values)
     case 'quest-same-giver':
-      return t('{name} hands out two quests: only {other} will be offered.', issue.values)
+      return t('{name} gives two quests, but only {other} is offered.', issue.values)
     case 'picture-missing':
       return t('The scene {name} has a picture card with no picture in it.', issue.values)
     case 'title-logo-missing':
-      return t('The title points at a logo that is not in this world any more.')
+      return t('The title uses a logo that is no longer in this world.')
     case 'quest-no-fight':
       return t('The quest {name} asks to beat {target}, who has no battle scene.', issue.values)
     case 'ride-gives':
-      return t('{name} can be ridden and also holds something: the action key climbs on, so what it holds never comes out.', issue.values)
+      return t('{name} can be ridden and also holds an item. The action key mounts, so the item never comes out.', issue.values)
     case 'float-without-water':
-      return t('{name} floats, and this world has no water to float on.', issue.values)
+      return t('{name} floats, but this world has no water.', issue.values)
     case 'quest-nowhere':
-      return t('Nothing in this world gives {item}, so the quest {name} cannot be finished.', issue.values)
+      return t('Nothing gives {item}, so the quest {name} cannot be finished.', issue.values)
     default:
       return ''
   }
@@ -1211,10 +1208,10 @@ export function combatName(kind: CombatKind): string {
 
 /** The extra art a mechanic asks for, said plainly. */
 export function spriteNeedName(sprite: CombatSprite): string {
-  if (sprite === 'creature') return t('A battle sheet for every creature that fights')
-  if (sprite === 'weapon') return t('A battle sheet for every weapon and every foe')
-  if (sprite === 'arena') return t('A battle sheet for the arena and what moves inside it')
-  return t('No extra art: no fight needs a sprite of its own')
+  if (sprite === 'creature') return t('A battle sheet for each creature')
+  if (sprite === 'weapon') return t('A battle sheet for each weapon and each foe')
+  if (sprite === 'arena') return t('A battle sheet for the arena pieces')
+  return t('No extra art needed')
 }
 
 /** The tab bar of the rules window: one panel per group, all of them in the page. */
@@ -1349,7 +1346,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
         make(
           'p',
           'muted',
-          t('The fight is played in the scene {name}. It is a scene like the others: edit it in the Scenes window.', {
+          t('The fight plays in the scene {name}. Edit it in the Scenes window.', {
             name: battles[0].name
           })
         )
@@ -1364,7 +1361,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     }
     panel.append(hint)
   } else if (system.family !== 'none') {
-    panel.append(make('p', 'muted', t('No battle scene: this fight happens on the map itself.')))
+    panel.append(make('p', 'muted', t('No battle scene: the fight happens on the map.')))
   }
 
   panel = panels.opening
@@ -1401,17 +1398,17 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     ],
     project.rules.playerDoll
   )
-  maker.dataset.field = 'Who makes the hero'
+  maker.dataset.field = 'Hero builder'
   maker.addEventListener('change', () =>
     handlers.setRule('playerDoll', maker.value as PlayerDollRule)
   )
-  panel.append(field(t('Who makes the hero'), maker))
+  panel.append(field(t('Hero builder'), maker))
   if (project.rules.playerDoll === 'on') {
     panel.append(
       make(
         'p',
         'muted',
-        t('A new game opens with the maker of heroes: body, skin, hair, clothes, and a recipe that stays in the save.')
+        t('A new game starts with the hero builder. The recipe is kept in the save.')
       )
     )
   }
@@ -1443,14 +1440,14 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       make(
         'p',
         'muted',
-        t('It opens with {name}: logos and cards, edited in the Scenes window.', {
+        t('The opening scene is {name}. Edit it in the Scenes window.', {
           name: opening.name
         })
       )
     )
   } else {
     panel.append(
-      make('p', 'muted', t('No opening scene: the game begins without a card first.'))
+      make('p', 'muted', t('No opening scene: the game starts directly.'))
     )
     const makeOpening = button('ghost small', t('Make the opening scene'))
     makeOpening.addEventListener('click', () => handlers.makeOpeningScene())
@@ -1472,7 +1469,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       make(
         'p',
         'muted',
-        t('Morning from 4 to 10, day until 18, night for the rest: the same hours the little cartridges kept.')
+        t('Morning 4:00 to 9:59, day 10:00 to 17:59, night 18:00 to 3:59.')
       )
     )
     const hour = selectOf(
@@ -1501,7 +1498,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   }
   const journal = selectOf(
     [
-      { value: 'on', label: t('Yes: a page with the errands in it') },
+      { value: 'on', label: t('Yes: a page with the quests') },
       { value: 'off', label: t('No journal') }
     ],
     project.journal.enabled ? 'on' : 'off'
@@ -1510,7 +1507,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   panel.append(field(t('The journal'), journal))
   if (project.journal.enabled) {
     panel.append(
-      make('p', 'muted', t('The player opens it with J: what is done, what is waiting, what is behind.'))
+      make('p', 'muted', t('The player opens it with J: done, waiting, behind.'))
     )
   }
 
@@ -1526,7 +1523,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     make(
       'p',
       'muted',
-      t('M or Start opens it: the bag, the journal, saving and loading.')
+      t('M or Start: bag, journal, save, load.')
     )
   )
 
@@ -1567,7 +1564,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   // Short on purpose: the strip shows the face and the size, and a long line
   // would be cut in the middle of a letter at the largest size.
   if (ink) drawTextPreview(ink, project, t('Hello! How are you?'), 320, 56)
-  panel.append(strip, make('p', 'muted', t('The pixel faces are drawn by the maker itself: no files, nothing to license, nothing to credit.')))
+  panel.append(strip, make('p', 'muted', t('The pixel fonts are drawn by the maker. No files, no licences, no credits.')))
 
   // The finish of the picture: a post card over the whole frame, menus included,
   // so it must be chosen looking at the game and not at a list.
@@ -1582,7 +1579,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     make(
       'p',
       'muted',
-      t('A finish is a card laid over every frame the game draws: the eight colours keep the hues and dither the shades between them, the four greens turn it into a Game Boy. Clean, nothing is between you and the drawing.')
+      t('The finish is applied to every frame the game draws. Eight colours keep the hues and dither the shades between them; four greens turn the picture into a Game Boy screen. Clean draws the picture as it is.')
     )
   )
 
@@ -1590,7 +1587,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   // a switch, not a download, so it costs the game no memory.
   const voice = selectOf(
     [
-      { value: 'off', label: t('Silent: the box is read, not spoken') },
+      { value: 'off', label: t('Silent: text only') },
       { value: 'on', label: t('Voices: the game reads its lines aloud') }
     ],
     project.rules.voice
@@ -1602,7 +1599,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       make(
         'p',
         'muted',
-        t('Every character speaks with the voice their letter gives them: M deeper, F lighter, N neutral. The player can turn them off in the menu of the game.')
+        t('Each character speaks with the voice its letter gives: M lower, F higher, N neutral. The player can turn voices off in the game menu.')
       )
     )
   } else {
@@ -1610,7 +1607,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       make(
         'p',
         'muted',
-        t('The voices are the ones the system already has: nothing is downloaded, and nothing is packed into the game.')
+        t('Voices come from the system: nothing is downloaded or packed into the game.')
       )
     )
   }
@@ -1619,7 +1616,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   panel = panels.checks
   panel.append(make('h3', '', t('Checks')))
   if (!issues.length) {
-    panel.append(make('p', 'muted', t('Nothing to report: the world is consistent.')))
+    panel.append(make('p', 'muted', t('No problems found.')))
   } else {
     const list = make('ul', 'issues')
     for (const issue of issues) {
@@ -1741,7 +1738,7 @@ export function buildPrefs(
 
   body.append(
     field(t('Language'), language),
-    make('p', 'muted', t('A language change reopens the window, so every corner speaks it.')),
+    make('p', 'muted', t('Changing the language reopens the window.')),
     field(t('Theme'), theme),
     swatch,
     field(t('The helper in the corner'), mascot),
@@ -1752,12 +1749,12 @@ export function buildPrefs(
     make(
       'p',
       'muted',
-      t('The voices are the ones your system already has: nothing is downloaded and nothing leaves the machine.')
+      t('Voices come from the system: nothing is downloaded and nothing leaves the machine.')
     ),
     make(
       'p',
       'muted',
-      t('The palettes are the well known schemes; the values are colours, and nothing else comes with them.')
+      t('The well-known palettes: colours only.')
     )
   )
 }
@@ -1972,7 +1969,7 @@ export function buildBag(project: Project, handlers: BagHandlers): void {
     make(
       'p',
       'muted',
-      t('Quest things never take a place and never leave the bag, however full it is.')
+      t('Quest items take no space and cannot be dropped.')
     )
   )
 
@@ -1987,7 +1984,7 @@ export function buildBag(project: Project, handlers: BagHandlers): void {
 
   if (project.coins.enabled) {
     body.append(
-      make('p', 'muted', t('As many kinds of coin as you like: money and tokens, in one purse.'))
+      make('p', 'muted', t('Any number of currencies, kept in one purse.'))
     )
     for (const currency of project.coins.currencies) {
       const card = make('div', 'currency-card')
@@ -2199,7 +2196,7 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
   add.addEventListener('click', handlers.openWizard)
   body.append(add)
   if (project.characters.length < 2) {
-    body.append(make('p', 'muted', t('A quest needs somebody to give it: place a character first.')))
+    body.append(make('p', 'muted', t('A quest needs someone to give it. Place a character first.')))
   }
 }
 
@@ -2311,7 +2308,7 @@ function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
       if (info.target === 'character') {
         const options = giversOf(project).filter((one) => one.value !== draft.giverId)
         if (!options.length) {
-          target.append(make('p', 'muted', t('This needs a second character in the world.')))
+          target.append(make('p', 'muted', t('This needs two characters in the world.')))
           return
         }
         const select = selectOf(options, draft.targetId || options[0].value)
@@ -2324,7 +2321,7 @@ function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
       }
       if (info.target === 'item') {
         if (!project.items.length) {
-          target.append(make('p', 'muted', t('This needs an item in the bag window first.')))
+          target.append(make('p', 'muted', t('Create an item in the Bag window first.')))
           return
         }
         const select = selectOf(
@@ -2351,7 +2348,7 @@ function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
         questDraft!.row = Math.max(0, Math.round(Number(row.value)))
       })
       target.append(
-        make('p', 'muted', t('The cell to reach: the map is {cols} × {rows} cells.', {
+        make('p', 'muted', t('Destination cell. The map is {cols} × {rows} cells.', {
           cols: project.map.cols,
           rows: project.map.rows
         })),
@@ -2383,7 +2380,7 @@ function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
       return field(title, box)
     }
     body.append(
-      make('p', 'muted', t('Three moments, three little speeches. Empty is allowed.')),
+      make('p', 'muted', t('Three lines, one per stage. Empty is allowed.')),
       area(t('When they ask'), draft.offer, (text) => {
         if (questDraft) questDraft.offer = text
       }),

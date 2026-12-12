@@ -213,7 +213,7 @@ let wantPicture: ((picture: Picture) => void) | null = null
 async function importPictureFile(file: File): Promise<void> {
   try {
     if (state.project.pictures.length >= MAX_PICTURES) {
-      showToast(t('This world already carries {count} pictures: that is the most a project holds.', { count: MAX_PICTURES }))
+      showToast(t('This project already has {count} pictures, the maximum.', { count: MAX_PICTURES }))
       return
     }
     const png = await readAsDataUrl(file)
@@ -223,7 +223,7 @@ async function importPictureFile(file: File): Promise<void> {
       return
     }
     if (size.width > 4096 || size.height > 4096) {
-      showToast(t('That picture is {width}×{height}: the most a scene can hold is 4096 pixels a side.', { width: size.width, height: size.height }))
+      showToast(t('That picture is {width}×{height}. The limit is 4096 pixels per side.', { width: size.width, height: size.height }))
       return
     }
     state.history.begin(state.project)
@@ -397,7 +397,7 @@ const questHandlers: QuestHandlers = {
     state.history.commit(state.project)
     buildQuests(state.project, questHandlers)
     scheduleSave()
-    showToast(t('{name} is ready: it is in the Quests window.', { name: quest.name }))
+    showToast(t('{name} is saved in the Quests window.', { name: quest.name }))
   },
   remove(id) {
     state.history.begin(state.project)
@@ -589,7 +589,7 @@ const handlers: PanelHandlers = {
   },
   newWorld() {
     replaceProject(createEmptyProject())
-    showToast(t('New empty world. Undo brings the old one back.'))
+    showToast(t('New empty world. Undo restores the previous one.'))
   },
   starterWorld() {
     replaceProject(createStarterProject())
@@ -836,7 +836,7 @@ const rulesHandlers: RulesHandlers = {
     buildRules(project, rulesHandlers)
     renderCardNow()
     scheduleSave()
-    showToast(t('{name} is ready: it is in the Scenes window.', { name: scene.name }))
+    showToast(t('{name} is saved in the Scenes window.', { name: scene.name }))
   },
   makeBattleScene(kind) {
     const project = state.project
@@ -853,7 +853,7 @@ const rulesHandlers: RulesHandlers = {
     buildRules(project, rulesHandlers)
     renderCardNow()
     scheduleSave()
-    showToast(t('{name} is ready: it is in the Scenes window.', { name: scene.name }))
+    showToast(t('{name} is saved in the Scenes window.', { name: scene.name }))
   }
 }
 
@@ -963,7 +963,7 @@ function showAiDock(id: string): void {
     fellBack = true
     hideAiDock()
     void window.lazy.system.openLink(site.url)
-    showToast(t('The page cannot be shown here: it opens in your browser.'))
+    showToast(t('The page cannot be shown here. It opens in your browser.'))
   }
   view.addEventListener('did-fail-load', fallback)
   view.addEventListener('render-process-gone', fallback)
@@ -1583,7 +1583,7 @@ async function boot(): Promise<void> {
   gameName.value = state.project.name
   syncPanels()
   syncStatus()
-  setSaved(restoredFromDraft ? t('Restored what you were doing') : t('Saved'))
+  setSaved(restoredFromDraft ? t('Work in progress restored') : t('Saved'))
 
   bindButtons()
   bindKeys()

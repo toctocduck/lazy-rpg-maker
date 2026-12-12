@@ -64,7 +64,7 @@ export function classifySheet(width: number, height: number): SheetShape | null 
   return null
 }
 
-/** "48 x 96 px (3 columns, 4 rows)" — used in the messages and in the docs. */
+/** "48 x 96 px (3 columns, 4 rows)", used in the messages and in the docs. */
 export function describeShape(shape: SheetShape): string {
   const frames = shape.cols * shape.rows
   const piece = frames === 1 ? '1 frame' : `${frames} frames`

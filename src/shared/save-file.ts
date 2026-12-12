@@ -2,7 +2,7 @@
 //
 // Everything here is browser work, so it lives beside the engine and not inside
 // it: the shared game code only writes down the wish ("write a file", "read a
-// file") and the two hosts — the exported game and Play mode — do it here.
+// file") and the two hosts, the exported game and Play mode, do it here.
 
 import type { Project } from './doc'
 import { readSaveFile, saveFileName, saveFileText, type SaveData } from './save'

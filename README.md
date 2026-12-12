@@ -480,6 +480,8 @@ The look of the words is a project setting, not a per-line chore: four box
 styles (rounded, plain, light like a handheld, parchment), seven fonts and three
 sizes and three text colours. Menus, dialogue, titles and the play window all
 follow it, and the Rules window shows a strip of the real thing while you choose.
+A box is solid: what stands behind it stops at its border, because a meadow read
+through a line of text is a line of text somebody has to guess at.
 
 The seven fonts are in two families. Four are the fonts your system has — the
 default one, a typewriter, a book, a spaced one — so they look like the machine
@@ -522,6 +524,15 @@ for its box is made smaller, and if even the smallest size does not fit, it ends
 with a line of dots instead of running off the edge. The pixel faces are drawn at
 whole scales, so the smallest size is one pixel per pixel: still readable, still
 inside the box.
+
+The bottom of a panel is measured, not guessed. Every row that sits against the
+lower border of the menu, of the slots, of the journal and of a dialogue is placed
+from the height of the letters that were actually drawn, so changing font or size
+never leaves a row of feet standing on the border. The page counter of a long
+speech (`1/2`) is written from the right edge inwards, for the same reason. And
+the strip of keys at the bottom of the play window has a line of its own: the
+picture is measured on what is left, so the bar cannot cover the last line of a
+box.
 
 ## The finish of the picture
 
@@ -701,7 +712,10 @@ whole 48 × 96 walk is drawn for you, layer by layer:
 - what covers the **body**: nothing, a shirt, a tunic, a robe, a coat;
 - what covers the **legs**: nothing, trousers, shorts, a skirt;
 - the **colour of the garment** and of the trousers, eight each;
-- a **sex** that changes the silhouette: shoulders, waist, where the arms hang.
+- a **profile** for the two side views: the head moves forward, one eye, a nose,
+  an ear, one arm, and the legs swap places with the step. The three drawings
+  that come with the maker do the same, so walking left looks like walking left
+  and not like a front with an eye missing.
 
 That is the trick of every role playing game of the late nineties: one naked
 body and the clothes on top of it, so twenty villagers come out of one drawing.
@@ -741,7 +755,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 237 unit tests
+npm test             # 239 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 

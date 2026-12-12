@@ -74,7 +74,7 @@ const FIELD_HELP: Record<string, () => string> = {
       'A small set of sizes, so titles, dialogues and menus stay in proportion. The pixel faces are drawn at whole scales: the size is rounded to the nearest one that keeps squares square.'
     ),
   'Text colour': () =>
-    t('The colour of the words inside the box. Read your own dialogue on the box before you paint twelve scenes with it.'),
+    t('Colour of the text inside the box.'),
   Voice: () =>
     t(
       'Which of the three letters reads this character aloud: M deeper, F lighter, N neutral. Empty means the body they wear decides, and a character without a doll follows their kind.'
@@ -124,7 +124,7 @@ const OPTION_HELP: Record<string, () => string> = {
       'The hero swims, and the game asks for a second sprite of them in the water. Use it when the sea is a road you want the player to take.'
     ),
   'When the hero walks into water|block': () =>
-    t('Water is a wall with a nice picture: the hero stops at the shoreline and nothing is said about it.'),
+    t('The hero stops at the shoreline. Nothing is said.'),
   'When the hero walks into water|warn': () =>
     t(
       'A wall that answers: pressing the action key at the shoreline says one line you write yourself. Good for a ferry that is not running yet.'
@@ -142,16 +142,16 @@ const OPTION_HELP: Record<string, () => string> = {
       'Hearts, damage and death. The world needs a place to come back to, and the player needs a reason to care about the hearts.'
     ),
   'After a drowning or a death|start': () =>
-    t('A fall takes the hero back to the first room of the game, as if the game had just been opened.'),
+    t('A fall sends the hero back to the room where the game began.'),
   'After a drowning or a death|safe': () =>
-    t('A fall takes the hero to the last ground where they stood dry: kinder, and the one most games of 1998 used.')
+    t('A fall sends the hero back to the last dry ground.')
 }
 
 const GENERIC: Record<string, () => string> = {
   select: () =>
-    t('A list of choices: one of them is chosen, and the note beside it says what the choice you are looking at does.'),
+    t('A list of choices. The note below explains the one under the cursor.'),
   number: () =>
-    t('A number. It has a smallest and a largest value, and the maker will not let a world break by typing past them.'),
+    t('A number, between a minimum and a maximum.'),
   text: () =>
     t(
       'A line of text. Keep it short: a box of dialogue on a handheld has room for about forty characters before it has to wrap.'
@@ -203,7 +203,7 @@ function explain(control: HTMLElement): string {
       ? t(COMBAT_SYSTEMS[control.value as CombatKind]?.pitch ?? '')
       : ''
 
-  if (known && fromOption) return `${known} — ${fromOption()}`
+  if (known && fromOption) return `${known}: ${fromOption()}`
   if (known && fromCombat) return `${known} — ${fromCombat}`
   if (known) return known
   if (fromOption) return fromOption()
@@ -222,7 +222,7 @@ function explain(control: HTMLElement): string {
   const generic = kind ? GENERIC[kind]?.() ?? '' : ''
   return generic
     ? t('{name}: {what}', { name, what: generic })
-    : t('I have nothing on this one yet. Search the window, or ask an AI from the panel at the bottom.')
+    : t('Nothing on this field yet. Search the window or use the AI panel below.')
 }
 
 /** Says something, and reads it aloud if the maker asked for that. */
@@ -441,7 +441,7 @@ export function mascotStart(next: MascotHandlers): void {
     const hits = search(ask.value)
     drawHits(hits)
     if (ask.value.trim() && !hits.length) {
-      say(t('Nothing of that name in the window. Try a shorter word, or ask an AI.'))
+      say(t('Nothing with that name. Try a shorter word or ask an AI.'))
     }
   }
   ask.addEventListener('input', run)

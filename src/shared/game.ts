@@ -1,8 +1,6 @@
-// The engine: how the hero moves, what blocks it, how talking works, how a
-// portal takes you somewhere and how a cutscene plays.
-//
-// All arithmetic, no drawing and no DOM. The same code runs in the editor when
-// you press Play, in the unit tests, and inside the exported HTML game.
+// The engine: movement, collision, talking, portals, cutscenes, bag, saves.
+// No drawing and no DOM, so the same code runs in the editor, in Play mode, in
+// the tests and in the exported game.
 
 import {
   ACTOR_EFFECTS,
@@ -820,7 +818,7 @@ export function dropBagItem(state: GameState, project: Project): boolean {
 // --------------------------- The menu of the game ----------------------------
 // Start opens a small menu: the bag, the journal, saving and loading, and back
 // to the game. Saves are written when the player says so, in one of three slots,
-// the way a handheld asked before it wrote to the cartridge — but the automatic
+// the way a handheld asked before it wrote to the cartridge, but the automatic
 // save keeps doing its job, so "continue" always works.
 
 export type PauseChoice = 'bag' | 'journal' | 'voice' | 'save' | 'load' | 'close'
@@ -1978,7 +1976,7 @@ function mount(state: GameState, project: Project, who: Character): boolean {
 
 /**
  * Gets off where there is room. The mount keeps the cell the hero was standing
- * on and the hero steps to the first free neighbour — forward first, because
+ * on and the hero steps to the first free neighbour, forward first, because
  * that is where they are looking.
  */
 function dismount(state: GameState, project: Project): boolean {

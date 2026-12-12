@@ -41,6 +41,46 @@ button {
   cursor: pointer;
 }
 
+/*
+ * Every field in the program looks like the same field. Before this rule each
+ * panel dressed its own inputs, and the ones nobody remembered (the helper's
+ * search box, the world size, the quest name) fell back to the browser's white
+ * box with the browser's font: two looks for one job.
+ */
+input[type='text'],
+input[type='number'],
+input[type='search'],
+textarea,
+select {
+  padding: 6px 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  min-width: 0;
+  user-select: text;
+}
+
+input[type='text']:focus,
+input[type='number']:focus,
+input[type='search']:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--mint);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+}
+
+input[type='checkbox'] {
+  accent-color: var(--mint);
+}
+
 /* ---------------------------------- header ---------------------------------- */
 
 .top {
@@ -93,16 +133,6 @@ button {
   flex: 1 1 160px;
   max-width: 38vw;
   padding: 5px 8px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  color: var(--text);
-  font: inherit;
-}
-
-.game-name input:focus {
-  outline: none;
-  border-color: var(--mint);
 }
 
 .top-actions {
@@ -428,44 +458,19 @@ button.tool.active {
 
 #card textarea {
   width: 100%;
-  min-height: 132px;
-  padding: 9px 10px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  color: var(--text);
-  font: inherit;
+  min-height: 128px;
   line-height: 1.45;
   resize: vertical;
-  user-select: text;
-}
-
-#card textarea:focus {
-  outline: none;
-  border-color: var(--mint);
 }
 
 /* The selects and the number fields of the card, dressed like the rest and
    never wider than the column: a long option must not push the panel sideways. */
 #card select,
-#card input {
+#card input[type='text'],
+#card input[type='number'] {
   width: 100%;
   max-width: 100%;
-  min-width: 0;
   box-sizing: border-box;
-  padding: 7px 8px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  color: var(--text);
-  font: inherit;
-  font-size: 12.5px;
-}
-
-#card select:focus,
-#card input:focus {
-  outline: none;
-  border-color: var(--mint);
 }
 
 #card .tips {
@@ -759,27 +764,6 @@ button.danger.small {
   color: var(--muted);
 }
 
-.field input,
-.field select,
-.field textarea {
-  padding: 6px 8px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  color: var(--text);
-  font: inherit;
-  font-size: 12.5px;
-  min-width: 0;
-  user-select: text;
-}
-
-.field input:focus,
-.field select:focus,
-.field textarea:focus {
-  outline: none;
-  border-color: var(--mint);
-}
-
 .field textarea {
   min-height: 88px;
   resize: vertical;
@@ -912,16 +896,20 @@ button.wide {
   z-index: 20;
 }
 
+/* The picture and the bar of keys stand one above the other: the bar is part of
+   the window, so it may not sit on the last line of a dialogue. */
+#play-overlay {
+  flex-direction: column;
+  gap: 12px;
+}
+
 #play-canvas {
   display: block;
   image-rendering: pixelated;
 }
 
 .play-hint {
-  position: absolute;
-  bottom: 14px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: static;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1315,7 +1303,6 @@ button.wide {
 
 .mascot-row input {
   flex: 1 1 auto;
-  min-width: 0;
   font-size: 12px;
   padding: 4px 6px;
 }

@@ -108,7 +108,14 @@ export class PlayMode {
 
   /** The overlay fills the window: work out how many tiles fit, at what scale. */
   private resize(): void {
-    const viewport = chooseViewport(window.innerWidth, window.innerHeight)
+    // The bar of keys takes its room from the picture, not from the picture's
+    // bottom edge: the canvas is measured on what is left.
+    const bar = this.overlay.querySelector<HTMLElement>('.play-hint')
+    const taken = bar ? bar.offsetHeight + 24 : 0
+    const viewport = chooseViewport(
+      window.innerWidth,
+      Math.max(160, window.innerHeight - taken)
+    )
     this.scale = viewport.scale
     this.cols = viewport.cols
     this.rows = viewport.rows
