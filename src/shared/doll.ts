@@ -62,6 +62,37 @@ export function bodyName(body: DollBody): string {
   if (body === 'F') return t('F: the waist narrower, the hips wider')
   return t('N: no shoulders, no hips — a machine, or a suit of armour')
 }
+/** A body in one line, for a list that has no room for a sentence. */
+export function bodyShort(body: DollBody): string {
+  if (body === 'M') return t('M · broad shoulders')
+  if (body === 'F') return t('F · narrow waist, wide hips')
+  return t('N · a machine, or a suit of armour')
+}
+
+/** The names of the layers, in the language of the window. */
+export function hairName(hair: DollHair): string {
+  if (hair === 'bald') return t('Bald')
+  if (hair === 'long') return t('Long')
+  if (hair === 'bun') return t('A bun')
+  if (hair === 'cap') return t('A cap')
+  return t('Short')
+}
+
+export function topName(top: DollTop): string {
+  if (top === 'bare') return t('Nothing')
+  if (top === 'tunic') return t('A tunic')
+  if (top === 'robe') return t('A robe')
+  if (top === 'coat') return t('A coat')
+  return t('A shirt')
+}
+
+export function bottomName(bottom: DollBottom): string {
+  if (bottom === 'bare') return t('Nothing')
+  if (bottom === 'shorts') return t('Shorts')
+  if (bottom === 'skirt') return t('A skirt')
+  return t('Trousers')
+}
+
 export const DOLL_HAIRS: DollHair[] = ['bald', 'short', 'long', 'bun', 'cap']
 export const DOLL_TOPS: DollTop[] = ['bare', 'shirt', 'tunic', 'robe', 'coat']
 export const DOLL_BOTTOMS: DollBottom[] = ['bare', 'trousers', 'shorts', 'skirt']

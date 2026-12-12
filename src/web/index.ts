@@ -12,6 +12,7 @@ import {
   closeBag,
   closeJournal,
   createState,
+  creatorKey,
   menuConfirm,
   menuEntries,
   journalKey,
@@ -176,6 +177,12 @@ function start(): void {
     if (document.visibilityState === 'hidden') saveNow(state)
   })
   window.addEventListener('keydown', (event) => {
+    // The maker of heroes is a screen of its own: every key belongs to it.
+    if (state.creator) {
+      event.preventDefault()
+      if (!event.repeat) creatorKey(state, project, event.code)
+      return
+    }
     if (state.pick) {
       event.preventDefault()
       if (!event.repeat) pickKey(state, project, event.code)

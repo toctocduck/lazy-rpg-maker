@@ -885,6 +885,10 @@ async function run(language, port, expected) {
     await page.evaluate(
       '(() => { const node = [...document.querySelectorAll("#rules-body select")].find((entry) => entry.dataset.field === "Title logo"); node.value = node.options[1].value; node.dispatchEvent(new Event("change")) })()'
     )
+    // The same tab decides who makes the hero.
+    await page.evaluate(
+      '(() => { const node = [...document.querySelectorAll("#rules-body select")].find((entry) => entry.dataset.field === "Who makes the hero"); node.value = "on"; node.dispatchEvent(new Event("change")) })()'
+    )
     await sleep(700)
     const withLogo = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
@@ -892,6 +896,11 @@ async function run(language, port, expected) {
       Boolean(withLogo.title.logoPictureId) &&
         withLogo.pictures.some((one) => one.id === withLogo.title.logoPictureId),
       `logo ${withLogo.title.logoPictureId}`
+    )
+    check(
+      `${expected.lang}: the player can be given the hero to choose`,
+      withLogo.rules.playerDoll === 'on',
+      `rule ${withLogo.rules.playerDoll}`
     )
     await page.evaluate('document.getElementById("rules-close").click()')
     await sleep(300)
@@ -1324,7 +1333,32 @@ async function run(language, port, expected) {
     )
     await page.screenshot(`${language}-menu.png`)
     await press('Enter', 'Enter', 13)
-    await sleep(700)
+    await sleep(800)
+    // The world lets the player choose the hero: the maker of heroes comes
+    // first, and the world waits behind it.
+    const creatorInk = await page.evaluate(`(() => {
+      const canvas = document.getElementById('play-canvas')
+      const ink = canvas.getContext('2d')
+      const data = ink.getImageData(0, 0, canvas.width, canvas.height).data
+      let lit = 0
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] + data[i + 1] + data[i + 2] > 120) lit += 1
+      }
+      return lit
+    })()`)
+    check(
+      `${expected.lang}: a new game opens with the maker of heroes`,
+      creatorInk > 400,
+      `lit pixels ${creatorInk}`
+    )
+    await page.screenshot(`${language}-creator.png`)
+    // Nine rows down is Done; Enter begins the story with the hero just made.
+    for (let i = 0; i < 9; i++) await press('ArrowDown', 'ArrowDown', 40)
+    await sleep(250)
+    await press('ArrowRight', 'ArrowRight', 39)
+    await sleep(200)
+    await press('Enter', 'Enter', 13)
+    await sleep(900)
     const afterChoosing = await darkEdge()
     check(
       `${expected.lang}: choosing a new game opens the world`,

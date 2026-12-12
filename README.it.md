@@ -559,6 +559,26 @@ non deve finire in ogni salvataggio automatico. Non si carica nulla da nessuna
 parte, non si sfuma nulla, e non resta niente sul disco quando il progetto si sposta
 su un'altra macchina.
 
+## L'eroe lo fa chi gioca
+
+Un mondo può lasciare l'eroe a chi lo gioca. Regole → l'apertura → *Chi fa l'eroe*:
+**l'eroe disegnato dal mondo**, oppure **chi gioca sceglie chi entra in scena**. Con
+il secondo, una nuova partita si apre con il creatore di eroi prima del mondo (e
+prima dell'introduzione): dieci righe, le frecce per muoversi e per cambiare, Invio
+per andare avanti, *Un altro, a caso* per un eroe che nessuno ha disegnato a mano,
+*Comincia la storia* per iniziare.
+
+Tutto in quella schermata è la stessa ricetta che il maker dipinge nella scheda di
+un personaggio — corpo **M**, **F** o **N**, carnagione, capelli e colore, cosa va
+sul busto, cosa va sulle gambe e i loro colori — disegnata dal maker stesso, quindi
+non c'è nessun file da spedire e la ricetta viaggia dentro il salvataggio. Torni al
+gioco e l'eroe che hai fatto è ancora lì; un salvataggio scritto prima che questa
+cosa esistesse riporta semplicemente l'eroe del mondo.
+
+La ricetta vince su tutto: un foglio di sprite o una bambola dati dal mondo lasciano
+il posto alla persona che chi gioca ha chiesto di essere. Un mondo che non accende
+l'interruttore si gioca esattamente come prima.
+
 ## Le voci, da tre lettere
 
 Il gioco può leggere i dialoghi ad alta voce, e tutto il sistema sta in una lettera
@@ -655,7 +675,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 213 test automatici
+npm test             # 219 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -672,7 +692,7 @@ modalità Gioca, apre il menu del gioco e salva in uno slot, chiude e ricarica, 
 dalla porta in
 modalità Gioca per vedere la stanza e la cutscene, poi costruisce un file di gioco
 dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 276 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 280 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli

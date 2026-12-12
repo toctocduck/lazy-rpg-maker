@@ -53,6 +53,7 @@ import {
   type BagConfig,
   type Currency,
   type PictureFit,
+  type PlayerDollRule,
   type HealthRule,
   type InventoryStyle,
   type Issue,
@@ -1385,6 +1386,31 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   intro.addEventListener('change', () =>
     handlers.setTitle('introSceneId', intro.value || null)
   )
+  // Who the hero is: drawn in the editor, or chosen by the player at the top of
+  // a new game. It changes what the first minute of the game looks like, so it
+  // lives with the opening.
+  const maker = selectOf(
+    [
+      { value: 'off', label: t('The hero the world drew') },
+      { value: 'on', label: t('The player chooses who walks in') }
+    ],
+    project.rules.playerDoll
+  )
+  maker.dataset.field = 'Who makes the hero'
+  maker.addEventListener('change', () =>
+    handlers.setRule('playerDoll', maker.value as PlayerDollRule)
+  )
+  panel.append(field(t('Who makes the hero'), maker))
+  if (project.rules.playerDoll === 'on') {
+    panel.append(
+      make(
+        'p',
+        'muted',
+        t('A new game opens with the maker of heroes: body, skin, hair, clothes, and a recipe that stays in the save.')
+      )
+    )
+  }
+
   // A logo instead of the typed name: the browser of the pictures is here too,
   // and the import button puts a new one straight into the title.
   const logo = selectOf(

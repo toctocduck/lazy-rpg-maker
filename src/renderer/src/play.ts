@@ -11,6 +11,7 @@ import {
   closeBag,
   closeJournal,
   createState,
+  creatorKey,
   menuConfirm,
   journalKey,
   menuMove,
@@ -176,6 +177,12 @@ export class PlayMode {
   private onKeyDown = (event: KeyboardEvent): void => {
     if (!this.state) return
     const project = this.project
+    // The maker of heroes is a screen of its own: every key belongs to it.
+    if (this.state.creator) {
+      event.preventDefault()
+      if (!event.repeat) creatorKey(this.state, project ?? this.project!, event.code)
+      return
+    }
     if (this.state.menu) {
       event.preventDefault()
       if (event.repeat) return

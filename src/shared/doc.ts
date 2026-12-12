@@ -154,17 +154,27 @@ export interface Rules {
    * that starts talking on its own is a surprise, not a feature.
    */
   voice: VoiceRule
+  /**
+   * Who makes the hero: the world, as drawn in the editor, or the player at the
+   * start of a new game. Off unless the author asks: a game that opens with a
+   * form is a promise, not a surprise.
+   */
+  playerDoll: PlayerDollRule
 }
 
 /** Whether the game has voices at all. */
 export type VoiceRule = 'off' | 'on'
+
+/** Whether a new game begins with the player choosing how the hero looks. */
+export type PlayerDollRule = 'off' | 'on'
 
 export const DEFAULT_RULES: Rules = {
   water: 'block',
   health: 'none',
   hearts: 3,
   respawn: 'start',
-  voice: 'off'
+  voice: 'off',
+  playerDoll: 'off'
 }
 
 /** How the boxes and the words of the game look, everywhere. */
@@ -2519,7 +2529,8 @@ function normalizeRules(data: unknown): Rules {
     health: raw.health === 'hearts' ? 'hearts' : 'none',
     hearts: wholeNumber(raw.hearts, DEFAULT_RULES.hearts, 1, 9),
     respawn: raw.respawn === 'safe' ? 'safe' : 'start',
-    voice: raw.voice === 'on' ? 'on' : 'off'
+    voice: raw.voice === 'on' ? 'on' : 'off',
+    playerDoll: raw.playerDoll === 'on' ? 'on' : 'off'
   }
 }
 

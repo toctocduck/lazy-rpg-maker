@@ -76,6 +76,7 @@ import {
   closeBag,
   dropBagItem,
   openBag,
+  openCreator,
   useBagItem,
   advanceScene,
   actorViewOf,
@@ -105,6 +106,11 @@ import {
   clockText,
   closeJournal,
   createState,
+  creatorChange,
+  creatorKey,
+  creatorMove,
+  creatorSurprise,
+  CREATOR_ROWS,
   currentPhase,
   journalEntries,
   journalKey,
@@ -3916,5 +3922,112 @@ describe('the pictures', () => {
     expect(state.cutscene?.step).toBe(0)
     for (let i = 0; i < 10 && state.cutscene; i++) advance(state, project, still, 0.1)
     expect(state.cutscene).toBeNull()
+  })
+})
+
+describe('the maker of heroes', () => {
+  function world(extra: Record<string, unknown> = {}): Project {
+    return normalizeProject({
+      name: 'Chosen',
+      map: { cols: 8, rows: 8, ground: new Array(64).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 3, y: 3, lines: [] }],
+      ...extra
+    })
+  }
+
+  it('is off unless the world asks for it, and reads rubbish as off', () => {
+    expect(world().rules.playerDoll).toBe('off')
+    expect(world({ rules: { playerDoll: 'on' } }).rules.playerDoll).toBe('on')
+    expect(world({ rules: { playerDoll: 'yes' } }).rules.playerDoll).toBe('off')
+  })
+
+  it('asks who the hero is before the world begins', () => {
+    const project = world({
+      rules: { playerDoll: 'on' },
+      title: { menu: true, introSceneId: null, logoPictureId: null }
+    })
+    const state = createState(project)
+    startOpening(state, project)
+    expect(state.menu).not.toBeNull()
+    expect(menuConfirm(state, project)).toBe(true)
+    // The menu stepped aside and the maker of heroes is on screen, with the
+    // hero the world drew as the starting point.
+    expect(state.menu).toBeNull()
+    expect(state.creator).not.toBeNull()
+    expect(state.creator?.row).toBe(0)
+  })
+
+  it('turns a row one step at a time, round and round', () => {
+    const project = world({ rules: { playerDoll: 'on' } })
+    const state = createState(project)
+    expect(openCreator(state, project)).toBe(true)
+    const doll = state.creator!.doll
+    const skin = doll.skin
+
+    creatorMove(state, 1)
+    expect(state.creator?.row).toBe(1)
+    creatorChange(state, 1)
+    expect(state.creator?.doll.skin).toBe((skin + 1) % 4)
+    // Backwards from the first skin wraps to the last, as every list does.
+    state.creator!.doll.skin = 0
+    creatorChange(state, -1)
+    expect(state.creator?.doll.skin).toBe(3)
+
+    // The body is a letter, and it stays one.
+    creatorMove(state, -1)
+    expect(state.creator?.row).toBe(0)
+    creatorChange(state, 1)
+    expect(['M', 'F', 'N']).toContain(state.creator?.doll.body)
+  })
+
+  it('gives a random hero, and never twice the same in the same moment', () => {
+    const project = world({ rules: { playerDoll: 'on' } })
+    const state = createState(project)
+    openCreator(state, project)
+    state.clock = 12.5
+    creatorSurprise(state)
+    const one = { ...state.creator!.doll }
+    state.clock = 30.25
+    creatorSurprise(state)
+    const two = { ...state.creator!.doll }
+    expect(two).not.toEqual(one)
+    // Whatever it picked, it is a recipe the doll can wear.
+    expect(['M', 'F', 'N']).toContain(two.body)
+    expect(two.skin).toBeGreaterThanOrEqual(0)
+    expect(two.skin).toBeLessThan(4)
+  })
+
+  it('keeps the hero the player made, in the game and in the save', () => {
+    const project = world({ rules: { playerDoll: 'on' } })
+    const state = createState(project)
+    openCreator(state, project)
+    state.creator!.doll = { body: 'N', skin: 2, hair: 'bun', hairColour: 3, top: 'coat', topColour: 4, bottom: 'skirt', bottomColour: 5 }
+    // Enter walks down the rows; the last one begins the story.
+    state.creator!.row = CREATOR_ROWS.length - 1
+    expect(creatorKey(state, project, 'Enter')).toBe(true)
+    expect(state.creator).toBeNull()
+    expect(state.heroDoll?.body).toBe('N')
+
+    // The save carries it, and reading the save brings that hero back.
+    const save = captureSave(state)
+    expect(save.heroDoll?.body).toBe('N')
+    const again = createState(project)
+    expect(applySave(again, project, save)).toBe(true)
+    expect(again.heroDoll).toEqual(save.heroDoll)
+    // A save from before there was such a thing is still a save.
+    const old = { ...save, heroDoll: undefined }
+    const quiet = createState(project)
+    expect(applySave(quiet, project, old)).toBe(true)
+    expect(quiet.heroDoll).toBeNull()
+  })
+
+  it('stays out of the way when the world draws its own hero', () => {
+    const project = world()
+    const state = createState(project)
+    expect(openCreator(state, project)).toBe(false)
+    expect(state.creator).toBeNull()
+    // And a new game goes straight into the world.
+    startWorld(state, project)
+    expect(state.heroDoll).toBeNull()
   })
 })

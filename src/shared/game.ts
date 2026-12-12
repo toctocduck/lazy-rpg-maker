@@ -42,7 +42,20 @@ import {
   type SceneStep,
   type TransitionId
 } from './doc'
-import { DOLL_FEET, type DollBody } from './doll'
+import {
+  CLOTH,
+  DEFAULT_DOLL,
+  DOLL_BODIES,
+  DOLL_BOTTOMS,
+  DOLL_FEET,
+  DOLL_HAIRS,
+  DOLL_TOPS,
+  HAIRS,
+  SKINS,
+  randomDoll,
+  type Doll,
+  type DollBody
+} from './doll'
 import {
   SAVE_SLOTS,
   applySave,
@@ -236,6 +249,14 @@ export interface GameState {
    * a bug report waiting to happen.
    */
   voiceOn: boolean
+  /**
+   * The hero the player made at the top of a new game. It wins over the doll
+   * and the sprite sheet the world gave the hero, because the person in front
+   * of the screen asked for it, and it travels inside the save.
+   */
+  heroDoll: Doll | null
+  /** The screen where a new game begins: the recipe being made, and the row. */
+  creator: { doll: Doll; row: number } | null
   /** The screen where a save slot is chosen, or null. */
   pick: PickRun | null
   /** The slots a player writes by hand, beside the automatic save. */
@@ -334,6 +355,8 @@ export function createState(
     journalIndex: 0,
     pause: null,
     voiceOn: project.rules.voice === 'on',
+    heroDoll: null,
+    creator: null,
     pick: null,
     slots,
     fileTask: null
@@ -1388,6 +1411,8 @@ export function menuConfirm(state: GameState, project: Project): boolean {
     // The save vanished between the menu and the key: beginning is better than
     // a black screen.
   }
+  // A world that lets the player choose the hero asks before the world begins.
+  if (openCreator(state, project)) return true
   startWorld(state, project)
   return true
 }
@@ -1403,6 +1428,143 @@ export function startWorld(state: GameState, project: Project): void {
   Object.assign(state, createState(project, store, slots))
   const intro = findScene(project, project.title.introSceneId)
   if (intro) startScene(state, project, intro.id)
+}
+
+// --------------------------- the maker of heroes ------------------------------
+// A world can let the player choose the hero at the top of a new game. The screen
+// is the engine's, not the page's, so it works in Play mode and in the exported
+// game without a line of DOM: rows of choices, a walking preview, and a recipe
+// that goes into the save.
+
+/** One row of the maker of heroes. */
+export type CreatorRow =
+  | 'body'
+  | 'skin'
+  | 'hair'
+  | 'hairColour'
+  | 'top'
+  | 'topColour'
+  | 'bottom'
+  | 'bottomColour'
+  | 'surprise'
+  | 'done'
+
+export const CREATOR_ROWS: CreatorRow[] = [
+  'body',
+  'skin',
+  'hair',
+  'hairColour',
+  'top',
+  'topColour',
+  'bottom',
+  'bottomColour',
+  'surprise',
+  'done'
+]
+
+/** The recipe a new game begins from: the hero the world drew, or the default. */
+export function creatorStart(project: Project): Doll {
+  const hero = findHero(project)
+  return { ...(hero?.doll ?? DEFAULT_DOLL) }
+}
+
+/** Opens the maker of heroes, when the world asked for one. */
+export function openCreator(state: GameState, project: Project): boolean {
+  if (project.rules.playerDoll !== 'on') return false
+  state.creator = { doll: creatorStart(project), row: 0 }
+  state.menu = null
+  state.dialogue = null
+  return true
+}
+
+export function creatorMove(state: GameState, delta: number): boolean {
+  const run = state.creator
+  if (!run) return false
+  run.row = wrapCursor(run.row, delta, CREATOR_ROWS.length)
+  return true
+}
+
+/** Steps a value through its list, round and round. */
+function cycle<T>(list: T[], value: T, delta: number): T {
+  const at = Math.max(0, list.indexOf(value))
+  return list[wrapCursor(at, delta, list.length)] ?? value
+}
+
+/** Turns the selected row by one step: the only thing the arrows do. */
+export function creatorChange(state: GameState, delta: number): boolean {
+  const run = state.creator
+  if (!run) return false
+  const doll = run.doll
+  const row = CREATOR_ROWS[run.row] ?? 'body'
+  if (row === 'body') doll.body = cycle(DOLL_BODIES, doll.body, delta)
+  else if (row === 'skin') doll.skin = wrapCursor(doll.skin, delta, SKINS.length)
+  else if (row === 'hair') doll.hair = cycle(DOLL_HAIRS, doll.hair, delta)
+  else if (row === 'hairColour') doll.hairColour = wrapCursor(doll.hairColour, delta, HAIRS.length)
+  else if (row === 'top') doll.top = cycle(DOLL_TOPS, doll.top, delta)
+  else if (row === 'topColour') doll.topColour = wrapCursor(doll.topColour, delta, CLOTH.length)
+  else if (row === 'bottom') doll.bottom = cycle(DOLL_BOTTOMS, doll.bottom, delta)
+  else if (row === 'bottomColour')
+    doll.bottomColour = wrapCursor(doll.bottomColour, delta, CLOTH.length)
+  // Surprise and Done are buttons: an arrow does nothing, and saying so would
+  // be noise.
+  return true
+}
+
+/** A hero nobody drew by hand, from the clock: two presses never the same. */
+export function creatorSurprise(state: GameState): boolean {
+  const run = state.creator
+  if (!run) return false
+  run.doll = randomDoll(Math.floor(state.clock * 1000) + run.row * 17)
+  return true
+}
+
+/**
+ * The last row: the recipe is kept in the state and the world begins, with the
+ * introduction after it. The save carries the hero from then on.
+ */
+export function finishCreator(state: GameState, project: Project): boolean {
+  const run = state.creator
+  if (!run) return false
+  const made = { ...run.doll }
+  state.creator = null
+  startWorld(state, project)
+  state.heroDoll = made
+  return true
+}
+
+/** A key on the maker of heroes. Every key is swallowed: this is a screen. */
+export function creatorKey(state: GameState, project: Project, code: string): boolean {
+  if (!state.creator) return false
+  const run = state.creator
+  const row = CREATOR_ROWS[run.row] ?? 'body'
+  switch (code) {
+    case 'ArrowUp':
+    case 'KeyW':
+      creatorMove(state, -1)
+      return true
+    case 'ArrowDown':
+    case 'KeyS':
+      creatorMove(state, 1)
+      return true
+    case 'ArrowLeft':
+    case 'KeyA':
+      creatorChange(state, -1)
+      return true
+    case 'ArrowRight':
+    case 'KeyD':
+      creatorChange(state, 1)
+      return true
+    case 'Enter':
+    case 'NumpadEnter':
+    case 'Space':
+    case 'KeyE':
+      if (row === 'surprise') creatorSurprise(state)
+      else if (row === 'done') finishCreator(state, project)
+      else creatorMove(state, 1)
+      return true
+    default:
+      return true
+  }
 }
 
 /**
@@ -1593,6 +1755,9 @@ export function advance(
 
   // The menu is a door: the world behind it is not running yet.
   if (state.menu) return
+  // The maker of heroes is a screen of its own: the clock turns, so the preview
+  // walks, and nothing else in the world moves.
+  if (state.creator) return
   advanceClock(state, project, dt, wall)
   refreshQuests(state, project)
   if (state.transition) {

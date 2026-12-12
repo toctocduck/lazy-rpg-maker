@@ -27,6 +27,7 @@ import {
   actorViewOf,
   bagLoad,
   bagRows,
+  CREATOR_ROWS,
   camera,
   clockText,
   currentPhase,
@@ -38,6 +39,7 @@ import {
   transitionPaint,
   walkFrame,
   type BagEntry,
+  type CreatorRow,
   type GameState,
   type MenuChoice,
   type PauseChoice,
@@ -55,7 +57,19 @@ import {
   tileImage,
   tileVariantAt
 } from './art'
-import { dollFrame } from './doll'
+import {
+  CLOTH,
+  DOLL_HEIGHT,
+  DOLL_WIDTH,
+  HAIRS,
+  SKINS,
+  bodyShort,
+  bottomName,
+  dollFrame,
+  hairName,
+  topName,
+  type Doll
+} from './doll'
 import { directionRow, frameBox, shapeFor } from './assets'
 import { pictureImage, sheetImage } from './sheets'
 import { PALETTE } from './palette'
@@ -447,8 +461,14 @@ function drawCharacters(
     const step = isHero ? walkFrame(state.hero.steps) : walkFrame(actor.walk)
     const baseX = isHero ? state.hero.x : character.x + 0.5
     const baseY = isHero ? state.hero.y : character.y + FEET_IN_CELL
+    // The hero the player made wins over the drawing and the sheet of the
+    // world: they asked to be that person.
+    const look =
+      isHero && state.heroDoll
+        ? { ...character, doll: state.heroDoll, sheetId: null }
+        : character
     const entry: Standing = {
-      character,
+      character: look,
       x: baseX * TILE_SIZE,
       y: baseY * TILE_SIZE,
       direction,
@@ -1205,6 +1225,109 @@ function drawPicture(
   ctx.globalAlpha = 1
 }
 
+/** The words and the swatch a row of the maker of heroes shows. */
+function creatorRow(
+  row: CreatorRow,
+  doll: Doll
+): { label: string; value: string; swatch?: string } {
+  if (row === 'body') return { label: t('Body'), value: bodyShort(doll.body) }
+  if (row === 'skin')
+    return { label: t('Skin'), value: t('Skin {n}', { n: doll.skin + 1 }), swatch: SKINS[doll.skin] }
+  if (row === 'hair') return { label: t('Hair'), value: hairName(doll.hair) }
+  if (row === 'hairColour')
+    return {
+      label: t('Hair colour'),
+      value: t('Colour {n}', { n: doll.hairColour + 1 }),
+      swatch: HAIRS[doll.hairColour]
+    }
+  if (row === 'top') return { label: t('On the body'), value: topName(doll.top) }
+  if (row === 'topColour')
+    return {
+      label: t('Its colour'),
+      value: t('Colour {n}', { n: doll.topColour + 1 }),
+      swatch: CLOTH[doll.topColour]
+    }
+  if (row === 'bottom') return { label: t('On the legs'), value: bottomName(doll.bottom) }
+  if (row === 'bottomColour')
+    return {
+      label: t('Its colour'),
+      value: t('Colour {n}', { n: doll.bottomColour + 1 }),
+      swatch: CLOTH[doll.bottomColour]
+    }
+  if (row === 'surprise') return { label: t('Surprise me'), value: t('Another one, at random') }
+  return { label: t('Done'), value: t('Begin the story') }
+}
+
+/**
+ * The maker of heroes: a game can open with the player choosing who walks into
+ * the story. It is drawn in the world's own pixels, so it is the same screen on
+ * every machine, and the recipe it leaves behind is the same a maker paints in
+ * the editor.
+ */
+function drawCreator(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  width: number,
+  height: number
+): void {
+  const run = state.creator
+  if (!run) return
+  ctx.fillStyle = BACKGROUND
+  ctx.fillRect(0, 0, width, height)
+
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  ctx.fillStyle = PALETTE.cream
+  useText(ctx, project, 12)
+  writeText(ctx, t('Who is walking into this story?'), 10, 8, width - 20)
+
+  // The preview walks in place, so a choice can be seen from the side too.
+  const frame = dollFrame(run.doll, 'down', Math.floor(state.clock * 6) % 3)
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(frame, 12, 40, DOLL_WIDTH * 3, DOLL_HEIGHT * 3)
+
+  const rows = CREATOR_ROWS.length
+  const top = 30
+  // The rows end well above the bar of hints the window draws over the bottom of
+  // the picture: nothing of this screen may sit under it.
+  const rowHeight = Math.min(16, Math.max(10, Math.floor((height - top - 40) / rows)))
+  const left = 12 + DOLL_WIDTH * 3 + 10
+  const labelWidth = Math.min(96, Math.floor((width - left - 16) * 0.45))
+  useText(ctx, project, Math.max(7, Math.min(9, rowHeight - 4)))
+  CREATOR_ROWS.forEach((row, index) => {
+    const y = top + index * rowHeight
+    const chosen = index === run.row
+    if (chosen) {
+      ctx.globalAlpha = 0.22
+      ctx.fillStyle = PALETTE.gold
+      ctx.fillRect(left - 4, y - 1, width - left - 6, rowHeight - 1)
+      ctx.globalAlpha = 1
+    }
+    const words = creatorRow(row, run.doll)
+    ctx.fillStyle = chosen ? PALETTE.white : PALETTE.stone
+    writeText(ctx, words.label, left, y, labelWidth)
+    ctx.fillStyle = chosen ? PALETTE.gold : PALETTE.cream
+    const valueX = left + labelWidth + 6
+    if (words.swatch) {
+      ctx.fillStyle = words.swatch
+      ctx.fillRect(valueX, y, 6, Math.max(4, rowHeight - 4))
+      ctx.fillStyle = chosen ? PALETTE.gold : PALETTE.cream
+      writeText(ctx, words.value, valueX + 10, y, width - valueX - 22)
+    } else {
+      writeText(ctx, words.value, valueX, y, width - valueX - 12)
+    }
+  })
+
+  ctx.fillStyle = PALETTE.stone
+  useText(ctx, project, 8)
+  const hint =
+    run.row >= rows - 2
+      ? t('Enter: choose · Up and down: the other rows')
+      : t('Left and right: the choice · Enter: the next row')
+  writeText(ctx, hint, 10, height - 28, width - 20)
+}
+
 /**
  * The opening menu: the name of the game and its two doors, on black. Drawn in
  * world pixels like everything else that lies over the world, so it is the same
@@ -1588,6 +1711,7 @@ export function drawScene(
   drawLogo(ctx, project, state, worldWidth, worldHeight)
   drawPicture(ctx, project, state, worldWidth, worldHeight)
   drawMenu(ctx, project, state, worldWidth, worldHeight)
+  drawCreator(ctx, project, state, worldWidth, worldHeight)
   drawPause(ctx, project, state, worldWidth, worldHeight)
   // The slots are on top of the menu: they are what the menu just opened.
   drawPick(ctx, project, state, worldWidth, worldHeight)

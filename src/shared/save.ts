@@ -17,6 +17,7 @@ import {
   type Project,
   type QuestState
 } from './doc'
+import { normalizeDoll, type Doll } from './doll'
 import type { BagEntry, GameState } from './game'
 
 /** Bumped when the shape of a save changes: an older one is read, not trusted. */
@@ -44,6 +45,8 @@ export interface SaveData {
   quests: Record<string, QuestState>
   /** The hour of the world, in minutes since midnight. */
   minutes: number
+  /** The hero the player made at the top of the game, or null for the world's. */
+  heroDoll?: Doll | null
 }
 
 /**
@@ -344,7 +347,8 @@ export function captureSave(state: GameState): SaveData {
     purse: { ...state.purse },
     opened: [...state.opened],
     quests: { ...state.quests },
-    minutes: state.minutes
+    minutes: state.minutes,
+    heroDoll: state.heroDoll ? { ...state.heroDoll } : null
   }
 }
 
@@ -372,6 +376,10 @@ function clamp(value: number, low: number, high: number): number {
  */
 export function applySave(state: GameState, project: Project, data: SaveData | null): boolean {
   if (!data) return false
+
+  // The hero the player made comes back with the game, and a save written
+  // before there was such a thing simply brings the world's hero back.
+  state.heroDoll = data.heroDoll ? normalizeDoll(data.heroDoll) : null
 
   const x = clamp(data.hero.x, 0.5, project.map.cols - 0.5)
   const y = clamp(data.hero.y, 0.5, project.map.rows - 0.5)

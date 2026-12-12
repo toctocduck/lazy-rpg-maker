@@ -542,6 +542,25 @@ A picture is capped at 4096 pixels a side and a few megabytes: a runaway file mu
 not end up in every autosave. Nothing is uploaded, nothing is smoothed, and nothing
 stays behind on disk when the project moves to another machine.
 
+## The player makes the hero
+
+A world can hand the hero to the person playing it. Rules → the opening → *Who
+makes the hero*: **the hero the world drew**, or **the player chooses who walks
+in**. With the second one, a new game opens with the maker of heroes before the
+world (and before the introduction): ten rows, the arrows to move and to change,
+Enter to go on, *Surprise me* for a hero nobody drew by hand, *Done* to begin.
+
+Everything in that screen is the same recipe the editor paints in a character card
+— body **M**, **F** or **N**, skin, hair and its colour, what goes on the body, what
+goes on the legs, and both colours — drawn by the maker itself, so there is no file
+to ship and the recipe travels inside the save. Come back to the game and the hero
+you made is still there; a save written before this existed simply brings the
+world's hero back.
+
+The recipe wins over everything else: a sprite sheet or a doll the world gave the
+hero steps aside for the person the player asked to be. A world that never turns
+the switch on plays exactly as it did.
+
 ## Voices, from three letters
 
 The game can read its dialogue aloud, and the whole system is one letter per
@@ -635,7 +654,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 213 unit tests
+npm test             # 219 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -649,7 +668,7 @@ opens the quests window and makes a quest with the wizard, checks the autosave f
 cover the screen in Play mode, walks into the front door in Play mode to see the
 room and the cutscene, then builds a game file from the export and plays
 *that* — so the promise "one file that works" is checked, not assumed. There are
-276 checks, in English and in Italian. Screenshots land in
+280 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
