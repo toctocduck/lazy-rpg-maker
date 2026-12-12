@@ -20,6 +20,7 @@ import {
   createMap,
   defaultLines,
   findHero,
+  DEFAULT_BAG,
   DEFAULT_RULES,
   DEFAULT_STYLE,
   checkProject,
@@ -50,8 +51,15 @@ import {
 import {
   DROWN_SECONDS,
   NOTICE_SECONDS,
+  addItem,
   advance,
   advanceDialogue,
+  bagKey,
+  bagLoad,
+  closeBag,
+  dropBagItem,
+  openBag,
+  useBagItem,
   advanceScene,
   actorViewOf,
   camera,
@@ -421,7 +429,7 @@ describe('the palette', () => {
 
   it('keeps every drawing inside four colours', () => {
     const offenders: string[] = []
-    for (const chunk of source.split(/\nfunction /).slice(1)) {
+    for (const chunk of source.split(/\n(?:export )?function /).slice(1)) {
       const name = chunk.slice(0, chunk.indexOf('('))
       if (!name.startsWith('draw')) continue
       const colours = new Set([...chunk.matchAll(/\bP\.(\w+)/g)].map((match) => match[1]))
@@ -638,7 +646,16 @@ describe('the controller', () => {
   })
 
   it('does not treat a missing controller as a pressed button', () => {
-    expect(readPad(null)).toEqual({ up: false, down: false, left: false, right: false, talk: false })
+    expect(readPad(null)).toEqual({
+      up: false,
+      down: false,
+      left: false,
+      right: false,
+      talk: false,
+      bag: false
+    })
+    // A pad with a Y button asks for the bag; the A button still talks.
+    expect(readPad(pad([0, 0], [3])).bag).toBe(true)
   })
 
   it('merges keyboard and pad, and fires talk only once per press', () => {
@@ -786,6 +803,11 @@ function collectPhrases(): string[] {
     }
     for (const match of text.matchAll(/\bt\(\s*"((?:[^"\\]|\\.)*)"/g)) {
       add(match[1].replace(/\\"/g, '"'))
+    }
+    // A notice is a phrase shown through t() as well, but it travels as a
+    // plain string: the game writes it, the drawing translates it.
+    for (const match of text.matchAll(/\btell\(\s*\w+,\s*'((?:[^'\\]|\\.)*)'/g)) {
+      add(match[1].replace(/\\'/g, "'"))
     }
   }
 
@@ -1250,7 +1272,7 @@ describe('old projects and new fields', () => {
       ]
     }
     const project = normalizeProject(old)
-    expect(project.version).toBe(2)
+    expect(project.version).toBe(3)
     expect(project.assets).toEqual([])
     expect(project.rooms).toEqual([])
     expect(project.portals).toEqual([])
@@ -1684,5 +1706,303 @@ describe('the checks', () => {
       }
     ])
     expect(keys(project)).toContain('edge-not-on-border')
+  })
+})
+
+describe('the bag and the money', () => {
+  function shopProject(): Project {
+    return normalizeProject({
+      name: 'Shop',
+      map: { cols: 10, rows: 8, ground: new Array(80).fill(0) },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 2, y: 2, lines: [], direction: 'right' },
+        {
+          id: 'box',
+          kind: 'chest',
+          x: 3,
+          y: 2,
+          lines: ['A chest.'],
+          gives: { itemId: 'potion', currencyId: null, count: 2 }
+        },
+        {
+          id: 'jar',
+          kind: 'crate',
+          x: 2,
+          y: 4,
+          lines: ['A crate.'],
+          gives: { itemId: null, currencyId: 'gold', count: 25 }
+        }
+      ],
+      items: [
+        {
+          id: 'potion',
+          name: 'Potion',
+          icon: 'potion',
+          pocket: 'bag',
+          effect: 'heal',
+          lines: ['You feel better.'],
+          start: 1
+        },
+        {
+          id: 'key',
+          name: 'Key',
+          icon: 'key',
+          pocket: 'quest',
+          effect: 'message',
+          lines: ['It opens the door.'],
+          start: 0
+        }
+      ],
+      bag: { style: 'emerald', capacity: 4 },
+      coins: { enabled: true, currencies: [{ id: 'gold', name: 'Gold', symbol: 'G', start: 10 }] }
+    })
+  }
+
+  it('starts with what the items say, and with the money of the purse', () => {
+    const project = shopProject()
+    const state = createState(project)
+    expect(state.bag).toEqual([{ id: 'potion', count: 1 }])
+    expect(state.purse).toEqual({ gold: 10 })
+    expect(bagLoad(state, project)).toEqual({ used: 1, total: 4 })
+  })
+
+  it('gives what a chest holds, once, and says so', () => {
+    const project = shopProject()
+    const state = createState(project)
+    state.hero.x = 3.5
+    state.hero.y = 2.75
+    state.hero.direction = 'left'
+    // The chest is to the right of the hero? No: it is on the hero's cell.
+    state.hero.x = 2.5
+    state.hero.direction = 'right'
+    expect(talk(state, project)).toBe(true)
+    expect(state.bag.find((entry) => entry.id === 'potion')?.count).toBe(3)
+    expect(state.opened).toContain('box')
+    expect(state.notice?.text).toContain('Potion')
+
+    // The second time it is just a neighbour with something to say.
+    state.notice = null
+    expect(talk(state, project)).toBe(true)
+    expect(state.bag.find((entry) => entry.id === 'potion')?.count).toBe(3)
+    expect(state.dialogue?.lines).toEqual(['A chest.'])
+    expect(state.opened.filter((id) => id === 'box')).toHaveLength(1)
+  })
+
+  it('puts money in the purse instead of in the bag', () => {
+    const project = shopProject()
+    const state = createState(project)
+    state.hero.x = 2.5
+    state.hero.y = 5.75
+    state.hero.direction = 'up'
+    expect(talk(state, project)).toBe(true)
+    expect(state.purse.gold).toBe(35)
+    expect(state.bag.some((entry) => entry.id === 'gold')).toBe(false)
+    expect(state.notice?.text).toContain('Gold')
+  })
+
+  it('says the bag is full, and keeps the gift for later', () => {
+    const project = shopProject()
+    project.items.push({
+      id: 'leaf',
+      name: 'Leaf',
+      icon: 'leaf',
+      pocket: 'bag',
+      effect: 'nothing',
+      lines: [],
+      start: 0
+    })
+    project.bag.capacity = 1
+    const state = createState(project)
+    expect(bagLoad(state, project)).toEqual({ used: 1, total: 1 })
+
+    // A thing you have already always fits; a new kind does not.
+    expect(addItem(state, project, 'potion', 1)).toBe('ok')
+    expect(addItem(state, project, 'leaf', 1)).toBe('full')
+
+    // The chest holds the leaf now, so it cannot be taken.
+    project.characters[1].gives = { itemId: 'leaf', currencyId: null, count: 1 }
+    state.hero.x = 2.5
+    state.hero.y = 2.75
+    state.hero.direction = 'right'
+    expect(talk(state, project)).toBe(true)
+    expect(state.notice?.text).toBe('Your bag is full.')
+    expect(state.opened).not.toContain('box')
+
+    // Room again: the chest still has it, because nothing was given.
+    state.bag = []
+    state.notice = null
+    expect(talk(state, project)).toBe(true)
+    expect(state.opened).toContain('box')
+    expect(state.bag).toEqual([{ id: 'leaf', count: 1 }])
+  })
+
+  it('never counts a quest thing against the limit', () => {
+    const project = shopProject()
+    project.bag.capacity = 4
+    const state = createState(project)
+    for (let i = 0; i < 6; i++) {
+      project.items.push({
+        id: `q${i}`,
+        name: `Quest ${i}`,
+        icon: 'gem',
+        pocket: 'quest',
+        effect: 'nothing',
+        lines: [],
+        start: 0
+      })
+      expect(addItem(state, project, `q${i}`, 1)).toBe('ok')
+    }
+    expect(bagLoad(state, project).used).toBeLessThanOrEqual(4)
+  })
+
+  it('heals one heart and takes one potion', () => {
+    const project = shopProject()
+    project.rules.health = 'hearts'
+    project.rules.hearts = 3
+    const state = createState(project)
+    state.hp = 1
+    state.bag = [{ id: 'potion', count: 2 }]
+    openBag(state)
+    expect(useBagItem(state, project)).toBe(true)
+    expect(state.hp).toBe(2)
+    expect(state.bag[0].count).toBe(1)
+    expect(state.dialogue).toBeNull()
+  })
+
+  it('refuses a potion when there are no hearts, or nothing to heal', () => {
+    const project = shopProject()
+    const state = createState(project)
+    state.bag = [{ id: 'potion', count: 1 }]
+    openBag(state)
+    expect(useBagItem(state, project)).toBe(true)
+    expect(state.notice?.text).toBe('You cannot use it now.')
+    expect(state.bag[0].count).toBe(1)
+
+    project.rules.health = 'hearts'
+    project.rules.hearts = 3
+    state.hp = 3
+    expect(useBagItem(state, project)).toBe(true)
+    expect(state.notice?.text).toBe('You do not need it.')
+    expect(state.bag[0].count).toBe(1)
+  })
+
+  it('opens a line when a thing has something to say', () => {
+    const project = shopProject()
+    const state = createState(project)
+    state.bag = [{ id: 'key', count: 1 }]
+    openBag(state)
+    expect(useBagItem(state, project)).toBe(true)
+    expect(state.dialogue).toEqual({
+      speaker: 'Key',
+      kind: 'item',
+      lines: ['It opens the door.'],
+      index: 0
+    })
+    expect(state.bagOpen).toBe(false)
+  })
+
+  it('drops what can be dropped, and keeps what cannot', () => {
+    const project = shopProject()
+    const state = createState(project)
+    state.bag = [
+      { id: 'potion', count: 1 },
+      { id: 'key', count: 1 }
+    ]
+    openBag(state)
+    // Rows come in project order, so row 0 is the potion and row 1 is the key.
+    expect(dropBagItem(state, project)).toBe(true)
+    expect(state.bag).toEqual([{ id: 'key', count: 1 }])
+    expect(state.notice?.text).toContain('Potion')
+
+    expect(dropBagItem(state, project)).toBe(true)
+    expect(state.notice?.text).toBe('You cannot drop that.')
+    expect(state.bag).toEqual([{ id: 'key', count: 1 }])
+  })
+
+  it('moves the cursor in a ring, and swallows every key', () => {
+    const project = shopProject()
+    const state = createState(project)
+    state.bag = [
+      { id: 'potion', count: 1 },
+      { id: 'key', count: 1 }
+    ]
+    openBag(state)
+    expect(state.bagIndex).toBe(0)
+    bagKey(state, project, 'ArrowDown')
+    expect(state.bagIndex).toBe(1)
+    bagKey(state, project, 'ArrowDown')
+    expect(state.bagIndex).toBe(0)
+    bagKey(state, project, 'ArrowUp')
+    expect(state.bagIndex).toBe(1)
+    // Anything else does not fall through to the hero walking about.
+    expect(bagKey(state, project, 'ArrowLeft')).toBe(true)
+    expect(bagKey(state, project, 'KeyQ')).toBe(true)
+    bagKey(state, project, 'Escape')
+    expect(state.bagOpen).toBe(false)
+  })
+
+  it('does not let the hero move while the bag is open', () => {
+    const project = shopProject()
+    const state = createState(project)
+    const before = { x: state.hero.x, y: state.hero.y }
+    openBag(state)
+    const down = { up: false, down: true, left: false, right: false }
+    for (let i = 0; i < 10; i++) advance(state, project, down, 0.1)
+    expect(state.hero.x).toBe(before.x)
+    expect(state.hero.y).toBe(before.y)
+    closeBag(state)
+    for (let i = 0; i < 10; i++) advance(state, project, down, 0.1)
+    expect(state.hero.y).toBeGreaterThan(before.y)
+  })
+
+  it('fills in the bag of an old project, and refuses nonsense', () => {
+    const old = normalizeProject({ name: 'Old', version: 2 })
+    expect(old.items).toEqual([])
+    expect(old.bag).toEqual(DEFAULT_BAG)
+    expect(old.coins).toEqual({ enabled: false, currencies: [] })
+
+    const strange = normalizeProject({
+      name: 'Strange',
+      items: [
+        { id: 'a', name: 'A', icon: 'neon', pocket: 'pocket', effect: 'explode', start: 99 },
+        { id: 'a', name: 'A again', icon: 'key' }
+      ],
+      bag: { style: 'paper', capacity: 999 },
+      coins: {
+        enabled: true,
+        currencies: [{ id: 'c', name: 'C', symbol: 'GOLD', start: -5 }]
+      }
+    })
+    expect(strange.items).toHaveLength(2)
+    expect(strange.items[0].icon).toBe('gem')
+    expect(strange.items[0].pocket).toBe('bag')
+    expect(strange.items[0].effect).toBe('nothing')
+    expect(strange.items[0].start).toBe(99)
+    expect(strange.items[1].id).not.toBe('a')
+    expect(strange.bag.style).toBe(DEFAULT_BAG.style)
+    expect(strange.bag.capacity).toBe(60)
+    expect(strange.coins.currencies[0].symbol).toBe('GO')
+    expect(strange.coins.currencies[0].start).toBe(0)
+  })
+
+  it('keeps a gift to one thing, so a chest never pays twice', () => {
+    const project = normalizeProject({
+      name: 'Gift',
+      characters: [
+        { id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] },
+        {
+          id: 'box',
+          kind: 'chest',
+          x: 2,
+          y: 1,
+          gives: { itemId: 'potion', currencyId: 'gold', count: 0 }
+        }
+      ],
+      items: [{ id: 'potion', name: 'Potion', icon: 'potion' }],
+      coins: { enabled: true, currencies: [{ id: 'gold', name: 'Gold', symbol: 'G' }] }
+    })
+    const gift = project.characters[1].gives
+    expect(gift?.currencyId).toBeNull()
+    expect(gift?.count).toBe(1)
   })
 })

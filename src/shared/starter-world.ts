@@ -7,6 +7,7 @@
 
 import { t } from './i18n'
 import {
+  DEFAULT_BAG,
   DEFAULT_RULES,
   DEFAULT_STYLE,
   DEFAULT_TRANSITION,
@@ -254,7 +255,32 @@ export function createStarterProject(): Project {
       }
     ],
     portals: [],
-    scenes: []
+    scenes: [],
+    items: [
+      {
+        id: 'i1',
+        name: t('Potion'),
+        icon: 'potion',
+        pocket: 'bag',
+        effect: 'heal',
+        lines: [t('You feel better.')],
+        start: 2
+      },
+      {
+        id: 'i2',
+        name: t('Old key'),
+        icon: 'key',
+        pocket: 'quest',
+        effect: 'message',
+        lines: [t('It must open something, somewhere.')],
+        start: 0
+      }
+    ],
+    bag: { style: 'emerald', capacity: 30 },
+    coins: {
+      enabled: true,
+      currencies: [{ id: 'c1', name: t('Gold'), symbol: 'G', start: 30 }]
+    }
   }
 
   // If a cell is taken, the first free one nearby is used: the starter world
@@ -280,6 +306,7 @@ export function createStarterProject(): Project {
   place('cat', 11, 15)
   place('sign', 20, 14)
   const chest = place('chest', 50, 28)
+  if (chest) chest.gives = { itemId: 'i2', currencyId: null, count: 1 }
 
   // The front door of the west house takes you into the storeroom, and the door
   // of the storeroom takes you back out. Two portals, one room, one cutscene.
@@ -342,7 +369,10 @@ export function createEmptyProject(): Project {
     assets: [],
     rooms: [],
     portals: [],
-    scenes: []
+    scenes: [],
+    items: [],
+    bag: { ...DEFAULT_BAG },
+    coins: { enabled: false, currencies: [] }
   }
   placeCharacter(project, 'hero', Math.floor(project.map.cols / 2), Math.floor(project.map.rows / 2))
   return project

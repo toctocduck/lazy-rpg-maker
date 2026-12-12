@@ -65,7 +65,15 @@ export const TILES: TileDefinition[] = [
 /** The default ground: when nothing is chosen, it is always grass. */
 export const GRASS = 0
 
-export type CharacterKind = 'hero' | 'farmer' | 'mage' | 'cat' | 'sign' | 'chest'
+export type CharacterKind =
+  | 'hero'
+  | 'farmer'
+  | 'mage'
+  | 'cat'
+  | 'sign'
+  | 'chest'
+  | 'crate'
+  | 'gem'
 
 export interface CharacterDefinition {
   /** The name shown in the palette. */
@@ -90,7 +98,10 @@ export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
   mage: { name: 'Mage', solid: true, lines: ['Were you looking for something?'] },
   cat: { name: 'Cat', solid: true, lines: ['Meow.'] },
   sign: { name: 'Sign', solid: true, lines: ['You can write a notice here.'] },
-  chest: { name: 'Chest', solid: true, lines: ['You found the treasure!'] }
+  chest: { name: 'Chest', solid: true, lines: ['You found the treasure!'] },
+  crate: { name: 'Crate', solid: true, lines: ['A wooden crate, nailed shut.'] },
+  // A thing worth taking, not a neighbour: it does not block the way.
+  gem: { name: 'Gem', solid: false, lines: ['A gem, humming faintly.'] }
 }
 
 /**
@@ -166,6 +177,85 @@ export interface Style {
 
 export const DEFAULT_STYLE: Style = { box: 'rounded', font: 'system', text: 'cream' }
 
+// -------------------------------- Things you carry ----------------------------
+// An item is a name, a little picture and what it does. Nothing more: the bag is
+// a list of kinds with a count, not the warehouse of a commerce simulator.
+
+/** The pictures an item can have: drawn by the app, four colours at a time. */
+export const ITEM_ICONS = ['potion', 'key', 'letter', 'gem', 'leaf', 'ring'] as const
+
+export type ItemIcon = (typeof ITEM_ICONS)[number]
+
+/** Where an item lives. Quest things never leave the bag and never fill it. */
+export type Pocket = 'bag' | 'quest'
+
+export const POCKETS: Pocket[] = ['bag', 'quest']
+
+/** What happens when you use an item. */
+export type UseEffect = 'nothing' | 'message' | 'heal'
+
+export const USE_EFFECTS: UseEffect[] = ['nothing', 'message', 'heal']
+
+export interface Item {
+  id: string
+  name: string
+  icon: ItemIcon
+  pocket: Pocket
+  effect: UseEffect
+  /** What it says when used. The bag shows the first line, the rest follows. */
+  lines: string[]
+  /** How many you are carrying when the game begins. */
+  start: number
+}
+
+/** How many kinds of item a world can define. */
+export const MAX_ITEMS = 60
+
+/** The three bags, with the look of the games they are borrowed from. */
+export type InventoryStyle = 'emerald' | 'red' | 'slots'
+
+export const INVENTORY_STYLES: InventoryStyle[] = ['emerald', 'red', 'slots']
+
+export interface BagConfig {
+  style: InventoryStyle
+  /** How many kinds of ordinary item fit. Quest things are not counted. */
+  capacity: number
+}
+
+export const DEFAULT_BAG: BagConfig = { style: 'emerald', capacity: 30 }
+
+/** The smallest and largest bag a game can have, in kinds of item. */
+export const MIN_CAPACITY = 4
+
+export const MAX_CAPACITY = 60
+
+export interface Currency {
+  id: string
+  name: string
+  /** One or two characters, shown next to the amount: ¤, G, $. */
+  symbol: string
+  /** How much the hero has when the game begins. */
+  start: number
+}
+
+/** Money, or the deliberate absence of it. */
+export interface Coins {
+  enabled: boolean
+  currencies: Currency[]
+}
+
+export const MAX_CURRENCIES = 5
+
+/** What a container in the world gives you, once. */
+export interface Gift {
+  /** An item, or null. */
+  itemId: string | null
+  /** A currency, or null. */
+  currencyId: string | null
+  /** How many of it: one potion, or twenty gold. */
+  count: number
+}
+
 /** How small and how big a room can be, in tiles. */
 export const MIN_ROOM = 4
 
@@ -215,6 +305,11 @@ export interface Character {
   direction: Direction
   /** An imported sprite sheet, or null for the drawing that comes with the app. */
   sheetId: string | null
+  /**
+   * What the hero finds here, the first time they press the action key: a
+   * chest with a potion, a gem lying in the grass. null for a plain neighbour.
+   */
+  gives: Gift | null
 }
 
 /** The two shapes a sprite sheet can have. See docs/ASSET-FORMAT.md. */
@@ -404,10 +499,16 @@ export interface Project {
   rules: Rules
   /** Fonts and boxes: one setting for the whole game. */
   style: Style
+  /** Everything the hero can carry, and what it does. */
+  items: Item[]
+  /** The shape of the bag: three styles, one limit. */
+  bag: BagConfig
+  /** Money: which coins exist, and whether they are in play at all. */
+  coins: Coins
 }
 
 export const FORMAT = 'lazy-rpg-maker'
-export const FORMAT_VERSION = 2
+export const FORMAT_VERSION = 3
 
 /** An empty world: all grass, hero in the middle. */
 export function createMap(cols = DEFAULT_COLS, rows = DEFAULT_ROWS): GameMap {
@@ -563,7 +664,8 @@ export function placeCharacter(
     y: row,
     lines: defaultLines(kind),
     direction: 'down',
-    sheetId
+    sheetId,
+    gives: null
   }
   project.characters.push(created)
   return created
@@ -780,11 +882,21 @@ export function cloneProject(project: Project): Project {
       rows: project.map.rows,
       ground: [...project.map.ground]
     },
-    characters: project.characters.map((c) => ({ ...c, lines: [...c.lines] })),
+    characters: project.characters.map((c) => ({
+      ...c,
+      lines: [...c.lines],
+      gives: c.gives ? { ...c.gives } : null
+    })),
     assets: project.assets.map((s) => ({ ...s, feet: { ...s.feet } })),
     rooms: project.rooms.map((room) => ({ ...room })),
     portals: project.portals.map((p) => ({ ...p })),
-    scenes: project.scenes.map((s) => ({ ...s, steps: s.steps.map(cloneStep) }))
+    scenes: project.scenes.map((s) => ({ ...s, steps: s.steps.map(cloneStep) })),
+    items: project.items.map((item) => ({ ...item, lines: [...item.lines] })),
+    bag: { ...project.bag },
+    coins: {
+      enabled: project.coins.enabled,
+      currencies: project.coins.currencies.map((currency) => ({ ...currency }))
+    }
   }
 }
 
@@ -828,12 +940,16 @@ export function projectsEqual(a: Project, b: Project): boolean {
     for (let j = 0; j < x.lines.length; j++) {
       if (x.lines[j] !== y.lines[j]) return false
     }
+    if (canonical(x.gives) !== canonical(y.gives)) return false
   }
   return (
     canonical(a.assets) === canonical(b.assets) &&
     canonical(a.rooms) === canonical(b.rooms) &&
     canonical(a.portals) === canonical(b.portals) &&
-    canonical(a.scenes) === canonical(b.scenes)
+    canonical(a.scenes) === canonical(b.scenes) &&
+    canonical(a.items) === canonical(b.items) &&
+    canonical(a.bag) === canonical(b.bag) &&
+    canonical(a.coins) === canonical(b.coins)
   )
 }
 
@@ -977,6 +1093,19 @@ function normalizeLines(data: unknown): string[] {
     .slice(0, MAX_LINES)
 }
 
+/** What a container gives: an item id, a currency id, or nothing at all. */
+function normalizeGift(data: unknown): Gift | null {
+  const raw = (data ?? null) as Partial<Gift> | null
+  if (!raw || typeof raw !== 'object') return null
+  const itemId = typeof raw.itemId === 'string' && raw.itemId ? raw.itemId : null
+  const currencyId =
+    typeof raw.currencyId === 'string' && raw.currencyId ? raw.currencyId : null
+  // One or the other: a chest with a potion and a purse is a shop, not a chest.
+  if (itemId && currencyId) return { itemId, currencyId: null, count: wholeNumber(raw.count, 1, 1, 99) }
+  if (!itemId && !currencyId) return null
+  return { itemId, currencyId, count: wholeNumber(raw.count, 1, 1, 99) }
+}
+
 function normalizeCharacters(data: unknown, map: GameMap, sheetIds: Set<string>): Character[] {
   if (!Array.isArray(data)) return []
   const seen = new Set<string>()
@@ -1008,7 +1137,8 @@ function normalizeCharacters(data: unknown, map: GameMap, sheetIds: Set<string>)
       y: wholeNumber(decimalNumber(raw.y, 0), 0, 0, map.rows - 1),
       lines: normalizeLines(raw.lines),
       direction: isDirection(raw.direction) ? raw.direction : 'down',
-      sheetId
+      sheetId,
+      gives: normalizeGift(raw.gives)
     })
   }
   return characters
@@ -1262,6 +1392,86 @@ function normalizeStyle(data: unknown): Style {
   }
 }
 
+function isItemIcon(value: unknown): value is ItemIcon {
+  return typeof value === 'string' && (ITEM_ICONS as readonly string[]).includes(value)
+}
+
+function normalizeItems(data: unknown): Item[] {
+  if (!Array.isArray(data)) return []
+  const items: Item[] = []
+  const seen = new Set<string>()
+  for (const entry of data) {
+    const raw = (entry ?? {}) as Partial<Item>
+    let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : ''
+    if (!id || seen.has(id)) {
+      let n = items.length + 1
+      while (seen.has(`i${n}`)) n += 1
+      id = `i${n}`
+    }
+    seen.add(id)
+    const name =
+      typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 40) : id
+    items.push({
+      id,
+      name,
+      icon: isItemIcon(raw.icon) ? raw.icon : 'gem',
+      pocket: raw.pocket === 'quest' ? 'quest' : 'bag',
+      effect:
+        raw.effect === 'message' || raw.effect === 'heal'
+          ? (raw.effect as UseEffect)
+          : 'nothing',
+      lines: normalizeLines(raw.lines),
+      start: wholeNumber(raw.start, 0, 0, 99)
+    })
+    if (items.length >= MAX_ITEMS) break
+  }
+  return items
+}
+
+function normalizeBag(data: unknown): BagConfig {
+  const raw = (data ?? {}) as Partial<BagConfig>
+  const style =
+    typeof raw.style === 'string' && (INVENTORY_STYLES as string[]).includes(raw.style)
+      ? (raw.style as InventoryStyle)
+      : DEFAULT_BAG.style
+  return {
+    style,
+    capacity: wholeNumber(raw.capacity, DEFAULT_BAG.capacity, MIN_CAPACITY, MAX_CAPACITY)
+  }
+}
+
+function normalizeCoins(data: unknown): Coins {
+  const raw = (data ?? {}) as Partial<Coins>
+  const currencies: Currency[] = []
+  const seen = new Set<string>()
+  if (Array.isArray(raw.currencies)) {
+    for (const entry of raw.currencies) {
+      const item = (entry ?? {}) as Partial<Currency>
+      let id = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : ''
+      if (!id || seen.has(id)) {
+        let n = currencies.length + 1
+        while (seen.has(`c${n}`)) n += 1
+        id = `c${n}`
+      }
+      seen.add(id)
+      const symbol =
+        typeof item.symbol === 'string' && item.symbol.trim()
+          ? item.symbol.trim().slice(0, 2)
+          : '¤'
+      const name =
+        typeof item.name === 'string' && item.name.trim() ? item.name.trim().slice(0, 24) : id
+      currencies.push({
+        id,
+        name,
+        symbol,
+        start: wholeNumber(item.start, 0, 0, 999999)
+      })
+      if (currencies.length >= MAX_CURRENCIES) break
+    }
+  }
+  return { enabled: raw.enabled === true, currencies }
+}
+
 /** Turns any data into a valid project. It never fails. */
 export function normalizeProject(data: unknown): Project {
   const raw = (data ?? {}) as Partial<Project>
@@ -1294,7 +1504,8 @@ export function normalizeProject(data: unknown): Project {
       y: Math.floor(map.rows / 2),
       lines: [],
       direction: 'down',
-      sheetId: null
+      sheetId: null,
+      gives: null
     })
   }
 
@@ -1310,6 +1521,9 @@ export function normalizeProject(data: unknown): Project {
     assets,
     rooms,
     portals,
-    scenes
+    scenes,
+    items: normalizeItems(raw.items),
+    bag: normalizeBag(raw.bag),
+    coins: normalizeCoins(raw.coins)
   }
 }

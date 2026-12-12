@@ -7,6 +7,7 @@
 import {
   CHARACTERS,
   DIRECTIONS,
+  type Character,
   MAX_LINES,
   PORTALS,
   PORTAL_KINDS,
@@ -16,6 +17,7 @@ import {
   roomAt,
   type CharacterKind,
   type Direction,
+  type Gift,
   type Portal,
   type PortalKind,
   type Project,
@@ -38,6 +40,8 @@ export interface PanelHandlers {
   setFacing(id: string, direction: Direction): void
   setCharacterSheet(id: string, sheetId: string | null): void
   removeSelected(): void
+  /** What a chest, a crate or a gem gives the first time it is opened. */
+  setGives(id: string, gives: Gift | null): void
   removePortal(id: string): void
   changePortal(id: string, patch: Partial<Portal>): void
   openScenes(): void
@@ -225,7 +229,8 @@ function spriteFor(project: Project, kind: CharacterKind, sheetId: string | null
     y: 0,
     lines: [],
     direction: 'down' as Direction,
-    sheetId
+    sheetId,
+    gives: null
   }
   drawCharacterSprite(ctx, project, fake, {
     direction: 'down',
@@ -341,6 +346,7 @@ function renderCharacterCard(
     container.append(label(t('What they say'), area))
     note(container, t('One sentence per line, at most {max}.', { max: MAX_LINES }))
     container.append(aiLink(handlers))
+    container.append(giftField(project, selected, handlers))
   }
 
   const row = document.createElement('div')
@@ -349,6 +355,78 @@ function renderCharacterCard(
   remove.addEventListener('click', handlers.removeSelected)
   row.append(remove)
   container.append(row)
+}
+
+/**
+ * What is inside this thing. Empty for a neighbour, a potion for a chest, a
+ * handful of coins for the strongbox: one field, because it is one decision.
+ */
+function giftField(
+  project: Project,
+  character: Character,
+  handlers: PanelHandlers
+): HTMLElement {
+  const box = document.createElement('div')
+  box.className = 'gift'
+
+  const options: Array<{ value: string; label: string }> = [
+    { value: '', label: t('Nothing: just something to talk to') }
+  ]
+  for (const item of project.items) {
+    options.push({ value: `item:${item.id}`, label: item.name })
+  }
+  if (project.coins.enabled) {
+    for (const currency of project.coins.currencies) {
+      options.push({
+        value: `money:${currency.id}`,
+        label: t('Coins: {name}', { name: currency.name })
+      })
+    }
+  }
+
+  const current = character.gives
+    ? character.gives.itemId
+      ? `item:${character.gives.itemId}`
+      : `money:${character.gives.currencyId}`
+    : ''
+
+  const pick = select(options, current)
+  pick.addEventListener('change', () => {
+    const value = pick.value
+    if (!value) {
+      handlers.setGives(character.id, null)
+      return
+    }
+    const [kind, id] = value.split(':')
+    handlers.setGives(
+      character.id,
+      kind === 'money'
+        ? { itemId: null, currencyId: id, count: 10 }
+        : { itemId: id, currencyId: null, count: 1 }
+    )
+  })
+  box.append(label(t('What it holds'), pick))
+
+  if (character.gives) {
+    const count = document.createElement('input')
+    count.type = 'number'
+    count.min = '1'
+    count.max = '99'
+    count.value = String(character.gives.count)
+    count.addEventListener('change', () => {
+      if (!character.gives) return
+      handlers.setGives(character.id, {
+        ...character.gives,
+        count: Math.min(99, Math.max(1, Number(count.value) || 1))
+      })
+    })
+    box.append(label(t('How many'), count))
+    note(box, t('It is given once: after that, it is just a thing to talk to.'))
+  } else if (!project.items.length) {
+    note(box, t('Add an item in the Bag window to put something in here.'))
+  }
+
+  return box
 }
 
 /** The way out of a blank page: ask somebody else, and paste the answer. */

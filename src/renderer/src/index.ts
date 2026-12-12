@@ -57,6 +57,7 @@ import {
 import { findAi } from '../../shared/ai'
 import {
   buildAiPicker,
+  buildBag,
   buildRules,
   buildScenes,
   buildWorld,
@@ -66,6 +67,7 @@ import {
   openDialog,
   openPortalWizard,
   showStep,
+  type BagHandlers,
   type RulesHandlers,
   type SceneHandlers,
   type WorldHandlers
@@ -221,6 +223,108 @@ async function importSpriteFile(file: File): Promise<void> {
   }
 }
 
+const bagHandlers: BagHandlers = {
+  addItem() {
+    state.history.begin(state.project)
+    const project = state.project
+    let n = project.items.length + 1
+    while (project.items.some((item) => item.id === `i${n}`)) n += 1
+    project.items.push({
+      id: `i${n}`,
+      name: t('Item {n}', { n }),
+      icon: 'gem',
+      pocket: 'bag',
+      effect: 'message',
+      lines: [t('It is what it is.')],
+      start: 0
+    })
+    state.history.commit(state.project)
+    buildBag(project, bagHandlers)
+    renderCardNow()
+    scheduleSave()
+  },
+  removeItem(id) {
+    state.history.begin(state.project)
+    state.project.items = state.project.items.filter((item) => item.id !== id)
+    // A chest that held it must not point into the void.
+    for (const character of state.project.characters) {
+      if (character.gives?.itemId === id) character.gives = null
+    }
+    state.history.commit(state.project)
+    buildBag(state.project, bagHandlers)
+    renderCardNow()
+    scheduleSave()
+  },
+  changeItem(id, patch) {
+    const item = state.project.items.find((entry) => entry.id === id)
+    if (!item) return
+    state.history.begin(state.project)
+    Object.assign(item, patch)
+    state.history.commit(state.project)
+    buildBag(state.project, bagHandlers)
+    renderCardNow()
+    scheduleSave()
+  },
+  changeBag(patch) {
+    state.history.begin(state.project)
+    Object.assign(state.project.bag, patch)
+    state.history.commit(state.project)
+    buildBag(state.project, bagHandlers)
+    scheduleSave()
+  },
+  toggleCoins(enabled) {
+    state.history.begin(state.project)
+    state.project.coins.enabled = enabled
+    state.history.commit(state.project)
+    buildBag(state.project, bagHandlers)
+    renderCardNow()
+    scheduleSave()
+  },
+  addCurrency() {
+    const project = state.project
+    let n = project.coins.currencies.length + 1
+    while (project.coins.currencies.some((entry) => entry.id === `c${n}`)) n += 1
+    state.history.begin(state.project)
+    project.coins.currencies.push({
+      id: `c${n}`,
+      name: t('Coin {n}', { n }),
+      symbol: '\u00a4',
+      start: 0
+    })
+    state.history.commit(state.project)
+    buildBag(project, bagHandlers)
+    scheduleSave()
+  },
+  removeCurrency(id) {
+    state.history.begin(state.project)
+    state.project.coins.currencies = state.project.coins.currencies.filter(
+      (entry) => entry.id !== id
+    )
+    for (const character of state.project.characters) {
+      if (character.gives?.currencyId === id) character.gives = null
+    }
+    state.history.commit(state.project)
+    buildBag(state.project, bagHandlers)
+    renderCardNow()
+    scheduleSave()
+  },
+  changeCurrency(id, patch) {
+    const currency = state.project.coins.currencies.find((entry) => entry.id === id)
+    if (!currency) return
+    state.history.begin(state.project)
+    Object.assign(currency, patch)
+    state.history.commit(state.project)
+    buildBag(state.project, bagHandlers)
+    renderCardNow()
+    scheduleSave()
+  }
+}
+
+function openBagWindow(): void {
+  buildBag(state.project, bagHandlers)
+  openDialog('bag-overlay')
+}
+
 function openScenesWindow(): void {
   buildScenes(state.project, sceneHandlers)
   openDialog('scenes-overlay')
@@ -233,6 +337,15 @@ function openWorldWindow(): void {
 
 const handlers: PanelHandlers = {
   askAi: () => openAiPicker(),
+  setGives(id, gives) {
+    const character = state.project.characters.find((entry) => entry.id === id)
+    if (!character) return
+    state.history.begin(state.project)
+    character.gives = gives
+    state.history.commit(state.project)
+    renderCardNow()
+    scheduleSave()
+  },
   pickTile(index) {
     state.tile = index
     state.tool = 'brush'
@@ -738,6 +851,8 @@ function bindButtons(): void {
   })
   element('ai-close').addEventListener('click', () => hideAiDock())
   element('rules').addEventListener('click', () => openRulesWindow())
+  element('bag').addEventListener('click', () => openBagWindow())
+  element('bag-close').addEventListener('click', () => closeDialog('bag-overlay'))
   element('rules-close').addEventListener('click', () => closeDialog('rules-overlay'))
   element('world').addEventListener('click', () => openWorldWindow())
   element('scenes').addEventListener('click', () => openScenesWindow())
@@ -930,6 +1045,7 @@ function bindKeys(): void {
       else if (shownAi) hideAiDock()
       else if (isDialogOpen('scenes-overlay')) closeDialog('scenes-overlay')
       else if (isDialogOpen('rules-overlay')) closeDialog('rules-overlay')
+      else if (isDialogOpen('bag-overlay')) closeDialog('bag-overlay')
       else if (isDialogOpen('world-overlay')) closeDialog('world-overlay')
       else if (state.portalStart) {
         state.portalStart = null

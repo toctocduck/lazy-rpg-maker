@@ -5,17 +5,27 @@
 // only the loop around them.
 
 import { cloneProject, type Project } from '../../shared/doc'
-import { advance, createState, talk, type GameState } from '../../shared/game'
+import {
+  advance,
+  bagKey,
+  closeBag,
+  createState,
+  openBag,
+  talk,
+  type GameState
+} from '../../shared/game'
 import { Controller } from '../../shared/gamepad'
 import { chooseViewport, drawScene, sceneHeight, sceneWidth } from '../../shared/render'
 
 const TALK_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyE'])
+const BAG_KEYS = new Set(['KeyI'])
 
 export class PlayMode {
   private state: GameState | null = null
   private project: Project | null = null
   private readonly controller = new Controller()
   private talkQueued = false
+  private bagQueued = false
   private previous = 0
   private animation = 0
   private scale = 1
@@ -45,6 +55,7 @@ export class PlayMode {
     this.state = createState(this.project)
     this.previous = 0
     this.talkQueued = false
+    this.bagQueued = false
     this.controller.reset()
     this.overlay.classList.remove('hidden')
     this.resize()
@@ -84,6 +95,11 @@ export class PlayMode {
     this.previous = now
 
     const sample = this.controller.sample()
+    if (this.bagQueued || sample.bag) {
+      this.bagQueued = false
+      if (state.bagOpen) closeBag(state)
+      else openBag(state)
+    }
     if (this.talkQueued || sample.talk) {
       this.talkQueued = false
       talk(state, project)
@@ -102,9 +118,19 @@ export class PlayMode {
 
   private onKeyDown = (event: KeyboardEvent): void => {
     if (!this.state) return
+    if (this.project && this.state.bagOpen) {
+      event.preventDefault()
+      if (!event.repeat) bagKey(this.state, this.project, event.code)
+      return
+    }
     if (event.code === 'Escape') {
       event.preventDefault()
       this.stop()
+      return
+    }
+    if (BAG_KEYS.has(event.code)) {
+      event.preventDefault()
+      if (!event.repeat) this.bagQueued = true
       return
     }
     if (TALK_KEYS.has(event.code)) {

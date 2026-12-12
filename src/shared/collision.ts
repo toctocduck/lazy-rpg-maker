@@ -58,7 +58,10 @@ export const CHARACTER_FEET: Record<CharacterKind, Box> = {
   mage: { x: 4, y: 17, w: 8, h: 7 },
   cat: { x: 4, y: 18, w: 8, h: 6 },
   sign: { x: 7, y: 13, w: 2, h: 11 },
-  chest: { x: 2, y: 12, w: 12, h: 12 }
+  chest: { x: 2, y: 12, w: 12, h: 12 },
+  crate: { x: 3, y: 13, w: 10, h: 11 },
+  // The gem sits on the ground: it is picked up, never bumped into.
+  gem: { x: 0, y: 0, w: 1, h: 1 }
 }
 
 function emptyMask(): Uint8Array {

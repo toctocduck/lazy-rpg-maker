@@ -49,6 +49,12 @@ metadati da riempire.
 - **Chiedi a un'AI**: un link sotto le battute apre l'elenco (prima Duck.ai, poi
   Mistral, Claude, Gemini, ChatGPT) e la pagina si apre in un pannello in basso,
   così copi un'idea direttamente nel riquadro.
+- **Una borsa con tre aspetti**: le tasche di Smeraldo, l'elenco semplice di
+  Rosso, lo scaffale a caselle. Gli oggetti sono tipi, non pesi; le cose di
+  missione non occupano posto e non escono mai. Usa, butta, "non puoi usarlo ora".
+- **Cose che contengono cose**: bauli, casse e gemme danno un oggetto o una
+  manciata di monete, una volta sola. La scheda di un personaggio dice cosa ha
+  dentro.
 - **Interfaccia bilingue**, italiano e inglese, scelta dalla lingua di sistema.
 
 ![Il villaggio iniziale, giocato](screenshots/play.png)
@@ -84,13 +90,16 @@ l'altra sul panino.
 | Scegli un terreno | clic nella tavolozza | `1`–`9`, `Tab` / `Shift+Tab` | — |
 | Posa un personaggio | scegli, poi clic sulla mappa | `Invio` | — |
 | Sposta un personaggio | trascinalo | `Invio` per prenderlo, frecce, `Invio` per lasciarlo | — |
-| Posa un portale | scegli il tipo, clic dentro, clic fuori | `P`, poi `Invio` due volte | — |
+| Posa un portale | scegli il tipo, poi clic sulla casella | `P`, poi `Invio` | — |
 | Togli un portale | tasto destro con lo strumento portale | `Esc` annulla | — |
 | Mondo, stanze, dimensione | il pulsante Mondo | — | — |
 | Scene | il pulsante Scene | — | — |
+| Borsa, oggetti, monete | il pulsante Borsa | — | — |
 | Gioca | il pulsante Gioca | `F5` | — |
 | Cammina | — | frecce o `WASD` | croce direzionale o levetta sinistra |
 | Parla | — | `Invio` o `Spazio` | `A` o `Start` |
+| Apri la borsa | — | `I` | `Y` o `Select` |
+| Nella borsa: usa, butta, chiudi | — | `Invio`, `X`, `I` o `Esc` | `A`, `B`, `Y` |
 | Torna all'editor | — | `Esc` | — |
 
 ## Com'è fatto
@@ -198,6 +207,34 @@ rimanda all'inizio della mappa per quanta strada hai fatto, una scena che nessun
 portale può raggiungere. Non viene bloccato niente: ti viene detto, e decidi tu.
 Il pulsante Regole prende un pallino rosso quando c'è un errore.
 
+## Cosa porti con te, e quanto vale
+
+La finestra Borsa è dove un mondo decide la sua economia, ed è corta apposta.
+
+**Un oggetto** è un nome, uno di sei disegnini, una tasca, cosa succede quando lo
+usi (niente per ora, una battuta, oppure un cuore indietro) e quanti ne hai
+all'inizio. Niente ha un peso e niente ha un prezzo: il numero che conta è quanti
+*tipi* stanno nella borsa, che è un'impostazione, perché "trenta tasche" è una
+scelta di design e non una simulazione fisica.
+
+**Due tasche.** Le cose normali occupano un posto e si possono buttare. Le cose di
+missione non occupano posto, non si buttano, e dicono "non puoi usarlo ora" quando
+non c'è niente su cui usarle: il gioco non inghiotte mai un'azione in silenzio.
+
+**Tre borse.** Smeraldo (tasche, conteggi, una striscia di colore per le cose della
+storia), Rosso (un elenco semplice con il cursore), A caselle (uno scaffale di
+riquadri). Lo stile cambia l'aspetto della schermata della borsa nel gioco; i dati
+sono gli stessi, quindi un gioco può cambiare idea senza perdere niente.
+
+**Le monete** sono facoltative e possono essere quante vuoi — soldi e gettoni del
+saladino in una borsa sola, che è esattamente il caso che rendeva la cosa
+necessaria. Un baule o una cassa possono contenerne venti invece di un oggetto, e
+la borsa mostra il portafoglio in cima.
+
+Nel gioco premi **I** (o Y sul controller) per aprire la borsa: le frecce muovono,
+Invio usa, X butta, I o Esc chiude. Esc chiude la borsa *prima* di chiudere il
+gioco.
+
 ## Il riquadro, il carattere e il mondo fuori
 
 L'aspetto delle parole è un'impostazione del progetto, non una fatica riga per
@@ -243,7 +280,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 101 test automatici
+npm test             # 114 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -254,7 +291,7 @@ iniziale, apre la finestra Mondo, cambia una regola e legge il controllo che ne
 nasce, controlla il file di salvataggio, entra dalla porta in modalità Gioca per
 vedere la stanza e la cutscene, poi costruisce un file di gioco dall'esportazione e
 gioca *quello*: la promessa "un file che funziona" viene verificata, non data per
-buona. Sono 112 controlli, in inglese e in italiano. Gli screenshot finiscono in
+buona. Sono 124 controlli, in inglese e in italiano. Gli screenshot finiscono in
 `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
@@ -263,8 +300,9 @@ la regola che evita il rimbalzo, il sentiero che esce da una stanza e rientra da
 lato opposto della successiva, ogni regola dell'acqua e l'orologio
 dell'annegamento, i cuori e i due ritorni, i controlli stessi, i quattro riquadri
 e i quattro caratteri, la telecamera della stanza e i suoi muri, ogni tipo di passo
-di una scena, le transizioni, il ridimensionamento della mappa e la lettura di un
-progetto salvato con la versione 1.
+di una scena, le transizioni, il ridimensionamento della mappa, la borsa e le sue
+due tasche, il dono che un baule fa una volta sola, il portafoglio e le sue monete,
+e la lettura di un progetto salvato con la versione 1.
 
 ## Licenza
 

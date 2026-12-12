@@ -21,6 +21,8 @@ export interface PadReading {
   left: boolean
   right: boolean
   talk: boolean
+  /** Y, or Select: the bag. A second face button, because one is not enough. */
+  bag: boolean
 }
 
 /** How far a stick has to move before it counts: thumbsticks wobble. */
@@ -28,13 +30,22 @@ export const DEAD_ZONE = 0.4
 
 // Standard gamepad layout. Only the handful we use.
 const BUTTON_A = 0
+const BUTTON_Y = 3
+const BUTTON_SELECT = 8
 const BUTTON_START = 9
 const DPAD_UP = 12
 const DPAD_DOWN = 13
 const DPAD_LEFT = 14
 const DPAD_RIGHT = 15
 
-const IDLE: PadReading = { up: false, down: false, left: false, right: false, talk: false }
+const IDLE: PadReading = {
+  up: false,
+  down: false,
+  left: false,
+  right: false,
+  talk: false,
+  bag: false
+}
 
 /** What one controller is asking for, this instant. */
 export function readPad(pad: PadLike | null | undefined): PadReading {
@@ -48,7 +59,8 @@ export function readPad(pad: PadLike | null | undefined): PadReading {
     down: pressed(DPAD_DOWN) || axisY > DEAD_ZONE,
     left: pressed(DPAD_LEFT) || axisX < -DEAD_ZONE,
     right: pressed(DPAD_RIGHT) || axisX > DEAD_ZONE,
-    talk: pressed(BUTTON_A) || pressed(BUTTON_START)
+    talk: pressed(BUTTON_A) || pressed(BUTTON_START),
+    bag: pressed(BUTTON_Y) || pressed(BUTTON_SELECT)
   }
 }
 
@@ -69,6 +81,7 @@ function browserPads(): ReadonlyArray<PadLike | null> {
 export class Controller {
   private readonly keys: Input = { up: false, down: false, left: false, right: false }
   private padTalkHeld = false
+  private padBagHeld = false
 
   constructor(private readonly pads: () => ReadonlyArray<PadLike | null> = browserPads) {}
 
@@ -97,11 +110,14 @@ export class Controller {
   }
 
   /** What to hand to advance() this frame, and whether talk was just pressed. */
-  sample(): { input: Input; talk: boolean } {
+  sample(): { input: Input; talk: boolean; bag: boolean } {
     const pad = readPad(this.firstPad())
     const talk = pad.talk && !this.padTalkHeld
     this.padTalkHeld = pad.talk
+    const bag = pad.bag && !this.padBagHeld
+    this.padBagHeld = pad.bag
     return {
+      bag,
       input: {
         up: this.keys.up || pad.up,
         down: this.keys.down || pad.down,

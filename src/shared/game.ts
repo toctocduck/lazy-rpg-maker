@@ -29,10 +29,13 @@ import {
   type Portal,
   type Project,
   type Room,
+  type Item,
+  type Pocket,
   type Scene,
   type SceneStep,
   type TransitionId
 } from './doc'
+import { t } from './i18n'
 import { characterMask, maskBlocksBox, tileMask } from './collision'
 
 export type { Direction }
@@ -170,6 +173,21 @@ export interface GameState {
   notice: { text: string; left: number } | null
   /** Seconds since the game started: only for effects that need a clock. */
   clock: number
+  /** What the hero is carrying: one entry per kind of thing, with a count. */
+  bag: BagEntry[]
+  /** How much money there is, per currency. Empty when coins are off. */
+  purse: Record<string, number>
+  /** The props whose gift has already been taken: a chest gives once. */
+  opened: string[]
+  /** The bag screen: whether it is open, and which row the cursor is on. */
+  bagOpen: boolean
+  bagIndex: number
+}
+
+/** One row of the bag: a kind of thing, and how many of it. */
+export interface BagEntry {
+  id: string
+  count: number
 }
 
 /** What the player is holding down. */
@@ -212,8 +230,29 @@ export function createState(project: Project): GameState {
     wet: 0,
     swimming: false,
     notice: null,
-    clock: 0
+    clock: 0,
+    bag: startingBag(project),
+    purse: startingPurse(project),
+    opened: [],
+    bagOpen: false,
+    bagIndex: 0
   }
+}
+
+/** What the hero begins with: every item that says it is already in the bag. */
+function startingBag(project: Project): BagEntry[] {
+  const bag: BagEntry[] = []
+  for (const item of project.items) {
+    if (item.start > 0) bag.push({ id: item.id, count: item.start })
+  }
+  return bag
+}
+
+function startingPurse(project: Project): Record<string, number> {
+  const purse: Record<string, number> = {}
+  if (!project.coins.enabled) return purse
+  for (const currency of project.coins.currencies) purse[currency.id] = currency.start
+  return purse
 }
 
 function characterById(project: Project, id: string): Character | null {
@@ -298,6 +337,225 @@ export function canStand(
       }
     }
   }
+  return true
+}
+
+// ----------------------------------- The bag ----------------------------------
+
+/** The definition of an item, or null when the project has no such thing. */
+export function itemById(project: Project, id: string): Item | null {
+  return project.items.find((item) => item.id === id) ?? null
+}
+
+/**
+ * The rows of the bag, in the order they are shown: the ordinary pocket first,
+ * then the quest one. The order comes from the project, not from the pickup, so
+ * the list does not jump about while you play.
+ */
+export function bagRows(state: GameState, project: Project): BagEntry[] {
+  const rows: BagEntry[] = []
+  for (const pocket of ['bag', 'quest'] as Pocket[]) {
+    for (const item of project.items) {
+      if (item.pocket !== pocket) continue
+      const entry = state.bag.find((one) => one.id === item.id)
+      if (entry && entry.count > 0) rows.push(entry)
+    }
+  }
+  return rows
+}
+
+/** How many kinds of ordinary item are in the bag, and how many fit. */
+export function bagLoad(state: GameState, project: Project): { used: number; total: number } {
+  const used = state.bag.filter((entry) => {
+    const item = itemById(project, entry.id)
+    return item !== null && item.pocket === 'bag' && entry.count > 0
+  }).length
+  return { used, total: project.bag.capacity }
+}
+
+/**
+ * Puts something in the bag. 'full' means there was no room for a new kind of
+ * thing; a thing you already have always fits, and quest things never take a
+ * slot at all.
+ */
+export function addItem(
+  state: GameState,
+  project: Project,
+  id: string,
+  count = 1
+): 'ok' | 'full' | 'unknown' {
+  const item = itemById(project, id)
+  if (!item) return 'unknown'
+  const entry = state.bag.find((one) => one.id === id)
+  if (entry) {
+    entry.count += Math.max(1, Math.round(count))
+    return 'ok'
+  }
+  if (item.pocket === 'bag' && bagLoad(state, project).used >= project.bag.capacity) {
+    return 'full'
+  }
+  state.bag.push({ id, count: Math.max(1, Math.round(count)) })
+  return 'ok'
+}
+
+/** Takes one away, and forgets the row when the last one goes. */
+function removeOne(state: GameState, id: string): void {
+  const entry = state.bag.find((one) => one.id === id)
+  if (!entry) return
+  entry.count -= 1
+  if (entry.count <= 0) state.bag = state.bag.filter((one) => one.id !== id)
+  const rows = state.bag.length
+  if (state.bagIndex >= rows) state.bagIndex = Math.max(0, rows - 1)
+}
+
+/**
+ * Pressing the action key in front of a chest, a crate or a gem. Returns false
+ * when there is nothing to take, so the caller can fall back to talking.
+ */
+export function takeGift(state: GameState, project: Project, character: Character): boolean {
+  const gift = character.gives
+  if (!gift || state.opened.includes(character.id)) return false
+
+  if (gift.itemId) {
+    const item = itemById(project, gift.itemId)
+    if (!item) return false
+    const result = addItem(state, project, item.id, gift.count)
+    if (result === 'full') {
+      tell(state, 'Your bag is full.')
+      return true
+    }
+    if (result === 'unknown') return false
+    state.opened.push(character.id)
+    tell(
+      state,
+      gift.count > 1
+        ? t('You found {count} × {name}.', { count: gift.count, name: item.name })
+        : t('You found {name}.', { name: item.name })
+    )
+    return true
+  }
+
+  if (gift.currencyId && project.coins.enabled) {
+    const currency = project.coins.currencies.find((one) => one.id === gift.currencyId)
+    if (!currency) return false
+    state.purse[currency.id] = (state.purse[currency.id] ?? 0) + gift.count
+    state.opened.push(character.id)
+    tell(state, t('You found {count} {name}.', { count: gift.count, name: currency.name }))
+    return true
+  }
+
+  return false
+}
+
+export function openBag(state: GameState): void {
+  state.bagOpen = true
+  state.bagIndex = 0
+}
+
+export function closeBag(state: GameState): void {
+  state.bagOpen = false
+  state.bagIndex = 0
+}
+
+/** Moves the cursor, wrapping at the ends like every menu of that era. */
+export function moveBagCursor(state: GameState, project: Project, delta: number): void {
+  const rows = bagRows(state, project)
+  if (!rows.length) {
+    state.bagIndex = 0
+    return
+  }
+  state.bagIndex = (state.bagIndex + delta + rows.length) % rows.length
+}
+
+/**
+ * Uses what the cursor is on. A quest thing never works here: the game says so,
+ * because a silent refusal is how a game feels broken.
+ */
+export function useBagItem(state: GameState, project: Project): boolean {
+  const rows = bagRows(state, project)
+  const entry = rows[state.bagIndex]
+  if (!entry) return false
+  const item = itemById(project, entry.id)
+  if (!item) return false
+
+  if (item.effect === 'heal') {
+    if (project.rules.health !== 'hearts') {
+      tell(state, 'You cannot use it now.')
+      return true
+    }
+    if (state.hp >= project.rules.hearts) {
+      tell(state, 'You do not need it.')
+      return true
+    }
+    state.hp += 1
+    removeOne(state, item.id)
+    tell(state, item.lines[0] ?? 'You feel better.')
+    return true
+  }
+
+  if (item.effect === 'message') {
+    const lines = item.lines.length ? item.lines : [t('Nothing happens.')]
+    state.dialogue = { speaker: item.name, kind: 'item', lines: [...lines], index: 0 }
+    state.bagOpen = false
+    return true
+  }
+
+  tell(state, 'You cannot use it now.')
+  return true
+}
+
+/**
+ * One key, while the bag is open. Everything is swallowed on purpose: the hero
+ * must not walk behind the list, and a menu that leaks keystrokes feels broken.
+ */
+export function bagKey(state: GameState, project: Project, code: string): boolean {
+  if (!state.bagOpen) return false
+  switch (code) {
+    case 'ArrowUp':
+    case 'KeyW':
+    case 'ArrowLeft':
+    case 'KeyA':
+      moveBagCursor(state, project, -1)
+      return true
+    case 'ArrowDown':
+    case 'KeyS':
+    case 'ArrowRight':
+    case 'KeyD':
+      moveBagCursor(state, project, 1)
+      return true
+    case 'Enter':
+    case 'NumpadEnter':
+    case 'Space':
+    case 'KeyE':
+      useBagItem(state, project)
+      return true
+    case 'KeyX':
+    case 'Delete':
+    case 'Backspace':
+      dropBagItem(state, project)
+      return true
+    case 'KeyI':
+    case 'Escape':
+      closeBag(state)
+      return true
+    default:
+      return true
+  }
+}
+
+/** Throws one away. Quest things stay: they are the point of the quest. */
+export function dropBagItem(state: GameState, project: Project): boolean {
+  const rows = bagRows(state, project)
+  const entry = rows[state.bagIndex]
+  if (!entry) return false
+  const item = itemById(project, entry.id)
+  if (!item) return false
+  if (item.pocket === 'quest') {
+    tell(state, 'You cannot drop that.')
+    return true
+  }
+  removeOne(state, item.id)
+  tell(state, t('You dropped {name}.', { name: item.name }))
   return true
 }
 
@@ -675,6 +933,12 @@ export function advance(
     return
   }
   if (state.dialogue) return
+  // The bag is a screen of its own: the hero waits, the clock still runs for the
+  // notices, and nothing moves.
+  if (state.bagOpen) {
+    settle(state, project, dt)
+    return
+  }
 
   // No diagonal movement, like the games we grew up with: it is also more
   // predictable.
@@ -825,9 +1089,15 @@ export function talk(state: GameState, project: Project): boolean {
     advanceDialogue(state)
     return true
   }
+  // A menu is a menu: the action key belongs to the bag while it is open.
+  if (state.bagOpen) return false
   // During a scene the hero does not chat with the neighbours.
   if (state.cutscene || state.transition) return false
   const who = inFrontOf(project, state.hero)
+  if (who) {
+    // A chest, a crate, a gem: whatever is inside comes out once.
+    if (takeGift(state, project, who)) return true
+  }
   if (!who) {
     // Nobody to talk to: the action key still answers when it is the water
     // saying no.

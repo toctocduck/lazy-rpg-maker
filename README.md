@@ -45,6 +45,11 @@ want your own art, there is one format to respect and no metadata to fill in.
 - **Ask an AI**: a link under the lines opens a picker (Duck.ai first, then
   Mistral, Claude, Gemini, ChatGPT) and the page docks at the bottom of the
   window, so you can copy an idea straight into the box.
+- **A bag with three looks**: the emerald pockets, the plain red list, the shelf
+  of slots. Items are kinds, not weight; quest things never take a place and
+  never leave. Use, drop, "you cannot use it now".
+- **Things that hold things**: chests, crates and gems give an item or a handful
+  of coins, once. The card of a character says what is inside it.
 - **Bilingual** interface, English and Italian, chosen from the system language.
 
 ![Playing the starter village](screenshots/play.png)
@@ -81,13 +86,16 @@ other on a sandwich.
 | Pick a ground | click it in the palette | `1`–`9`, `Tab` / `Shift+Tab` | — |
 | Place a character | click it, then click the map | `Enter` | — |
 | Move a character | drag it | `Enter` to pick, arrows, `Enter` to drop | — |
-| Place a portal | pick a kind, click in, click out | `P`, then `Enter` twice | — |
+| Place a portal | pick a kind, then click the cell | `P`, then `Enter` | — |
 | Remove a portal | right click it with the portal tool | `Esc` cancels | — |
 | World, rooms, size | the World button | — | — |
 | Scenes | the Scenes button | — | — |
+| Bag, items, coins | the Bag button | — | — |
 | Play | the Play button | `F5` | — |
 | Walk | — | arrows or `WASD` | d-pad or left stick |
 | Talk | — | `Enter` or `Space` | `A` or `Start` |
+| Open the bag | — | `I` | `Y` or `Select` |
+| In the bag: use, drop, close | — | `Enter`, `X`, `I` or `Esc` | `A`, `B`, `Y` |
 | Back to the editor | — | `Esc` | — |
 
 ## How it is built
@@ -191,6 +199,34 @@ of the map however far you had walked, a scene no portal can reach. Nothing is
 blocked: you are told, and you decide. The Rules button grows a red dot when
 there is an error.
 
+## What you carry, and what it is worth
+
+The Bag window is where a world decides its economy, and it is short on purpose.
+
+**An item** is a name, one of six little drawings, a pocket, what happens when
+you use it (nothing yet, a line, or a heart back) and how many you begin with.
+Nothing has a weight and nothing has a price: the number that matters is how many
+*kinds* fit in the bag, which is a setting, because "thirty pockets" is a design
+decision and not a physics simulation.
+
+**Two pockets.** Ordinary things take a place and can be dropped. Quest things
+never take a place, cannot be dropped, and say "you cannot use it now" when there
+is nothing to use them on: the game never silently swallows an action.
+
+**Three bags.** Emerald (pockets, counts, a strip of colour for the story
+things), Red (one plain list with a cursor), Slots (a shelf of boxes). The style
+changes the look of the bag screen in the game; the data is the same, so a game
+can change its mind without losing anything.
+
+**Coins** are optional and can be as many as you like — money and arcade tokens in
+one purse, which is exactly the situation that made this worth doing. A chest or a
+crate can hold twenty of them instead of an item, and the bag screen shows the
+purse along the top.
+
+Press **I** in the game (or Y on a controller) to open the bag: arrows move, Enter
+uses, X throws away, I or Escape closes. Escape closes the bag *before* it closes
+the game.
+
 ## The box, the font, and the world outside
 
 The look of the words is a project setting, not a per-line chore: four box
@@ -233,7 +269,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 101 unit tests
+npm test             # 114 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -244,7 +280,7 @@ starter cutscene, opens the world window, changes a rule and reads the check it
 provokes, checks the autosave file, walks into the front door in Play mode to see
 the room and the cutscene, then builds a game file from the export and plays
 *that* — so the promise "one file that works" is checked, not assumed. There are
-112 checks, in English and in Italian. Screenshots land in
+124 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
@@ -252,8 +288,9 @@ refusals, the PNG header reader, a portal trip and its no-bounce rule, the road
 that leaves one room and comes back from the far side of the next one, every
 water rule and the drowning clock, the hearts and the two ways back, the checks
 themselves, the four box styles and fonts, the room camera and its walls, every
-kind of scene step, the transitions, the map resize, and the reading of a project
-saved by version 1.
+kind of scene step, the transitions, the map resize, the bag and its two pockets,
+the gift a chest gives once, the purse and its currencies, and the reading of a
+project saved by version 1.
 
 ## Licence
 

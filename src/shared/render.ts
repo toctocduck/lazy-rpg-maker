@@ -16,13 +16,25 @@ import {
   type FontStyle,
   type Project
 } from './doc'
-import { actorViewOf, camera, transitionPaint, walkFrame, type GameState, type View } from './game'
+import {
+  actorViewOf,
+  bagLoad,
+  bagRows,
+  camera,
+  itemById,
+  transitionPaint,
+  walkFrame,
+  type BagEntry,
+  type GameState,
+  type View
+} from './game'
 import {
   ART_TILE,
   CHARACTER_HEIGHT,
   PORTAL_FRAMES,
   characterImage,
   hintImage,
+  itemImage,
   portalFrame,
   portalImage,
   tileImage,
@@ -436,6 +448,7 @@ function drawDialogue(
     ctx.stroke()
   } else {
     ctx.fillRect(x, y, boxWidth, boxHeight)
+    ctx.fillRect(x, y, boxWidth, boxHeight)
     ctx.strokeStyle = look.border
     ctx.lineWidth = look.line
     const half = look.line / 2
@@ -467,6 +480,224 @@ function drawDialogue(
     ctx.lineTo(x + boxWidth - 28, y + boxHeight - 16)
     ctx.closePath()
     ctx.fill()
+  }
+}
+
+/**
+ * The bag. Three looks, one list: the emerald bag with its pockets, the plain
+ * red one with a cursor and the word USE next to the row, and the grid of
+ * slots. The data is the same, so a game can change its look without losing
+ * anything.
+ */
+function drawBag(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  width: number,
+  height: number
+): void {
+  if (!state.bagOpen) return
+  const look = boxLook(project)
+  const rows = bagRows(state, project)
+  const load = bagLoad(state, project)
+  // Everything here is in the world's pixels: a tile is 16, the picture is as
+  // wide as the view in tiles, and the scale does the rest.
+  const pad = 8
+  const boxHeight = Math.min(height - 30, 148)
+  const x = pad
+  const y = height - boxHeight - 22
+  const boxWidth = width - pad * 2
+
+  // Twice, because the box styles are a little see-through and a list has to be
+  // read, not guessed at.
+  ctx.fillStyle = look.fill
+  ctx.fillStyle = look.fill
+  if (look.radius > 0) {
+    roundRect(ctx, x, y, boxWidth, boxHeight, look.radius)
+    ctx.fill()
+    roundRect(ctx, x, y, boxWidth, boxHeight, look.radius)
+    ctx.fill()
+    ctx.strokeStyle = look.border
+    ctx.lineWidth = look.line
+    ctx.stroke()
+  } else {
+    ctx.fillRect(x, y, boxWidth, boxHeight)
+    ctx.fillRect(x, y, boxWidth, boxHeight)
+    ctx.strokeStyle = look.border
+    ctx.lineWidth = look.line
+    const half = look.line / 2
+    ctx.strokeRect(x + half, y + half, boxWidth - look.line, boxHeight - look.line)
+  }
+
+  ctx.textBaseline = 'top'
+  ctx.font = fontOf(project, 11)
+  ctx.fillStyle = look.speaker
+  ctx.fillText(t('Bag').toUpperCase(), x + 10, y + 7)
+
+  // How full it is, right after the title: a number, not a scolding.
+  ctx.font = fontOf(project, 10)
+  ctx.fillStyle = look.body
+  const titleWidth = ctx.measureText(t('Bag').toUpperCase()).width
+  ctx.globalAlpha = 0.75
+  ctx.fillText(`${load.used}/${load.total}`, x + 16 + titleWidth, y + 8)
+  ctx.globalAlpha = 1
+
+  // The money, on the right, only when the world has any.
+  if (project.coins.enabled) {
+    const purse = project.coins.currencies
+      .map((currency) => `${state.purse[currency.id] ?? 0} ${currency.symbol}`)
+      .join('   ')
+    ctx.font = fontOf(project, 10)
+    ctx.textAlign = 'right'
+    ctx.fillStyle = look.speaker
+    ctx.fillText(purse, x + boxWidth - 10, y + 8)
+    ctx.textAlign = 'left'
+  }
+
+  const listTop = y + 24
+  const listBottom = y + boxHeight - 16
+  if (!rows.length) {
+    ctx.font = fontOf(project, 11)
+    ctx.fillStyle = look.body
+    ctx.globalAlpha = 0.8
+    ctx.fillText(t('Nothing in the bag.'), x + 12, listTop + 6)
+    ctx.globalAlpha = 1
+  } else if (project.bag.style === 'slots') {
+    drawBagSlots(ctx, project, state, rows, look, x, listTop, boxWidth, listBottom)
+  } else {
+    drawBagList(ctx, project, state, rows, look, x, listTop, boxWidth, listBottom)
+  }
+
+  ctx.font = fontOf(project, 9)
+  ctx.fillStyle = look.speaker
+  ctx.globalAlpha = 0.8
+  ctx.fillText(t('Enter: use · X: drop · I: close'), x + 10, y + boxHeight - 13)
+  ctx.globalAlpha = 1
+}
+
+/** The emerald and red bags: a list of rows, with a cursor on the chosen one. */
+function drawBagList(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  rows: BagEntry[],
+  look: BoxLook,
+  x: number,
+  top: number,
+  boxWidth: number,
+  bottom: number
+): void {
+  const rowHeight = 21
+  const visible = Math.max(2, Math.floor((bottom - top) / rowHeight))
+  let first = 0
+  if (rows.length > visible) {
+    first = Math.min(
+      Math.max(0, state.bagIndex - Math.floor(visible / 2)),
+      rows.length - visible
+    )
+  }
+
+  for (let i = 0; i < visible; i++) {
+    const entry = rows[first + i]
+    if (!entry) break
+    const item = itemById(project, entry.id)
+    if (!item) continue
+    const rowY = top + i * rowHeight
+    const active = first + i === state.bagIndex
+
+    if (active) {
+      ctx.fillStyle =
+        project.bag.style === 'red' ? 'rgba(255, 255, 255, 0.10)' : 'rgba(20, 20, 31, 0.12)'
+      ctx.fillRect(x + 8, rowY - 2, boxWidth - 16, rowHeight - 1)
+      // The little arrow of every menu of that era.
+      ctx.fillStyle = look.speaker
+      ctx.beginPath()
+      ctx.moveTo(x + 12, rowY + 1)
+      ctx.lineTo(x + 16, rowY + 5)
+      ctx.lineTo(x + 12, rowY + 9)
+      ctx.closePath()
+      ctx.fill()
+    }
+
+    // A strip of colour says which pocket it is: mint for the bag, gold for
+    // the things that are part of the story.
+    ctx.fillStyle = item.pocket === 'quest' ? PALETTE.gold : PALETTE.leaf
+    ctx.fillRect(x + 19, rowY, 2, 10)
+
+    ctx.drawImage(itemImage(item.icon), x + 24, rowY - 2, 12, 12)
+
+    ctx.font = fontOf(project, 11)
+    ctx.fillStyle = look.body
+    ctx.fillText(item.name, x + 41, rowY)
+    if (entry.count > 1) {
+      ctx.textAlign = 'right'
+      ctx.fillText(`×${entry.count}`, x + boxWidth - 12, rowY)
+      ctx.textAlign = 'left'
+    }
+  }
+}
+
+/** The grid of slots: same list, laid out like a shelf. */
+function drawBagSlots(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  rows: BagEntry[],
+  look: BoxLook,
+  x: number,
+  top: number,
+  boxWidth: number,
+  bottom: number
+): void {
+  const cell = 26
+  const gap = 4
+  const cols = Math.max(3, Math.floor((boxWidth - 20) / (cell + gap)))
+  const gridRows = Math.max(1, Math.floor((bottom - top) / (cell + gap)))
+  const perPage = cols * gridRows
+  const page = Math.floor(state.bagIndex / perPage) * perPage
+
+  for (let i = 0; i < perPage; i++) {
+    const index = page + i
+    const entry = rows[index]
+    const col = i % cols
+    const row = Math.floor(i / cols)
+    const cellX = x + 10 + col * (cell + gap)
+    const cellY = top + row * (cell + gap)
+
+    if (!entry) {
+      // An empty slot, so the shelf looks like a shelf.
+      ctx.strokeStyle = look.border
+      ctx.globalAlpha = 0.35
+      ctx.lineWidth = 1
+      ctx.strokeRect(cellX + 0.5, cellY + 0.5, cell - 1, cell - 1)
+      ctx.globalAlpha = 1
+      continue
+    }
+
+    const item = itemById(project, entry.id)
+    if (!item) continue
+    const active = index === state.bagIndex
+
+    ctx.fillStyle = active ? 'rgba(20, 20, 31, 0.16)' : 'rgba(20, 20, 31, 0.06)'
+    ctx.fillRect(cellX, cellY, cell, cell)
+    ctx.strokeStyle = active ? look.speaker : look.border
+    ctx.lineWidth = active ? 2 : 1
+    ctx.strokeRect(cellX + 0.5, cellY + 0.5, cell - 1, cell - 1)
+    ctx.globalAlpha = item.pocket === 'quest' ? 1 : 0.95
+    ctx.drawImage(itemImage(item.icon), cellX + 5, cellY + 4, 16, 16)
+    ctx.globalAlpha = 1
+    if (item.pocket === 'quest') {
+      // The same gold the list uses for the things of the story.
+      ctx.fillStyle = PALETTE.gold
+      ctx.fillRect(cellX + 3, cellY + cell - 5, cell - 6, 2)
+    }
+    if (entry.count > 1) {
+      ctx.font = fontOf(project, 9)
+      ctx.fillStyle = look.body
+      ctx.textAlign = 'right'
+      ctx.fillText(String(entry.count), cellX + cell - 3, cellY + cell - 10)
+      ctx.textAlign = 'left'
+    }
   }
 }
 
@@ -615,15 +846,14 @@ export function drawScene(
   drawEdgeHints(ctx, project, state, options.now)
   ctx.restore()
 
-  drawDialogue(
-    ctx,
-    project,
-    state,
-    options.cols * TILE_SIZE,
-    options.rows * TILE_SIZE,
-    options.now
-  )
+  // After the world, everything is drawn in the world's own pixels: the
+  // transform is still the scale one, so a box of 320 units wide is the width of
+  // the picture on every screen.
+  const worldWidth = options.cols * TILE_SIZE
+  const worldHeight = options.rows * TILE_SIZE
+  drawDialogue(ctx, project, state, worldWidth, worldHeight, options.now)
   drawHud(ctx, project, state)
-  drawNotice(ctx, project, state, canvas.width)
+  drawBag(ctx, project, state, worldWidth, worldHeight)
+  drawNotice(ctx, project, state, worldWidth)
   drawOverlay(ctx, state, canvas.width, canvas.height)
 }

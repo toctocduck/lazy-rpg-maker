@@ -8,7 +8,13 @@
 // The shapes that block movement are imported from collision.ts, so what you
 // see and what you bump into are the same numbers.
 
-import { CHARACTER_HEIGHT, TILE_SIZE, type CharacterKind, type PortalKind } from './doc'
+import {
+  CHARACTER_HEIGHT,
+  TILE_SIZE,
+  type CharacterKind,
+  type ItemIcon,
+  type PortalKind
+} from './doc'
 import { PALETTE as P } from './palette'
 import { BUSH_BLOB, CHARACTER_FEET, ROCK_BLOB, TREE_CANOPY, TREE_TRUNK } from './collision'
 import type { Direction } from './game'
@@ -402,6 +408,31 @@ function drawChest(ctx: Ctx): void {
   rect(ctx, 2, 22, 12, 1, P.ink)
 }
 
+function drawCrate(ctx: Ctx): void {
+  rect(ctx, 2, 11, 12, 12, P.wood)
+  rect(ctx, 2, 11, 12, 1, P.woodDark)
+  rect(ctx, 2, 11, 1, 12, P.woodDark)
+  rect(ctx, 13, 11, 1, 12, P.woodDark)
+  rect(ctx, 2, 22, 12, 1, P.ink)
+  // Two planks and four nails: enough to read as a box, not a door.
+  rect(ctx, 3, 14, 10, 1, P.woodDark)
+  rect(ctx, 3, 19, 10, 1, P.woodDark)
+  px(ctx, 4, 16, P.woodLit)
+  px(ctx, 11, 16, P.woodLit)
+  px(ctx, 4, 21, P.woodLit)
+  px(ctx, 11, 21, P.woodLit)
+}
+
+function drawGem(ctx: Ctx): void {
+  // A crystal standing on the ground, with the shadow that keeps it planted.
+  rect(ctx, 5, 21, 6, 1, P.ink)
+  rect(ctx, 7, 8, 2, 2, P.white)
+  rect(ctx, 6, 10, 4, 2, P.waterLit)
+  rect(ctx, 5, 12, 6, 4, P.water)
+  rect(ctx, 6, 16, 4, 4, P.water)
+  rect(ctx, 7, 20, 2, 1, P.waterLit)
+}
+
 type CharacterDrawing = (ctx: Ctx, direction: Direction, step: number) => void
 
 const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
@@ -410,7 +441,9 @@ const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
   mage: drawMage,
   cat: drawCat,
   sign: (ctx) => drawSign(ctx),
-  chest: (ctx) => drawChest(ctx)
+  chest: (ctx) => drawChest(ctx),
+  crate: (ctx) => drawCrate(ctx),
+  gem: (ctx) => drawGem(ctx)
 }
 
 const characterCache = new Map<string, HTMLCanvasElement>()
@@ -635,7 +668,101 @@ export function hintImage(direction: Direction): HTMLCanvasElement {
   return canvas
 }
 
+// --------------------------------- Item icons --------------------------------
+// One per kind of thing you can carry. They are 16x16 and they are drawn, like
+// everything else here: no files, no folders of PNGs.
+
+function drawPotionIcon(ctx: Ctx): void {
+  rect(ctx, 7, 3, 2, 2, P.ink)
+  rect(ctx, 6, 5, 4, 3, P.cream)
+  rect(ctx, 5, 8, 6, 5, P.roof)
+  rect(ctx, 4, 9, 8, 4, P.roof)
+  px(ctx, 6, 9, P.white)
+  rect(ctx, 5, 13, 6, 1, P.roof)
+}
+
+function drawKeyIcon(ctx: Ctx): void {
+  rect(ctx, 3, 6, 6, 6, P.gold)
+  rect(ctx, 5, 8, 2, 2, P.ink)
+  rect(ctx, 9, 8, 4, 2, P.gold)
+  rect(ctx, 11, 10, 1, 3, P.gold)
+  rect(ctx, 9, 10, 1, 2, P.gold)
+}
+
+function drawLetterIcon(ctx: Ctx): void {
+  rect(ctx, 2, 5, 12, 8, P.cream)
+  rect(ctx, 2, 5, 12, 1, P.woodDark)
+  rect(ctx, 3, 7, 5, 1, P.woodDark)
+  rect(ctx, 8, 7, 5, 1, P.woodDark)
+  rect(ctx, 7, 10, 2, 2, P.roof)
+}
+
+function drawGemIcon(ctx: Ctx): void {
+  rect(ctx, 7, 2, 2, 2, P.white)
+  rect(ctx, 6, 4, 4, 2, P.waterLit)
+  rect(ctx, 4, 6, 8, 4, P.water)
+  rect(ctx, 5, 10, 6, 3, P.water)
+  rect(ctx, 6, 13, 4, 1, P.waterLit)
+}
+
+function drawLeafIcon(ctx: Ctx): void {
+  rect(ctx, 7, 3, 2, 1, P.ink)
+  rect(ctx, 5, 4, 4, 2, P.leaf)
+  rect(ctx, 4, 6, 7, 3, P.leaf)
+  rect(ctx, 5, 9, 6, 2, P.leafDark)
+  rect(ctx, 7, 11, 2, 2, P.leafDark)
+  px(ctx, 6, 6, P.grassLit)
+}
+
+function drawRingIcon(ctx: Ctx): void {
+  rect(ctx, 5, 7, 6, 6, P.gold)
+  rect(ctx, 6, 8, 4, 4, P.ink)
+  rect(ctx, 6, 3, 4, 3, P.petalPink)
+  px(ctx, 7, 4, P.white)
+  px(ctx, 6, 13, P.white)
+}
+
+const ITEM_DRAWINGS: Record<ItemIcon, (ctx: Ctx) => void> = {
+  potion: drawPotionIcon,
+  key: drawKeyIcon,
+  letter: drawLetterIcon,
+  gem: drawGemIcon,
+  leaf: drawLeafIcon,
+  ring: drawRingIcon
+}
+
+const itemCache = new Map<string, HTMLCanvasElement>()
+
+/** The picture of an item, 16x16, drawn once and kept. */
+export function itemImage(icon: ItemIcon): HTMLCanvasElement {
+  const cached = itemCache.get(icon)
+  if (cached) return cached
+  const { canvas, ctx } = canvasOf(ART_TILE, ART_TILE)
+  const draw = ITEM_DRAWINGS[icon] ?? drawGemIcon
+  draw(ctx)
+  itemCache.set(icon, canvas)
+  return canvas
+}
+
+/** A little picture of the money of this world: a coin, in gold. */
+export function coinImage(): HTMLCanvasElement {
+  const cached = itemCache.get('coin')
+  if (cached) return cached
+  const { canvas, ctx } = canvasOf(ART_TILE, ART_TILE)
+  rect(ctx, 4, 4, 8, 8, P.gold)
+  rect(ctx, 5, 5, 6, 6, P.woodLit)
+  rect(ctx, 7, 6, 2, 4, P.gold)
+  itemCache.set('coin', canvas)
+  return canvas
+}
+
 /** How many drawings have been prepared so far: only the about box uses it. */
 export function cachedDrawings(): number {
-  return tileCache.size + characterCache.size + portalCache.size + hintCache.size
+  return (
+    tileCache.size +
+    characterCache.size +
+    portalCache.size +
+    hintCache.size +
+    itemCache.size
+  )
 }

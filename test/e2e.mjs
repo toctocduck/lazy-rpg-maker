@@ -181,8 +181,8 @@ async function run(language, port, expected) {
       (await page.evaluate('document.querySelectorAll("#tiles .tile").length')) === 13
     )
     check(
-      `${expected.lang}: 6 characters to place`,
-      (await page.evaluate('document.querySelectorAll("#characters .character").length')) === 6
+      `${expected.lang}: 8 characters to place`,
+      (await page.evaluate('document.querySelectorAll("#characters .character").length')) === 8
     )
     check(
       `${expected.lang}: the starter world is already there, named in ${expected.lang}`,
@@ -558,6 +558,41 @@ async function run(language, port, expected) {
       `it points at ${underfoot.toCol},${underfoot.toRow}`
     )
 
+    // --- The bag: what the hero can carry, and the money of the world
+    await page.evaluate('document.getElementById("bag").click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: the bag window opens`,
+      (await page.evaluate(
+        'document.getElementById("bag-overlay").classList.contains("hidden")'
+      )) === false
+    )
+    check(
+      `${expected.lang}: the starter world already has its two things`,
+      (await page.evaluate('document.querySelectorAll("#bag-body .item-card").length')) === 2
+    )
+    check(
+      `${expected.lang}: the coins are there, and switched on`,
+      (await page.evaluate('document.querySelectorAll("#bag-body .currency-card").length')) === 1 &&
+        (await page.evaluate('document.querySelector("#bag-body .check input").checked')) === true
+    )
+    // Changing the bag changes the game: the style is saved with the project.
+    await page.evaluate(`(() => {
+      const select = [...document.querySelectorAll('#bag-body select')]
+        .find((one) => [...one.options].some((option) => option.value === 'slots'))
+      select.value = 'slots'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(700)
+    const withBag = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: the bag has a style, and it is saved`,
+      withBag.bag && withBag.bag.style === 'slots',
+      `style is ${withBag.bag && withBag.bag.style}`
+    )
+    await page.evaluate('document.getElementById("bag-close").click()')
+    await sleep(200)
+
     // --- The rules window: water, hearts, the look of the words, and checks
     await page.evaluate('document.getElementById("rules").click()')
     await sleep(400)
@@ -621,6 +656,50 @@ async function run(language, port, expected) {
     })()`)
     check(`${expected.lang}: something is drawn in it`, litPixels > 200, `lit=${litPixels}`)
     await page.screenshot(`${language}-play.png`)
+
+    // --- The bag in the game: I opens it, Escape closes it and does not leave
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      code: 'KeyI',
+      key: 'i',
+      windowsVirtualKeyCode: 73
+    })
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      code: 'KeyI',
+      key: 'i',
+      windowsVirtualKeyCode: 73
+    })
+    await sleep(400)
+    const bagPixels = await page.evaluate(`(() => {
+      const c = document.getElementById('play-canvas')
+      const ctx = c.getContext('2d')
+      const data = ctx.getImageData(0, Math.floor(c.height * 0.8), c.width, 40).data
+      let lit = 0
+      for (let i = 0; i < data.length; i += 4 * 11) if (data[i] + data[i + 1] + data[i + 2] > 120) lit++
+      return lit
+    })()`)
+    check(`${expected.lang}: I opens the bag over the game`, bagPixels > 40, `lit=${bagPixels}`)
+    await page.screenshot(`${language}-bag.png`)
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      code: 'Escape',
+      key: 'Escape',
+      windowsVirtualKeyCode: 27
+    })
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      code: 'Escape',
+      key: 'Escape',
+      windowsVirtualKeyCode: 27
+    })
+    await sleep(300)
+    check(
+      `${expected.lang}: Escape closes the bag and stays in the game`,
+      (await page.evaluate(
+        'document.getElementById("play-overlay").classList.contains("hidden")'
+      )) === false
+    )
 
     // --- Walking into the front door: a portal, a fade, and a room
     const darkEdge = async () =>

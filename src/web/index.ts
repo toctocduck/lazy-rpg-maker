@@ -6,11 +6,20 @@
 // `npm run build` and it is pasted into every game you export.
 
 import { normalizeProject, type Project } from '../shared/doc'
-import { advance, createState, talk, type GameState } from '../shared/game'
+import {
+  advance,
+  bagKey,
+  closeBag,
+  createState,
+  openBag,
+  talk,
+  type GameState
+} from '../shared/game'
 import { Controller } from '../shared/gamepad'
 import { chooseViewport, drawScene, sceneHeight, sceneWidth } from '../shared/render'
 
 const TALK_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyE'])
+const BAG_KEYS = new Set(['KeyI'])
 
 /** The project travels in a JSON block, so the game is one self-contained file. */
 function readProject(): Project | null {
@@ -46,6 +55,7 @@ function start(): void {
   const state: GameState = createState(project)
   const controller = new Controller()
   let talkQueued = false
+  let bagQueued = false
   let previous = 0
   let scale = 1
   let cols = 20
@@ -69,6 +79,11 @@ function start(): void {
     previous = now
 
     const sample = controller.sample()
+    if (bagQueued || sample.bag) {
+      bagQueued = false
+      if (state.bagOpen) closeBag(state)
+      else openBag(state)
+    }
     if (talkQueued || sample.talk) {
       talkQueued = false
       talk(state, project)
@@ -80,6 +95,16 @@ function start(): void {
 
   window.addEventListener('resize', resize)
   window.addEventListener('keydown', (event) => {
+    if (state.bagOpen) {
+      event.preventDefault()
+      if (!event.repeat) bagKey(state, project, event.code)
+      return
+    }
+    if (BAG_KEYS.has(event.code)) {
+      event.preventDefault()
+      if (!event.repeat) bagQueued = true
+      return
+    }
     if (TALK_KEYS.has(event.code)) {
       event.preventDefault()
       if (!event.repeat) talkQueued = true

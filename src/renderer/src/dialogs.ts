@@ -7,6 +7,14 @@
 import {
   ACTOR_EFFECTS,
   BOX_STYLES,
+  INVENTORY_STYLES,
+  ITEM_ICONS,
+  MAX_CURRENCIES,
+  MAX_ITEMS,
+  MAX_CAPACITY,
+  MIN_CAPACITY,
+  POCKETS,
+  USE_EFFECTS,
   CHARACTERS,
   DIRECTIONS,
   FONT_STYLES,
@@ -26,11 +34,17 @@ import {
   type BoxStyle,
   type Direction,
   type FontStyle,
+  type BagConfig,
+  type Currency,
   type HealthRule,
+  type InventoryStyle,
   type Issue,
+  type Item,
+  type ItemIcon,
   type Portal,
   type PortalKind,
   type Project,
+  type Pocket,
   type RespawnRule,
   type Room,
   type Rules,
@@ -40,10 +54,11 @@ import {
   type Style,
   type TextTone,
   type TransitionId,
+  type UseEffect,
   type WaterRule
 } from '../../shared/doc'
 import { AI_SITES, DEFAULT_AI } from '../../shared/ai'
-import { tileImage } from '../../shared/art'
+import { itemImage, tileImage } from '../../shared/art'
 import { t } from '../../shared/i18n'
 import { aiLink, transitionOptions, transitionName } from './panels'
 
@@ -1044,6 +1059,227 @@ export function toneName(tone: TextTone): string {
 export function closePortalWizard(): void {
   draft = null
   drawer = null
+}
+
+// -------------------------------- the bag window ------------------------------
+
+export interface BagHandlers {
+  addItem(): void
+  removeItem(id: string): void
+  changeItem(id: string, patch: Partial<Item>): void
+  changeBag(patch: Partial<BagConfig>): void
+  addCurrency(): void
+  removeCurrency(id: string): void
+  changeCurrency(id: string, patch: Partial<Currency>): void
+  toggleCoins(enabled: boolean): void
+}
+
+/** The name of a pocket, in the language of the maker. */
+export function pocketName(pocket: Pocket): string {
+  return pocket === 'quest' ? t('Quest, and never dropped') : t('In the bag')
+}
+
+export function effectNameOf(effect: UseEffect): string {
+  if (effect === 'heal') return t('Gives a heart back')
+  if (effect === 'message') return t('Says something')
+  return t('Nothing, for now')
+}
+
+export function bagStyleName(style: InventoryStyle): string {
+  if (style === 'red') return t('Red: one plain list')
+  if (style === 'slots') return t('Slots: a shelf of boxes')
+  return t('Emerald: pockets and counts')
+}
+
+function iconName(icon: ItemIcon): string {
+  switch (icon) {
+    case 'key':
+      return t('Key')
+    case 'letter':
+      return t('Letter')
+    case 'gem':
+      return t('Gem')
+    case 'leaf':
+      return t('Leaf')
+    case 'ring':
+      return t('Ring')
+    default:
+      return t('Potion')
+  }
+}
+
+/** A small canvas with an item icon, for the list. */
+function iconPreview(icon: ItemIcon): HTMLCanvasElement {
+  const canvas = make('canvas', 'icon')
+  canvas.width = 18
+  canvas.height = 18
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(itemImage(icon), 0, 0, 18, 18)
+  }
+  return canvas
+}
+
+/**
+ * Everything the hero can carry, and what it does. A window, not a page of
+ * settings: add a thing, say where it lives and what it does, and it is in the
+ * game, in the bag and in the export.
+ */
+export function buildBag(project: Project, handlers: BagHandlers): void {
+  const body = el('bag-body')
+  body.replaceChildren()
+
+  body.append(make('h3', '', t('Things you can carry')))
+  body.append(
+    make(
+      'p',
+      'muted',
+      t(
+        'An item is a name, a drawing and what happens when you use it. Nothing weighs anything: the bag counts kinds, not kilos.'
+      )
+    )
+  )
+
+  for (const item of project.items) {
+    const card = make('div', 'item-card')
+    const head = make('div', 'item-head')
+    head.append(iconPreview(item.icon))
+    const name = textInput(item.name)
+    name.addEventListener('change', () =>
+      handlers.changeItem(item.id, { name: name.value.trim() || item.id })
+    )
+    head.append(name)
+    const remove = button('danger small', t('Remove'))
+    remove.addEventListener('click', () => handlers.removeItem(item.id))
+    head.append(remove)
+
+    const row = make('div', 'triple')
+    const icon = selectOf(
+      ITEM_ICONS.map((entry) => ({ value: entry, label: iconName(entry) })),
+      item.icon
+    )
+    icon.addEventListener('change', () =>
+      handlers.changeItem(item.id, { icon: icon.value as ItemIcon })
+    )
+    const pocket = selectOf(
+      POCKETS.map((entry) => ({ value: entry, label: pocketName(entry) })),
+      item.pocket
+    )
+    pocket.addEventListener('change', () =>
+      handlers.changeItem(item.id, { pocket: pocket.value as Pocket })
+    )
+    const effect = selectOf(
+      USE_EFFECTS.map((entry) => ({ value: entry, label: effectNameOf(entry) })),
+      item.effect
+    )
+    effect.addEventListener('change', () =>
+      handlers.changeItem(item.id, { effect: effect.value as UseEffect })
+    )
+    row.append(
+      field(t('Looks like'), icon),
+      field(t('Where it lives'), pocket),
+      field(t('When used'), effect)
+    )
+
+    const start = numberInput(item.start, 0, 99)
+    start.addEventListener('change', () =>
+      handlers.changeItem(item.id, { start: Number(start.value) })
+    )
+
+    const lines = make('textarea')
+    lines.value = item.lines.join('\n')
+    lines.spellcheck = false
+    lines.placeholder = t('One sentence per line.')
+    lines.addEventListener('change', () =>
+      handlers.changeItem(item.id, {
+        lines: lines.value
+          .split('\n')
+          .map((line) => line.trim())
+          .filter((line) => line.length > 0)
+      })
+    )
+
+    card.append(
+      head,
+      row,
+      field(t('How many at the start'), start),
+      field(t('What it says'), lines)
+    )
+    body.append(card)
+  }
+
+  const add = button('ghost small', t('Add an item'))
+  add.disabled = project.items.length >= MAX_ITEMS
+  add.addEventListener('click', handlers.addItem)
+  body.append(add)
+
+  body.append(make('h3', '', t('The bag')))
+  const style = selectOf(
+    INVENTORY_STYLES.map((entry) => ({ value: entry, label: bagStyleName(entry) })),
+    project.bag.style
+  )
+  style.addEventListener('change', () =>
+    handlers.changeBag({ style: style.value as InventoryStyle })
+  )
+  const capacity = numberInput(project.bag.capacity, MIN_CAPACITY, MAX_CAPACITY)
+  capacity.addEventListener('change', () =>
+    handlers.changeBag({ capacity: Number(capacity.value) })
+  )
+  body.append(
+    field(t('How it looks'), style),
+    field(t('How many kinds fit'), capacity),
+    make(
+      'p',
+      'muted',
+      t('Quest things never take a place and never leave the bag, however full it is.')
+    )
+  )
+
+  body.append(make('h3', '', t('Money')))
+  const enabled = make('input') as HTMLInputElement
+  enabled.type = 'checkbox'
+  enabled.checked = project.coins.enabled
+  enabled.addEventListener('change', () => handlers.toggleCoins(enabled.checked))
+  const enableRow = make('label', 'check')
+  enableRow.append(enabled, make('span', '', t('This world uses coins')))
+  body.append(enableRow)
+
+  if (project.coins.enabled) {
+    body.append(
+      make('p', 'muted', t('As many kinds of coin as you like: money and tokens, in one purse.'))
+    )
+    for (const currency of project.coins.currencies) {
+      const card = make('div', 'currency-card')
+      const row = make('div', 'triple')
+      const coinName = textInput(currency.name)
+      coinName.addEventListener('change', () =>
+        handlers.changeCurrency(currency.id, { name: coinName.value.trim() || currency.id })
+      )
+      const symbol = textInput(currency.symbol)
+      symbol.maxLength = 2
+      symbol.addEventListener('change', () =>
+        handlers.changeCurrency(currency.id, { symbol: symbol.value.trim() || '\u00a4' })
+      )
+      const start = numberInput(currency.start, 0, 999999)
+      start.addEventListener('change', () =>
+        handlers.changeCurrency(currency.id, { start: Number(start.value) })
+      )
+      row.append(
+        field(t('Name'), coinName),
+        field(t('Symbol'), symbol),
+        field(t('At the start'), start)
+      )
+      const remove = button('danger small', t('Remove'))
+      remove.addEventListener('click', () => handlers.removeCurrency(currency.id))
+      card.append(row, remove)
+      body.append(card)
+    }
+    const addCoin = button('ghost small', t('Add a kind of coin'))
+    addCoin.disabled = project.coins.currencies.length >= MAX_CURRENCIES
+    addCoin.addEventListener('click', handlers.addCurrency)
+    body.append(addCoin)
+  }
 }
 
 // ---------------------------------- asking an AI -------------------------------
