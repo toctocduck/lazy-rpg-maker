@@ -30,6 +30,7 @@ import {
   SCENE_KINDS,
   STEP_KINDS,
   TEXT_TONES,
+  TIME_MODES,
   WATER_RULES,
   checkProject,
   edgeDestination,
@@ -58,6 +59,8 @@ import {
   type Quest,
   type QuestKind,
   type QuestReward,
+  type TimeConfig,
+  type TimeMode,
   type RespawnRule,
   type Room,
   type Rules,
@@ -978,6 +981,9 @@ export interface RulesHandlers {
   /** How the game opens: the menu, and the introduction after a new game. */
   setTitle<K extends keyof TitleConfig>(key: K, value: TitleConfig[K]): void
   makeOpeningScene(): void
+  /** The clock, and the journal the player can open. */
+  setTime<K extends keyof TimeConfig>(key: K, value: TimeConfig[K]): void
+  setJournal(enabled: boolean): void
 }
 
 export function waterName(rule: WaterRule): string {
@@ -1198,6 +1204,62 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     body.append(makeOpening)
   }
 
+  body.append(make('h3', '', t('The hour, and the journal')))
+  const time = selectOf(
+    TIME_MODES.map((mode) => ({ value: mode, label: timeName(mode) })),
+    project.time.mode
+  )
+  time.addEventListener('change', () => handlers.setTime('mode', time.value as TimeMode))
+  body.append(field(t('How the day goes by'), time))
+  if (project.time.mode !== 'off') {
+    // The three parts of a day are the same as the handhelds of the era, so the
+    // maker says where they are instead of inventing new ones.
+    body.append(
+      make(
+        'p',
+        'muted',
+        t('Morning from 4 to 10, day until 18, night for the rest: the same hours the little cartridges kept.')
+      )
+    )
+    const hour = selectOf(
+      Array.from({ length: 24 }, (_, value) => ({
+        value: String(value),
+        label: `${value < 10 ? '0' : ''}${value}:00`
+      })),
+      String(project.time.startHour)
+    )
+    hour.addEventListener('change', () => handlers.setTime('startHour', Number(hour.value)))
+    body.append(field(t('The hour a new game starts at'), hour))
+    if (project.time.mode === 'game') {
+      const day = numberInput(project.time.daySeconds, 30, 3600)
+      day.addEventListener('change', () => handlers.setTime('daySeconds', Number(day.value)))
+      body.append(field(t('Seconds for a whole day'), day))
+    }
+    const tint = selectOf(
+      [
+        { value: 'on', label: t('Yes: night is darker') },
+        { value: 'off', label: t('No: the light never changes') }
+      ],
+      project.time.tint ? 'on' : 'off'
+    )
+    tint.addEventListener('change', () => handlers.setTime('tint', tint.value === 'on'))
+    body.append(field(t('Change the light with the hour'), tint))
+  }
+  const journal = selectOf(
+    [
+      { value: 'on', label: t('Yes: a page with the errands in it') },
+      { value: 'off', label: t('No journal') }
+    ],
+    project.journal.enabled ? 'on' : 'off'
+  )
+  journal.addEventListener('change', () => handlers.setJournal(journal.value === 'on'))
+  body.append(field(t('The journal'), journal))
+  if (project.journal.enabled) {
+    body.append(
+      make('p', 'muted', t('The player opens it with J: what is done, what is waiting, what is behind.'))
+    )
+  }
+
   body.append(make('h3', '', t('How the words look')))
   const box = selectOf(
     BOX_STYLES.map((style) => ({ value: style, label: boxName(style) })),
@@ -1232,6 +1294,13 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     }
     body.append(list)
   }
+}
+
+/** How a clock is kept, in words a maker can choose between. */
+export function timeName(mode: TimeMode): string {
+  if (mode === 'real') return t('The clock of the machine')
+  if (mode === 'game') return t("The game's own clock")
+  return t('No clock: always day')
 }
 
 export function boxName(style: BoxStyle): string {

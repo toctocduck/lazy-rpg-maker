@@ -42,6 +42,8 @@ export interface SaveData {
   opened: string[]
   /** How far each errand had got. */
   quests: Record<string, QuestState>
+  /** The hour of the world, in minutes since midnight. */
+  minutes: number
 }
 
 /**
@@ -222,7 +224,8 @@ export function readSave(data: unknown): SaveData | null {
     bag,
     purse,
     opened,
-    quests
+    quests,
+    minutes: wholeNumber(raw.minutes, 0, 1439) ?? 0
   }
 }
 
@@ -241,7 +244,8 @@ export function captureSave(state: GameState): SaveData {
     bag: state.bag.map((entry) => ({ ...entry })),
     purse: { ...state.purse },
     opened: [...state.opened],
-    quests: { ...state.quests }
+    quests: { ...state.quests },
+    minutes: state.minutes
   }
 }
 
@@ -317,6 +321,12 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
   }
   state.quests = quests
 
+  // The hour belongs to the world when the game keeps the time itself. With the
+  // clock of the machine, coming back to a save means coming back to now.
+  if (project.time.mode !== 'real') {
+    state.minutes = Number.isFinite(data.minutes) ? data.minutes : state.minutes
+  }
+
   state.hp = project.rules.health === 'hearts' ? clamp(data.hp, 0, project.rules.hearts) : 0
   state.safe = { x, y, direction: state.hero.direction }
   state.room = roomAt(project, Math.floor(x), Math.floor(y))
@@ -332,6 +342,8 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
   state.notice = null
   state.bagOpen = false
   state.bagIndex = 0
+  state.journalOpen = false
+  state.journalIndex = 0
   state.screen.fadeAlpha = 0
   state.screen.shakeX = 0
   state.screen.shakeY = 0

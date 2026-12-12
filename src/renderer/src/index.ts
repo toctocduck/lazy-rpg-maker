@@ -697,6 +697,20 @@ const rulesHandlers: RulesHandlers = {
     buildRules(state.project, rulesHandlers)
     scheduleSave()
   },
+  setTime(key, value) {
+    state.history.begin(state.project)
+    state.project.time[key] = value
+    state.history.commit(state.project)
+    buildRules(state.project, rulesHandlers)
+    scheduleSave()
+  },
+  setJournal(enabled) {
+    state.history.begin(state.project)
+    state.project.journal.enabled = enabled
+    state.history.commit(state.project)
+    buildRules(state.project, rulesHandlers)
+    scheduleSave()
+  },
   makeOpeningScene() {
     const project = state.project
     state.history.begin(project)

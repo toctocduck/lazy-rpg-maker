@@ -746,6 +746,61 @@ async function run(language, port, expected) {
         .filter((one) => one.textContent === 'Make the opening scene' || one.textContent === "Crea la scena d'apertura").length`)) === 0
     )
 
+    // --- The hour and the journal: a clock the game keeps itself, and a page
+    // the player can open
+    check(
+      `${expected.lang}: the rules window keeps a clock`,
+      await page.evaluate(`(() => {
+        const select = [...document.querySelectorAll('#rules-body select')]
+          .find((one) => [...one.options].some((option) => option.value === 'real'))
+        if (!select) return false
+        select.value = 'game'
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+        return true
+      })()`)
+    )
+    await sleep(700)
+    const withClock = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: the clock is saved with the world`,
+      withClock.time && withClock.time.mode === 'game',
+      `time: ${JSON.stringify(withClock.time)}`
+    )
+    check(
+      `${expected.lang}: a clock brings the hours it needs`,
+      await page.evaluate(`(() => {
+        const labels = [...document.querySelectorAll('#rules-body label')].map((one) => one.textContent || '')
+        return labels.some((text) => text.includes('hour') || text.includes('ora'))
+      })()`)
+    )
+    // The journal is the only select whose choice mentions the errands, in
+    // either language: it is found by what it says, not by where it sits.
+    const journalSelect = async (value) =>
+      page.evaluate(`(() => {
+        const select = [...document.querySelectorAll('#rules-body select')]
+          .find((one) => [...one.options].some((option) => /errand|incarich/i.test(option.textContent || '')))
+        if (!select) return false
+        select.value = '${value}'
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+        return true
+      })()`)
+    check(`${expected.lang}: the journal is a choice of the world`, await journalSelect('off'))
+    await sleep(700)
+    const withoutJournal = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: a world can be saved without a journal`,
+      withoutJournal.journal && withoutJournal.journal.enabled === false,
+      `journal: ${JSON.stringify(withoutJournal.journal)}`
+    )
+    await journalSelect('on')
+    await sleep(700)
+    const withJournal = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: the journal is saved with the world`,
+      withJournal.journal && withJournal.journal.enabled === true,
+      `journal: ${JSON.stringify(withJournal.journal)}`
+    )
+
     // Back to the safe rule for the rest of the run.
     await page.evaluate(`(() => {
       const select = document.querySelector('#rules-body select')
@@ -856,6 +911,69 @@ async function run(language, port, expected) {
       (await page.evaluate(
         'document.getElementById("play-overlay").classList.contains("hidden")'
       )) === false
+    )
+
+    // --- The journal in the game: J opens a page over everything, and Escape
+    // closes the page instead of leaving the game
+    const stripColours = async () =>
+      page.evaluate(`(() => {
+        const c = document.getElementById('play-canvas')
+        const ctx = c.getContext('2d')
+        const data = ctx.getImageData(0, 0, c.width, Math.floor(c.height * 0.3)).data
+        const counts = new Map()
+        let total = 0
+        for (let i = 0; i < data.length; i += 4 * 13) {
+          const key = data[i] + ',' + data[i + 1] + ',' + data[i + 2]
+          counts.set(key, (counts.get(key) || 0) + 1)
+          total += 1
+        }
+        let best = 0
+        for (const value of counts.values()) if (value > best) best = value
+        return { flat: best / total, colours: counts.size }
+      })()`)
+    const worldStrip = await stripColours()
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      code: 'KeyJ',
+      key: 'j',
+      windowsVirtualKeyCode: 74
+    })
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      code: 'KeyJ',
+      key: 'j',
+      windowsVirtualKeyCode: 74
+    })
+    await sleep(400)
+    const journalStrip = await stripColours()
+    check(
+      `${expected.lang}: J opens the journal over the world`,
+      journalStrip.flat > 0.5 && journalStrip.flat > worldStrip.flat,
+      `flat ${worldStrip.flat.toFixed(2)} -> ${journalStrip.flat.toFixed(2)}`
+    )
+    await page.screenshot(`${language}-journal.png`)
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      code: 'Escape',
+      key: 'Escape',
+      windowsVirtualKeyCode: 27
+    })
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      code: 'Escape',
+      key: 'Escape',
+      windowsVirtualKeyCode: 27
+    })
+    await sleep(400)
+    const afterJournal = await stripColours()
+    check(
+      `${expected.lang}: Escape closes the journal and the game goes on`,
+      Math.abs(afterJournal.flat - worldStrip.flat) < 0.12 &&
+        afterJournal.flat < journalStrip.flat &&
+        (await page.evaluate(
+          'document.getElementById("play-overlay").classList.contains("hidden")'
+        )) === false,
+      `flat ${worldStrip.flat.toFixed(2)} -> ${journalStrip.flat.toFixed(2)} -> ${afterJournal.flat.toFixed(2)}`
     )
 
     // --- Walking into the front door: a portal, a fade, and a room

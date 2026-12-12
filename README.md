@@ -41,6 +41,10 @@ want your own art, there is one format to respect and no metadata to fill in.
 - **Errands**: five kinds of quest, made in a three-step wizard, each with the
   three speeches the giver needs and a reward; the game picks the right line for
   the right moment.
+- **An hour and a journal**: morning, day and night as the old cartridges kept
+  them (4 to 10, 10 to 18, then night), a clock that is the machine's or the
+  game's own, a light that follows it, and a journal page (J) with the errands
+  taken on — on by choice, off by default.
 - **Sprite sheets you bring**: two accepted sizes, decided by the file itself.
   See [docs/ASSET-FORMAT.md](docs/ASSET-FORMAT.md).
 - **Play in the window** with F5, and come back with Escape.
@@ -274,6 +278,36 @@ A phone can use the menu too: a tap on *new game* or *continue* chooses it. Walk
 still asks for a keyboard or a controller, which is the honest limit of a game file
 that has to run anywhere.
 
+## The hour, the light, and the journal
+
+Gold, Silver and Crystal had a real clock in the cartridge, with a battery: the day
+went by while the game was off, morning became day and day became night, and the
+light said which one it was. It was **not** a count of the hero's steps — that is a
+legend, and the wire is easy to check. This maker keeps the same three parts of the
+day, and lets the world choose how it keeps them:
+
+- **No clock**: always day, and nothing changes. The default, so a world that does
+  not want to think about time never has to.
+- **The clock of the machine**: the world follows the computer it runs on. It is the
+  behaviour of the old cartridges, minus the battery.
+- **The game's own clock**: a whole day lasts the seconds you say (ten minutes by
+  default), day and night in one sitting.
+
+The hours are the ones those games used: **morning from 4 to 10, day until 18, night
+for the rest**. In the Rules window you also choose the hour a new game starts at and
+whether the light should change with the hour — night is a dark wash, morning a warm
+one, and it stops well before the map becomes unreadable. The host is untouched by the
+tint: only the world is.
+
+The same window switches on the **journal** (off by default). When it is on, **J**
+opens a page over the game: the errands taken on and waiting to be closed come first,
+then the ones behind, each with its state in one word. What has not been offered yet
+is not the player's business. It is Oblivion's idea cut down to a handheld: no
+compass, no markers on the map, just a page that tells you what you promised.
+
+The hour travels in the save when the game keeps it itself. With the clock of the
+machine a save means *now*, which is what a world with a clock of that kind wants.
+
 ## How a world fights
 
 No maker can be every fighting game at once, and a maker that pretends to be is
@@ -396,7 +430,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 142 unit tests
+npm test             # 156 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -406,10 +440,11 @@ wizard and checks where it comes out, takes it away again, adds a step to the
 starter cutscene, opens the world window, changes a rule and reads the check it
 provokes, picks a combat mechanic and reads the battle scene the maker builds for
 it, makes the opening scene and watches its cards end on the menu in Play mode,
-opens the quests window and makes a quest with the wizard, checks the autosave file, walks into the front door in Play mode to see the
+opens the quests window and makes a quest with the wizard, checks the autosave file, sets a clock and a journal and sees the journal
+cover the screen in Play mode, walks into the front door in Play mode to see the
 room and the cutscene, then builds a game file from the export and plays
 *that* — so the promise "one file that works" is checked, not assumed. There are
-158 checks, in English and in Italian. Screenshots land in
+172 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
@@ -421,7 +456,9 @@ kind of scene step, the transitions, the map resize, the bag and its two pockets
 the gift a chest gives once, the purse and its currencies, the fifteen combat
 mechanics and the battle scene each family produces, the foe that starts a fight
 instead of a conversation, the five kinds of errand and the three speeches a
-giver plays, the opening cards and the menu, a save that comes back
+giver plays, the three parts of a day and its two clocks, the journal's order and
+its key, the hour that travels in a save, the opening cards and the menu, a save
+that comes back
 with its bag and its emptied chests, a save that is refused by the storage and
 falls back to memory, and the reading of a project saved by version 1.
 

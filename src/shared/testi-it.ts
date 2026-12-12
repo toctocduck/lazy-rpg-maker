@@ -717,5 +717,34 @@ export const ITALIAN: Record<string, string> = {
   'already gives a quest': 'dà già una missione',
   'Beat somebody': 'Batti qualcuno',
   'A foe with a battle scene: play the scene, then report back.':
-    'Un nemico con una scena di battaglia: gioca la scena, poi torna a riferire.'
+    'Un nemico con una scena di battaglia: gioca la scena, poi torna a riferire.',
+
+  // L'ora del mondo e il diario
+  'The hour, and the journal': "L'ora, e il diario",
+  'How the day goes by': 'Come passa la giornata',
+  'No clock: always day': 'Nessun orologio: sempre giorno',
+  'The clock of the machine': "L'orologio della macchina",
+  "The game's own clock": "L'orologio del gioco",
+  'Morning from 4 to 10, day until 18, night for the rest: the same hours the little cartridges kept.':
+    'Mattina dalle 4 alle 10, giorno fino alle 18, notte per il resto: le stesse ore che tenevano le cartucce.',
+  'The hour a new game starts at': "L'ora in cui comincia una partita nuova",
+  'Seconds for a whole day': 'Secondi per un giorno intero',
+  'Change the light with the hour': "Cambia la luce con l'ora",
+  'Yes: night is darker': 'Sì: la notte è più scura',
+  'No: the light never changes': 'No: la luce non cambia mai',
+  'The journal': 'Il diario',
+  'Yes: a page with the errands in it': 'Sì: una pagina con gli incarichi',
+  'No journal': 'Nessun diario',
+  'The player opens it with J: what is done, what is waiting, what is behind.':
+    'Il giocatore lo apre con J: cosa è fatto, cosa aspetta, cosa è passato.',
+  Journal: 'Diario',
+  'Nothing to do yet.': 'Ancora niente da fare.',
+  'J: close': 'J: chiudi',
+  Morning: 'Mattina',
+  Day: 'Giorno',
+  Night: 'Notte',
+  'Not taken yet': 'Non ancora preso',
+  'In progress': 'In corso',
+  Ready: 'Pronto',
+  Done: 'Fatto'
 }

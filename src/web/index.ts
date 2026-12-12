@@ -10,11 +10,14 @@ import {
   advance,
   bagKey,
   closeBag,
+  closeJournal,
   createState,
   menuConfirm,
   menuEntries,
+  journalKey,
   menuMove,
   openBag,
+  openJournal,
   startOpening,
   talk,
   type GameState
@@ -31,6 +34,7 @@ import {
 
 const TALK_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyE'])
 const BAG_KEYS = new Set(['KeyI'])
+const JOURNAL_KEYS = new Set(['KeyJ'])
 const UP_KEYS = new Set(['ArrowUp', 'KeyW'])
 const DOWN_KEYS = new Set(['ArrowDown', 'KeyS'])
 
@@ -75,6 +79,7 @@ function start(): void {
   const controller = new Controller()
   let talkQueued = false
   let bagQueued = false
+  let journalQueued = false
   let previous = 0
   let scale = 1
   let cols = 20
@@ -102,6 +107,11 @@ function start(): void {
       bagQueued = false
       if (state.bagOpen) closeBag(state)
       else openBag(state)
+    }
+    if (journalQueued) {
+      journalQueued = false
+      if (state.journalOpen) closeJournal(state)
+      else openJournal(state, project)
     }
     if (talkQueued || sample.talk) {
       talkQueued = false
@@ -147,9 +157,19 @@ function start(): void {
       if (!event.repeat) bagKey(state, project, event.code)
       return
     }
+    if (state.journalOpen) {
+      event.preventDefault()
+      if (!event.repeat) journalKey(state, project, event.code)
+      return
+    }
     if (BAG_KEYS.has(event.code)) {
       event.preventDefault()
       if (!event.repeat) bagQueued = true
+      return
+    }
+    if (JOURNAL_KEYS.has(event.code) && project.journal.enabled) {
+      event.preventDefault()
+      if (!event.repeat) journalQueued = true
       return
     }
     if (TALK_KEYS.has(event.code)) {

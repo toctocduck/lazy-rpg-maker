@@ -247,6 +247,73 @@ export interface Coins {
 export const MAX_CURRENCIES = 5
 
 // ------------------------------ How a world fights -----------------------------
+// ---------------------- Time, light and the journal ---------------------------
+// The handhelds of the era had a clock in the cartridge: morning, day and night
+// went by while the game was off, and the light told you which one it was. This
+// is the same idea, with a choice: the clock of the machine, the clock of the
+// game, or no clock at all.
+
+export type TimeMode = 'off' | 'real' | 'game'
+
+export const TIME_MODES: TimeMode[] = ['off', 'real', 'game']
+
+export type DayPhase = 'morning' | 'day' | 'night'
+
+/**
+ * The three parts of a day, exactly as Gold, Silver and Crystal had them:
+ * morning from four to ten, day until six in the evening, night for the rest.
+ */
+export function dayPhase(hour: number): DayPhase {
+  const h = ((Math.floor(hour) % 24) + 24) % 24
+  if (h >= 4 && h < 10) return 'morning'
+  if (h >= 10 && h < 18) return 'day'
+  return 'night'
+}
+
+/** How much darkness a phase puts over the world, and of which colour. */
+export interface PhaseLight {
+  tone: 'night' | 'morning' | 'none'
+  alpha: number
+}
+
+/** The words a phase goes by, in the catalogue like every other name. */
+export const PHASE_NAMES: Record<DayPhase, string> = {
+  morning: 'Morning',
+  day: 'Day',
+  night: 'Night'
+}
+
+export function phaseLight(phase: DayPhase): PhaseLight {
+  if (phase === 'night') return { tone: 'night', alpha: 0.55 }
+  if (phase === 'morning') return { tone: 'morning', alpha: 0.16 }
+  return { tone: 'none', alpha: 0 }
+}
+
+export interface TimeConfig {
+  /** Off: always day. Real: the clock of the machine. Game: the clock of the game. */
+  mode: TimeMode
+  /** The hour a world starts at, 0-23. */
+  startHour: number
+  /** How many seconds a whole day lasts when the clock is the game's own. */
+  daySeconds: number
+  /** Draw the light of the hour over the world. */
+  tint: boolean
+}
+
+export const DEFAULT_TIME: TimeConfig = {
+  mode: 'off',
+  startHour: 9,
+  daySeconds: 600,
+  tint: true
+}
+
+/** The journal: a page of errands the player can open in the game. */
+export interface JournalConfig {
+  enabled: boolean
+}
+
+export const DEFAULT_JOURNAL: JournalConfig = { enabled: false }
+
 // ------------------------------ Quests ---------------------------------------
 // An errand is a small state machine: somebody offers it, the hero does the
 // thing, and coming back to the same somebody closes it. The dialogue is written
@@ -306,6 +373,14 @@ export const QUEST_KIND_LIST = Object.keys(QUEST_KINDS) as QuestKind[]
 
 /** The four moments of a quest, as the game sees them. */
 export type QuestState = 'offered' | 'active' | 'ready' | 'done'
+
+/** How an errand reads in the journal: one word per moment. */
+export const JOURNAL_STATE_NAMES: Record<QuestState, string> = {
+  offered: 'Not taken yet',
+  active: 'In progress',
+  ready: 'Ready',
+  done: 'Done'
+}
 
 export const MAX_QUESTS = 20
 
@@ -814,10 +889,14 @@ export interface Project {
   title: TitleConfig
   /** The errands of the world, in the order they are offered. */
   quests: Quest[]
+  /** How the day goes by, and whether the light changes with it. */
+  time: TimeConfig
+  /** Whether the player can open a page with the errands in it. */
+  journal: JournalConfig
 }
 
 export const FORMAT = 'lazy-rpg-maker'
-export const FORMAT_VERSION = 5
+export const FORMAT_VERSION = 6
 
 /** An empty world: all grass, hero in the middle. */
 export function createMap(cols = DEFAULT_COLS, rows = DEFAULT_ROWS): GameMap {
@@ -1229,6 +1308,8 @@ export function cloneProject(project: Project): Project {
     },
     combat: { ...project.combat },
     title: { ...project.title },
+    time: { ...project.time },
+    journal: { ...project.journal },
     quests: project.quests.map((quest) => ({
       ...quest,
       offer: [...quest.offer],
@@ -1292,7 +1373,9 @@ export function projectsEqual(a: Project, b: Project): boolean {
     canonical(a.coins) === canonical(b.coins) &&
     canonical(a.combat) === canonical(b.combat) &&
     canonical(a.title) === canonical(b.title) &&
-    canonical(a.quests) === canonical(b.quests)
+    canonical(a.quests) === canonical(b.quests) &&
+    canonical(a.time) === canonical(b.time) &&
+    canonical(a.journal) === canonical(b.journal)
   )
 }
 
@@ -1970,6 +2053,24 @@ function normalizeQuests(
   return quests
 }
 
+function normalizeTime(data: unknown): TimeConfig {
+  const raw = (data ?? {}) as Partial<TimeConfig>
+  return {
+    mode:
+      typeof raw.mode === 'string' && (TIME_MODES as string[]).includes(raw.mode)
+        ? (raw.mode as TimeMode)
+        : DEFAULT_TIME.mode,
+    startHour: wholeNumber(raw.startHour, DEFAULT_TIME.startHour, 0, 23),
+    daySeconds: wholeNumber(raw.daySeconds, DEFAULT_TIME.daySeconds, 30, 3600),
+    tint: raw.tint !== false
+  }
+}
+
+function normalizeJournal(data: unknown): JournalConfig {
+  const raw = (data ?? {}) as Partial<JournalConfig>
+  return { enabled: raw.enabled === true }
+}
+
 function normalizeTitle(data: unknown, scenes: Scene[]): TitleConfig {
   const raw = (data ?? {}) as Partial<TitleConfig>
   const wanted = typeof raw.introSceneId === 'string' ? raw.introSceneId : null
@@ -2163,6 +2264,8 @@ export function normalizeProject(data: unknown): Project {
     coins,
     combat: normalizeCombat(raw.combat),
     title: normalizeTitle(raw.title, scenes),
-    quests: normalizeQuests(raw.quests, characters, items, coins, map)
+    quests: normalizeQuests(raw.quests, characters, items, coins, map),
+    time: normalizeTime(raw.time),
+    journal: normalizeJournal(raw.journal)
   }
 }

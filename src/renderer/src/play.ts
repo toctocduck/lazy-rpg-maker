@@ -9,10 +9,13 @@ import {
   advance,
   bagKey,
   closeBag,
+  closeJournal,
   createState,
   menuConfirm,
+  journalKey,
   menuMove,
   openBag,
+  openJournal,
   startOpening,
   talk,
   type GameState
@@ -23,6 +26,7 @@ import { chooseViewport, drawScene, sceneHeight, sceneWidth } from '../../shared
 
 const TALK_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyE'])
 const BAG_KEYS = new Set(['KeyI'])
+const JOURNAL_KEYS = new Set(['KeyJ'])
 const UP_KEYS = new Set(['ArrowUp', 'KeyW'])
 const DOWN_KEYS = new Set(['ArrowDown', 'KeyS'])
 
@@ -32,6 +36,7 @@ export class PlayMode {
   private readonly controller = new Controller()
   private talkQueued = false
   private bagQueued = false
+  private journalQueued = false
   private previous = 0
   private animation = 0
   private scale = 1
@@ -110,6 +115,11 @@ export class PlayMode {
       if (state.bagOpen) closeBag(state)
       else openBag(state)
     }
+    if (this.journalQueued) {
+      this.journalQueued = false
+      if (state.journalOpen) closeJournal(state)
+      else openJournal(state, project)
+    }
     if (this.talkQueued || sample.talk) {
       this.talkQueued = false
       talk(state, project)
@@ -143,6 +153,11 @@ export class PlayMode {
       if (!event.repeat) bagKey(this.state, this.project, event.code)
       return
     }
+    if (this.project && this.state.journalOpen) {
+      event.preventDefault()
+      if (!event.repeat) journalKey(this.state, this.project, event.code)
+      return
+    }
     if (event.code === 'Escape') {
       event.preventDefault()
       this.stop()
@@ -151,6 +166,11 @@ export class PlayMode {
     if (BAG_KEYS.has(event.code)) {
       event.preventDefault()
       if (!event.repeat) this.bagQueued = true
+      return
+    }
+    if (JOURNAL_KEYS.has(event.code) && project?.journal.enabled) {
+      event.preventDefault()
+      if (!event.repeat) this.journalQueued = true
       return
     }
     if (TALK_KEYS.has(event.code)) {

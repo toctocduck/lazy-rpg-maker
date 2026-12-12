@@ -45,6 +45,10 @@ import {
   tileAt,
   COMBAT_KINDS,
   COMBAT_SYSTEMS,
+  dayPhase,
+  JOURNAL_STATE_NAMES,
+  PHASE_NAMES,
+  phaseLight,
   QUEST_KINDS,
   battleSceneSteps,
   type CharacterKind,
@@ -75,10 +79,17 @@ import {
   menuMove,
   openMenu,
   startOpening,
+  advanceClock,
   camera,
   canStand,
   cellInFront,
+  clockText,
+  closeJournal,
   createState,
+  currentPhase,
+  journalEntries,
+  journalKey,
+  openJournal,
   endScene,
   startScene,
   startTrip,
@@ -125,6 +136,9 @@ import { buildGameHtml, safeFileName } from '../src/shared/export-html'
 import { createEmptyProject, createStarterProject } from '../src/shared/starter-world'
 import { ITALIAN } from '../src/shared/testi-it'
 import { languageFromSystem, setLanguage, t } from '../src/shared/i18n'
+
+/** Nobody pressed anything. */
+const NO_INPUT = { up: false, down: false, left: false, right: false }
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -813,6 +827,10 @@ function allPhrases(): Set<string> {
     phrases.add(errand.name)
     phrases.add(errand.pitch)
   }
+  // The clock and the journal choose their words at run time, so the test has
+  // to be told about them.
+  for (const name of Object.values(PHASE_NAMES)) phrases.add(name)
+  for (const name of Object.values(JOURNAL_STATE_NAMES)) phrases.add(name)
   // The combat catalogue is data as well: it ships in English and travels
   // through t() like every other phrase.
   for (const system of Object.values(COMBAT_SYSTEMS)) {
@@ -1308,7 +1326,7 @@ describe('old projects and new fields', () => {
       ]
     }
     const project = normalizeProject(old)
-    expect(project.version).toBe(5)
+    expect(project.version).toBe(6)
     expect(project.assets).toEqual([])
     expect(project.rooms).toEqual([])
     expect(project.portals).toEqual([])
@@ -1320,6 +1338,9 @@ describe('old projects and new fields', () => {
     expect(project.characters[1].direction).toBe('down')
     // A world written before openings existed opens with nothing before it.
     expect(project.title).toEqual({ menu: false, introSceneId: null })
+    // And one written before the clock keeps no hours, and shows no journal.
+    expect(project.time).toEqual({ mode: 'off', startHour: 9, daySeconds: 600, tint: true })
+    expect(project.journal).toEqual({ enabled: false })
   })
 
   it('drops a portal that points at a scene that no longer exists', () => {
@@ -2285,7 +2306,8 @@ describe('the opening, the menu and the saves', () => {
       ],
       purse: { c1: 10, ghost: 4 },
       opened: ['nowhere'],
-      quests: {}
+      quests: {},
+      minutes: 0
     }
     expect(applySave(state, project, kept)).toBe(true)
     // Pulled back into the map, and health no higher than the world allows.
@@ -2806,5 +2828,276 @@ describe('the bag and the money', () => {
     const gift = project.characters[1].gives
     expect(gift?.currencyId).toBeNull()
     expect(gift?.count).toBe(1)
+  })
+})
+
+describe('the hour of the world', () => {
+  it('splits the day in three, the way the little cartridges did', () => {
+    expect(dayPhase(0)).toBe('night')
+    expect(dayPhase(3.9)).toBe('night')
+    expect(dayPhase(4)).toBe('morning')
+    expect(dayPhase(9.9)).toBe('morning')
+    expect(dayPhase(10)).toBe('day')
+    expect(dayPhase(17.9)).toBe('day')
+    expect(dayPhase(18)).toBe('night')
+    expect(dayPhase(23)).toBe('night')
+    // Hours past a day, and negative ones, wrap instead of confusing anyone.
+    expect(dayPhase(24)).toBe('night')
+    expect(dayPhase(28)).toBe('morning')
+    expect(dayPhase(-1)).toBe('night')
+  })
+
+  it('keeps night darker than morning, and day clear', () => {
+    const night = phaseLight('night')
+    const morning = phaseLight('morning')
+    const day = phaseLight('day')
+    expect(night.tone).toBe('night')
+    expect(morning.tone).toBe('morning')
+    expect(day.tone).toBe('none')
+    expect(night.alpha).toBeGreaterThan(morning.alpha)
+    expect(morning.alpha).toBeGreaterThan(day.alpha)
+    // Dark enough to read as night, light enough to still see the map.
+    expect(night.alpha).toBeLessThan(0.7)
+  })
+
+  it('writes the hour as a clock face', () => {
+    expect(clockText(0)).toBe('00:00')
+    expect(clockText(545)).toBe('09:05')
+    expect(clockText(1439)).toBe('23:59')
+    expect(clockText(1440)).toBe('00:00')
+    expect(clockText(-30)).toBe('23:30')
+  })
+
+  it('starts a world at the hour it was given', () => {
+    const project = normalizeProject({
+      name: 'Clock',
+      map: { cols: 8, rows: 8, ground: new Array(64).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] }],
+      time: { mode: 'game', startHour: 21, daySeconds: 600, tint: true }
+    })
+    const state = createState(project)
+    expect(state.minutes).toBe(21 * 60)
+    expect(currentPhase(state)).toBe('night')
+  })
+
+  it('runs a whole day in the seconds it was given', () => {
+    const project = normalizeProject({
+      name: 'Clock',
+      map: { cols: 8, rows: 8, ground: new Array(64).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] }],
+      time: { mode: 'game', startHour: 0, daySeconds: 60, tint: true }
+    })
+    const state = createState(project)
+    // Ten seconds of a minute-long day are four hours: the night goes by, the
+    // morning arrives, and the phase follows the clock.
+    for (let i = 0; i < 100; i += 1) advance(state, project, NO_INPUT, 0.1)
+    expect(state.minutes).toBeGreaterThan(239)
+    expect(state.minutes).toBeLessThan(241)
+    expect(currentPhase(state)).toBe('morning')
+  })
+
+  it('follows the clock of the machine when that is the choice', () => {
+    const project = normalizeProject({
+      name: 'Clock',
+      map: { cols: 8, rows: 8, ground: new Array(64).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] }],
+      time: { mode: 'real', startHour: 9, daySeconds: 600, tint: true }
+    })
+    const state = createState(project)
+    const evening = new Date(2024, 0, 1, 21, 30, 0, 0)
+    advance(state, project, NO_INPUT, 0.1, evening)
+    expect(Math.round(state.minutes)).toBe(21 * 60 + 30)
+    const morning = new Date(2024, 0, 2, 7, 5, 0, 0)
+    advance(state, project, NO_INPUT, 0.1, morning)
+    expect(Math.round(state.minutes)).toBe(7 * 60 + 5)
+    expect(currentPhase(state)).toBe('morning')
+  })
+
+  it('does not move when the world has no clock', () => {
+    const project = normalizeProject({
+      name: 'Clock',
+      map: { cols: 8, rows: 8, ground: new Array(64).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] }]
+    })
+    const state = createState(project)
+    advanceClock(state, project, 1, new Date(2024, 0, 1, 21, 0))
+    expect(state.minutes).toBe(9 * 60)
+    expect(project.time.mode).toBe('off')
+  })
+
+  it('refuses a broken clock instead of guessing at it', () => {
+    const project = normalizeProject({
+      name: 'Clock',
+      map: { cols: 8, rows: 8, ground: new Array(64).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] }],
+      time: { mode: 'sometimes', startHour: 99, daySeconds: 5, tint: 'yes' }
+    })
+    expect(project.time.mode).toBe('off')
+    expect(project.time.startHour).toBe(23)
+    expect(project.time.daySeconds).toBe(30)
+    expect(project.time.tint).toBe(true)
+  })
+})
+
+describe('the journal', () => {
+  function errandProject(journal = true): Project {
+    return normalizeProject({
+      name: 'Errands',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] },
+        { id: 'giver', kind: 'farmer', x: 4, y: 4, lines: ['Hm.'] },
+        { id: 'other', kind: 'mage', x: 6, y: 6, lines: ['Hm.'] },
+        { id: 'third', kind: 'cat', x: 7, y: 7, lines: ['Hm.'] }
+      ],
+      journal: { enabled: journal },
+      items: [
+        {
+          id: 'herb',
+          name: 'Herb',
+          icon: 'herb',
+          pocket: 'quest',
+          effect: 'none',
+          lines: ['A herb.'],
+          start: 0
+        }
+      ],
+      quests: [
+        {
+          id: 'q1',
+          name: 'The lost goat',
+          kind: 'talk',
+          giverId: 'giver',
+          targetId: 'other',
+          itemId: null,
+          count: 1,
+          col: 0,
+          row: 0,
+          offer: ['Go and see the elder.'],
+          remind: ['Still not seen them?'],
+          done: ['Thank you.'],
+          reward: null
+        },
+        {
+          id: 'q2',
+          name: 'The herb',
+          kind: 'find',
+          giverId: 'other',
+          targetId: '',
+          itemId: 'herb',
+          count: 1,
+          col: 0,
+          row: 0,
+          offer: ['Find the herb.'],
+          remind: ['No herb yet?'],
+          done: ['Good.'],
+          reward: null
+        },
+        {
+          id: 'q3',
+          name: 'The well',
+          kind: 'visit',
+          giverId: 'third',
+          targetId: '',
+          itemId: null,
+          count: 1,
+          col: 2,
+          row: 2,
+          offer: ['Go to the well.'],
+          remind: ['Not there yet?'],
+          done: ['So you went.'],
+          reward: null
+        }
+      ]
+    })
+  }
+
+  it('only tells what has been taken on, and puts first what is ready', () => {
+    const project = errandProject()
+    const state = createState(project)
+    expect(journalEntries(state, project)).toEqual([])
+    state.quests.q1 = 'active'
+    state.quests.q2 = 'done'
+    state.quests.q3 = 'ready'
+    expect(journalEntries(state, project).map((quest) => quest.id)).toEqual(['q3', 'q1', 'q2'])
+  })
+
+  it('opens only where there is a journal, and only when nothing else is up', () => {
+    const off = errandProject(false)
+    const state = createState(off)
+    expect(openJournal(state, off)).toBe(false)
+    expect(state.journalOpen).toBe(false)
+
+    const project = errandProject()
+    const open = createState(project)
+    expect(openJournal(open, project)).toBe(true)
+    expect(open.journalOpen).toBe(true)
+    closeJournal(open)
+    open.dialogue = { speaker: 'farmer', kind: 'character', lines: ['Hi.'], index: 0 }
+    expect(openJournal(open, project)).toBe(false)
+    open.dialogue = null
+    open.bagOpen = true
+    expect(openJournal(open, project)).toBe(false)
+  })
+
+  it('moves, wraps, and closes on its own key', () => {
+    const project = errandProject()
+    const state = createState(project)
+    state.quests.q1 = 'active'
+    state.quests.q2 = 'active'
+    openJournal(state, project)
+    expect(journalKey(state, project, 'ArrowDown')).toBe(true)
+    expect(state.journalIndex).toBe(1)
+    journalKey(state, project, 'ArrowDown')
+    expect(state.journalIndex).toBe(0)
+    journalKey(state, project, 'ArrowUp')
+    expect(state.journalIndex).toBe(1)
+    journalKey(state, project, 'KeyJ')
+    expect(state.journalOpen).toBe(false)
+    expect(state.journalIndex).toBe(0)
+    // Escape closes it too, so a player never gets stuck behind a page.
+    openJournal(state, project)
+    journalKey(state, project, 'Escape')
+    expect(state.journalOpen).toBe(false)
+  })
+
+  it('keeps the hero still while the page is open, and lets the hour run', () => {
+    const project = normalizeProject({
+      ...errandProject(),
+      time: { mode: 'game', startHour: 8, daySeconds: 600, tint: true }
+    })
+    const state = createState(project)
+    openJournal(state, project)
+    const before = state.hero.x
+    for (let i = 0; i < 10; i += 1) advance(state, project, { ...NO_INPUT, right: true }, 0.1)
+    expect(state.hero.x).toBe(before)
+    expect(state.minutes).toBeGreaterThan(8 * 60)
+  })
+
+  it('travels in the save, and comes back', () => {
+    const project = normalizeProject({
+      ...errandProject(),
+      time: { mode: 'game', startHour: 8, daySeconds: 600, tint: true }
+    })
+    const state = createState(project)
+    state.minutes = 19 * 60 + 45
+    state.quests.q1 = 'active'
+    const kept = captureSave(state)
+    expect(kept.minutes).toBe(19 * 60 + 45)
+    const read = readSave(JSON.parse(JSON.stringify(kept)))
+    expect(read?.minutes).toBe(19 * 60 + 45)
+    const fresh = createState(project)
+    expect(fresh.minutes).toBe(8 * 60)
+    applySave(fresh, project, read as ReturnType<typeof captureSave>)
+    expect(fresh.minutes).toBe(19 * 60 + 45)
+    expect(fresh.quests.q1).toBe('active')
+  })
+
+  it('says nothing of the clock when the world has none', () => {
+    const project = errandProject()
+    expect(project.time.mode).toBe('off')
+    const state = createState(project)
+    state.minutes = 0
+    expect(currentPhase(state)).toBe('night')
   })
 })

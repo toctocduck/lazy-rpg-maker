@@ -40,6 +40,10 @@ metadati da riempire.
 - **Un'apertura, un menu e i salvataggi**: scritte per i loghi, un menu *nuova
   partita / continua*, un'introduzione facoltativa e un salvataggio scritto da solo
   ogni volta che l'eroe arriva in un posto nuovo.
+- **Un'ora e un diario**: mattina, giorno e notte come li tenevano le vecchie
+  cartucce (dalle 4 alle 10, fino alle 18, poi notte), un orologio che può essere
+  quello della macchina o quello del gioco, una luce che lo segue e una pagina di
+  diario (J) con gli incarichi presi: si accende per scelta, spenta di default.
 - **Incarichi**: cinque tipi di missione, creati con una procedura guidata in tre
   passi, ognuno con le tre battute che servono a chi la dà e una ricompensa; il
   gioco sceglie la battuta giusta al momento giusto.
@@ -282,6 +286,38 @@ Anche un telefono può usare il menu: un tocco su *nuova partita* o *continua* l
 sceglie. Per camminare servono ancora tastiera o controller, che è il limite onesto
 di un file di gioco che deve girare ovunque.
 
+## L'ora, la luce e il diario
+
+Oro, Argento e Cristallo avevano un orologio vero dentro la cartuccia, con una
+batteria: il giorno passava anche a gioco spento, la mattina diventava giorno e il
+giorno diventava notte, e la luce diceva quale dei tre era. **Non** contava i passi
+dell'eroe: quella è una leggenda, e il filo si controlla. Questo maker tiene le stesse
+tre parti della giornata, e lascia che sia il mondo a scegliere come tenerle:
+
+- **Nessun orologio**: sempre giorno, e nulla cambia. È il default, così un mondo che
+  non vuole pensare alle ore non deve farlo.
+- **L'orologio della macchina**: il mondo segue il computer su cui gira. È il
+  comportamento delle vecchie cartucce, senza la batteria.
+- **L'orologio del gioco**: un giorno intero dura i secondi che dici (dieci minuti se
+  non tocchi nulla), giorno e notte in una sola sessione.
+
+Le ore sono quelle di quei giochi: **mattina dalle 4 alle 10, giorno fino alle 18,
+notte per il resto**. Nella finestra Mondo scegli anche l'ora in cui comincia una
+partita nuova e se la luce deve cambiare con l'ora: la notte è una velatura scura, la
+mattina una calda, e si ferma molto prima che la mappa diventi illeggibile. Il resto
+della finestra non è toccato dalla velatura: solo il mondo.
+
+La stessa finestra accende il **diario** (spento di default). Quando è acceso, **J**
+apre una pagina sopra il gioco: prima gli incarichi presi e quelli in attesa di essere
+chiusi, poi quelli alle spalle, ognuno con il suo stato in una parola. Quello che non è
+ancora stato offerto non sono affari del giocatore. È l'idea di Oblivion ridotta a una
+console portatile: niente bussola, niente segnalini sulla mappa, solo una pagina che ti
+ricorda cosa hai promesso.
+
+L'ora viaggia nel salvataggio quando è il gioco a tenerla. Con l'orologio della macchina
+un salvataggio vuol dire *adesso*, che è esattamente ciò che vuole un mondo con un
+orologio di quel tipo.
+
 ## Come si combatte in un mondo
 
 Nessun maker può essere tutti i giochi di combattimento insieme, e un maker che
@@ -409,7 +445,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 142 test automatici
+npm test             # 156 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -420,10 +456,11 @@ iniziale, apre la finestra Mondo, cambia una regola e legge il controllo che ne
 nasce, sceglie una meccanica di combattimento e legge la scena di battaglia che il
 maker costruisce per lei, crea la scena d'apertura e guarda le sue scritte finire
 sul menu in modalità Gioca, apre la finestra Missioni e crea una missione con la
-procedura guidata, controlla il file di salvataggio, entra dalla porta in
+procedura guidata, controlla il file di salvataggio, accende un orologio e un
+diario e guarda il diario coprire lo schermo in modalità Gioca, entra dalla porta in
 modalità Gioca per vedere la stanza e la cutscene, poi costruisce un file di gioco
 dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 158 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 172 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
@@ -436,7 +473,9 @@ di una scena, le transizioni, il ridimensionamento della mappa, la borsa e le su
 due tasche, il dono che un baule fa una volta sola, il portafoglio e le sue monete,
 le quindici meccaniche di combattimento e la scena di battaglia che ogni famiglia
 produce, il nemico che fa partire uno scontro invece di un discorso, i cinque tipi
-di incarico e le tre battute che chi la dà recita, le scritte d'apertura e il menu,
+di incarico e le tre battute che chi la dà recita, le tre parti della giornata e i
+suoi due orologi, l'ordine del diario e il suo tasto, l'ora che viaggia in un
+salvataggio, le scritte d'apertura e il menu,
 un salvataggio che torna con la sua borsa e i suoi bauli già
 svuotati, un salvataggio rifiutato dalla memoria del browser che ripiega sulla
 sessione, e la lettura di un progetto salvato con la versione 1.

@@ -7,3 +7,6 @@ build/icon.png
 # File temporanei del sistema
 .DS_Store
 *.log
+
+# Appunti di lavoro: la roadmap privata, fuori dal progetto pubblicato
+LOCAL-TODO.md

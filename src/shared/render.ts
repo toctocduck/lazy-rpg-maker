@@ -6,9 +6,13 @@
 
 import {
   FEET_IN_CELL,
+  JOURNAL_STATE_NAMES,
+  PHASE_NAMES,
+  QUEST_KINDS,
   TILE_SIZE,
   findScene,
   findSheet,
+  phaseLight,
   portalExitDirection,
   tileAt,
   type BoxStyle,
@@ -22,7 +26,10 @@ import {
   bagLoad,
   bagRows,
   camera,
+  clockText,
+  currentPhase,
   itemById,
+  journalEntries,
   menuEntries,
   transitionPaint,
   walkFrame,
@@ -511,26 +518,7 @@ function drawBag(
   const y = height - boxHeight - 22
   const boxWidth = width - pad * 2
 
-  // Twice, because the box styles are a little see-through and a list has to be
-  // read, not guessed at.
-  ctx.fillStyle = look.fill
-  ctx.fillStyle = look.fill
-  if (look.radius > 0) {
-    roundRect(ctx, x, y, boxWidth, boxHeight, look.radius)
-    ctx.fill()
-    roundRect(ctx, x, y, boxWidth, boxHeight, look.radius)
-    ctx.fill()
-    ctx.strokeStyle = look.border
-    ctx.lineWidth = look.line
-    ctx.stroke()
-  } else {
-    ctx.fillRect(x, y, boxWidth, boxHeight)
-    ctx.fillRect(x, y, boxWidth, boxHeight)
-    ctx.strokeStyle = look.border
-    ctx.lineWidth = look.line
-    const half = look.line / 2
-    ctx.strokeRect(x + half, y + half, boxWidth - look.line, boxHeight - look.line)
-  }
+  paintPanel(ctx, x, y, boxWidth, boxHeight, look, look.fill)
 
   ctx.textBaseline = 'top'
   ctx.font = fontOf(project, 11)
@@ -918,6 +906,177 @@ function drawOverlay(
 }
 
 /**
+ * The box behind a screen of its own: filled twice, because those fills are a
+ * little see-through and a list has to be read, not guessed at.
+ */
+function paintPanel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  look: BoxLook,
+  fill: string
+): void {
+  ctx.fillStyle = fill
+  if (look.radius > 0) {
+    roundRect(ctx, x, y, width, height, look.radius)
+    ctx.fill()
+    roundRect(ctx, x, y, width, height, look.radius)
+    ctx.fill()
+    ctx.strokeStyle = look.border
+    ctx.lineWidth = look.line
+    ctx.stroke()
+    return
+  }
+  ctx.fillRect(x, y, width, height)
+  ctx.fillRect(x, y, width, height)
+  ctx.strokeStyle = look.border
+  ctx.lineWidth = look.line
+  const half = look.line / 2
+  ctx.strokeRect(x + half, y + half, width - look.line, height - look.line)
+}
+
+/**
+ * The light of the hour, over the world and only over the world: it is drawn
+ * inside the camera and inside the clip of a room, so the black around a room
+ * stays black and the world stays readable.
+ *
+ * It stops well short of dark: a game you cannot see is not atmospheric, it is
+ * broken.
+ */
+function drawDaylight(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  view: View
+): void {
+  if (project.time.mode === 'off' || !project.time.tint) return
+  const light = phaseLight(currentPhase(state))
+  if (light.tone === 'none' || light.alpha <= 0) return
+  ctx.save()
+  ctx.globalAlpha = light.alpha
+  ctx.fillStyle = light.tone === 'night' ? PALETTE.ink : PALETTE.sand
+  ctx.fillRect(
+    view.x * TILE_SIZE,
+    view.y * TILE_SIZE,
+    view.cols * TILE_SIZE,
+    view.rows * TILE_SIZE
+  )
+  ctx.restore()
+}
+
+/**
+ * The journal: the errands taken on, the ones waiting to be closed, and the
+ * ones behind. A page, not a puzzle.
+ */
+function drawJournal(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  width: number,
+  height: number
+): void {
+  if (!state.journalOpen) return
+  const look = boxLook(project)
+  const rows = journalEntries(state, project)
+  const pad = 8
+  const x = pad
+  const y = pad
+  const boxWidth = width - pad * 2
+  const boxHeight = height - pad * 2
+
+  paintPanel(ctx, x, y, boxWidth, boxHeight, look, look.fill)
+
+  ctx.textBaseline = 'top'
+  ctx.textAlign = 'left'
+  ctx.font = fontOf(project, 11)
+  ctx.fillStyle = look.speaker
+  ctx.fillText(t('Journal').toUpperCase(), x + 10, y + 8)
+
+  // The hour, on the right: the journal is also where you look to know whether
+  // it is late. Silent when the world has no clock.
+  if (project.time.mode !== 'off') {
+    ctx.font = fontOf(project, 10)
+    ctx.fillStyle = look.body
+    ctx.textAlign = 'right'
+    ctx.fillText(
+      `${clockText(state.minutes)}  ${t(PHASE_NAMES[currentPhase(state)])}`,
+      x + boxWidth - 10,
+      y + 9
+    )
+    ctx.textAlign = 'left'
+  }
+
+  const rowHeight = 24
+  const top = y + 28
+  const bottom = y + boxHeight - 18
+  const visible = Math.max(2, Math.floor((bottom - top) / rowHeight))
+
+  if (!rows.length) {
+    ctx.font = fontOf(project, 11)
+    ctx.fillStyle = look.body
+    ctx.globalAlpha = 0.8
+    ctx.fillText(t('Nothing to do yet.'), x + 12, top + 4)
+    ctx.globalAlpha = 1
+  } else {
+    let first = 0
+    if (rows.length > visible) {
+      first = Math.min(Math.max(0, state.journalIndex - Math.floor(visible / 2)), rows.length - visible)
+    }
+    const last = Math.min(rows.length, first + visible)
+    for (let index = first; index < last; index += 1) {
+      const quest = rows[index]
+      const rowY = top + (index - first) * rowHeight
+      const chosen = index === state.journalIndex
+      if (chosen) {
+        ctx.globalAlpha = 0.18
+        ctx.fillStyle = look.speaker
+        ctx.fillRect(x + 6, rowY - 3, boxWidth - 12, rowHeight - 4)
+        ctx.globalAlpha = 1
+        ctx.fillStyle = look.speaker
+        ctx.beginPath()
+        ctx.moveTo(x + 9, rowY + 1)
+        ctx.lineTo(x + 15, rowY + 5)
+        ctx.lineTo(x + 9, rowY + 9)
+        ctx.closePath()
+        ctx.fill()
+      }
+      ctx.font = fontOf(project, 10)
+      ctx.fillStyle = chosen ? look.speaker : look.body
+      ctx.fillText(fitText(ctx, quest.name, boxWidth - 90), x + 20, rowY)
+      ctx.font = fontOf(project, 9)
+      ctx.fillStyle = look.body
+      ctx.globalAlpha = chosen ? 1 : 0.75
+      ctx.textAlign = 'right'
+      ctx.fillText(t(JOURNAL_STATE_NAMES[state.quests[quest.id] ?? 'offered']), x + boxWidth - 10, rowY + 1)
+      ctx.textAlign = 'left'
+      ctx.globalAlpha = 1
+      // What kind of errand it is, under the name: a little reminder of what the
+      // giver asked for.
+      ctx.font = fontOf(project, 9)
+      ctx.globalAlpha = 0.7
+      ctx.fillText(t(QUEST_KINDS[quest.kind].name), x + 20, rowY + 12)
+      ctx.globalAlpha = 1
+    }
+  }
+
+  ctx.font = fontOf(project, 9)
+  ctx.fillStyle = look.speaker
+  ctx.globalAlpha = 0.8
+  ctx.fillText(t('J: close'), x + 10, y + boxHeight - 13)
+  ctx.globalAlpha = 1
+}
+
+/** A name that would run into the word on the right, cut to fit. */
+function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text
+  let cut = text
+  while (cut.length > 1 && ctx.measureText(cut).width > maxWidth) cut = cut.slice(0, -1)
+  return cut.trimEnd()
+}
+
+/**
  * Draws one frame of the game. The canvas is sized by the caller with
  * sceneWidth/sceneHeight; this fills it completely.
  */
@@ -962,6 +1121,9 @@ export function drawScene(
   drawPortals(ctx, project, view, options.now)
   drawCharacters(ctx, project, state, view)
   drawEdgeHints(ctx, project, state, options.now)
+  // The hour goes over the world, under the boxes: night is darker, and that is
+  // all it changes.
+  drawDaylight(ctx, project, state, view)
   ctx.restore()
 
   // After the world, everything is drawn in the world's own pixels: the
@@ -972,6 +1134,7 @@ export function drawScene(
   drawDialogue(ctx, project, state, worldWidth, worldHeight, options.now)
   drawHud(ctx, project, state)
   drawBag(ctx, project, state, worldWidth, worldHeight)
+  drawJournal(ctx, project, state, worldWidth, worldHeight)
   drawNotice(ctx, project, state, worldWidth)
   drawLogo(ctx, project, state, worldWidth, worldHeight)
   drawMenu(ctx, project, state, worldWidth, worldHeight)

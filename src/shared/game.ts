@@ -14,6 +14,7 @@ import {
   QUEST_KINDS,
   TILE_SIZE,
   characterAt,
+  dayPhase,
   defaultLines,
   findHero,
   findScene,
@@ -27,6 +28,7 @@ import {
   tileAt,
   type ActorEffect,
   type Character,
+  type DayPhase,
   type Direction,
   type Portal,
   type Project,
@@ -189,6 +191,11 @@ export interface GameState {
   bagIndex: number
   /** Where each errand is, by quest id. Missing means "not offered yet". */
   quests: Record<string, QuestState>
+  /** Minutes since midnight: the hour of the world, kept in the save. */
+  minutes: number
+  /** The journal screen: whether it is open, and which errand is lit. */
+  journalOpen: boolean
+  journalIndex: number
   /** The opening menu, or null while the game itself is being played. */
   menu: MenuRun | null
   /** Where this game keeps its save, or null in a world that never saves. */
@@ -267,7 +274,10 @@ export function createState(project: Project, store: SaveStore | null = null): G
     menu: null,
     store,
     hasSave: store ? store.read() !== null : false,
-    quests: {}
+    quests: {},
+    minutes: project.time.startHour * 60,
+    journalOpen: false,
+    journalIndex: 0
   }
 }
 
@@ -707,6 +717,102 @@ export function dropBagItem(state: GameState, project: Project): boolean {
   removeOne(state, item.id)
   tell(state, t('You dropped {name}.', { name: item.name }))
   return true
+}
+
+// --------------------------- The clock and the journal -----------------------
+
+/**
+ * Moves the hour of the world. With the clock of the machine the world follows
+ * the machine, the way a cartridge with a battery in it did. With the clock of
+ * the game a whole day takes `daySeconds`, day and night in one sitting.
+ *
+ * The wall clock is passed in so the tests can decide what time it is.
+ */
+export function advanceClock(
+  state: GameState,
+  project: Project,
+  seconds: number,
+  wall?: Date
+): void {
+  const time = project.time
+  if (time.mode === 'off') return
+  if (time.mode === 'game') {
+    const step = (seconds * 1440) / Math.max(30, time.daySeconds)
+    state.minutes = (state.minutes + step) % 1440
+    return
+  }
+  const now = wall ?? new Date()
+  state.minutes =
+    now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60 + now.getMilliseconds() / 60000
+}
+
+/** Which part of the day it is right now, for the light and the journal. */
+export function currentPhase(state: GameState): DayPhase {
+  return dayPhase(state.minutes / 60)
+}
+
+/** The hour as a clock face, in twenty fours: "09:05". */
+export function clockText(minutes: number): string {
+  const total = ((Math.floor(minutes) % 1440) + 1440) % 1440
+  const hour = Math.floor(total / 60)
+  const minute = total % 60
+  return (hour < 10 ? '0' : '') + hour + ':' + (minute < 10 ? '0' : '') + minute
+}
+
+export function openJournal(state: GameState, project: Project): boolean {
+  if (!project.journal.enabled) return false
+  if (state.bagOpen || state.dialogue || state.menu) return false
+  if (state.cutscene || state.transition) return false
+  state.journalOpen = true
+  state.journalIndex = 0
+  return true
+}
+
+export function closeJournal(state: GameState): void {
+  state.journalOpen = false
+  state.journalIndex = 0
+}
+
+/**
+ * What the journal has to say: the errands that have been taken on, the ones
+ * waiting to be closed first, then the ones that are done. What has not been
+ * offered yet is not the player's business.
+ */
+export function journalEntries(state: GameState, project: Project): Quest[] {
+  const taken: Quest[] = []
+  const ready: Quest[] = []
+  const done: Quest[] = []
+  for (const quest of project.quests) {
+    const now = questStateOf(state, quest)
+    if (now === 'active') taken.push(quest)
+    else if (now === 'ready') ready.push(quest)
+    else if (now === 'done') done.push(quest)
+  }
+  return [...ready, ...taken, ...done]
+}
+
+/** One key while the journal is open: it moves, and it closes, and that is all. */
+export function journalKey(state: GameState, project: Project, code: string): boolean {
+  if (!state.journalOpen) return false
+  const rows = journalEntries(state, project)
+  switch (code) {
+    case 'ArrowUp':
+    case 'KeyW':
+      if (rows.length) state.journalIndex = (state.journalIndex - 1 + rows.length) % rows.length
+      return true
+    case 'ArrowDown':
+    case 'KeyS':
+      if (rows.length) state.journalIndex = (state.journalIndex + 1) % rows.length
+      return true
+    case 'KeyJ':
+    case 'Escape':
+    case 'Enter':
+    case 'Space':
+      closeJournal(state)
+      return true
+    default:
+      return true
+  }
 }
 
 // --------------------------------- Portals -----------------------------------
@@ -1174,13 +1280,16 @@ export function advance(
   state: GameState,
   project: Project,
   input: Input,
-  seconds: number
+  seconds: number,
+  /** What the machine thinks the time is. Only the tests pass it. */
+  wall?: Date
 ): void {
   const dt = Math.min(Math.max(seconds, 0), 0.1)
   state.clock += dt
 
   // The menu is a door: the world behind it is not running yet.
   if (state.menu) return
+  advanceClock(state, project, dt, wall)
   refreshQuests(state, project)
   if (state.transition) {
     advanceTrip(state, project, dt)
@@ -1193,7 +1302,7 @@ export function advance(
   if (state.dialogue) return
   // The bag is a screen of its own: the hero waits, the clock still runs for the
   // notices, and nothing moves.
-  if (state.bagOpen) {
+  if (state.bagOpen || state.journalOpen) {
     settle(state, project, dt)
     return
   }
@@ -1347,8 +1456,9 @@ export function talk(state: GameState, project: Project): boolean {
     advanceDialogue(state)
     return true
   }
-  // A menu is a menu: the action key belongs to the bag while it is open.
-  if (state.bagOpen) return false
+  // A menu is a menu: the action key belongs to the bag and the journal while
+  // they are open.
+  if (state.bagOpen || state.journalOpen) return false
   if (state.menu) return false
   // During a scene the hero does not chat with the neighbours.
   if (state.cutscene || state.transition) return false

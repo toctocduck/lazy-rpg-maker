@@ -9,8 +9,10 @@ import { t } from './i18n'
 import {
   DEFAULT_BAG,
   DEFAULT_COMBAT,
+  DEFAULT_JOURNAL,
   DEFAULT_RULES,
   DEFAULT_TITLE,
+  DEFAULT_TIME,
   DEFAULT_STYLE,
   DEFAULT_TRANSITION,
   FORMAT,
@@ -285,6 +287,9 @@ export function createStarterProject(): Project {
     },
     combat: { kind: 'none' },
     title: { ...DEFAULT_TITLE },
+    // The starter village shows both: a journal to open, and a sun that sets.
+    time: { mode: 'off', startHour: 9, daySeconds: 600, tint: true },
+    journal: { enabled: true },
     quests: []
   }
 
@@ -405,6 +410,8 @@ export function createEmptyProject(): Project {
     coins: { enabled: false, currencies: [] },
     combat: { ...DEFAULT_COMBAT },
     title: { ...DEFAULT_TITLE },
+    time: { ...DEFAULT_TIME },
+    journal: { ...DEFAULT_JOURNAL },
     quests: []
   }
   placeCharacter(project, 'hero', Math.floor(project.map.cols / 2), Math.floor(project.map.rows / 2))
