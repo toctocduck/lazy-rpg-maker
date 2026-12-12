@@ -1290,6 +1290,11 @@ export type RulesTab =
 /** The tab that is open: a setting may rebuild the window, and it must stay put. */
 let activeTab: RulesTab = 'water'
 
+/** Opens the rules on a tab of somebody else's choosing: the map, the helper. */
+export function showRulesTab(tab: RulesTab): void {
+  activeTab = tab
+}
+
 function rulesTabs(body: HTMLElement): Record<RulesTab, HTMLElement> {
   const order: Array<{ id: RulesTab; label: string }> = [
     { id: 'water', label: t('Water and life') },
@@ -2623,6 +2628,7 @@ function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
         name: draft.name,
         kind: draft.kind,
         giverId: draft.giverId,
+        chainId: null,
         targetId: draft.targetId,
         itemId: draft.itemId || null,
         count: draft.count,
@@ -2707,6 +2713,7 @@ function finishQuest(project: Project): Quest | null {
     count: Math.max(1, draft.count),
     col: draft.col,
     row: draft.row,
+    chainId: null,
     offer: clean(draft.offer),
     remind: clean(draft.remind),
     done: clean(draft.done),

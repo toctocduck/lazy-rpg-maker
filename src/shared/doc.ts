@@ -561,6 +561,8 @@ export interface Quest {
   remind: string[]
   done: string[]
   reward: QuestReward | null
+  /** The plot this errand belongs to, or null. */
+  chainId: string | null
 }
 
 // A maker cannot be every fighting game at once, and it should not pretend to be.
@@ -832,7 +834,59 @@ export interface Flag {
   kind: 'on' | 'number' | 'text'
   /** Where it starts. A flag is born with a value, never empty. */
   start: boolean | number | string
+  /** The plot this belongs to, or null for one that stands alone. */
+  chainId: string | null
 }
+
+/**
+ * A chain is a plot line: the thread a reader follows from the first question to
+ * the last answer. It is a name and a colour, and nothing else: a chain has no
+ * behaviour, it only lets a person see which pieces belong together.
+ */
+export interface Chain {
+  id: string
+  name: string
+  /** A colour of the fixed palette, kept apart on purpose. */
+  colour: string
+}
+
+/**
+ * Nine colours that stay apart, chosen for a dark screen and for an eye that
+ * confuses red and green: they are the Okabe-Ito set with two neighbours added.
+ */
+export const CHAIN_COLOURS = [
+  '#e69f00',
+  '#56b4e9',
+  '#009e73',
+  '#f0e442',
+  '#cc79a7',
+  '#d55e00',
+  '#9c8cf0',
+  '#4fd1c5',
+  '#c8d14b'
+] as const
+
+/**
+ * What each colour of the palette is called, so a person can pick one by name
+ * instead of by hex. The names are the colours, not the moods.
+ */
+export const CHAIN_COLOUR_NAMES: Record<string, string> = {
+  '#e69f00': 'Amber',
+  '#56b4e9': 'Sky',
+  '#009e73': 'Moss',
+  '#f0e442': 'Lemon',
+  '#cc79a7': 'Rose',
+  '#d55e00': 'Clay',
+  '#9c8cf0': 'Violet',
+  '#4fd1c5': 'Teal',
+  '#c8d14b': 'Olive'
+}
+
+/** What an element without a chain wears: grey, and it says so. */
+export const UNCHAINED_COLOUR = '#8b93a1'
+
+export const MAX_CHAINS = 12
+export const MAX_CHAIN_NAME = 30
 
 export type FlagValue = boolean | number | string
 
@@ -898,6 +952,8 @@ export interface Conversation {
   /** Who says it. A conversation nobody owns is a conversation lost. */
   ownerId: string
   nodes: DialogueNode[]
+  /** The plot this talk belongs to, or null. */
+  chainId: string | null
 }
 
 export interface Character {
@@ -1267,6 +1323,8 @@ export interface Scene {
    * A scene with no music of its own is how a tune carries on across rooms.
    */
   song: string | null
+  /** The plot this scene belongs to, or null. */
+  chainId: string | null
 }
 
 export interface Project {
@@ -1309,12 +1367,14 @@ export interface Project {
   flags: Flag[]
   /** What the people say, node by node, with the choices in between. */
   conversations: Conversation[]
+  /** The plot lines, in the order a person wants to read them. */
+  chains: Chain[]
   /** The songs of the world, and which one starts with a new game. */
   music: MusicConfig
 }
 
 export const FORMAT = 'lazy-rpg-maker'
-export const FORMAT_VERSION = 10
+export const FORMAT_VERSION = 11
 
 /** An empty world: all grass, hero in the middle. */
 export function createMap(cols = DEFAULT_COLS, rows = DEFAULT_ROWS): GameMap {
@@ -1851,6 +1911,7 @@ export function cloneProject(project: Project): Project {
       reward: quest.reward ? { ...quest.reward } : null
     })),
     flags: project.flags.map((flag) => ({ ...flag })),
+    chains: project.chains.map((chain) => ({ ...chain })),
     conversations: project.conversations.map((talk) => ({
       ...talk,
       nodes: talk.nodes.map((node) => ({
@@ -1924,6 +1985,11 @@ export function projectsEqual(a: Project, b: Project): boolean {
     canonical(a.combat) === canonical(b.combat) &&
     canonical(a.title) === canonical(b.title) &&
     canonical(a.quests) === canonical(b.quests) &&
+    // The story is part of the project like the map is: an answer written in a
+    // conversation is a step of history and a reason to write the file.
+    canonical(a.flags) === canonical(b.flags) &&
+    canonical(a.conversations) === canonical(b.conversations) &&
+    canonical(a.chains) === canonical(b.chains) &&
     canonical(a.time) === canonical(b.time) &&
     canonical(a.journal) === canonical(b.journal) &&
     canonical(a.menu) === canonical(b.menu)
@@ -2435,7 +2501,42 @@ function plainValue(value: unknown): FlagValue {
   return false
 }
 
-function normalizeFlags(data: unknown): Flag[] {
+function normalizeChains(data: unknown): Chain[] {
+  if (!Array.isArray(data)) return []
+  const chains: Chain[] = []
+  const seen = new Set<string>()
+  for (const entry of data) {
+    const raw = (entry ?? {}) as Partial<Chain>
+    let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : ''
+    if (!id || seen.has(id)) {
+      let n = chains.length + 1
+      while (seen.has(`k${n}`)) n += 1
+      id = `k${n}`
+    }
+    seen.add(id)
+    const name =
+      typeof raw.name === 'string' && raw.name.trim()
+        ? raw.name.trim().slice(0, MAX_CHAIN_NAME)
+        : id
+    // A colour is always one of the palette: a typo becomes the next free one
+    // instead of a line nobody can see on the map.
+    const colour =
+      typeof raw.colour === 'string' && (CHAIN_COLOURS as readonly string[]).includes(raw.colour)
+        ? raw.colour
+        : CHAIN_COLOURS[chains.length % CHAIN_COLOURS.length]
+    chains.push({ id, name, colour })
+    if (chains.length >= MAX_CHAINS) break
+  }
+  return chains
+}
+
+/** A chain named by an element, as long as that chain is really there. */
+function chainOf(raw: unknown, chains: Chain[]): string | null {
+  const id = typeof raw === 'string' ? raw : ''
+  return chains.some((chain) => chain.id === id) ? id : null
+}
+
+function normalizeFlags(data: unknown, chains: Chain[]): Flag[] {
   if (!Array.isArray(data)) return []
   const flags: Flag[] = []
   const seen = new Set<string>()
@@ -2452,7 +2553,13 @@ function normalizeFlags(data: unknown): Flag[] {
       raw.kind === 'number' ? 'number' : raw.kind === 'text' ? 'text' : 'on'
     const name =
       typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 30) : id
-    flags.push({ id, name, kind, start: flagValue(kind, raw.start) })
+    flags.push({
+      id,
+      name,
+      kind,
+      start: flagValue(kind, raw.start),
+      chainId: chainOf(raw.chainId, chains)
+    })
     if (flags.length >= MAX_FLAGS) break
   }
   return flags
@@ -2623,6 +2730,7 @@ function normalizeNode(
 function normalizeConversations(
   data: unknown,
   characters: Character[],
+  chains: Chain[],
   ids: EffectIds
 ): Conversation[] {
   if (!Array.isArray(data)) return []
@@ -2657,7 +2765,7 @@ function normalizeConversations(
     if (!nodes.length) continue
     seen.add(id)
     owner.conversationId = id
-    talks.push({ id, ownerId, nodes })
+    talks.push({ id, ownerId, nodes, chainId: chainOf(raw.chainId, chains) })
     if (talks.length >= MAX_CONVERSATIONS) break
   }
   return talks
@@ -2932,7 +3040,8 @@ function normalizeScenes(
   data: unknown,
   map: GameMap,
   pictures: Set<string>,
-  songs: Set<string>
+  songs: Set<string>,
+  chains: Chain[]
 ): Scene[] {
   if (!Array.isArray(data)) return []
   const scenes: Scene[] = []
@@ -2954,7 +3063,8 @@ function normalizeScenes(
       transition: isTransition(raw.transition) ? raw.transition : null,
       kind:
         raw.kind === 'battle' ? 'battle' : raw.kind === 'title' ? 'title' : 'story',
-      song: typeof raw.song === 'string' && songs.has(raw.song) ? raw.song : null
+      song: typeof raw.song === 'string' && songs.has(raw.song) ? raw.song : null,
+      chainId: chainOf(raw.chainId, chains)
     })
     if (scenes.length >= MAX_SCENES) break
   }
@@ -2970,7 +3080,8 @@ function normalizeQuests(
   characters: Character[],
   items: Item[],
   coins: Coins,
-  map: GameMap
+  map: GameMap,
+  chains: Chain[]
 ): Quest[] {
   if (!Array.isArray(data)) return []
   const quests: Quest[] = []
@@ -3043,7 +3154,8 @@ function normalizeQuests(
       offer: normalizeLines(raw.offer),
       remind: normalizeLines(raw.remind),
       done: normalizeLines(raw.done),
-      reward
+      reward,
+      chainId: chainOf(raw.chainId, chains)
     })
     if (quests.length >= MAX_QUESTS) break
   }
@@ -3227,6 +3339,9 @@ function normalizeCoins(data: unknown): Coins {
 export function normalizeProject(data: unknown): Project {
   const raw = (data ?? {}) as Partial<Project>
   const map = normalizeMap(raw.map)
+  // The chains come first: a scene, a quest and a talk all name one, and a name
+  // that is not there has to be dropped rather than kept as a promise.
+  const chains = normalizeChains(raw.chains)
   const assets = normalizeAssets(raw.assets)
   const pictures = normalizePictures(raw.pictures)
   const pictureIds = new Set(pictures.map((picture) => picture.id))
@@ -3236,7 +3351,8 @@ export function normalizeProject(data: unknown): Project {
     raw.scenes,
     map,
     pictureIds,
-    new Set(music.songs.map((song) => song.id))
+    new Set(music.songs.map((song) => song.id)),
+    chains
   )
   const characters = normalizeCharacters(
     raw.characters,
@@ -3279,9 +3395,9 @@ export function normalizeProject(data: unknown): Project {
 
   // The story comes last, because a choice can name anything at all: a quest, a
   // scene, an item, a coin. The lists are known only here.
-  const quests = normalizeQuests(raw.quests, characters, items, coins, map)
-  const flags = normalizeFlags(raw.flags)
-  const conversations = normalizeConversations(raw.conversations, characters, {
+  const quests = normalizeQuests(raw.quests, characters, items, coins, map, chains)
+  const flags = normalizeFlags(raw.flags, chains)
+  const conversations = normalizeConversations(raw.conversations, characters, chains, {
     flags: new Set(flags.map((flag) => flag.id)),
     items: new Set(items.map((item) => item.id)),
     quests: new Set(quests.map((quest) => quest.id)),
@@ -3311,6 +3427,7 @@ export function normalizeProject(data: unknown): Project {
     quests,
     flags,
     conversations,
+    chains,
     time: normalizeTime(raw.time),
     journal: normalizeJournal(raw.journal),
     menu: normalizeMenu(raw.menu),

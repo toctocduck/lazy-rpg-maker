@@ -1964,6 +1964,294 @@ button.wide {
   margin-bottom: 1px;
 }
 
+/* ------------------------------- the story map ------------------------------ */
+
+.dialog.trame {
+  width: min(1180px, calc(100vw - 32px));
+  /* A fixed height, not a shrinking one: a map that grows as the story grows
+     must not push the buttons of the window off the screen. */
+  height: min(780px, calc(100vh - 60px));
+  display: flex;
+  flex-direction: column;
+}
+
+.dialog.trame h2 {
+  margin: 0 0 12px;
+}
+
+.trame-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.trame-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  font-size: 12px;
+  opacity: 0.45;
+}
+
+.trame-chip::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--chain, var(--muted));
+}
+
+.trame-chip.on {
+  opacity: 1;
+  border-color: var(--chain, var(--line));
+}
+
+.trame-kinds {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.trame-key {
+  display: inline-flex;
+  gap: 12px;
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.trame-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.trame-key span::before {
+  content: '';
+  width: 22px;
+  border-top: 1.6px solid #5a6373;
+}
+
+.trame-key-effect::before {
+  border-top-style: dashed !important;
+  border-top-color: var(--mint) !important;
+}
+
+.trame-key-read::before {
+  border-top-style: dotted !important;
+  border-top-color: var(--amber) !important;
+}
+
+.trame-kind {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.trame-kind.on {
+  color: var(--text);
+  border-color: var(--edge);
+  background: var(--panel-2);
+}
+
+.trame-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: 14px;
+}
+
+.trame-map {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #12151b;
+  cursor: grab;
+}
+
+.trame-map .trame-svg {
+  margin: 8px;
+}
+
+.trame-map:active {
+  cursor: grabbing;
+}
+
+.trame-svg {
+  display: block;
+  color: var(--muted);
+}
+
+.trame-edge {
+  stroke: #39414f;
+  stroke-width: 1.4;
+  color: #5a6373;
+}
+
+.trame-edge.effect {
+  stroke: var(--mint);
+  color: var(--mint);
+  stroke-dasharray: 5 4;
+}
+
+.trame-edge.read {
+  stroke: var(--amber);
+  color: var(--amber);
+  stroke-dasharray: 2 4;
+}
+
+.trame-edge.closed {
+  stroke: var(--danger);
+  opacity: 0.65;
+}
+
+.trame-edge.far {
+  opacity: 0.25;
+}
+
+.trame-edge-label {
+  fill: #aab3c2;
+  font-size: 9px;
+  font-family: inherit;
+  /* A dark edge around the letters, so a label stays readable over an arrow. */
+  paint-order: stroke;
+  stroke: #12151b;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.trame-card rect:first-child {
+  fill: var(--panel);
+  stroke-width: 1.5;
+}
+
+.trame-card.chosen rect:first-child {
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+.trame-card.far {
+  opacity: 0.35;
+}
+
+.trame-card:focus-visible {
+  outline: none;
+}
+
+.trame-card:focus-visible rect:first-child {
+  stroke: var(--mint);
+  stroke-dasharray: 4 3;
+}
+
+.trame-card-title {
+  fill: var(--text);
+  font-size: 11.5px;
+  font-family: inherit;
+  font-weight: 600;
+}
+
+.trame-card-detail {
+  fill: var(--muted);
+  font-size: 9.5px;
+  font-family: inherit;
+}
+
+.trame-side {
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 2px 2px 0;
+}
+
+.trame-side h3 {
+  margin: 0 0 4px;
+}
+
+.trame-side h4 {
+  margin: 14px 0 4px;
+  font-size: 10.5px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.trame-words,
+.trame-list {
+  margin: 6px 0;
+  padding-left: 16px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.trame-words li {
+  color: var(--text);
+}
+
+.trame-chains {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trame-chain {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+
+.trame-colours {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.trame-dot {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid transparent;
+}
+
+.trame-dot.on {
+  border-color: #ffffff;
+}
+
+.trame-whatif {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.trame-whatif-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+
+.trame-whatif-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Last rule on purpose: it has to win over every display set above, or a hidden
    toast would still sit in the corner as an empty box. */
 .hidden {

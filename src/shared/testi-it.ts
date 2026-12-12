@@ -1210,6 +1210,7 @@ export const ITALIAN: Record<string, string> = {
   '{name} has a node nobody jumps to: {node}.':
     '{name} ha un nodo a cui nessuno salta: {node}.',
   'A favour from the mage': 'Un favore dal mago',
+  "The mage's favour": 'Il favore del mago',
   'Do you read the sky?': 'Sai leggere il cielo?',
   'A little.': "Un po'.",
   'Not at all.': 'Per niente.',
@@ -1296,6 +1297,73 @@ export const ITALIAN: Record<string, string> = {
   'No flags yet. A world without them is a world without a memory.':
     'Ancora nessuna bandiera. Un mondo senza è un mondo senza memoria.',
   'Flag {n}': 'Bandiera {n}',
+
+  // La mappa delle storie
+  'On its own': 'Per conto suo',
+  yes: 'sì',
+  no: 'no',
+  '{n} nodes': '{n} nodi',
+  'Talks without a conversation': 'Parla senza conversazione',
+  '{n} answers': '{n} risposte',
+  'Says what it has to say': 'Dice quello che ha da dire',
+  clears: 'azzera',
+  'Yes or no, starts as {value}': 'Sì o no, parte da {value}',
+  'A number, starts at {value}': 'Un numero, parte da {value}',
+  'A word, starts as "{value}"': 'Una parola, parte da «{value}»',
+  'Asked by {name}': 'Chiesta da {name}',
+  'An errand': 'Un incarico',
+  about: 'riguardo',
+  '{n} steps': '{n} passi',
+  'offers it': 'lo offre',
+
+  // La finestra delle trame
+  'The threads of the story': 'Le trame della storia',
+  'Story map': 'Le trame',
+  'Only what changes something': 'Solo quello che cambia qualcosa',
+  'What if': 'E se',
+  'Fit the picture': 'Inquadra',
+  'Back to seeing everything': 'Torna a vedere tutto',
+  Untitled: 'Senza titolo',
+  'Nothing: this one only moves the story along.':
+    'Niente: questa fa solo proseguire la storia.',
+  'Who reads it': 'Chi lo legge',
+  'Nobody yet: what depends on it is still to be written.':
+    'Ancora nessuno: quello che ne dipende è da scrivere.',
+  'this same card': 'questa stessa scheda',
+  'The chain': 'La catena',
+  'Open where it is written': 'Apri dove è scritto',
+  'What if the flags were': 'E se le bandiere fossero',
+  'There are no flags to try.': 'Non ci sono bandiere da provare.',
+  'The threads': 'Le catene',
+  'the story goes on': 'la storia va avanti',
+  'it writes something': 'scrive qualcosa',
+  'it asks about something': 'chiede qualcosa',
+  'A thread is a plot line: a name and a colour, nothing more. Cards wear the colour of their thread, and a card without one is grey.':
+    'Una catena è una linea narrativa: un nome e un colore, niente di più. Le schede portano il colore della loro catena, e una scheda senza è grigia.',
+  'Remove this thread': 'Togli questa catena',
+  'Add a thread': 'Aggiungi una catena',
+  'Thread {n}': 'Catena {n}',
+  'Pick a card to see what it changes, and to put it in a thread.':
+    'Scegli una scheda per vedere cosa cambia e per metterla in una catena.',
+  Amber: 'Ambra',
+  Sky: 'Cielo',
+  Moss: 'Muschio',
+  Lemon: 'Limone',
+  Rose: 'Rosa',
+  Clay: 'Terra',
+  Violet: 'Viola',
+  Teal: 'Verde acqua',
+  Olive: 'Oliva',
+
+  // Le note dell'aiutante sulla mappa
+  'The plot line this card belongs to. A card is in one thread at a time, and a thread is only a name and a colour, so moving one never breaks anything.':
+    "La linea narrativa a cui appartiene questa scheda. Una scheda sta in una catena alla volta, e una catena è solo un nome e un colore, quindi spostarla non rompe niente.",
+  'Hides the cards where nothing happens: people who only talk, flags nobody writes. It is how you find the choices that matter in a story that has grown.':
+    'Nasconde le schede dove non succede niente: la gente che parla e basta, le bandiere che nessuno scrive. È così che si trovano le scelte che contano in una storia cresciuta.',
+  'A pretend value for a flag. The map then fades every card a player could no longer reach, so a door that only opens one way shows itself.':
+    'Un valore finto per una bandiera. La mappa allora sbiadisce ogni scheda che il giocatore non potrebbe più raggiungere, così una porta che si apre in un senso solo si vede.',
+  'What this plot line is called on the map and on the cards. Two threads want colours that stay apart: the palette is chosen for that, not for taste.':
+    'Come si chiama questa linea narrativa sulla mappa e sulle schede. Due catene vogliono colori che restino distinti: la tavolozza è scelta per questo, non per gusto.',
 
   // Le note dell\'assistente sui campi nuovi
   'What this flag is called in the windows that read it. Name it after what happened, not after a number: "the mage owes you" will still mean something in a month.':

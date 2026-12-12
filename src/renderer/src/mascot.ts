@@ -262,6 +262,22 @@ const FIELD_HELP: Record<string, () => string> = {
   'How much': () =>
     t(
       'How many coins appear or vanish. A negative number takes them away, and a purse never goes below zero, so a price the hero cannot pay simply does not go through.'
+    ),
+  'The chain': () =>
+    t(
+      'The plot line this card belongs to. A card is in one thread at a time, and a thread is only a name and a colour, so moving one never breaks anything.'
+    ),
+  'Only what changes something': () =>
+    t(
+      'Hides the cards where nothing happens: people who only talk, flags nobody writes. It is how you find the choices that matter in a story that has grown.'
+    ),
+  'What if': () =>
+    t(
+      'A pretend value for a flag. The map then fades every card a player could no longer reach, so a door that only opens one way shows itself.'
+    ),
+  'The name of the thread': () =>
+    t(
+      'What this plot line is called on the map and on the cards. Two threads want colours that stay apart: the palette is chosen for that, not for taste.'
     )
 }
 

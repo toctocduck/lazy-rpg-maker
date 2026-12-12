@@ -14,7 +14,7 @@ document and those files ever disagree, the files are right.
 
 ```json
 {
-  "version": 10,
+  "version": 11,
   "flags": [
     { "id": "f1", "name": "A favour from the mage", "kind": "on", "start": false },
     { "id": "f2", "name": "Coins counted", "kind": "number", "start": 0 },
@@ -33,6 +33,20 @@ document and those files ever disagree, the files are right.
 A flag has three parts that matter: `kind` (`on`, `number`, `text`), the `start`
 value it is born with, and a `name` that is only ever read by a person. The `id` is
 what everything else points at, and it never changes when the name does.
+
+Every flag, conversation, quest and scene also carries a `chainId` or `null`: the
+plot line it belongs to. A chain is a name and a colour and nothing more, and a
+`chainId` that names a chain that is not in `chains` is dropped when the file is
+read — a promise about a thread nobody wrote is worse than no thread at all.
+
+```json
+"chains": [{ "id": "k1", "name": "The old key", "colour": "#e69f00" }]
+```
+
+The colours are a fixed palette of nine (Okabe-Ito, adapted for a dark screen):
+`#e69f00`, `#56b4e9`, `#009e73`, `#f0e442`, `#cc79a7`, `#d55e00`, `#9c8cf0`,
+`#4fd1c5`, `#c8d14b`. Anything else in `colour` becomes the next free one of the
+palette rather than a line nobody can see.
 
 A conversation belongs to exactly **one** character (`ownerId`), and that
 character points back at it (`conversationId`). Two conversations for the same
@@ -155,6 +169,29 @@ what the save remembers — and only when the type still matches. A flag of a ve
 that no longer exists is forgotten, and a flag added in a later version starts
 where the world says it starts. `usedChoices` is capped at five hundred entries,
 which is more answers than a game of this size has.
+
+## The map of the story
+
+Nothing in the file describes the map: it is derived, every time, from what is
+already written. `src/shared/trame.ts` builds it and `src/shared/graph.ts` places
+it, and both are pure functions with tests of their own.
+
+The cards are the people who speak or give an errand (`c:<characterId>`), the nodes
+of their conversations (`n:<conversationId>:<nodeId>`), the flags (`f:<flagId>`),
+the errands (`q:<questId>`) and the scenes a person can watch (`s:<sceneId>`;
+battle scenes stay out). The arrows are the answers that lead somewhere (`flow`),
+the effects that write something (`effect`) and the gates that ask about something
+(`read`). No new field is needed to draw it, which is why the map cannot disagree
+with the game.
+
+Two questions are asked of that graph:
+
+- **what does this card touch** — the flags, errands and scenes it writes, and the
+  nodes that read them;
+- **who never sees this answer** — one walk from the people who start a story, with
+  a set of flags taken as given: an answer whose gate is closed is not taken, and
+  what it led to is not reached. Scenes start a walk of their own, because a portal
+  can start one and portals are not on this map.
 
 ## The checks that watch the story
 

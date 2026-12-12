@@ -45,6 +45,7 @@
         <button id="world" class="ghost" data-i18n>World</button>
         <button id="scenes" class="ghost" data-i18n>Scenes</button>
         <button id="music" class="ghost" data-i18n>Music</button>
+        <button id="trame" class="ghost" data-i18n>Story map</button>
         <button id="export" class="ghost" data-i18n>Export game</button>
         <button id="play" class="primary" data-i18n-title title="Play (F5)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
@@ -266,6 +267,20 @@
         <div class="row end">
           <button id="song-cancel" class="ghost" data-i18n>Cancel</button>
           <button id="song-use" class="primary" data-i18n>Choose</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="trame-overlay" class="overlay hidden">
+      <div class="dialog trame">
+        <h2 id="trame-title" data-i18n>The threads of the story</h2>
+        <div id="trame-chips" class="trame-bar"></div>
+        <div class="trame-body">
+          <div id="trame-map" class="trame-map"></div>
+          <aside id="trame-side" class="trame-side"></aside>
+        </div>
+        <div class="row end">
+          <button id="trame-close" class="primary" data-i18n>Close</button>
         </div>
       </div>
     </div>

@@ -210,6 +210,7 @@ function emptyState(who: Character): HTMLElement {
       project.conversations.push({
         id,
         ownerId: who.id,
+        chainId: null,
         nodes: [
           {
             id: 'n1',

@@ -816,6 +816,87 @@ async function run(language, port, expected) {
       `button says ${talkAgain}`
     )
 
+    // --- The map of the story: the whole village at a glance
+    await page.evaluate('document.getElementById("trame").click()')
+    await sleep(600)
+    check(
+      `${expected.lang}: the story map opens`,
+      (await page.evaluate(
+        'document.getElementById("trame-overlay").classList.contains("hidden")'
+      )) === false
+    )
+    const cards = await page.evaluate('document.querySelectorAll(".trame-card").length')
+    check(
+      `${expected.lang}: the map draws the cards of the story`,
+      cards >= 5,
+      `cards: ${cards}`
+    )
+    check(
+      `${expected.lang}: with the arrows between them`,
+      (await page.evaluate('document.querySelectorAll(".trame-edge").length')) > 3
+    )
+    check(
+      `${expected.lang}: and a chip for each thread of the village`,
+      (await page.evaluate('document.querySelectorAll(".trame-chip").length')) === 2
+    )
+    // A card says what it changes, and opens where that is written.
+    await page.evaluate(`(() => {
+      const cards = [...document.querySelectorAll('.trame-card')]
+      const one = cards.find((card) => card.dataset.id.startsWith('n:')) || cards[0]
+      one.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })()`)
+    await sleep(400)
+    check(
+      `${expected.lang}: a card in hand says what it changes`,
+      String(await page.evaluate('document.getElementById("trame-side").textContent')).includes(
+        expected.changes
+      )
+    )
+    await page.evaluate('document.querySelector("[data-act=open-place]").click()')
+    await sleep(500)
+    check(
+      `${expected.lang}: the map opens the window where the card is written`,
+      (await page.evaluate(
+        'document.getElementById("talk-overlay").classList.contains("hidden")'
+      )) === false
+    )
+    await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`)
+    await sleep(300)
+    await page.evaluate('document.getElementById("trame").click()')
+    await sleep(500)
+    // Only what changes something, and the flags that could have been.
+    const beforeFilter = await page.evaluate('document.querySelectorAll(".trame-card").length')
+    await page.evaluate(`(() => {
+      const box = [...document.querySelectorAll('.trame-bar input[type=checkbox]')][0]
+      box.checked = true
+      box.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(350)
+    check(
+      `${expected.lang}: the filter keeps only the cards that change something`,
+      (await page.evaluate('document.querySelectorAll(".trame-card").length')) < beforeFilter
+    )
+    await page.evaluate(`(() => {
+      const boxes = [...document.querySelectorAll('.trame-bar input[type=checkbox]')]
+      boxes[0].checked = false
+      boxes[0].dispatchEvent(new Event('change', { bubbles: true }))
+      boxes[1].checked = true
+      boxes[1].dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(400)
+    check(
+      `${expected.lang}: the what-if mode offers the flags of the world`,
+      (await page.evaluate('document.querySelectorAll(".trame-whatif-row").length')) >= 1
+    )
+    await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`)
+    await sleep(300)
+    check(
+      `${expected.lang}: Escape closes the map`,
+      (await page.evaluate(
+        'document.getElementById("trame-overlay").classList.contains("hidden")'
+      )) === true
+    )
+
     // --- Asking somebody else
     await page.evaluate('document.querySelector("#card button.link").click()')
     await sleep(300)
@@ -2305,6 +2386,7 @@ await run('en-US', 9341, {
   horse: 'Horse',
   writeTalk: 'Write the conversation',
   talk: 'The conversation',
+  changes: 'What it changes',
   titleWord: 'title',
   door: 'Door',
   nothing: 'Nothing selected.'
@@ -2319,6 +2401,7 @@ await run('it-IT', 9342, {
   horse: 'Cavallo',
   writeTalk: 'Scrivi la conversazione',
   talk: 'La conversazione',
+  changes: 'Cosa cambia',
   titleWord: 'titolo',
   door: 'Porta',
   nothing: 'Niente selezionato.'

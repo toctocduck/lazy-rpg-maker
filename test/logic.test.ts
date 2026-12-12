@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 
 import { AI_SITES, DEFAULT_AI, findAi } from '../src/shared/ai'
 import {
+  CHAIN_COLOUR_NAMES,
   CHARACTER_HEIGHT,
   CHARACTERS,
   FEET_IN_CELL,
@@ -1095,7 +1096,12 @@ describe('the helper in the corner', () => {
       'The quest',
       'The scene',
       'The coin',
-      'How much'
+      'How much',
+      // The map of the story.
+      'The chain',
+      'Only what changes something',
+      'What if',
+      'The name of the thread'
     ]
     const notes = helpNotes()
     expect(fields.filter((field) => !notes.has(field))).toEqual([])
@@ -1134,6 +1140,8 @@ function allPhrases(): Set<string> {
   const phrases = new Set<string>(collectPhrases())
   for (const tile of TILES) phrases.add(tile.name)
   for (const site of AI_SITES) phrases.add(site.note)
+  // The colours of the story map are data too: a person picks one by its name.
+  for (const name of Object.values(CHAIN_COLOUR_NAMES)) phrases.add(name)
   for (const kind of Object.keys(PORTALS) as PortalKind[]) {
     phrases.add(PORTALS[kind].name)
     // The line a train or a ferry writes on the black travels through t() too.
@@ -1670,7 +1678,7 @@ describe('old projects and new fields', () => {
       ]
     }
     const project = normalizeProject(old)
-    expect(project.version).toBe(10)
+    expect(project.version).toBe(11)
     expect(project.assets).toEqual([])
     expect(project.rooms).toEqual([])
     expect(project.portals).toEqual([])
@@ -2768,6 +2776,7 @@ describe('the opening, the menu and the saves', () => {
       kind: 'title',
       transition: null,
       song: null,
+      chainId: null,
       steps: []
     })
     expect(checkProject(project).map((issue) => issue.key)).toContain('title-twice')
@@ -2865,7 +2874,8 @@ describe('the checks', () => {
       steps: [{ kind: 'wait', duration: 1 }],
       transition: 'none',
       kind: 'story',
-      song: null
+      song: null,
+      chainId: null
     })
     expect(keys(project)).toContain('scene-unused')
   })

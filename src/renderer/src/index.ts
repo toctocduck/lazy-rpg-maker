@@ -78,6 +78,8 @@ import {
 import { buildMusic, musicKeys, stopMusicWindow, type MusicHandlers } from './music'
 import { cancelSongPick, confirmSongPick, openSongPicker } from './songs'
 import { buildTalk, openTalk, type TalkHandlers } from './talks'
+import { buildTrame, openTrame, type TrameHandlers } from './trame'
+import type { StoryPlace } from '../../shared/trame'
 import {
   buildAiPicker,
   buildBag,
@@ -94,6 +96,7 @@ import {
   openDialog,
   openPortalWizard,
   openQuestWizard,
+  showRulesTab,
   showStep,
   type BagHandlers,
   type PrefsHandlers,
@@ -484,6 +487,19 @@ const musicHandlers: MusicHandlers = {
  * The conversation of one character: what it says, what can be answered, and
  * what every answer sets in motion. Closing it puts the card back in step.
  */
+const trameHandlers: TrameHandlers = {
+  begin() {
+    state.history.begin(state.project)
+  },
+  commit() {
+    state.history.commit(state.project)
+    scheduleSave()
+  },
+  open(place) {
+    openStoryPlace(place)
+  }
+}
+
 const talkHandlers: TalkHandlers = {
   begin() {
     state.history.begin(state.project)
@@ -711,6 +727,7 @@ const sceneHandlers: SceneHandlers = {
     state.project.scenes.push({
       id: nextSceneId(state.project),
       name: t('Scene {n}', { n: state.project.scenes.length + 1 }),
+      chainId: null,
       steps: [],
       transition: null,
       kind: 'story',
@@ -984,7 +1001,8 @@ const rulesHandlers: RulesHandlers = {
       id: `f${number}`,
       name: t('Flag {n}', { n: number }),
       kind: 'on',
-      start: false
+      start: false,
+      chainId: null
     })
     state.history.commit(project)
     buildRules(project, rulesHandlers)
@@ -1032,7 +1050,8 @@ const rulesHandlers: RulesHandlers = {
       steps: openingSteps(project),
       transition: null,
       kind: 'title',
-      song: null
+      song: null,
+      chainId: null
     }
     project.scenes.push(scene)
     // An opening that hands over to nothing would be two cards and then the
@@ -1053,7 +1072,8 @@ const rulesHandlers: RulesHandlers = {
       steps: battleSceneSteps(project, kind),
       transition: null,
       kind: 'battle',
-      song: null
+      song: null,
+      chainId: null
     }
     project.scenes.push(scene)
     state.history.commit(project)
@@ -1067,6 +1087,43 @@ const rulesHandlers: RulesHandlers = {
 function openRulesWindow(): void {
   buildRules(state.project, rulesHandlers)
   openDialog('rules-overlay')
+}
+
+/** The map of the story: people, answers, flags, errands and scenes. */
+function openStoryMap(): void {
+  // The window is opened first: the picture measures itself to fit, and a hidden
+  // window measures zero.
+  openDialog('trame-overlay')
+  openTrame(state.project, trameHandlers)
+}
+
+function closeStoryMap(): void {
+  closeDialog('trame-overlay')
+  editor.requestDraw()
+}
+
+/**
+ * A card of the map knows where it is written: this is the way back to it, so a
+ * person can read the story and then change it without hunting for the window.
+ */
+function openStoryPlace(place: StoryPlace): void {
+  closeStoryMap()
+  if (place.conversationId && place.characterId) {
+    openConversation(place.characterId)
+    return
+  }
+  if (place.flagId) {
+    showRulesTab('story')
+    openRulesWindow()
+    return
+  }
+  if (place.questId) {
+    openQuestsWindow()
+    return
+  }
+  if (place.sceneId) {
+    openScenesWindow()
+  }
 }
 
 /** The voices the system has: the helper speaks with one of these, or none. */
@@ -1383,6 +1440,11 @@ function bindButtons(): void {
     stopMusicWindow()
   })
   element('song-use').addEventListener('click', () => confirmSongPick())
+  element('trame').addEventListener('click', () => openStoryMap())
+  element('trame-close').addEventListener('click', () => closeStoryMap())
+  element('trame-overlay').addEventListener('click', (event) => {
+    if (event.target === event.currentTarget) closeStoryMap()
+  })
   element('talk-close').addEventListener('click', () => closeConversation())
   element('talk-overlay').addEventListener('click', (event) => {
     if (event.target === event.currentTarget) closeConversation()
@@ -1453,6 +1515,7 @@ function undo(): void {
   // A window that shows the project by reference would keep showing the world
   // it was opened on: the snapshot is a different object.
   if (isDialogOpen('talk-overlay')) buildTalk(state.project, talkHandlers)
+  if (isDialogOpen('trame-overlay')) buildTrame(state.project)
   scheduleSave()
 }
 
@@ -1470,6 +1533,7 @@ function redo(): void {
   // A window that shows the project by reference would keep showing the world
   // it was opened on: the snapshot is a different object.
   if (isDialogOpen('talk-overlay')) buildTalk(state.project, talkHandlers)
+  if (isDialogOpen('trame-overlay')) buildTrame(state.project)
   scheduleSave()
 }
 
@@ -1624,7 +1688,8 @@ function bindKeys(): void {
     else if (event.key === 'Delete' || event.key === 'Backspace') handlers.removeSelected()
     else if (event.key === 'p' || event.key === 'P') handlers.pickPortal(state.portalKind)
     else if (event.key === 'Escape') {
-      if (isDialogOpen('talk-overlay')) closeConversation()
+      if (isDialogOpen('trame-overlay')) closeStoryMap()
+      else if (isDialogOpen('talk-overlay')) closeConversation()
       else if (isDialogOpen('song-overlay')) cancelSongPick()
       else if (isDialogOpen('portal-overlay')) cancelPortal()
       else if (isDialogOpen('ai-overlay')) closeDialog('ai-overlay')

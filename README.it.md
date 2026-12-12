@@ -40,6 +40,13 @@ metadati da riempire.
 - **Un'apertura, un menu e i salvataggi**: scritte per i loghi, un menu *nuova
   partita / continua*, un'introduzione facoltativa e un salvataggio scritto da solo
   ogni volta che l'eroe arriva in un posto nuovo.
+- **Conversazioni che si ramificano**: un personaggio dice un nodo, chi gioca
+  sceglie una di tre risposte, e ogni risposta può impostare una bandiera, dare un
+  oggetto, muovere un incarico, far partire una scena o pagare monete — una volta
+  sola, se vuoi. Le bandiere restano nel salvataggio.
+- **Una mappa della storia**: persone, risposte, bandiere, incarichi e scene
+  disegnati in un'unica figura, con un colore per linea narrativa e un pannello che
+  dice cosa cambia una scelta e chi la legge.
 - **Un'ora e un diario**: mattina, giorno e notte come li tenevano le vecchie
   cartucce (dalle 4 alle 10, fino alle 18, poi notte), un orologio che può essere
   quello della macchina o quello del gioco, una luce che lo segue e una pagina di
@@ -362,6 +369,54 @@ non hai ancora costruito non è un errore.
 
 La forma di tutto questo dentro il file del progetto è scritta in
 [docs/STORY-FORMAT.md](docs/STORY-FORMAT.md).
+
+## La mappa della storia
+
+Un mondo con tre conversazioni e due incarichi è già difficile da tenere a mente.
+**Le trame**, nella barra in alto, lo disegna: persone, quello che dicono, quello
+che il mondo ricorda, gli incarichi e le scene, come schede con frecce in mezzo.
+
+Tre tipi di freccia, e la differenza è tutto:
+
+| Freccia | Vuol dire |
+| --- | --- |
+| continua | la storia va avanti: questa risposta porta a quella scheda |
+| tratteggiata verde | questa scheda scrive qualcosa: una bandiera, un incarico, una scena |
+| punteggiata ambra | questa scheda chiede qualcosa che un'altra ha scritto |
+
+Una scelta che imposta una bandiera e un nodo la cui risposta è legata a quella
+bandiera sono quindi due frecce che puntano alla stessa bandiera, e la conseguenza
+si vede senza leggere una riga di JSON. Scegli una scheda e il pannello a destra
+dice cosa cambia e **chi lo legge** — ogni nodo la cui porta dipende da quello che
+questa ha scritto — con un pulsante che apre la finestra dove quella scheda è
+scritta.
+
+Le **catene** sono le linee narrative. Una catena è un nome e un colore e niente
+altro: conversazioni, incarichi, scene e bandiere la portano, e un pezzo senza è
+grigio. La tavolozza è di nove colori scelti per restare distinti su uno schermo
+scuro e per un occhio che confonde rosso e verde (Okabe-Ito); sceglierne uno è un
+clic su un pallino nel pannello. Le catene si creano, si rinominano, si ricolorano e
+si tolgono dallo stesso pannello, che rende la mappa l'unica finestra che scrive
+qualcosa da sola.
+
+Due filtri aiutano in una storia cresciuta: **solo quello che cambia qualcosa**
+nasconde le schede dove non succede niente, e le pastiglie nella barra mostrano o
+nascondono un'intera catena o un intero tipo di scheda. **E se** è l'unica
+simulazione di questo maker: dai a una bandiera un valore finto e la mappa sbiadisce
+ogni scheda che il giocatore non potrebbe più raggiungere, così una porta che si apre
+in un senso solo si vede. È un giro del grafo, non tutte le combinazioni di stato,
+perché due risposte e cinque bandiere sono già trentadue mondi e nessuno li guarda.
+
+Il disegno è un layout a strati scritto in questo progetto (`src/shared/graph.ts`):
+colonne per distanza dall'inizio, poi le colonne riordinate dal centro di quello a
+cui si collegano, così le linee si incrociano il meno possibile. Niente forze,
+niente casualità: la stessa storia dà sempre la stessa figura, ed è questo che la
+rende verificabile. La figura è SVG, quindi ogni scheda si raggiunge da tastiera, la
+rotella ingrandisce e Inquadra riporta tutta la storia in vista.
+
+I pezzi sono costruiti in `src/shared/trame.ts`, che è una funzione pura del
+progetto e ha i suoi test: cosa tocca una scelta, quale nodo non vede mai una
+risposta, e dove finiscono le schede.
 
 ## L'apertura, il menu, e quello che sopravvive a una finestra chiusa
 
@@ -888,7 +943,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 302 test automatici
+npm test             # 325 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -912,7 +967,7 @@ una nota per ogni campo di quella finestra, fa suonare il brano e lo ferma, speg
 riaccende la musica
 nelle regole, dà a una scena un passo che cambia il motivo, poi costruisce un file
 di gioco dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 384 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 402 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
@@ -975,6 +1030,19 @@ preso da ciascuno. Nominarli costa un paragrafo ed è la cosa onesta da fare.
   piccolo sintetizzatore — un carattere per suono, un movimento sopra, poi un colore
   e un supporto su tutto il mix — e i nomi degli ultimi due. Non è stato copiato
   codice: una licenza non è un suggerimento, e l'idea era quello che serviva.
+- **Yarn Spinner** (MIT) e **ink**, con il suo editor **Inky** (MIT, inkle): una
+  storia raccontata come un grafo di nodi con porti in mezzo, e l'abitudine di
+  guardare quel grafo dall'alto invece di leggerlo come un copione. Le forme dei
+  nodi e degli effetti qui sono di questo progetto.
+- **Twine** (GPL-3.0, Chris Klimas e i contributori di Twine): la mappa di schede
+  con linee in mezzo, e i colori per gruppo. GPL vuol dire che è stato guardato e
+  riscritto, mai copiato: nessuna riga di Twine è in questo progetto.
+- **Dialogic 2** (MIT, per Godot): personaggi, scelte ed effetti in una finestra
+  sola, che è la forma che ha la finestra della conversazione.
+- **dagre** (MIT) e **Cytoscape.js** / **Graphology** (MIT): il vocabolario di un
+  layout a strati — ranghi, baricentri, riduzione degli incroci — e di nodi e archi
+  con attributi. Il layout in `src/shared/graph.ts` è scritto per questo progetto e
+  non dipende da nessuno di loro; sono stati la mappa del terreno.
 - I **caratteri pixel** li disegna questo maker, un pixel alla volta, quindi non
   portano licenze e non chiedono crediti; le **voci** sono quelle già installate
   sulla tua macchina.

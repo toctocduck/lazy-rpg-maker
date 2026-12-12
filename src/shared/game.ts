@@ -2098,8 +2098,29 @@ export function checkTest(state: GameState, test: FlagTest): boolean {
  * possible to write a choice that is always offered without saying so.
  */
 export function checkCondition(state: GameState, condition: Condition): boolean {
+  return flagsCondition(state.flags, condition)
+}
+
+/**
+ * The same question asked of a bag of values instead of a game: the map of the
+ * story asks it of the flags a person is pretending to hold, and both have to
+ * answer the same way or the map would lie.
+ */
+export function flagsCondition(
+  flags: Record<string, FlagValue>,
+  condition: Condition
+): boolean {
   if (!condition.tests.length) return true
-  const results = condition.tests.map((test) => checkTest(state, test))
+  const results = condition.tests.map((test) => {
+    const current = flags[test.flagId]
+    if (test.op === 'atLeast' || test.op === 'atMost') {
+      const left = typeof current === 'number' ? current : current === true ? 1 : 0
+      const right = typeof test.value === 'number' ? test.value : Number(test.value) || 0
+      return test.op === 'atLeast' ? left >= right : left <= right
+    }
+    const same = sameValue(current, test.value)
+    return test.op === 'not' ? !same : same
+  })
   return condition.mode === 'any' ? results.some(Boolean) : results.every(Boolean)
 }
 

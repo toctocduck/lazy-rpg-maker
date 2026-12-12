@@ -41,6 +41,13 @@ want your own art, there is one format to respect and no metadata to fill in.
 - **Errands**: five kinds of quest, made in a three-step wizard, each with the
   three speeches the giver needs and a reward; the game picks the right line for
   the right moment.
+- **Conversations that branch**: a character says a node, the player picks one of
+  three answers, and every answer can set a flag, give an item, move an errand,
+  start a scene or pay coins — once, if you want it once. Flags are remembered in
+  the save.
+- **A map of the story**: people, answers, flags, errands and scenes drawn as one
+  picture, colours per plot line, and a panel that says what a choice changes and
+  who reads it.
 - **An hour and a journal**: morning, day and night as the old cartridges kept
   them (4 to 10, 10 to 18, then night), a clock that is the machine's or the
   game's own, a light that follows it, and a journal page (J) with the errands
@@ -351,6 +358,52 @@ not a mistake.
 
 The shape of all of this inside the project file is written down in
 [docs/STORY-FORMAT.md](docs/STORY-FORMAT.md).
+
+## The map of the story
+
+A world with three conversations and two errands is already hard to hold in your
+head. **Story map**, in the top bar, draws it: people, what they say, what the
+world remembers, the errands and the scenes, as cards with arrows between them.
+
+Three kinds of arrow, and the difference is the whole point:
+
+| Arrow | Means |
+| --- | --- |
+| solid | the story goes on: this answer leads to that card |
+| dashed mint | this card writes something: a flag, an errand, a scene |
+| dotted amber | this card asks about something another card wrote |
+
+A choice that sets a flag and a node whose answer is gated on it are therefore two
+arrows pointing at the same flag, and the consequence is visible without reading a
+line of JSON. Pick a card and the panel on the right says what it changes and
+**who reads it** — every node whose gate depends on what this one wrote — with a
+button that opens the window where that card is written.
+
+**Threads** are the plot lines. A thread is a name and a colour and nothing else:
+conversations, errands, scenes and flags wear it, and a piece without one is grey.
+The palette is nine colours picked to stay apart on a dark screen and for an eye
+that confuses red and green (Okabe-Ito); choosing one is a click on a dot in the
+panel. Threads are made, renamed, recoloured and removed in the same panel, which
+makes the map the only window that writes something by itself.
+
+Two filters help in a grown story: **only what changes something** hides the cards
+where nothing happens, and the chips in the bar show or hide a whole thread or a
+whole kind of card. **What if** is the only simulation in this maker: give a flag a
+pretend value and the map fades every card a player could no longer reach, so a
+door that opens one way shows itself. It is one walk of the graph, not every
+combination of state, because two answers and five flags are already thirty-two
+worlds and nobody looks at them.
+
+The drawing is a layered layout written in this project (`src/shared/graph.ts`):
+columns by distance from the beginning, then the columns reordered by the centre
+of what they connect to, so the lines cross as little as they can. No forces, no
+randomness: the same story always gives the same picture, which is what makes it
+testable. The picture is SVG, so every card can be reached with the keyboard, the
+wheel zooms and Inquadra brings the whole story back into view.
+
+The pieces are drawn in `src/shared/trame.ts`, which is a pure function of the
+project and has its own tests: what a choice touches, which node never sees an
+answer, and where the cards land.
 
 ## The opening, the menu, and what survives a closed window
 
@@ -861,7 +914,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 302 unit tests
+npm test             # 325 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -884,7 +937,7 @@ rules and on again, picks the tune of a new game from a list, gives a scene a st
 that changes the music and the scene a song of its own, then builds a game file from
 the export
 and plays *that* — so the promise "one file that works" is checked, not assumed.
-There are 384 checks, in English and in Italian. Screenshots land in
+There are 402 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
@@ -942,6 +995,19 @@ was taken from each. Naming them costs a paragraph and is the honest thing to do
   synthesizer is laid out — a character per patch, a movement on it, then a colour
   and a medium over the whole mix — and the names of the last two. No code was
   copied: a licence is not a suggestion, and the idea is what was needed.
+- **Yarn Spinner** (MIT) and **ink**, with its editor **Inky** (MIT, inkle): a
+  story told as a graph of nodes with gates between them, and the habit of looking
+  at that graph from above instead of reading it as a script. The shapes of the
+  nodes and effects here are this project's own.
+- **Twine** (GPL-3.0, Chris Klimas and the Twine contributors): the map of cards
+  with lines between them, and colours per group. GPL means it was looked at and
+  rewritten, never copied: no line of Twine is in this project.
+- **Dialogic 2** (MIT, for Godot): characters, choices and effects in one window,
+  which is the shape the conversation window has.
+- **dagre** (MIT) and **Cytoscape.js** / **Graphology** (MIT): the vocabulary of a
+  layered layout — ranks, barycentres, crossing reduction — and of nodes and edges
+  with attributes. The layout in `src/shared/graph.ts` is written for this project
+  and depends on none of them; they were the map of the ground.
 - The **pixel fonts** are drawn by this maker, one pixel at a time, so they carry
   no licence and need no credit; the **voices** are the ones already installed on
   your machine.

@@ -7,6 +7,7 @@
 
 import { t } from './i18n'
 import {
+  CHAIN_COLOURS,
   DEFAULT_BAG,
   DEFAULT_COMBAT,
   DEFAULT_JOURNAL,
@@ -301,7 +302,12 @@ export function createStarterProject(): Project {
       songs: [{ ...starterSong(), name: t('The village tune') }],
       defaultSongId: 'm1'
     },
-    quests: []
+    quests: [],
+    // Two threads, so the map of the story shows its colours on the first day.
+    chains: [
+      { id: 'k1', name: t('The old key'), colour: CHAIN_COLOURS[0] },
+      { id: 'k2', name: t("The mage's favour"), colour: CHAIN_COLOURS[1] }
+    ]
   }
 
   // If a cell is taken, the first free one nearby is used: the starter world
@@ -349,7 +355,8 @@ export function createStarterProject(): Project {
       ],
       remind: [t('The chest is across the bridge.')],
       done: [t('That is the key. Here is your payment.')],
-      reward: { itemId: null, currencyId: 'c1', count: 20 }
+      reward: { itemId: null, currencyId: 'c1', count: 20 },
+      chainId: 'k1'
     })
   }
 
@@ -359,13 +366,15 @@ export function createStarterProject(): Project {
     id: 'f1',
     name: t('A favour from the mage'),
     kind: 'on',
-    start: false
+    start: false,
+    chainId: 'k2'
   })
   if (mage) {
     mage.conversationId = 't1'
     project.conversations.push({
       id: 't1',
       ownerId: mage.id,
+      chainId: 'k2',
       nodes: [
         {
           id: 'n1',
@@ -453,6 +462,7 @@ export function createStarterProject(): Project {
       transition: null,
       kind: 'story',
       song: 'm1',
+      chainId: 'k1',
       steps: [
         { kind: 'fade', colour: 'black', alpha: 0.7, duration: 0.18 },
         { kind: 'fade', colour: 'black', alpha: 0, duration: 0.3 },
@@ -493,7 +503,8 @@ export function createEmptyProject(): Project {
     music: { ...DEFAULT_MUSIC, songs: [] },
     flags: [],
     conversations: [],
-    quests: []
+    quests: [],
+    chains: []
   }
   placeCharacter(project, 'hero', Math.floor(project.map.cols / 2), Math.floor(project.map.rows / 2))
   return project
