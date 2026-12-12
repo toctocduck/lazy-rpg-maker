@@ -1373,27 +1373,26 @@ button.wide {
   overflow: hidden;
 }
 
-/* The body takes the room that is left and scrolls itself, so the button that
-   closes the window is always on the screen. */
+/* The body takes the room that is left, so the button that closes the window is
+   always on the screen. Each column scrolls on its own: the panel of the channel
+   never takes the grids away, and the grids never take the panel away. */
 .dialog.music .music-body {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
-.music-body {
-  display: grid;
-  grid-template-columns: 268px minmax(0, 1fr);
-  gap: 16px;
   margin-top: 10px;
-  align-items: start;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 16px;
+  overflow: hidden;
 }
 
 .music-side {
   display: grid;
   gap: 10px;
   align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 8px;
 }
 
 .music-side h3,
@@ -1442,38 +1441,6 @@ button.wide {
   border-top: 1px solid var(--line);
 }
 
-.music-mixer {
-  display: grid;
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-}
-
-.mix-row {
-  display: grid;
-  grid-template-columns: 82px 44px 62px minmax(0, 1fr);
-  gap: 6px;
-  align-items: center;
-}
-
-.mix-name {
-  padding: 3px 6px;
-  font-size: 12px;
-  text-align: left;
-  background: var(--panel-2);
-  border: 1px solid transparent;
-  border-radius: 5px;
-}
-
-.mix-name.active {
-  border-color: var(--mint);
-  color: var(--mint);
-}
-
-.mix-row input[type='number'] {
-  padding: 3px 6px;
-}
-
 .small-text {
   font-size: 11px;
 }
@@ -1482,6 +1449,10 @@ button.wide {
   display: grid;
   gap: 5px;
   min-width: 0;
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .roll-tools {
@@ -1490,6 +1461,10 @@ button.wide {
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 2px;
+}
+
+.roll-tools .grow {
+  flex: 1 1 auto;
 }
 
 .lane {
@@ -1515,6 +1490,15 @@ button.wide {
 .lane-name {
   font-size: 12px;
   min-width: 66px;
+  padding: 2px 5px;
+  text-align: left;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 5px;
+}
+
+.lane-name:hover {
+  border-color: var(--line);
 }
 
 .lane.active .lane-name {
@@ -1541,15 +1525,24 @@ button.wide {
   gap: 8px;
 }
 
+/* A field and the button that opens a list for it: the button sits on the line
+   of the control, not in the middle of the label above it. */
+.pair.with-button {
+  align-items: end;
+}
+
+.pair.with-button > button {
+  margin-bottom: 3px;
+}
+
 .lane-rows {
   display: flex;
 }
 
 .lane-keys {
   display: grid;
-  grid-auto-rows: 9px;
-  width: 42px;
-  flex: 0 0 42px;
+  width: 92px;
+  flex: 0 0 92px;
   border-right: 1px solid var(--line);
   background: var(--panel);
 }
@@ -1558,10 +1551,12 @@ button.wide {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding-right: 4px;
+  padding-right: 5px;
   font-size: 9px;
   color: var(--muted);
   border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .key.black {
@@ -1622,6 +1617,76 @@ button.wide {
   background: #c9a7e8;
 }
 
+/* The panel of the channel that has the cursor, under the song's own fields. */
+.music-track {
+  display: grid;
+  gap: 7px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.music-track h4 {
+  margin: 4px 0 0;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* A row of bars: one tab a pattern, plus the one that makes another. */
+.pattern-tabs {
+  display: flex;
+  gap: 3px;
+  margin-left: 4px;
+}
+
+.pattern-tab {
+  min-width: 20px;
+  padding: 1px 5px;
+  font-size: 11px;
+  background: var(--panel-2);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--muted);
+}
+
+.pattern-tab.active {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+
+.pattern-tab.plus {
+  color: var(--muted);
+}
+
+.tempo-row {
+  display: flex;
+  align-items: end;
+  gap: 4px;
+}
+
+.tempo-row input {
+  width: 62px;
+}
+
+/* A line of the drum grid, and the notes outside the scale of a melody. */
+/* A drum has a name, and a name is longer than a note: C4 is two characters, a
+   closed hat is eleven. The column is wide enough for the longest of them. */
+.key.drum {
+  justify-content: flex-start;
+  padding-left: 5px;
+  font-size: 8.5px;
+  letter-spacing: 0;
+}
+
+.key.outside {
+  opacity: 0.45;
+}
+
+.grid-row.outside {
+  background: rgba(0, 0, 0, 0.3);
+}
+
 .playhead {
   width: 1px;
   right: auto;
@@ -1635,6 +1700,50 @@ button.wide {
   border-radius: 2px;
   pointer-events: none;
   opacity: 0.55;
+}
+
+/* The list of songs, opened by a scene or by the rules: heard once, then chosen. */
+.dialog.song-picker {
+  width: min(520px, calc(100vw - 40px));
+  max-height: calc(100vh - 40px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dialog.song-picker #song-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  background: var(--panel-2);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.pick-row.active {
+  border-color: var(--mint);
+}
+
+.pick-row.active .pick-name {
+  color: var(--mint);
+}
+
+.pick-name {
+  flex: 1 1 auto;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: var(--text);
+  font-size: 13px;
+  padding: 0;
 }
 
 /* Last rule on purpose: it has to win over every display set above, or a hidden

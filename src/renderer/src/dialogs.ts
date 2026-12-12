@@ -320,6 +320,10 @@ export interface SceneHandlers {
   removeScene(id: string): void
   renameScene(id: string, name: string): void
   setSceneTransition(id: string, transition: TransitionId | null): void
+  /** The song a scene starts, or null to let the one playing play on. */
+  setSceneSong(id: string, song: string | null): void
+  /** Opens the list of songs for the scene being edited. */
+  pickSceneSong(id: string): void
   addStep(sceneId: string): void
   removeStep(sceneId: string, index: number): void
   moveStep(sceneId: string, index: number, delta: number): void
@@ -639,6 +643,16 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
     handlers.setSceneTransition(scene.id, (transition.value || null) as TransitionId | null)
   )
 
+  // The music of the scene, shown as the one line that matters: which song, or
+  // that nothing changes. The list itself is a window of its own.
+  const tune = project.music.songs.find((song) => song.id === scene.song)
+  const song = button(
+    'ghost small',
+    `${tune ? tune.name : t('The music plays on')} ▾`
+  )
+  song.dataset.act = 'pick-scene-song'
+  song.addEventListener('click', () => handlers.pickSceneSong(scene.id))
+
   const remove = button('danger small', t('Delete the scene'))
   remove.addEventListener('click', () => handlers.removeScene(scene.id))
 
@@ -652,6 +666,7 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
     field(t('Name'), name),
     field(t('What kind of scene'), kind),
     field(t('Transition of the scene'), transition),
+    field(t('Music of the scene'), song),
     remove
   )
   if (scene.kind === 'battle') {
@@ -699,7 +714,7 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
   })
   detail.append(steps)
 
-  const addStep = button('ghost small', t('Add a step'))
+  const addStep = button('ghost small add-step', t('Add a step'))
   addStep.disabled = scene.steps.length >= MAX_STEPS
   addStep.addEventListener('click', () => handlers.addStep(scene.id))
   detail.append(addStep)
@@ -1152,6 +1167,8 @@ export interface RulesHandlers {
   setDefaultSong(id: string | null): void
   /** Opens the window where the songs are written. */
   openMusic(): void
+  /** Opens the list of songs, to hear one before making it the theme. */
+  pickDefaultSong(): void
 }
 
 export function waterName(rule: WaterRule): string {
@@ -1670,7 +1687,13 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     project.music.defaultSongId ?? ''
   )
   theme.addEventListener('change', () => handlers.setDefaultSong(theme.value || null))
-  panel.append(field(t('The song a new game starts with'), theme))
+  const browse = button('ghost small', t('Browse'))
+  browse.dataset.act = 'browse-song'
+  browse.title = t('Hear the songs before choosing one')
+  browse.addEventListener('click', () => handlers.pickDefaultSong())
+  const choose = make('div', 'pair with-button')
+  choose.append(field(t('The song a new game starts with'), theme), browse)
+  panel.append(choose)
 
   const open = button('ghost small', t('Open the music window'))
   open.addEventListener('click', () => handlers.openMusic())

@@ -1051,6 +1051,36 @@ describe('languages', () => {
   })
 })
 
+describe('the helper in the corner', () => {
+  it('has a note for every field of the music window', () => {
+    // The fields are named in English under their control, whatever language is
+    // on screen, and the helper keeps its notes by that name. A field renamed in
+    // the window and not here would fall back to a generic line, which is
+    // exactly what a helper is not for.
+    const fields = [
+      'Song name',
+      'Song speed',
+      'Loop',
+      'Colour of the mix',
+      'Medium of the mix',
+      'This channel is',
+      'Instrument',
+      'The shape of the wave',
+      'Key of the scale',
+      'Scale',
+      'Signature',
+      'Volume',
+      'Tone',
+      'Movement',
+      'Echo',
+      'Bars in this pattern',
+      'Music of the scene'
+    ]
+    const notes = helpNotes()
+    expect(fields.filter((field) => !notes.has(field))).toEqual([])
+  })
+})
+
 describe('the Italian translation', () => {
   it('covers every phrase the app can show', () => {
     const missing = [...allPhrases()].filter((phrase) => !ITALIAN[phrase])
@@ -1109,6 +1139,21 @@ function allPhrases(): Set<string> {
     for (const part of system.parts) phrases.add(part)
   }
   return phrases
+}
+
+/**
+ * The notes of the helper, read from the source: the key of each entry, which is
+ * the English name of the field. Reading the file keeps this test out of the
+ * browser, where the helper lives.
+ */
+function helpNotes(): Set<string> {
+  const text = readFileSync(join(ROOT, 'src/renderer/src/mascot.ts'), 'utf8')
+  const start = text.indexOf('const FIELD_HELP')
+  const body = text.slice(start, text.indexOf('\n}\n', start))
+  const notes = new Set<string>()
+  // The key of an entry: a quoted label, or a bare name for a single word.
+  for (const match of body.matchAll(/^ {2}'?([^':\n]+?)'?: \(\) =>/gm)) notes.add(match[1])
+  return notes
 }
 
 /** Every literal passed to t('…') in the code, plus the static HTML text. */
@@ -1604,7 +1649,7 @@ describe('old projects and new fields', () => {
       ]
     }
     const project = normalizeProject(old)
-    expect(project.version).toBe(8)
+    expect(project.version).toBe(9)
     expect(project.assets).toEqual([])
     expect(project.rooms).toEqual([])
     expect(project.portals).toEqual([])
@@ -2701,6 +2746,7 @@ describe('the opening, the menu and the saves', () => {
       name: 'Second opening',
       kind: 'title',
       transition: null,
+      song: null,
       steps: []
     })
     expect(checkProject(project).map((issue) => issue.key)).toContain('title-twice')
@@ -2797,7 +2843,8 @@ describe('the checks', () => {
       name: 'Unused',
       steps: [{ kind: 'wait', duration: 1 }],
       transition: 'none',
-      kind: 'story'
+      kind: 'story',
+      song: null
     })
     expect(keys(project)).toContain('scene-unused')
   })

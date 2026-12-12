@@ -1044,14 +1044,12 @@ export const ITALIAN: Record<string, string> = {
   'There is no room to get off here.': "Qui non c'è spazio per scendere.",
   '{name} can be ridden and also holds an item. The action key mounts, so the item never comes out.':
     '{name} si può cavalcare e tiene anche un oggetto. Il tasto azione fa salire, quindi l\'oggetto non esce mai.',
-  '{name} floats, but this world has no water.': '{name} galleggia, ma in questo mondo non c\'è acqua.',  // La musica: quattro canali, un brano per mondo
-  'Pulse 1': 'Quadra 1',
-  'Pulse 2': 'Quadra 2',
-  'Triangle': 'Triangolo',
-  'Noise': 'Rumore',
-  '1 note': '1 nota',
-  '{count} notes': '{count} note',
-  'No notes': 'Nessuna nota',
+  '{name} floats, but this world has no water.': '{name} galleggia, ma in questo mondo non c\'è acqua.',
+
+  // La musica: brani, tracce, e il tempo di ognuna
+  'Music': 'Musica',
+  'The music': 'La musica',
+  'The village tune': 'Il motivo del villaggio',
   'Songs': 'Brani',
   'Song': 'Brano',
   'Song {n}': 'Brano {n}',
@@ -1064,39 +1062,128 @@ export const ITALIAN: Record<string, string> = {
   'Loop': 'Ripete',
   'Round and round': 'Gira e rigira',
   'Once, then stop': 'Una volta, poi basta',
-  '{seconds} seconds long': '{seconds} secondi',
-  'Channels': 'Canali',
-  'Volume, from 0 to 15': 'Volume, da 0 a 15',
-  "The shape of the wave": "La forma dell'onda",
+  'Tap': 'Batti',
+  'Tap the speed four times': 'Batti il tempo quattro volte',
+  '{bpm} beats a minute, one row is {row} seconds. {seconds} seconds long.':
+    '{bpm} battiti al minuto, una riga dura {row} secondi. Il brano dura {seconds} secondi.',
+  'Medium': 'Supporto',
+  'No songs yet. Make one: a melody, a drum line, or both.':
+    'Ancora nessun brano. Fanne uno: una melodia, una batteria, o tutte e due.',
+  '{seconds} seconds': '{seconds} secondi',
+  'Hear it': 'Ascoltalo',
   'Stop': 'Ferma',
   'Download a wave file': 'Scarica un file wave',
   'Note length: {rows}': 'Lunghezza della nota: {rows}',
   'Shorter notes': 'Note più corte',
   'Longer notes': 'Note più lunghe',
-  'Click a cell to write a note; drag to the right to make it longer. Arrows move, Enter writes, Page Up and Down change channel.':
-    'Clicca una casella per scrivere una nota; trascina a destra per allungarla. Le frecce spostano, Invio scrive, Pagina su e giù cambiano canale.',
-  'An octave lower': "Un'ottava sotto",
-  'An octave higher': "Un'ottava sopra",
-  'Fit': 'Inquadra',
-  'Show the notes of this channel': 'Mostra le note di questo canale',
-  'No songs yet. Make one: a melody of four channels, from silence.':
-    'Ancora nessun brano. Fanne uno: una melodia di quattro canali, dal silenzio.',
   'Writing the file…': 'Sto scrivendo il file…',
   'That did not work': 'Non ha funzionato',
   '{name} again': '{name} di nuovo',
-  'Music': 'Musica',
-  'The music': 'La musica',
-  'The village tune': 'Il motivo del villaggio',
+
+  // La traccia che ha il cursore
+  'Channel {n} of 4': 'Canale {n} di 4',
+  'This channel is': 'Questo canale è',
+  'Melody': 'Melodia',
+  'Drums': 'Batteria',
+  'Silent': 'Silenzioso',
+  'Pulse': 'Quadra',
+  'Triangle': 'Triangolo',
+  'Saw': 'Dente di sega',
+  'Sine': 'Sinusoide',
+  'Noise': 'Rumore',
+  'Instrument': 'Strumento',
+  'Wave': 'Onda',
+  'Key of the scale': 'Tonalità',
+  'Scale': 'Scala',
+  'Signature': 'Misura',
+  'Volume': 'Volume',
+  'Volume, from 0 to 15': 'Volume, da 0 a 15',
+  'Effects of this channel': 'Effetti di questo canale',
+  'Tone': 'Tono',
+  'Movement': 'Movimento',
+  'Echo': 'Eco',
+  'Pattern {n}': 'Frase {n}',
+  'Bars in this pattern': 'Battute di questa frase',
+  'Copy the pattern': 'Copia la frase',
+  'Remove the pattern': 'Togli la frase',
+  'Another pattern for this channel': "Un'altra frase per questo canale",
+  'Eight drums': 'Otto tamburi',
+  'Fit': 'Inquadra',
+  'Show the notes of this channel': 'Mostra le note di questo canale',
+  'An octave lower': "Un'ottava sotto",
+  'An octave higher': "Un'ottava sopra",
+  'Click a cell to write; drag to the right to make it longer; click it again to take it away. Arrows move, Enter writes, Page Up and Down change channel.':
+    'Clicca una casella per scrivere; trascina a destra per allungare la nota; clicca di nuovo per toglierla. Le frecce spostano, Invio scrive, Pagina su e giù cambiano canale.',
+  'The grid dims the notes outside the scale, and a click outside lands on the nearest one.':
+    'La griglia spegne le note fuori scala, e un clic fuori cade su quella più vicina.',
+  'This note is outside the scale: a click there would land on {name}.':
+    'Questa nota è fuori scala: un clic qui cadrebbe su {name}.',
+  '1 note': '1 nota',
+  '{count} notes': '{count} note',
+  'No notes': 'Nessuna nota',
+
+  // Le scale
+  'All twelve notes': 'Tutte e dodici le note',
+  'Major': 'Maggiore',
+  'Minor': 'Minore',
+  'Harmonic minor': 'Minore armonica',
+  'Dorian': 'Dorica',
+  'Phrygian': 'Frigia',
+  'Lydian': 'Lidia',
+  'Mixolydian': 'Misolidia',
+  'Locrian': 'Locria',
+  'Major pentatonic': 'Pentatonica maggiore',
+  'Minor pentatonic': 'Pentatonica minore',
+  'Blues': 'Blues',
+
+  // I tamburi
+  'Kick': 'Cassa',
+  'Snare': 'Rullante',
+  'Closed hat': 'Charley chiuso',
+  'Open hat': 'Charley aperto',
+  'Tom': 'Tom',
+  'Clap': 'Battito',
+  'Shaker': 'Shaker',
+  'Crash': 'Crash',
+
+  // Gli effetti
+  'Off': 'Spento',
+  'Warm': 'Caldo',
+  'Bright': 'Brillante',
+  'Thin': 'Sottile',
+  'Vibrato': 'Vibrato',
+  'Tremolo': 'Tremolo',
+  'Chorus': 'Coro',
+  'A little': "Un po'",
+  'A lot': 'Parecchio',
+  'Drive': 'Spinta',
+  'Crush': 'Sgranata',
+  'Tape': 'Nastro',
+  'Radio': 'Radio',
+  'Vinyl': 'Vinile',
+
+  // La musica di una scena, e il brano che apre una partita
+  'The music plays on': 'La musica continua',
+  'Music of the scene': 'Musica della scena',
+  'Browse': 'Sfoglia',
+  'Hear the songs before choosing one': 'Ascolta i brani prima di sceglierne uno',
+  'Which song does this scene bring in?': 'Quale brano entra con questa scena?',
+  'A scene with no song of its own leaves the one playing alone: that is how a tune carries from room to room.':
+    "Una scena senza un brano suo lascia suonare quello che c'è: è così che un motivo passa di stanza in stanza.",
+  'Let the music play on': 'Lascia suonare la musica',
+  'Which song does a new game start with?': 'Con quale brano comincia una partita nuova?',
+  'The scene music overrides it, and a scene without music keeps it playing.':
+    'La musica della scena ha la precedenza, e una scena senza musica lascia suonare questa.',
+  'Which song?': 'Quale brano?',
+  'Choose': 'Scegli',
+  'This world has no songs yet: the music window makes the first one.':
+    'Questo mondo non ha ancora brani: il primo lo fa la finestra Musica.',
+  'Four tracks, and each one keeps its own time: a melody of pulses, a drum line, a walking bass, a track left silent. Write a pattern, hear it, keep it in the world.':
+    "Quattro tracce, e ognuna tiene il suo tempo: una melodia di quadre, una batteria, un basso che cammina, una traccia lasciata muta. Scrivi una frase, ascoltala, tienila nel mondo.",
   'Music is a rule of the project, like water: off here means silence everywhere, even in a world that has songs. The songs themselves are written in the music window.':
     "La musica è una regola del progetto, come l'acqua: spenta qui significa silenzio ovunque, anche in un mondo che ha dei brani. I brani si scrivono nella finestra Musica.",
   'The tune that plays when a new game begins, and the one a loaded save goes back to. A scene can change it with a step, and silence is always one of the options.':
     'Il motivo che suona quando comincia una partita nuova, e quello a cui torna un salvataggio caricato. Una scena può cambiarlo con un passo, e il silenzio è sempre una delle opzioni.',
-  'Beats per minute, and a beat is a quarter note. Four rows of the grid make a beat, so doubling this number halves the song.':
-    'Battiti al minuto, e un battito è un quarto. Quattro righe della griglia fanno un battito, quindi raddoppiare questo numero dimezza il brano.',
-  'How long one pass lasts, counted in rows: a row is a sixteenth of a beat, so a bar in four-four time is sixteen rows. Eight to one hundred and twenty-eight.':
-    'Quanto dura una passata, contata in righe: una riga è un sedicesimo di battito, quindi una battuta in quattro quarti sono sedici righe. Da otto a centoventotto.',
-  'Four channels, as many as a handheld had: two of them pulse, one triangle, one noise. Write a bar, hear it, keep it in the world.':
-    'Quattro canali, quanti ne aveva una console portatile: due quadre, un triangolo, un rumore. Scrivi una battuta, ascoltala, tienila nel mondo.',
   'Music in the game': 'Musica nel gioco',
   'Silent: no music': 'Silenzio: niente musica',
   'Music: the songs of the world': 'Musica: i brani del mondo',
@@ -1104,7 +1191,7 @@ export const ITALIAN: Record<string, string> = {
   'The song a new game starts with': 'Il brano con cui comincia una partita nuova',
   'Open the music window': 'Apri la finestra Musica',
   'A song is four channels, as many as a handheld had: two pulse, one triangle, one noise. Write it in the music window, then let the world play it, or a scene with a step.':
-    'Un brano ha quattro canali, quanti ne aveva una console portatile: due quadre, un triangolo, un rumore. Si scrive nella finestra Musica, poi lo suona il mondo, oppure una scena con un passo.',
+    'Un brano ha quattro tracce: una melodia, una batteria, e quello che ci vuoi mettere. Si scrive nella finestra Musica, poi lo suona il mondo, oppure una scena.',
   'This world has no songs yet. The music window makes the first one.':
     'Questo mondo non ha ancora brani. Il primo lo fa la finestra Musica.',
   'Change the music': 'Cambia la musica',
@@ -1112,4 +1199,40 @@ export const ITALIAN: Record<string, string> = {
   'Silence': 'Silenzio',
   'There are no songs yet: the music window makes the first one.':
     "Non c'è ancora nessun brano: il primo lo fa la finestra Musica.",
+
+  // Cosa dice l'assistente quando il cursore entra in un campo della musica
+  'What this song is called in the lists. Rename it once it is more than a test: the list a scene shows is made of these names and nothing else.':
+    "Come si chiama questo brano negli elenchi. Dagli un nome vero appena è più di una prova: l'elenco che vede una scena è fatto di questi nomi e di nient'altro.",
+  'The tempo in beats a minute, a beat being a quarter note. One row of the grid is a sixteenth, so a bar of four-four is sixteen rows. Tap sets it for you: press it with the rhythm in your head, four times.':
+    'Il tempo in battiti al minuto, dove un battito è un quarto. Una riga della griglia è un sedicesimo, quindi una battuta in quattro quarti sono sedici righe. Batti lo imposta da solo: premilo col ritmo in testa, quattro volte.',
+  'Round and round until something stops it, or one pass and silence. A game usually wants the loop: a song that stops in the middle of a dungeon is a song somebody forgot to finish.':
+    'Gira e rigira finché qualcosa non lo ferma, oppure una passata e poi silenzio. Un gioco di solito vuole il giro: un brano che si ferma a metà dungeon è un brano che qualcuno ha dimenticato di finire.',
+  'The finish of the whole song: warm like a tape, driven like a small amp, or crushed into a few steps. Off is the cleanest. Try it after the notes are written, never before.':
+    'La finitura di tutto il brano: calda come un nastro, spinta come un piccolo amplificatore, o sgranata in pochi gradini. Spento è il più pulito. Provala dopo aver scritto le note, mai prima.',
+  'What the song was recorded on: a tape, a radio, a vinyl record. It adds wobble and hiss to everything. One medium is usually enough.':
+    'Su cosa è stato registrato il brano: un nastro, una radio, un disco di vinile. Aggiunge ondeggio e fruscio a tutto. Un supporto di solito basta.',
+  'What this track plays. A melody reads notes from a scale; drums are eight hits on a grid; silent keeps the track out of the way without losing what is written on it.':
+    "Cosa suona questa traccia. Una melodia legge le note da una scala; la batteria sono otto colpi su una griglia; silenzioso mette la traccia da parte senza perdere quello che c'è scritto.",
+  'The voice of the melody. Pulse is the square wave a handheld had, triangle is rounder and fits a bass, saw is sharp, sine is soft, noise is breath.':
+    "La voce della melodia. La quadra è l'onda di una console portatile, il triangolo è più tondo e sta bene sul basso, il dente di sega è tagliente, la sinusoide è morbida, il rumore è fiato.",
+  'The duty of a pulse wave: thinner sounds nasal, fifty percent is hollow. Two melodies in different duties stay apart without any mixing.':
+    "La forma dell'onda quadra: più sottile suona nasale, al cinquanta per cento è cava. Due melodie con forme diverse restano distinte senza doverle miscelare.",
+  'The root of the scale: the note the melody is built around. Changing the key moves the whole grid, dimmed notes included.':
+    'La radice della scala: la nota attorno a cui è costruita la melodia. Cambiare il tono sposta tutta la griglia, comprese le note spente.',
+  'Which notes belong in this melody. The grid dims the others, and a click outside lands on the nearest note of the scale, so a wrong note is hard to write by accident.':
+    'Quali note stanno in questa melodia. La griglia spegne le altre, e un clic fuori cade sulla nota più vicina della scala, così una nota sbagliata è difficile da scrivere per sbaglio.',
+  'The metre of this track, and it may differ from the other tracks: three-four against four-four is a waltz against a march. A bar is as many rows as the metre says.':
+    'La misura di questa traccia, e può essere diversa da quella delle altre: tre quarti contro quattro quarti è un valzer contro una marcia. Una battuta è lunga tante righe quante ne dice la misura.',
+  'How loud this track sits against the others, from nothing to fifteen. Two melodies at the same volume fight: give one ten and the other twelve.':
+    "Quanto forte sta questa traccia rispetto alle altre, da niente a quindici. Due melodie allo stesso volume si danno battaglia: dà dieci a una e dodici all'altra.",
+  'A filter on this track alone: warm takes the edge off, bright takes the body, thin keeps only the middle. It is a colour, not a cure for a bad note.':
+    "Un filtro su questa sola traccia: caldo toglie lo spigolo, brillante toglie il corpo, sottile tiene solo il centro. È un colore, non la cura di una nota storta.",
+  'A small life on this track: vibrato moves the pitch, tremolo the volume, chorus doubles it slightly late. Subtle is the whole point.':
+    "Un po' di vita su questa traccia: il vibrato muove l'intonazione, il tremolo il volume, il coro la raddoppia in leggero ritardo. Il punto è che sia discreto.",
+  'How much of this track goes to the echo. A little suits a lead, a lot suits a cave, off suits a bass: low notes in an echo turn to mud.':
+    "Quanta parte di questa traccia finisce nell'eco. Un po' sta bene a una voce solista, parecchio a una caverna, spento a un basso: le note basse nell'eco diventano fango.",
+  "How long this pattern is, in bars of this track's own metre. A track plays its patterns in order and starts again, so a two bar pattern against a four bar one meets itself every four bars.":
+    'Quanto è lunga questa frase, in battute della misura di questa traccia. Una traccia suona le sue frasi in ordine e ricomincia, quindi una frase di due battute contro una di quattro si ritrova ogni quattro battute.',
+  'The song this scene brings in. Empty means the music plays on, which is how one tune carries from a room to the next. The list plays each song before you choose it.':
+    "Il brano che porta con sé questa scena. Vuoto significa che la musica continua, ed è così che un motivo passa da una stanza all'altra. L'elenco fa sentire ogni brano prima di sceglierlo.",
 }

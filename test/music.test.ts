@@ -1,308 +1,508 @@
-// The music of a world: four channels, the arithmetic of a bar, and the notes
-// that come out of them.
+// The music of a world: four tracks that keep their own time, the notes that go
+// into them, and what comes out the other end.
 
 import { describe, expect, it } from 'vitest'
 
-import { createState } from '../src/shared/game'
+import { createState, startScene } from '../src/shared/game'
 import { normalizeProject } from '../src/shared/doc'
 import { createStarterProject } from '../src/shared/starter-world'
 import {
-  MAX_ROWS,
-  MIN_ROWS,
+  DRUMS,
+  MAX_BARS,
+  MAX_PATTERNS,
+  MAX_SONGS,
+  SCALES,
+  SIGNATURES,
   cloneSong,
+  drumAt,
   emptySong,
+  emptyTrack,
   fitNotes,
+  inScale,
+  nextPatternId,
   nextSongId,
-  normalizeMusic,
-  normalizeSong,
+  noteAt,
   noteCount,
   noteOn,
+  normalizeMusic,
+  normalizeSong,
+  patternEvents,
+  patternRows,
   pitchFrequency,
   pitchName,
   placeNote,
+  roleName,
   rowSeconds,
-  songEvents,
+  rowsPerBar,
+  scaleNotes,
+  scaleName,
+  snapToScale,
   songSeconds,
   sortNotes,
   starterSong,
   stretchedLength,
-  voiceOf
+  trackRows,
+  trackSeconds
 } from '../src/shared/music'
-import { gainOf, schedulePass, wavBytes } from '../src/shared/sound'
+import { gainOf, schedulePattern, scheduleTrack, wavBytes } from '../src/shared/sound'
 
-describe('the notes of a channel', () => {
+/** A melody track of a song at 120, so a row is an eighth of a second. */
+function tune(bars = 2): ReturnType<typeof emptySong> {
+  const song = emptySong('m1', 'One')
+  song.bpm = 120
+  song.tracks[0].patterns[0].bars = bars
+  return song
+}
+
+describe('the notes of a track', () => {
   it('writes a note, and takes it away when it is asked twice', () => {
-    const song = emptySong('m1', 'One', 32)
+    const song = tune()
     const track = song.tracks[0]
-    expect(placeNote(track, 4, 60, 2, song.rows)).toBe(true)
-    expect(track.notes).toEqual([{ row: 4, pitch: 60, length: 2 }])
-    placeNote(track, 4, 60, 2, song.rows)
-    expect(track.notes).toEqual([])
+    const rows = patternRows(track, track.patterns[0])
+    expect(placeNote(track.patterns[0], { row: 4, pitch: 60, length: 2 }, rows)).toBe(true)
+    expect(track.patterns[0].notes).toEqual([{ row: 4, pitch: 60, length: 2, drum: null }])
+    placeNote(track.patterns[0], { row: 4, pitch: 60, length: 2 }, rows)
+    expect(track.patterns[0].notes).toEqual([])
   })
 
-  it('keeps a channel monophonic, as the hardware was', () => {
-    const song = emptySong('m1', 'One', 32)
+  it('keeps a melody to one note at a time', () => {
+    const song = tune()
     const track = song.tracks[0]
-    placeNote(track, 4, 60, 4, song.rows)
-    // A new note inside the old one cuts it, it does not stack on top of it:
-    // the older note keeps the rows before the new one and loses the rest.
-    placeNote(track, 6, 64, 4, song.rows)
-    expect(track.notes.map((note) => [note.row, note.length])).toEqual([
+    const pattern = track.patterns[0]
+    const rows = patternRows(track, pattern)
+    placeNote(pattern, { row: 4, pitch: 60, length: 4 }, rows)
+    // A note inside the old one cuts it: the older note keeps the rows before
+    // the new one and loses the rest, because no instrument plays two notes.
+    placeNote(pattern, { row: 6, pitch: 64, length: 4 }, rows)
+    expect(pattern.notes.map((note) => [note.row, note.length])).toEqual([
       [4, 2],
       [6, 4]
     ])
-    // A new note that starts later leaves the beginning of the first one.
-    const other = emptySong('m2', 'Two', 32).tracks[0]
-    placeNote(other, 0, 60, 8, 32)
-    placeNote(other, 4, 62, 4, 32)
+    // A note that starts later leaves the beginning of the first one alone.
+    const other = tune().tracks[0].patterns[0]
+    placeNote(other, { row: 0, pitch: 60, length: 8 }, 32)
+    placeNote(other, { row: 4, pitch: 62, length: 4 }, 32)
     expect(other.notes.map((note) => [note.row, note.length])).toEqual([
       [0, 4],
       [4, 4]
     ])
   })
 
-  it('never writes a note past the end of the song', () => {
-    const song = emptySong('m1', 'One', 16)
-    placeNote(song.tracks[0], 15, 60, 8, song.rows)
-    expect(song.tracks[0].notes[0].length).toBe(1)
-    expect(stretchedLength({ row: 15, length: 1, pitch: 60 }, 40, 16)).toBe(1)
-    expect(stretchedLength({ row: 0, length: 1, pitch: 60 }, 4, 16)).toBe(4)
+  it('lets the drums of one row sound together, and only the same drum twice', () => {
+    const track = emptyTrack('rhythm')
+    const pattern = track.patterns[0]
+    placeNote(pattern, { row: 0, drum: 'kick' }, 32)
+    placeNote(pattern, { row: 0, drum: 'hat' }, 32)
+    expect(pattern.notes).toHaveLength(2)
+    // The same drum on the same row is the note that was already there.
+    placeNote(pattern, { row: 0, drum: 'kick' }, 32)
+    expect(pattern.notes.map((note) => note.drum)).toEqual(['hat'])
   })
 
-  it('cuts the notes that no longer fit when the song is made shorter', () => {
+  it('never writes a note past the end of the pattern', () => {
+    const song = tune()
+    const track = song.tracks[0]
+    const pattern = track.patterns[0]
+    placeNote(pattern, { row: 99, pitch: 60, length: 40 }, 32)
+    expect(pattern.notes).toHaveLength(1)
+    expect(pattern.notes[0].row).toBe(31)
+    expect(pattern.notes[0].length).toBe(1)
+  })
+
+  it('cuts the notes that no longer fit when a pattern is made shorter', () => {
     const notes = [
-      { row: 0, pitch: 60, length: 8 },
-      { row: 12, pitch: 62, length: 8 },
-      { row: 20, pitch: 64, length: 1 }
+      { row: 0, pitch: 60, length: 16, drum: null },
+      { row: 20, pitch: 62, length: 8, drum: null },
+      { row: 31, pitch: 64, length: 4, drum: null }
     ]
-    expect(fitNotes(notes, 16)).toEqual([
-      { row: 0, pitch: 60, length: 8 },
-      { row: 12, pitch: 62, length: 4 }
+    expect(fitNotes(notes, 24).map((note) => [note.row, note.length])).toEqual([
+      [0, 16],
+      [20, 4]
     ])
+    // Growing a pattern keeps everything: nothing is thrown away for no reason.
+    expect(fitNotes(notes, 64)).toHaveLength(3)
   })
 
-  it('sorts and reads back what is on a channel', () => {
-    const track = { volume: 12, duty: 50 as const, notes: sortNotes([
-      { row: 8, pitch: 60, length: 1 },
-      { row: 0, pitch: 62, length: 4 }
-    ]) }
-    expect(track.notes.map((note) => note.row)).toEqual([0, 8])
-    expect(noteOn(track, 2)?.pitch).toBe(62)
-    expect(noteOn(track, 5)).toBeNull()
+  it('sorts what is on a track and reads it back', () => {
+    const sorted = sortNotes([
+      { row: 8, pitch: 64, length: 1, drum: null },
+      { row: 0, pitch: 60, length: 1, drum: null }
+    ])
+    expect(sorted.map((note) => note.row)).toEqual([0, 8])
+    const pattern = { id: 'p1', bars: 2, notes: sorted }
+    expect(noteAt(pattern, 8, 64)).not.toBeNull()
+    expect(noteAt(pattern, 8, 65)).toBeNull()
+    expect(noteOn(pattern, 0)).toEqual({ row: 0, pitch: 60, length: 1, drum: null })
+    const drums = emptyTrack('rhythm').patterns[0]
+    placeNote(drums, { row: 4, drum: 'snare' }, 32)
+    expect(drumAt(drums, 4, 'snare')).not.toBeNull()
+    expect(drumAt(drums, 4, 'kick')).toBeNull()
+  })
+
+  it('stretches a note to the pointer, and no further', () => {
+    const note = { row: 4, pitch: 60, length: 1, drum: null }
+    expect(stretchedLength(note, 10, 32)).toBe(6)
+    expect(stretchedLength(note, 2, 32)).toBe(1)
+    expect(stretchedLength(note, 99, 12)).toBe(8)
   })
 })
 
 describe('the time of a song', () => {
-  it('counts a row as a sixteenth of a beat', () => {
-    const song = emptySong('m1', 'One', 32)
+  it('counts a row as a sixteenth, and a bar as the metre of its track', () => {
+    expect(rowsPerBar('4/4')).toBe(16)
+    expect(rowsPerBar('2/4')).toBe(8)
+    expect(rowsPerBar('3/4')).toBe(12)
+    expect(rowsPerBar('5/4')).toBe(20)
+    expect(rowsPerBar('6/8')).toBe(12)
+    expect(rowsPerBar('3/8')).toBe(6)
+    expect(rowsPerBar('12/8')).toBe(24)
+  })
+
+  it('gives every signature a sensible number of rows', () => {
+    for (const signature of SIGNATURES) {
+      const rows = rowsPerBar(signature)
+      expect(rows).toBeGreaterThanOrEqual(4)
+      expect(rows % 2).toBe(0)
+    }
+  })
+
+  it('is a sixteenth of a beat at any speed', () => {
+    const song = emptySong('m1', 'One')
     song.bpm = 120
     expect(rowSeconds(song)).toBeCloseTo(0.125, 6)
-    expect(songSeconds(song)).toBeCloseTo(4, 6)
     song.bpm = 60
-    expect(songSeconds(song)).toBeCloseTo(8, 6)
+    expect(rowSeconds(song)).toBeCloseTo(0.25, 6)
+  })
+
+  it('mixes metres: a 3/4 track and a 4/4 track are not the same length', () => {
+    const song = emptySong('m1', 'One')
+    song.bpm = 120
+    song.tracks[0].signature = '4/4'
+    song.tracks[1].signature = '3/4'
+    song.tracks[0].patterns[0].bars = 2
+    song.tracks[1].patterns[0].bars = 2
+    expect(trackRows(song.tracks[0])).toBe(32)
+    expect(trackRows(song.tracks[1])).toBe(24)
+    expect(trackSeconds(song, song.tracks[0])).toBeCloseTo(4, 6)
+    expect(trackSeconds(song, song.tracks[1])).toBeCloseTo(3, 6)
+    // The song is as long as the longest track: where the others come round
+    // again is a matter of arithmetic, not of what a player hears.
+    expect(songSeconds(song)).toBeCloseTo(4, 6)
+  })
+
+  it('adds the patterns of a track one after the other', () => {
+    const song = emptySong('m1', 'One')
+    song.bpm = 120
+    const track = song.tracks[0]
+    track.patterns = [
+      { id: 'p1', bars: 1, notes: [] },
+      { id: 'p2', bars: 2, notes: [] }
+    ]
+    expect(trackRows(track)).toBe(48)
+    expect(trackSeconds(song, track)).toBeCloseTo(6, 6)
   })
 
   it('names a note and gives it a frequency', () => {
     expect(pitchName(60)).toBe('C4')
+    expect(pitchName(69)).toBe('A4')
     expect(pitchName(61)).toBe('C#4')
-    expect(pitchName(36)).toBe('C2')
-    expect(pitchFrequency(69)).toBe(440)
-    expect(pitchFrequency(60)).toBeCloseTo(261.63, 1)
+    expect(pitchFrequency(69)).toBeCloseTo(440, 6)
+    expect(pitchFrequency(81)).toBeCloseTo(880, 6)
+  })
+})
+
+describe('the scales', () => {
+  it('offers every scale it names', () => {
+    for (const scale of SCALES) {
+      expect(scaleName(scale).length).toBeGreaterThan(0)
+      expect(scaleNotes(scale, 0).length).toBeGreaterThanOrEqual(5)
+    }
+    expect(scaleNotes('major', 0)).toEqual([0, 2, 4, 5, 7, 9, 11])
+    expect(scaleNotes('minor', 9)).toEqual([9, 11, 0, 2, 4, 5, 7])
+    expect(new Set(scaleNotes('chromatic', 0)).size).toBe(12)
   })
 
-  it('hands the channels their voices, in the order of the screen', () => {
-    expect([0, 1, 2, 3].map(voiceOf)).toEqual(['pulse1', 'pulse2', 'triangle', 'noise'])
-    // An index outside the four channels is held to the nearest one, so a
-    // broken file cannot ask for a fifth voice.
-    expect(voiceOf(9)).toBe('noise')
-    expect(voiceOf(-1)).toBe('pulse1')
+  it('knows which notes are inside, and takes a click to the nearest one', () => {
+    expect(inScale(60, 'major', 0)).toBe(true)
+    expect(inScale(61, 'major', 0)).toBe(false)
+    // A tie goes up, which is the direction a singer takes.
+    expect(snapToScale(61, 'major', 0)).toBe(62)
+    expect(snapToScale(66, 'major', 0)).toBe(67)
+    expect(snapToScale(60, 'major', 0)).toBe(60)
+    // All twelve notes takes everything as it is.
+    expect(snapToScale(61, 'chromatic', 0)).toBe(61)
   })
 
-  it('turns a song into events, in order, and leaves a silent channel out', () => {
-    const song = emptySong('m1', 'One', 8)
-    song.bpm = 120
-    placeNote(song.tracks[0], 4, 64, 2, song.rows)
-    placeNote(song.tracks[2], 0, 48, 8, song.rows)
-    song.tracks[3].volume = 0
-    placeNote(song.tracks[3], 0, 96, 1, song.rows)
-    const events = songEvents(song)
-    expect(events.map((event) => event.voice)).toEqual(['triangle', 'pulse1'])
-    expect(events[1].at).toBeCloseTo(0.5, 6)
-    expect(events[1].duration).toBeCloseTo(0.25, 6)
-    expect(events[1].volume).toBe(song.tracks[0].volume)
+  it('keeps a transposed scale in its own key', () => {
+    // D major holds the F sharp, and not the F.
+    expect(inScale(66, 'major', 2)).toBe(true)
+    expect(inScale(65, 'major', 2)).toBe(false)
   })
 })
 
 describe('reading a song out of a file', () => {
-  it('always comes back with four channels', () => {
-    const song = normalizeSong({ id: 'm1', name: 'One', tracks: [{}, {}, {}, {}, {}] }, 0)
+  it('always comes back with four tracks', () => {
+    const song = normalizeSong({ id: 'm1', name: 'One', tracks: [] }, 0)
     expect(song.tracks).toHaveLength(4)
-    expect(song.tracks.every((track) => track.notes.length === 0)).toBe(true)
-    expect(song.tracks[0].volume).toBe(12)
-    expect(song.tracks[1].volume).toBe(10)
+    expect(song.tracks[3].role).toBe('melody')
+    expect(song.tracks.map((track) => track.patterns.length)).toEqual([1, 1, 1, 1])
+    expect(song.loop).toBe(true)
+  })
+
+  it('turns a song of the first version into one pattern, and loses nothing', () => {
+    const song = normalizeSong(
+      {
+        id: 'm1',
+        name: 'Old',
+        bpm: 120,
+        rows: 32,
+        tracks: [
+          {
+            volume: 10,
+            duty: 50,
+            notes: [
+              { row: 0, pitch: 60, length: 4 },
+              { row: 8, pitch: 64, length: 2 }
+            ]
+          }
+        ]
+      },
+      0
+    )
+    const track = song.tracks[0]
+    expect(track.patterns).toHaveLength(1)
+    expect(track.patterns[0].bars).toBe(2)
+    expect(track.patterns[0].notes).toEqual([
+      { row: 0, pitch: 60, length: 4, drum: null },
+      { row: 8, pitch: 64, length: 2, drum: null }
+    ])
+    expect(track.role).toBe('melody')
+  })
+
+  it('reads a song that already had drums as a rhythm track', () => {
+    const song = normalizeSong(
+      {
+        id: 'm1',
+        name: 'Old',
+        rows: 16,
+        tracks: [{ notes: [{ row: 0, pitch: 60, length: 1, drum: 'snare' }] }]
+      },
+      0
+    )
+    expect(song.tracks[0].role).toBe('rhythm')
+    expect(song.tracks[0].patterns[0].notes[0].drum).toBe('snare')
   })
 
   it('keeps the settings it knows and puts the rest back on its feet', () => {
     const song = normalizeSong(
       {
-        id: 'm3',
-        name: '  Three  ',
-        bpm: 5000,
-        rows: 4000,
+        id: 'm1',
+        name: 'Odd',
+        bpm: 900,
+        colour: 'crush',
+        media: 'nonsense',
         loop: false,
         tracks: [
-          { volume: 99, duty: 33, notes: [{ row: 1, length: 999, pitch: 60 }] },
-          { volume: -2, duty: 25, notes: [{ row: -4, length: 1, pitch: 60 }] }
+          {
+            role: 'rhythm',
+            signature: '7/4',
+            tone: 'thin',
+            motion: 'chorus',
+            echo: 'much',
+            patterns: [{ id: 'p1', bars: 99, notes: [] }]
+          }
         ]
       },
-      2
+      0
     )
-    expect(song.id).toBe('m3')
-    expect(song.name).toBe('Three')
     expect(song.bpm).toBe(300)
-    expect(song.rows).toBe(MAX_ROWS)
+    expect(song.colour).toBe('crush')
+    expect(song.media).toBe('off')
     expect(song.loop).toBe(false)
-    expect(song.tracks[0].volume).toBe(15)
-    expect(song.tracks[0].duty).toBe(50)
-    expect(song.tracks[0].notes[0].length).toBe(MAX_ROWS - 1)
-    expect(song.tracks[1].volume).toBe(0)
-    expect(song.tracks[1].duty).toBe(25)
-    expect(song.tracks[1].notes).toEqual([])
+    expect(song.tracks[0].signature).toBe('7/4')
+    expect(song.tracks[0].tone).toBe('thin')
+    expect(song.tracks[0].motion).toBe('chorus')
+    expect(song.tracks[0].echo).toBe('much')
+    expect(song.tracks[0].patterns[0].bars).toBe(MAX_BARS)
   })
 
   it('refuses rubbish instead of throwing it at the drawing', () => {
     expect(normalizeMusic(null)).toEqual({ enabled: false, songs: [], defaultSongId: null })
-    const music = normalizeMusic({
-      enabled: true,
-      songs: [
-        { id: 'm1' },
-        { id: 'm1' },
-        'nonsense',
-        { id: 'm4', rows: 4 }
-      ],
-      defaultSongId: 'm9'
-    })
-    expect(music.songs).toHaveLength(3)
-    expect(new Set(music.songs.map((song) => song.id)).size).toBe(3)
-    expect(music.songs[2].rows).toBe(MIN_ROWS)
-    // A default that names no song is no default at all.
-    expect(music.defaultSongId).toBeNull()
+    expect(normalizeMusic({ songs: ['a', 3, null] }).songs).toEqual([])
+    const music = normalizeMusic({ songs: [{}, {}] })
+    expect(music.songs).toHaveLength(2)
+    expect(music.songs[0].name).toBe('Song 1')
+    expect(music.songs[1].id).toBe('m2')
   })
 
   it('keeps a default song that exists, and hands out free ids', () => {
     const music = normalizeMusic({
       enabled: true,
-      songs: [{ id: 'm2', name: 'Two' }],
-      defaultSongId: 'm2'
+      songs: [{ id: 'm1' }, { id: 'm2' }],
+      defaultSongId: 'gone'
     })
-    expect(music.defaultSongId).toBe('m2')
-    // The next free name skips what is already taken.
+    expect(music.defaultSongId).toBeNull()
     expect(nextSongId(music)).toBe('m3')
-    music.songs.push(emptySong('m3', 'Three'))
-    expect(nextSongId(music)).toBe('m4')
+    expect(nextPatternId(music.songs[0].tracks[0])).toBe('p2')
+  })
+
+  it('keeps no more songs than it can show', () => {
+    const many = Array.from({ length: MAX_SONGS + 3 }, (_, index) => ({ id: `m${index + 1}` }))
+    expect(normalizeMusic({ songs: many }).songs).toHaveLength(MAX_SONGS)
+    const track = emptyTrack('melody')
+    track.patterns = Array.from({ length: MAX_PATTERNS + 2 }, (_, index) => ({
+      id: `p${index + 1}`,
+      bars: 1,
+      notes: []
+    }))
+    expect(normalizeSong({ songs: [], tracks: [track] }, 0).tracks[0].patterns).toHaveLength(
+      MAX_PATTERNS
+    )
   })
 
   it('copies a song without sharing its notes', () => {
-    const song = starterSong()
+    const song = tune()
+    placeNote(song.tracks[0].patterns[0], { row: 0, pitch: 60, length: 1 }, 32)
     const copy = cloneSong(song)
-    copy.tracks[0].notes[0].pitch = 12
-    expect(song.tracks[0].notes[0].pitch).not.toBe(12)
-    expect(cloneSong(song).tracks).not.toBe(song.tracks)
+    copy.tracks[0].patterns[0].notes[0].pitch = 72
+    expect(song.tracks[0].patterns[0].notes[0].pitch).toBe(60)
+    expect(copy.tracks[0].patterns[0].notes).toHaveLength(1)
   })
 })
 
-describe('the village song', () => {
-  it('has all four channels playing, and fits in a song', () => {
+describe('the song of the village', () => {
+  it('uses all four tracks, and fits in a song', () => {
     const song = starterSong()
-    expect(song.rows).toBeGreaterThanOrEqual(MIN_ROWS)
+    expect(song.bpm).toBe(108)
     expect(song.tracks).toHaveLength(4)
-    for (const track of song.tracks) expect(track.notes.length).toBeGreaterThan(0)
+    for (const track of song.tracks) {
+      expect(track.patterns[0].notes.length).toBeGreaterThan(0)
+    }
+    expect(song.tracks[3].role).toBe('rhythm')
     expect(noteCount(song)).toBeGreaterThan(20)
-    expect(songEvents(song).length).toBe(noteCount(song))
+    const longest = Math.max(...song.tracks.map((track) => trackRows(track)))
+    for (const track of song.tracks) {
+      for (const note of track.patterns[0].notes) {
+        expect(note.row + note.length).toBeLessThanOrEqual(longest)
+      }
+    }
   })
 
   it('travels in the starter world, with music on', () => {
     const project = createStarterProject()
     expect(project.music.enabled).toBe(true)
     expect(project.music.songs).toHaveLength(1)
-    expect(project.music.defaultSongId).toBe(project.music.songs[0].id)
+    expect(project.music.defaultSongId).toBe('m1')
+    expect(project.scenes[0].song).toBe('m1')
+    expect(roleName(project.music.songs[0].tracks[3].role)).toBe('Drums')
   })
 })
 
 describe('the song of the game', () => {
   it('starts with the theme of the world, and stops when music is off', () => {
-    const project = createStarterProject()
-    const state = createState(project, null, null)
-    expect(state.song).toBe(project.music.defaultSongId)
+    const project = normalizeProject({
+      format: 'lazy-rpg-maker',
+      name: 'World',
+      music: { enabled: true, songs: [{ id: 'm1' }, { id: 'm2' }], defaultSongId: 'm2' }
+    })
+    const state = createState(project)
+    expect(state.song).toBe('m2')
     project.music.enabled = false
-    const silent = createState(project, null, null)
-    expect(silent.song).toBeNull()
+    expect(createState(project).song).toBeNull()
   })
 
-  it('is changed by a step of a scene, and by nothing else', () => {
-    const project = createStarterProject()
-    project.music.songs.push(emptySong('m2', 'Another'))
-    const state = createState(project, null, null)
-    const scene = {
-      id: 's1',
-      name: 'One',
-      kind: 'story' as const,
-      transition: null,
-      steps: [{ kind: 'music' as const, songId: 'm2' }]
-    }
-    project.scenes = [scene]
-    expect(state.song).not.toBe('m2')
-    // The engine only writes the wish down: playing it is the host's business.
-    state.cutscene = { sceneId: 's1', step: 0, elapsed: 0, waiting: false, fromFade: 0, fromFocus: null }
-    const step = scene.steps[0]
-    if (step.kind === 'music') state.song = step.songId
+  it('lets a scene bring in its own music, and a scene without keep it playing', () => {
+    const project = normalizeProject({
+      format: 'lazy-rpg-maker',
+      name: 'World',
+      music: { enabled: true, songs: [{ id: 'm1' }, { id: 'm2' }], defaultSongId: 'm1' },
+      scenes: [
+        { id: 's1', song: 'm2' },
+        { id: 's2' }
+      ]
+    })
+    const state = createState(project)
+    expect(state.song).toBe('m1')
+    startScene(state, project, 's1')
+    expect(state.song).toBe('m2')
+    // Leaving the scene does not put the old tune back: the world keeps this one.
+    startScene(state, project, 's2')
     expect(state.song).toBe('m2')
   })
 
-  it('drops a step that names a song nobody has', () => {
+  it('forgets a scene song that nobody has, and one it cannot play', () => {
     const project = normalizeProject({
       format: 'lazy-rpg-maker',
-      name: 'Old',
-      scenes: [{ id: 's1', steps: [{ kind: 'music', songId: 'gone' }] }],
-      music: { enabled: true, songs: [{ id: 'm1' }] }
+      name: 'World',
+      music: { enabled: false, songs: [{ id: 'm1' }] },
+      scenes: [{ id: 's1', song: 'gone' }, { id: 's2', song: 'm1' }]
     })
-    const steps = project.scenes[0].steps
-    expect(steps).toHaveLength(1)
-    expect(steps[0]).toEqual({ kind: 'music', songId: null })
+    expect(project.scenes[0].song).toBeNull()
+    const state = createState(project)
+    startScene(state, project, 's2')
+    expect(state.song).toBeNull()
+  })
+
+  it('turns a pattern into events, in order, and leaves a silent track out', () => {
+    const song = tune()
+    song.tracks[0].instrument = 'pulse'
+    placeNote(song.tracks[0].patterns[0], { row: 8, pitch: 64, length: 2 }, 32)
+    placeNote(song.tracks[0].patterns[0], { row: 0, pitch: 60, length: 2 }, 32)
+    const events = patternEvents(song, song.tracks[0], song.tracks[0].patterns[0])
+    expect(events.map((event) => event.pitch)).toEqual([60, 64])
+    expect(events[1].at).toBeCloseTo(1, 6)
+    song.tracks[1].role = 'silent'
+    placeNote(song.tracks[1].patterns[0], { row: 0, pitch: 60, length: 1 }, 32)
+    expect(patternEvents(song, song.tracks[1], song.tracks[1].patterns[0])).toEqual([])
+    song.tracks[2].volume = 0
+    placeNote(song.tracks[2].patterns[0], { row: 0, pitch: 60, length: 1 }, 32)
+    expect(patternEvents(song, song.tracks[2], song.tracks[2].patterns[0])).toEqual([])
+  })
+
+  it('gives a drum track its drum and its noise, whatever the track said', () => {
+    const song = tune()
+    const drums = song.tracks[3]
+    drums.instrument = 'triangle'
+    placeNote(drums.patterns[0], { row: 0, drum: 'kick' }, 32)
+    const events = patternEvents(song, drums, drums.patterns[0])
+    expect(events[0].drum).toBe('kick')
+    expect(events[0].instrument).toBe('noise')
+    expect(DRUMS).toContain(events[0].drum)
   })
 })
 
 // A context with no sound card: it counts what would have been played.
-function fakeContext(): { ctx: BaseAudioContext; played: Array<Record<string, unknown>> } {
-  const played: Array<Record<string, unknown>> = []
+interface Played {
+  kind: 'oscillator' | 'noise' | 'gain'
+  at?: number
+  frequency?: { value: number }
+}
+
+function fakeContext(): { ctx: BaseAudioContext; played: Played[] } {
+  const played: Played[] = []
+  const param = (value = 0): Record<string, number | (() => void)> => ({
+    value,
+    setValueAtTime: () => undefined,
+    linearRampToValueAtTime: () => undefined,
+    exponentialRampToValueAtTime: () => undefined,
+    cancelScheduledValues: () => undefined
+  })
   const node = (record: Record<string, unknown>): Record<string, unknown> => {
-    const created = {
-      connect: () => created,
-      ...record
-    }
+    const created = { connect: () => created, disconnect: () => undefined, ...record }
     return created
   }
   const ctx = {
     sampleRate: 32000,
     currentTime: 0,
     destination: node({}),
-    createGain: () => {
-      const record: Record<string, unknown> = {
-        gain: {
-          value: 1,
-          setValueAtTime: () => undefined,
-          linearRampToValueAtTime: () => undefined
-        }
-      }
-      played.push({ kind: 'gain', ...record })
-      return node(record)
-    },
+    createGain: () => node({ gain: param(1) }),
     createOscillator: () => {
       const record: Record<string, unknown> = {
         type: 'square',
-        frequency: { value: 0 },
+        frequency: param(0),
+        detune: param(0),
         setPeriodicWave: () => undefined,
-        start: (at: number) => played.push({ kind: 'oscillator', at, frequency: record.frequency }),
+        start: (at: number) => played.push({ kind: 'oscillator', at, frequency: record.frequency as { value: number } }),
         stop: () => undefined
       }
       return node(record)
@@ -311,12 +511,13 @@ function fakeContext(): { ctx: BaseAudioContext; played: Array<Record<string, un
       const record: Record<string, unknown> = {
         buffer: null,
         loop: false,
-        playbackRate: { value: 1 },
-        start: (at: number) => played.push({ kind: 'noise', at, rate: (record.playbackRate as { value: number }).value }),
+        playbackRate: param(1),
+        start: (at: number) => played.push({ kind: 'noise', at }),
         stop: () => undefined
       }
       return node(record)
     },
+    createBiquadFilter: () => node({ type: 'lowpass', frequency: param(1000), Q: param(1) }),
     createPeriodicWave: () => ({}),
     createBuffer: (channels: number, length: number, rate: number) => ({
       length,
@@ -328,33 +529,60 @@ function fakeContext(): { ctx: BaseAudioContext; played: Array<Record<string, un
   return { ctx: ctx as unknown as BaseAudioContext, played }
 }
 
-describe('the player, with a context that counts', () => {
-  it('books one oscillator per note, and one noise source for the noise channel', () => {
-    const song = emptySong('m1', 'One', 8)
-    song.bpm = 120
-    placeNote(song.tracks[0], 0, 60, 1, song.rows)
-    placeNote(song.tracks[2], 2, 48, 2, song.rows)
-    placeNote(song.tracks[3], 4, 96, 1, song.rows)
+describe('booking the notes on the clock', () => {
+  it('books one oscillator per melody note, at the moment it is due', () => {
+    const song = tune()
+    const track = song.tracks[0]
+    placeNote(track.patterns[0], { row: 0, pitch: 60, length: 1 }, 32)
+    placeNote(track.patterns[0], { row: 4, pitch: 62, length: 1 }, 32)
     const { ctx, played } = fakeContext()
-    const out = ctx.createGain()
-    const duration = schedulePass(ctx, out, song, 1)
-    expect(duration).toBeCloseTo(songSeconds(song), 6)
-    const kinds = played.map((entry) => entry.kind)
-    expect(kinds.filter((kind) => kind === 'oscillator')).toHaveLength(2)
-    expect(kinds.filter((kind) => kind === 'noise')).toHaveLength(1)
-    const oscillators = played.filter((entry) => entry.kind === 'oscillator')
-    expect((oscillators[0].frequency as { value: number }).value).toBeCloseTo(261.63, 1)
-    // Every note starts when the pass says, plus the moment of the pass.
-    expect(oscillators[1].at).toBeCloseTo(1 + 0.25, 6)
+    const length = schedulePattern(ctx, ctx.createGain() as AudioNode, song, track, track.patterns[0], 1)
+    expect(length).toBeCloseTo(songSeconds(song), 6)
+    const notes = played.filter((entry) => entry.kind === 'oscillator')
+    expect(notes).toHaveLength(2)
+    expect(notes[0].at).toBeCloseTo(1, 6)
+    expect(notes[1].at).toBeCloseTo(1.5, 6)
   })
 
-  it('is quiet on a channel whose volume is zero', () => {
-    const song = emptySong('m1', 'One', 8)
-    song.tracks[0].volume = 0
-    placeNote(song.tracks[0], 0, 60, 1, song.rows)
+  it('books a drum with the nodes that make its sound', () => {
+    const song = tune()
+    const drums = song.tracks[3]
+    placeNote(drums.patterns[0], { row: 0, drum: 'kick' }, 32)
+    placeNote(drums.patterns[0], { row: 4, drum: 'snare' }, 32)
     const { ctx, played } = fakeContext()
-    schedulePass(ctx, ctx.createGain(), song, 0)
-    expect(played.filter((entry) => entry.kind === 'oscillator')).toHaveLength(0)
+    schedulePattern(ctx, ctx.createGain() as AudioNode, song, drums, drums.patterns[0], 0)
+    // A kick is a sine with a fall in it; a snare is a skin over a body.
+    expect(played.filter((entry) => entry.kind === 'oscillator')).toHaveLength(2)
+    expect(played.filter((entry) => entry.kind === 'noise')).toHaveLength(1)
+  })
+
+  it('is quiet on a track that is silent or turned down', () => {
+    const song = tune()
+    song.tracks[0].volume = 0
+    placeNote(song.tracks[0].patterns[0], { row: 0, pitch: 60, length: 1 }, 32)
+    song.tracks[1].role = 'silent'
+    placeNote(song.tracks[1].patterns[0], { row: 0, pitch: 60, length: 1 }, 32)
+    const { ctx, played } = fakeContext()
+    for (const track of [song.tracks[0], song.tracks[1]]) {
+      schedulePattern(ctx, ctx.createGain() as AudioNode, song, track, track.patterns[0], 0)
+    }
+    expect(played).toHaveLength(0)
+  })
+
+  it('books the patterns of a track one after the other', () => {
+    const song = tune()
+    const track = song.tracks[0]
+    track.patterns = [
+      { id: 'p1', bars: 1, notes: [{ row: 0, pitch: 60, length: 1, drum: null }] },
+      { id: 'p2', bars: 2, notes: [{ row: 0, pitch: 64, length: 1, drum: null }] }
+    ]
+    const { ctx, played } = fakeContext()
+    const length = scheduleTrack(ctx, ctx.createGain() as AudioNode, song, track, 0)
+    expect(length).toBeCloseTo(6, 6)
+    const notes = played.filter((entry) => entry.kind === 'oscillator')
+    expect(notes[0].at).toBeCloseTo(0, 6)
+    // The second pattern starts after a bar of 4/4 at 120: two seconds.
+    expect(notes[1].at).toBeCloseTo(2, 6)
   })
 
   it('grows the gain with the volume, and stops at fifteen', () => {

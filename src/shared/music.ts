@@ -1,54 +1,183 @@
-// The music of a world: four channels, a grid of rows, and nothing else.
+// The music of a world: four tracks, and each one is a decision.
 //
-// A Game Boy had four voices and four only: two pulse channels, a triangle and
-// a noise generator. A song here is written for those four, one track each, so
-// what the maker plays in the editor is what the game plays, and what a band of
-// four could actually have played in 1998. There is no MIDI import and no file
-// format to learn: a song is a recipe in the project, like a doll is.
+// A track is a melody, a drum kit or silence. A melody picks an instrument, a
+// scale (so a wrong note is hard to write on purpose) and its own time
+// signature; a drum kit picks its sounds one step at a time. A track can have
+// several patterns and plays them one after the other, so two tracks can walk
+// in different metres and meet again where they started.
 //
-// Two things live here: the data (a song is rows, tracks, notes) and the
-// arithmetic that turns it into seconds. The WebAudio part is in sound.ts, so
-// this file can be walked by a test with no audio device at all.
+// Two things live here: the data, and the arithmetic that turns it into
+// seconds. The WebAudio part is in sound.ts, so this file can be walked by a
+// test with no audio device at all.
+//
+// A row is a sixteenth of a beat, as in every tracker of the trade.
 
-/** The four channels, in the order they sit on the screen. */
-export type VoiceId = 'pulse1' | 'pulse2' | 'triangle' | 'noise'
+import { t } from './i18n'
 
-export const VOICES: VoiceId[] = ['pulse1', 'pulse2', 'triangle', 'noise']
-
-/** Duty cycles of a Game Boy pulse channel, in percent. */
-export type Duty = 12 | 25 | 50 | 75
-
-export const DUTIES: Duty[] = [12, 25, 50, 75]
-
-/** A row is a sixteenth of a beat: four rows to the beat, like a tracker. */
+/** Rows per beat: four, so a row is a sixteenth. */
 export const ROWS_PER_BEAT = 4
 
 export const MIN_BPM = 40
 export const MAX_BPM = 300
-export const MIN_ROWS = 8
-export const MAX_ROWS = 128
 export const MAX_SONGS = 8
-/** The lowest and highest note a reader can put on the grid: C2 to B7. */
+export const MAX_PATTERNS = 4
+export const MAX_BARS = 8
+/** How many notes a pattern may hold, so a file cannot ask for a million. */
+export const MAX_NOTES = 512
+/** Four tracks, always: two hands, a bass and a drum. */
+export const TRACK_COUNT = 4
 export const MIN_PITCH = 36
 export const MAX_PITCH = 107
-/** The volume of a channel is a number a Game Boy knew: zero to fifteen. */
 export const MAX_VOLUME = 15
 
+/** What a track does. */
+export type TrackRole = 'melody' | 'rhythm' | 'silent'
+
+export const ROLES: TrackRole[] = ['melody', 'rhythm', 'silent']
+
+/** How a melody sounds. */
+export type InstrumentId = 'pulse' | 'triangle' | 'saw' | 'sine' | 'noise'
+
+export const INSTRUMENTS: InstrumentId[] = ['pulse', 'triangle', 'saw', 'sine', 'noise']
+
+/** Duty cycles of a pulse channel, in percent. */
+export type Duty = 12 | 25 | 50 | 75
+
+export const DUTIES: Duty[] = [12, 25, 50, 75]
+
+/** The drums of the kit, in the order they sit on the grid. */
+export type DrumId = 'kick' | 'snare' | 'hat' | 'openhat' | 'tom' | 'clap' | 'shaker' | 'crash'
+
+export const DRUMS: DrumId[] = ['kick', 'snare', 'hat', 'openhat', 'tom', 'clap', 'shaker', 'crash']
+
+/**
+ * The scales a melody can be written in. Chromatic is "all twelve", which is
+ * the same as turning the help off.
+ */
+export type ScaleId =
+  | 'chromatic'
+  | 'major'
+  | 'minor'
+  | 'harmonic'
+  | 'dorian'
+  | 'phrygian'
+  | 'lydian'
+  | 'mixolydian'
+  | 'locrian'
+  | 'pentatonic-major'
+  | 'pentatonic-minor'
+  | 'blues'
+
+export const SCALES: ScaleId[] = [
+  'chromatic',
+  'major',
+  'minor',
+  'harmonic',
+  'dorian',
+  'phrygian',
+  'lydian',
+  'mixolydian',
+  'locrian',
+  'pentatonic-major',
+  'pentatonic-minor',
+  'blues'
+]
+
+/** The twelve names, in the order the key of a scale counts them. */
+export const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+
+/** Semitones above the root, for every scale of the table. */
+export const SCALE_STEPS: Record<ScaleId, number[]> = {
+  chromatic: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+  major: [0, 2, 4, 5, 7, 9, 11],
+  minor: [0, 2, 3, 5, 7, 8, 10],
+  harmonic: [0, 2, 3, 5, 7, 8, 11],
+  dorian: [0, 2, 3, 5, 7, 9, 10],
+  phrygian: [0, 1, 3, 5, 7, 8, 10],
+  lydian: [0, 2, 4, 6, 7, 9, 11],
+  mixolydian: [0, 2, 4, 5, 7, 9, 10],
+  locrian: [0, 1, 3, 5, 6, 8, 10],
+  'pentatonic-major': [0, 2, 4, 7, 9],
+  'pentatonic-minor': [0, 3, 5, 7, 10],
+  blues: [0, 3, 5, 6, 7, 10]
+}
+
+/** The time signatures a track can be written in. */
+export type SignatureId =
+  | '2/4'
+  | '3/4'
+  | '4/4'
+  | '5/4'
+  | '6/4'
+  | '7/4'
+  | '3/8'
+  | '6/8'
+  | '12/8'
+
+export const SIGNATURES: SignatureId[] = ['2/4', '3/4', '4/4', '5/4', '6/4', '7/4', '3/8', '6/8', '12/8']
+
+export const DEFAULT_SIGNATURE: SignatureId = '4/4'
+
+/** The tone of a track: one filter, four answers. */
+export type ToneId = 'off' | 'warm' | 'bright' | 'thin'
+
+export const TONES: ToneId[] = ['off', 'warm', 'bright', 'thin']
+
+/** Movement: the small life a track can have. */
+export type MotionId = 'off' | 'vibrato' | 'tremolo' | 'chorus'
+
+export const MOTIONS: MotionId[] = ['off', 'vibrato', 'tremolo', 'chorus']
+
+/** How much of the track is sent to the echo. */
+export type EchoId = 'off' | 'little' | 'much'
+
+export const ECHOES: EchoId[] = ['off', 'little', 'much']
+
+/** The colour of the whole mix, from clean to ruined. */
+export type ColourId = 'off' | 'warm' | 'drive' | 'crush'
+
+export const COLOURS: ColourId[] = ['off', 'warm', 'drive', 'crush']
+
+/** The medium the whole mix was recorded on. */
+export type MediaId = 'off' | 'tape' | 'radio' | 'vinyl'
+
+export const MEDIAS: MediaId[] = ['off', 'tape', 'radio', 'vinyl']
+
 export interface Note {
-  /** Where it starts, in rows from the beginning of the song. */
+  /** Where it starts, in rows from the beginning of its pattern. */
   row: number
   /** How long it sounds, in rows. At least one. */
   length: number
-  /** MIDI note: 60 is the C in the middle of a piano. */
+  /** Melody: a MIDI note (60 is the C in the middle of a piano). */
   pitch: number
+  /** Rhythm: which drum. A melody note has none. */
+  drum: DrumId | null
+}
+
+export interface Pattern {
+  id: string
+  /** How many bars of this track's own signature the pattern holds. */
+  bars: number
+  notes: Note[]
 }
 
 export interface Track {
-  /** How loud this channel is, zero to fifteen. Zero is a silent channel. */
-  volume: number
-  /** Only for the two pulse channels: the shape of the wave. */
+  role: TrackRole
+  /** Melody only. */
+  instrument: InstrumentId
   duty: Duty
-  notes: Note[]
+  /** Zero to fifteen. Zero is a silent track. */
+  volume: number
+  /** Melody only: the key of the scale, as a pitch class (0 is C). */
+  scaleRoot: number
+  scale: ScaleId
+  /** Rhythm: which drums are loud enough; melody: the tone filter. */
+  tone: ToneId
+  motion: MotionId
+  echo: EchoId
+  /** The metre this track counts in. */
+  signature: SignatureId
+  patterns: Pattern[]
 }
 
 export interface Song {
@@ -56,10 +185,12 @@ export interface Song {
   name: string
   /** Beats per minute, one beat being a quarter note. */
   bpm: number
-  /** How many rows one pass lasts. */
-  rows: number
+  /** The finish of the whole mix. */
+  colour: ColourId
+  /** The medium of the whole mix. */
+  media: MediaId
   loop: boolean
-  /** Exactly four, one per channel, in the order of VOICES. */
+  /** Exactly four, in the order of the screen. */
   tracks: Track[]
 }
 
@@ -84,12 +215,53 @@ export function rowSeconds(song: Song): number {
   return 60 / song.bpm / ROWS_PER_BEAT
 }
 
-/** How long one pass of the song lasts, in seconds. */
-export function songSeconds(song: Song): number {
-  return song.rows * rowSeconds(song)
+/** The beats and the unit of a signature, read from its name. */
+export function signatureOf(id: SignatureId): { beats: number; unit: number } {
+  const [beats, unit] = id.split('/').map((part) => Number(part))
+  return { beats: Number.isFinite(beats) ? beats : 4, unit: Number.isFinite(unit) ? unit : 4 }
 }
 
-/** When a note starts, in seconds from the beginning of the song. */
+/**
+ * The rows of one bar in a given signature. A bar of 4/4 holds sixteen rows: one
+ * row is a sixteenth, so it takes four of them to a beat. A bar of 6/8 holds
+ * twelve: six eighths are three beats.
+ */
+export function rowsPerBar(signature: SignatureId): number {
+  const { beats, unit } = signatureOf(signature)
+  const rows = (beats * ROWS_PER_BEAT * 4) / unit
+  return Math.max(1, Math.round(rows))
+}
+
+/** How many rows a pattern is: its bars, in its track's own metre. */
+export function patternRows(track: Track, pattern: Pattern): number {
+  return Math.max(1, Math.round(pattern.bars)) * rowsPerBar(track.signature)
+}
+
+/** How many rows a track plays before it starts again. */
+export function trackRows(track: Track): number {
+  return track.patterns.reduce((total, pattern) => total + patternRows(track, pattern), 0)
+}
+
+/** How long a track takes to come round again, in seconds. */
+export function trackSeconds(song: Song, track: Track): number {
+  return trackRows(track) * rowSeconds(song)
+}
+
+/**
+ * How long a song is: the longest track, because the tracks come round on their
+ * own lengths. Two tracks of different metres meet again at the least common
+ * multiple, which is not what a player hears as "the song".
+ */
+export function songSeconds(song: Song): number {
+  return song.tracks.reduce((longest, track) => Math.max(longest, trackSeconds(song, track)), 0)
+}
+
+/** The length of one pattern, in seconds. */
+export function patternSeconds(song: Song, track: Track, pattern: Pattern): number {
+  return patternRows(track, pattern) * rowSeconds(song)
+}
+
+/** When a note starts inside its pattern, in seconds. */
 export function noteStart(song: Song, note: Note): number {
   return note.row * rowSeconds(song)
 }
@@ -101,11 +273,9 @@ export function noteSeconds(song: Song, note: Note): number {
 
 /** The name of a note as a person reads it: C4, F#3, and so on. */
 export function pitchName(pitch: number): string {
-  const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
   const rounded = Math.round(pitch)
-  const name = names[((rounded % 12) + 12) % 12]
-  const octave = Math.floor(rounded / 12) - 1
-  return `${name}${octave}`
+  const name = NOTE_NAMES[((rounded % 12) + 12) % 12]
+  return `${name}${Math.floor(rounded / 12) - 1}`
 }
 
 /** The frequency of a note, with A above the middle C at 440. */
@@ -113,88 +283,204 @@ export function pitchFrequency(pitch: number): number {
   return 440 * Math.pow(2, (pitch - 69) / 12)
 }
 
-/** The voice a track speaks with, by its place in the song. */
-export function voiceOf(trackIndex: number): VoiceId {
-  const index = Math.max(0, Math.min(VOICES.length - 1, trackIndex))
-  return VOICES[index] ?? 'pulse1'
+// --------------------------------- the scales --------------------------------
+
+/** Every pitch class of a scale, from its root. */
+export function scaleNotes(scale: ScaleId, root: number): number[] {
+  const steps = SCALE_STEPS[scale] ?? SCALE_STEPS.major
+  const key = ((Math.round(root) % 12) + 12) % 12
+  return steps.map((step) => (step + key) % 12)
+}
+
+/** True when a note belongs to the scale of the track. */
+export function inScale(pitch: number, scale: ScaleId, root: number): boolean {
+  if (scale === 'chromatic') return true
+  const classes = scaleNotes(scale, root)
+  return classes.includes(((Math.round(pitch) % 12) + 12) % 12)
+}
+
+/**
+ * The note of the scale nearest to a pitch. A click two rows outside the scale
+ * lands on the scale, so a track written in C major stays in C major: ties go
+ * up, which is the direction a singer takes.
+ */
+export function snapToScale(pitch: number, scale: ScaleId, root: number): number {
+  if (inScale(pitch, scale, root)) return Math.round(pitch)
+  for (let distance = 1; distance <= 6; distance++) {
+    const up = Math.round(pitch) + distance
+    if (inScale(up, scale, root)) return up
+    const down = Math.round(pitch) - distance
+    if (inScale(down, scale, root)) return down
+  }
+  return Math.round(pitch)
+}
+
+/** The name of a scale, for a window that has to list them. */
+export function scaleName(scale: ScaleId): string {
+  switch (scale) {
+    case 'chromatic':
+      return t('All twelve notes')
+    case 'major':
+      return t('Major')
+    case 'minor':
+      return t('Minor')
+    case 'harmonic':
+      return t('Harmonic minor')
+    case 'dorian':
+      return t('Dorian')
+    case 'phrygian':
+      return t('Phrygian')
+    case 'lydian':
+      return t('Lydian')
+    case 'mixolydian':
+      return t('Mixolydian')
+    case 'locrian':
+      return t('Locrian')
+    case 'pentatonic-major':
+      return t('Major pentatonic')
+    case 'pentatonic-minor':
+      return t('Minor pentatonic')
+    case 'blues':
+      return t('Blues')
+    default:
+      return scale
+  }
+}
+
+/** The name of a drum, for a window that has to list them. */
+export function drumName(drum: DrumId): string {
+  switch (drum) {
+    case 'kick':
+      return t('Kick')
+    case 'snare':
+      return t('Snare')
+    case 'hat':
+      return t('Closed hat')
+    case 'openhat':
+      return t('Open hat')
+    case 'tom':
+      return t('Tom')
+    case 'clap':
+      return t('Clap')
+    case 'shaker':
+      return t('Shaker')
+    case 'crash':
+      return t('Crash')
+    default:
+      return drum
+  }
+}
+
+/** The name of a role, for a window that has to list them. */
+export function roleName(role: TrackRole): string {
+  if (role === 'melody') return t('Melody')
+  if (role === 'rhythm') return t('Drums')
+  return t('Silent')
+}
+
+/** The name of an instrument, for a window that has to list them. */
+export function instrumentName(instrument: InstrumentId): string {
+  switch (instrument) {
+    case 'pulse':
+      return t('Pulse')
+    case 'triangle':
+      return t('Triangle')
+    case 'saw':
+      return t('Saw')
+    case 'sine':
+      return t('Sine')
+    case 'noise':
+      return t('Noise')
+    default:
+      return instrument
+  }
+}
+
+/** The drum at a row of a rhythm pattern, whatever its length. */
+export function drumAt(pattern: Pattern, row: number, drum: DrumId): Note | null {
+  return (
+    pattern.notes.find((note) => note.drum === drum && note.row === row) ?? null
+  )
 }
 
 // -------------------------------- the notes ----------------------------------
 
-/** True when two notes share a row, whatever their pitch. */
+/** Notes in the order they are played, which is also how they are drawn. */
+export function sortNotes(notes: Note[]): Note[] {
+  return [...notes].sort(
+    (a, b) => a.row - b.row || (b.drum ?? '').localeCompare(a.drum ?? '') || a.pitch - b.pitch
+  )
+}
+
+/** True when two notes of the same voice share a row. */
 function overlaps(a: Note, b: Note): boolean {
   return a.row < b.row + b.length && b.row < a.row + a.length
 }
 
 /**
- * Puts a note on a track, or takes the one that is already there away.
+ * Puts a note in a pattern, or takes the one that is already there away.
  *
- * A channel of a Game Boy plays one note at a time, so a new note also cuts
- * whatever it runs into: the grid can never hold a chord on one channel, which
- * would sound like a mistake and look like one too. Returns true when the track
- * changed.
+ * A melody track plays one note at a time and a drum track is a grid of steps,
+ * so a new note cuts whatever it runs into on its own line: the grid can never
+ * hold two notes that no instrument could have played. Returns true when the
+ * pattern changed.
  */
 export function placeNote(
-  track: Track,
-  row: number,
-  pitch: number,
-  length: number,
+  pattern: Pattern,
+  note: { row: number; pitch?: number; drum?: DrumId | null; length?: number },
   rows: number
 ): boolean {
-  const start = Math.max(0, Math.min(rows - 1, Math.round(row)))
-  const width = Math.max(1, Math.min(rows - start, Math.round(length)))
-  const note = { row: start, length: width, pitch: Math.round(pitch) }
-  const same = track.notes.findIndex((one) => one.row === note.row && one.pitch === note.pitch)
+  const start = Math.max(0, Math.min(rows - 1, Math.round(note.row)))
+  const length = Math.max(1, Math.min(rows - start, Math.round(note.length ?? 1)))
+  const drum = note.drum ?? null
+  const pitch = Math.round(note.pitch ?? 60)
+  const same = pattern.notes.findIndex(
+    (one) => one.row === start && one.drum === drum && (drum !== null || one.pitch === pitch)
+  )
   if (same >= 0) {
-    track.notes.splice(same, 1)
+    pattern.notes.splice(same, 1)
     return true
   }
+  const fresh: Note = { row: start, length, pitch, drum }
   const kept: Note[] = []
-  for (const other of track.notes) {
-    if (!overlaps(other, note)) {
+  for (const other of pattern.notes) {
+    // Only notes on the same line (same drum, or melody against melody) collide.
+    if (other.drum !== drum) {
       kept.push(other)
       continue
     }
-    // A note that starts before the new one keeps the rows before it, if any.
-    if (other.row < note.row) kept.push({ ...other, length: note.row - other.row })
+    if (!overlaps(other, fresh)) {
+      kept.push(other)
+      continue
+    }
+    if (other.row < start) kept.push({ ...other, length: start - other.row })
   }
-  kept.push(note)
-  track.notes = sortNotes(kept)
+  kept.push(fresh)
+  pattern.notes = sortNotes(kept).slice(0, MAX_NOTES)
   return true
 }
 
-/** Notes in the order they are played, which is also how they are drawn. */
-export function sortNotes(notes: Note[]): Note[] {
-  return [...notes].sort((a, b) => a.row - b.row || a.pitch - b.pitch)
-}
-
-/**
- * How many rows the note under a point would be if it were stretched to it.
- * Used while dragging the end of a note with the mouse.
- */
-export function stretchedLength(note: Note, toRow: number, rows: number): number {
-  return Math.max(1, Math.min(rows - note.row, Math.round(toRow) - note.row))
-}
-
-/** The note under a row and a pitch, if the grid holds one. */
-export function noteAt(track: Track, row: number, pitch: number): Note | null {
+/** The melody note under a row and a pitch, if the pattern holds one. */
+export function noteAt(pattern: Pattern, row: number, pitch: number): Note | null {
   return (
-    track.notes.find(
-      (one) => one.row === row && one.pitch === Math.round(pitch)
+    pattern.notes.find(
+      (one) => one.drum === null && one.row === row && one.pitch === Math.round(pitch)
     ) ?? null
   )
 }
 
-/** The note sounding at a row, whatever its pitch: a channel plays one. */
-export function noteOn(track: Track, row: number): Note | null {
+/** The melody note sounding at a row: a channel plays one at a time. */
+export function noteOn(pattern: Pattern, row: number): Note | null {
   return (
-    track.notes.find((one) => row >= one.row && row < one.row + one.length) ?? null
+    pattern.notes.find(
+      (one) => one.drum === null && row >= one.row && row < one.row + one.length
+    ) ?? null
   )
 }
 
 /**
- * Growing a song keeps the notes that still fit and cuts the ones that ran past
- * the end. Shrinking never deletes a note: it is cut, not dropped.
+ * Growing a pattern keeps the notes that still fit and cuts the ones that ran
+ * past the end. Shrinking never deletes a note: it is cut, not dropped.
  */
 export function fitNotes(notes: Note[], rows: number): Note[] {
   const kept: Note[] = []
@@ -205,64 +491,127 @@ export function fitNotes(notes: Note[], rows: number): Note[] {
   return sortNotes(kept)
 }
 
-// -------------------------------- building -----------------------------------
-
-/** A channel with nothing on it, at the given volume. */
-export function emptyTrack(volume = 12): Track {
-  return { volume, duty: 50, notes: [] }
+/** How many rows a note would be if it were stretched to a point. */
+export function stretchedLength(note: Note, toRow: number, rows: number): number {
+  return Math.max(1, Math.min(rows - note.row, Math.round(toRow) - note.row))
 }
 
-export function emptySong(id: string, name: string, rows = 32): Song {
+// -------------------------------- building -----------------------------------
+
+export function emptyPattern(id: string, bars = 2): Pattern {
+  return { id, bars, notes: [] }
+}
+
+export function emptyTrack(role: TrackRole, volume = 12): Track {
+  return {
+    role,
+    instrument: role === 'rhythm' ? 'noise' : 'pulse',
+    duty: 50,
+    volume,
+    scaleRoot: 0,
+    scale: role === 'rhythm' ? 'chromatic' : 'major',
+    tone: 'off',
+    motion: 'off',
+    echo: 'off',
+    signature: DEFAULT_SIGNATURE,
+    patterns: [emptyPattern('p1')]
+  }
+}
+
+export function emptySong(id: string, name: string): Song {
   return {
     id,
     name,
     bpm: 120,
-    rows,
+    colour: 'off',
+    media: 'off',
     loop: true,
-    tracks: [emptyTrack(12), emptyTrack(10), emptyTrack(11), emptyTrack(9)]
+    tracks: [
+      emptyTrack('melody', 12),
+      emptyTrack('melody', 8),
+      emptyTrack('melody', 11),
+      emptyTrack('rhythm', 9)
+    ]
   }
 }
 
-/** A note down a channel, used by the starter songs. */
-function line(
-  track: Track,
-  notes: Array<[row: number, pitch: number, length?: number]>
-): Track {
-  track.notes = sortNotes(
-    notes.map(([row, pitch, length]) => ({ row, pitch, length: length ?? 1 }))
+/** A note down a pattern, used by the starter song. */
+function line(notes: Array<[row: number, pitch: number, length?: number]>): Note[] {
+  return sortNotes(
+    notes.map(([row, pitch, length]) => ({ row, pitch, length: length ?? 1, drum: null }))
   )
-  return track
+}
+
+/** A drum down a pattern. */
+function beats(notes: Array<[row: number, drum: DrumId]>): Note[] {
+  return sortNotes(
+    notes.map(([row, drum]) => ({ row, pitch: 60, length: 1, drum }))
+  )
 }
 
 /**
- * The song the starter village hums: a small tune in C, an answer a third above
- * it, a walking bass and a tick of noise where a drummer would have been. Two
- * bars at 108: long enough to be a loop, short enough to read in the grid.
+ * The song the starter village hums: a small tune in C major, an answer a third
+ * above it, a walking bass and a drummer. Two bars of 4/4 at 108: long enough to
+ * be a loop, short enough to read in the grid.
  */
 export function starterSong(): Song {
-  const song = emptySong('m1', 'The village', 32)
+  const song = emptySong('m1', 'The village tune')
   song.bpm = 108
-  const pulse = emptyTrack(12)
-  const answer = emptyTrack(8)
-  const bass = emptyTrack(11)
-  const drums = emptyTrack(7)
-  line(pulse, [
-    [0, 72, 2], [2, 76, 2], [4, 79, 2], [6, 76, 2],
-    [8, 74, 2], [10, 77, 2], [12, 81, 4],
-    [16, 72, 2], [18, 76, 2], [20, 79, 2], [22, 84, 2],
-    [24, 81, 2], [26, 77, 2], [28, 74, 4]
-  ])
-  line(answer, [
-    [2, 64, 4], [8, 65, 4], [12, 69, 4], [18, 64, 4], [24, 65, 4], [28, 62, 4]
-  ])
-  line(bass, [
-    [0, 48, 4], [8, 43, 4], [16, 48, 4], [24, 43, 4]
-  ])
-  line(drums, [
-    [0, 96, 1], [4, 100, 1], [8, 96, 1], [12, 100, 1],
-    [16, 96, 1], [20, 100, 1], [24, 96, 1], [28, 100, 1]
-  ])
-  song.tracks = [pulse, answer, bass, drums]
+
+  const lead = emptyTrack('melody', 12)
+  lead.instrument = 'pulse'
+  lead.duty = 50
+  lead.patterns = [
+    {
+      id: 'p1',
+      bars: 2,
+      notes: line([
+        [0, 72, 2], [2, 76, 2], [4, 79, 2], [6, 76, 2],
+        [8, 74, 2], [10, 77, 2], [12, 81, 4],
+        [16, 72, 2], [18, 76, 2], [20, 79, 2], [22, 84, 2],
+        [24, 81, 2], [26, 77, 2], [28, 74, 4]
+      ])
+    }
+  ]
+
+  const answer = emptyTrack('melody', 8)
+  answer.instrument = 'pulse'
+  answer.duty = 25
+  answer.patterns = [
+    {
+      id: 'p1',
+      bars: 2,
+      notes: line([
+        [2, 64, 4], [8, 65, 4], [12, 69, 4], [18, 64, 4], [24, 65, 4], [28, 62, 4]
+      ])
+    }
+  ]
+
+  const bass = emptyTrack('melody', 11)
+  bass.instrument = 'triangle'
+  bass.patterns = [
+    { id: 'p1', bars: 2, notes: line([[0, 48, 4], [8, 43, 4], [16, 48, 4], [24, 43, 4]]) }
+  ]
+
+  const drums = emptyTrack('rhythm', 9)
+  drums.scale = 'chromatic'
+  drums.patterns = [
+    {
+      id: 'p1',
+      bars: 2,
+      notes: sortNotes([
+        ...beats([[0, 'kick'], [8, 'kick'], [16, 'kick'], [24, 'kick']]),
+        ...beats([[4, 'snare'], [12, 'snare'], [20, 'snare'], [28, 'snare']]),
+        ...beats([
+          [0, 'hat'], [2, 'hat'], [4, 'hat'], [6, 'hat'], [8, 'hat'], [10, 'hat'],
+          [12, 'hat'], [14, 'hat'], [16, 'hat'], [18, 'hat'], [20, 'hat'], [22, 'hat'],
+          [24, 'hat'], [26, 'hat'], [28, 'hat'], [30, 'hat']
+        ])
+      ])
+    }
+  ]
+
+  song.tracks = [lead, answer, bass, drums]
   return song
 }
 
@@ -278,39 +627,101 @@ function isDuty(value: unknown): value is Duty {
   return typeof value === 'number' && (DUTIES as number[]).includes(value)
 }
 
-/** Reads a track out of whatever the file said. */
-export function normalizeTrack(data: unknown, rows: number, fallbackVolume: number): Track {
-  const raw = (data ?? {}) as Partial<Track>
+function pick<T extends string>(value: unknown, list: readonly T[], fallback: T): T {
+  return typeof value === 'string' && (list as readonly string[]).includes(value)
+    ? (value as T)
+    : fallback
+}
+
+function isDrum(value: unknown): value is DrumId {
+  return typeof value === 'string' && (DRUMS as string[]).includes(value)
+}
+
+/** Reads the notes of a pattern, dropping what could not be played. */
+function normalizeNotes(data: unknown, rows: number): Note[] {
   const notes: Note[] = []
-  if (Array.isArray(raw.notes)) {
-    for (const entry of raw.notes) {
-      const note = (entry ?? {}) as Partial<Note>
-      // A row before the beginning is not a note: it is a broken file.
-      const start = Number(note.row)
-      if (!Number.isFinite(start) || start < 0) continue
-      const row = Math.min(rows - 1, Math.round(start))
-      notes.push({
-        row,
-        length: wholeNumber(note.length, 1, 1, rows - row),
-        pitch: wholeNumber(note.pitch, 60, MIN_PITCH, MAX_PITCH)
-      })
-    }
+  if (!Array.isArray(data)) return notes
+  for (const entry of data) {
+    if (!entry || typeof entry !== 'object') continue
+    const raw = entry as Partial<Note>
+    const start = Number(raw.row)
+    if (!Number.isFinite(start) || start < 0) continue
+    const row = Math.min(rows - 1, Math.round(start))
+    const drum = isDrum(raw.drum) ? raw.drum : null
+    notes.push({
+      row,
+      length: wholeNumber(raw.length, 1, 1, rows - row),
+      pitch: wholeNumber(raw.pitch, 60, MIN_PITCH, MAX_PITCH),
+      drum
+    })
+    if (notes.length >= MAX_NOTES) break
   }
+  return sortNotes(notes)
+}
+
+/**
+ * Reads a track. A song written by the first version of the maker has one list
+ * of notes and a length in rows: it becomes one pattern, and nothing is lost.
+ */
+export function normalizeTrack(data: unknown, index: number, legacyRows = 0): Track {
+  const raw = (data ?? {}) as Partial<Track> & { notes?: unknown[] }
+  const signature = pick(raw.signature, SIGNATURES, DEFAULT_SIGNATURE)
+  const bar = rowsPerBar(signature)
+  const patterns: Pattern[] = []
+  if (Array.isArray(raw.patterns)) {
+    for (const entry of raw.patterns) {
+      if (!entry || typeof entry !== 'object') continue
+      const pattern = entry as Partial<Pattern>
+      const bars = wholeNumber(pattern.bars, 2, 1, MAX_BARS)
+      const id =
+        typeof pattern.id === 'string' && pattern.id.trim()
+          ? pattern.id.trim().slice(0, 8)
+          : `p${patterns.length + 1}`
+      patterns.push({
+        id,
+        bars,
+        notes: normalizeNotes(pattern.notes, bars * bar)
+      })
+      if (patterns.length >= MAX_PATTERNS) break
+    }
+  } else if (Array.isArray(raw.notes)) {
+    const rows = Math.max(bar, legacyRows)
+    const bars = Math.max(1, Math.min(MAX_BARS, Math.ceil(rows / bar)))
+    const migrated = normalizeNotes(raw.notes, bars * bar)
+    const rhythmic = migrated.some((note) => note.drum !== null)
+    patterns.push({ id: 'p1', bars, notes: migrated.map((note) => (rhythmic ? { ...note, drum: note.drum ?? 'kick' } : note)) })
+  }
+  if (!patterns.length) patterns.push(emptyPattern('p1'))
+
+  const hasDrums = patterns.some((pattern) => pattern.notes.some((note) => note.drum !== null))
+  const role = pick<TrackRole>(
+    raw.role,
+    ROLES,
+    hasDrums ? 'rhythm' : raw.role === 'silent' ? 'silent' : 'melody'
+  )
   return {
-    volume: wholeNumber(raw.volume, fallbackVolume, 0, MAX_VOLUME),
+    role,
+    instrument: pick(raw.instrument, INSTRUMENTS, role === 'rhythm' ? 'noise' : 'pulse'),
     duty: isDuty(raw.duty) ? raw.duty : 50,
-    notes: fitNotes(notes, rows)
+    volume: wholeNumber(raw.volume, index === 0 ? 12 : 10, 0, MAX_VOLUME),
+    scaleRoot: wholeNumber(raw.scaleRoot, 0, 0, 11),
+    scale: pick(raw.scale, SCALES, role === 'rhythm' ? 'chromatic' : 'major'),
+    tone: pick(raw.tone, TONES, 'off'),
+    motion: pick(raw.motion, MOTIONS, 'off'),
+    echo: pick(raw.echo, ECHOES, 'off'),
+    signature,
+    patterns
   }
 }
 
-/** Reads a song. Four tracks, always: a missing channel is an empty one. */
+/** Reads a song. Four tracks, always: a missing one is an empty melody. */
 export function normalizeSong(data: unknown, index: number): Song {
-  const raw = (data ?? {}) as Partial<Song>
-  const rows = wholeNumber(raw.rows, 32, MIN_ROWS, MAX_ROWS)
+  const raw = (data ?? {}) as Partial<Song> & { rows?: number }
+  const legacyRows = raw.rows === undefined ? 0 : wholeNumber(raw.rows, 0, 0, 512)
   const tracks: Track[] = []
   const source = Array.isArray(raw.tracks) ? raw.tracks : []
-  for (let track = 0; track < VOICES.length; track++) {
-    tracks.push(normalizeTrack(source[track], rows, track === 0 ? 12 : 10))
+  for (let track = 0; track < TRACK_COUNT; track++) {
+    tracks.push(normalizeTrack(source[track], track, legacyRows))
   }
   const id =
     typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim().slice(0, 20) : `m${index + 1}`
@@ -322,7 +733,8 @@ export function normalizeSong(data: unknown, index: number): Song {
     id,
     name,
     bpm: wholeNumber(raw.bpm, 120, MIN_BPM, MAX_BPM),
-    rows,
+    colour: pick(raw.colour, COLOURS, 'off'),
+    media: pick(raw.media, MEDIAS, 'off'),
     loop: raw.loop !== false,
     tracks
   }
@@ -349,7 +761,13 @@ export function normalizeMusic(data: unknown): MusicConfig {
 export function cloneSong(song: Song): Song {
   return {
     ...song,
-    tracks: song.tracks.map((track) => ({ ...track, notes: track.notes.map((note) => ({ ...note })) }))
+    tracks: song.tracks.map((track) => ({
+      ...track,
+      patterns: track.patterns.map((pattern) => ({
+        ...pattern,
+        notes: pattern.notes.map((note) => ({ ...note }))
+      }))
+    }))
   }
 }
 
@@ -360,44 +778,57 @@ export function nextSongId(music: MusicConfig): string {
   return `m${number}`
 }
 
+/** The next free name for a pattern of a track: p1, p2, and so on. */
+export function nextPatternId(track: Track): string {
+  let number = track.patterns.length + 1
+  while (track.patterns.some((pattern) => pattern.id === `p${number}`)) number += 1
+  return `p${number}`
+}
+
 // -------------------------------- the events ---------------------------------
 
 /** A note ready for a synthesizer: absolute time, and everything it needs. */
 export interface MusicEvent {
-  voice: VoiceId
-  /** Seconds from the beginning of the pass. */
+  /** Seconds from the beginning of the pattern. */
   at: number
   /** Seconds it lasts. */
   duration: number
   pitch: number
-  /** Zero to fifteen, as the channel was set. */
+  drum: DrumId | null
+  /** Zero to fifteen, as the track was set. */
   volume: number
+  instrument: InstrumentId
   duty: Duty
+  /** The scale the track is written in: a drum track has none. */
+  scale: ScaleId
+  scaleRoot: number
 }
 
-/**
- * Every note of one pass, in time order. A silent channel has no events at all,
- * which is also how a song with no notes on it stays quiet instead of breaking.
- */
-export function songEvents(song: Song): MusicEvent[] {
+/** Every note of one pattern of one track, in time order. */
+export function patternEvents(song: Song, track: Track, pattern: Pattern): MusicEvent[] {
+  if (track.role === 'silent' || track.volume <= 0) return []
   const events: MusicEvent[] = []
-  song.tracks.forEach((track, index) => {
-    if (track.volume <= 0) return
-    for (const note of track.notes) {
-      events.push({
-        voice: voiceOf(index),
-        at: noteStart(song, note),
-        duration: noteSeconds(song, note),
-        pitch: note.pitch,
-        volume: track.volume,
-        duty: track.duty
-      })
-    }
-  })
+  for (const note of pattern.notes) {
+    events.push({
+      at: noteStart(song, note),
+      duration: noteSeconds(song, note),
+      pitch: note.pitch,
+      drum: track.role === 'rhythm' ? note.drum ?? 'kick' : null,
+      volume: track.volume,
+      instrument: track.role === 'rhythm' ? 'noise' : track.instrument,
+      duty: track.duty,
+      scale: track.scale,
+      scaleRoot: track.scaleRoot
+    })
+  }
   return events.sort((a, b) => a.at - b.at)
 }
 
 /** How many notes a song holds altogether, for the window and for the checks. */
 export function noteCount(song: Song): number {
-  return song.tracks.reduce((total, track) => total + track.notes.length, 0)
+  return song.tracks.reduce(
+    (total, track) =>
+      total + track.patterns.reduce((one, pattern) => one + pattern.notes.length, 0),
+    0
+  )
 }

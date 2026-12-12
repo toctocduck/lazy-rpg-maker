@@ -75,6 +75,7 @@ import {
   type MascotTarget
 } from './mascot'
 import { buildMusic, musicKeys, stopMusicWindow, type MusicHandlers } from './music'
+import { cancelSongPick, confirmSongPick, openSongPicker } from './songs'
 import {
   buildAiPicker,
   buildBag,
@@ -477,6 +478,21 @@ const musicHandlers: MusicHandlers = {
   }
 }
 
+/**
+ * Asks which song, in a window that lets every one of them be heard first.
+ * One list for the scenes and for the tune a new game starts with.
+ */
+function pickSong(options: {
+  title: string
+  note: string
+  none: string | null
+  current: string | null
+  onPick(id: string | null): void
+}): void {
+  openSongPicker(state.project, options)
+  openDialog('song-overlay')
+}
+
 function openMusicWindow(): void {
   buildMusic(state.project, musicHandlers)
   openDialog('music-overlay')
@@ -669,7 +685,8 @@ const sceneHandlers: SceneHandlers = {
       name: t('Scene {n}', { n: state.project.scenes.length + 1 }),
       steps: [],
       transition: null,
-      kind: 'story'
+      kind: 'story',
+      song: null
     })
     state.history.commit(state.project)
     buildScenes(state.project, sceneHandlers)
@@ -692,6 +709,28 @@ const sceneHandlers: SceneHandlers = {
     state.history.commit(state.project)
     buildScenes(state.project, sceneHandlers)
     scheduleSave()
+  },
+  setSceneSong(id, song) {
+    const scene = state.project.scenes.find((entry) => entry.id === id)
+    if (!scene) return
+    state.history.begin(state.project)
+    scene.song = song
+    state.history.commit(state.project)
+    buildScenes(state.project, sceneHandlers)
+    scheduleSave()
+  },
+  pickSceneSong(id) {
+    const scene = state.project.scenes.find((entry) => entry.id === id)
+    if (!scene) return
+    pickSong({
+      title: t('Which song does this scene bring in?'),
+      note: t(
+        'A scene with no song of its own leaves the one playing alone: that is how a tune carries from room to room.'
+      ),
+      none: t('Let the music play on'),
+      current: scene.song,
+      onPick: (chosen) => sceneHandlers.setSceneSong(id, chosen)
+    })
   },
   setSceneTransition(id, transition) {
     const scene = state.project.scenes.find((entry) => entry.id === id)
@@ -895,6 +934,15 @@ const rulesHandlers: RulesHandlers = {
     buildRules(state.project, rulesHandlers)
     scheduleSave()
   },
+  pickDefaultSong() {
+    pickSong({
+      title: t('Which song does a new game start with?'),
+      note: t('The scene music overrides it, and a scene without music keeps it playing.'),
+      none: t('Nothing in particular'),
+      current: state.project.music.defaultSongId,
+      onPick: (chosen) => rulesHandlers.setDefaultSong(chosen)
+    })
+  },
   openMusic() {
     closeDialog('rules-overlay')
     openMusicWindow()
@@ -907,7 +955,8 @@ const rulesHandlers: RulesHandlers = {
       name: t('The opening'),
       steps: openingSteps(project),
       transition: null,
-      kind: 'title'
+      kind: 'title',
+      song: null
     }
     project.scenes.push(scene)
     // An opening that hands over to nothing would be two cards and then the
@@ -927,7 +976,8 @@ const rulesHandlers: RulesHandlers = {
       name: t('The fight'),
       steps: battleSceneSteps(project, kind),
       transition: null,
-      kind: 'battle'
+      kind: 'battle',
+      song: null
     }
     project.scenes.push(scene)
     state.history.commit(project)
@@ -1256,6 +1306,11 @@ function bindButtons(): void {
     closeDialog('music-overlay')
     stopMusicWindow()
   })
+  element('song-use').addEventListener('click', () => confirmSongPick())
+  element('song-cancel').addEventListener('click', () => cancelSongPick())
+  element('song-overlay').addEventListener('click', (event) => {
+    if (event.target === event.currentTarget) cancelSongPick()
+  })
   element('world-close').addEventListener('click', () => closeDialog('world-overlay'))
   element('scenes-close').addEventListener('click', () => closeDialog('scenes-overlay'))
   element<HTMLInputElement>('sprite-file').addEventListener('change', (event) => {
@@ -1483,7 +1538,8 @@ function bindKeys(): void {
     else if (event.key === 'Delete' || event.key === 'Backspace') handlers.removeSelected()
     else if (event.key === 'p' || event.key === 'P') handlers.pickPortal(state.portalKind)
     else if (event.key === 'Escape') {
-      if (isDialogOpen('portal-overlay')) cancelPortal()
+      if (isDialogOpen('song-overlay')) cancelSongPick()
+      else if (isDialogOpen('portal-overlay')) cancelPortal()
       else if (isDialogOpen('ai-overlay')) closeDialog('ai-overlay')
       else if (shownAi) hideAiDock()
       else if (isDialogOpen('scenes-overlay')) closeDialog('scenes-overlay')

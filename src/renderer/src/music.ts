@@ -1,40 +1,74 @@
-// The music window: four channels on a grid, and the buttons that play them.
+// The music window: four tracks, a grid each, and one panel that explains the
+// track you have selected.
 //
-// The grid is the trade standard, two of them at once: time runs left to right
-// and pitch bottom to top, so a track reads like a piano roll, and the four
-// tracks stand one under the other, so a bar reads like the page of a tracker.
-// Everything is drawn with elements, not on a canvas, because a note has to be
-// clickable, draggable and reachable by the keyboard.
+// The grid is a piano roll for a melody and a drum grid for a rhythm, because
+// those are the two things a person writes: notes over time, and hits over
+// steps. Time runs left to right in both, and a bar line is where the track's
+// own metre puts it, so a track in 5/4 is drawn five beats wide and a track in
+// 4/4 four, in the same window.
+//
+// Everything is drawn with elements and not on a canvas, because a note has to
+// be clickable, draggable and reachable from the keyboard.
 
 import type { Project } from '../../shared/doc'
 import { englishOf, t } from '../../shared/i18n'
 import {
+  DRUMS,
   DUTIES,
+  INSTRUMENTS,
+  MAX_BARS,
   MAX_BPM,
+  MAX_PATTERNS,
   MAX_PITCH,
-  MAX_ROWS,
   MAX_SONGS,
   MAX_VOLUME,
   MIN_BPM,
   MIN_PITCH,
-  MIN_ROWS,
+  NOTE_NAMES,
+  ROLES,
+  SCALES,
+  SIGNATURES,
+  COLOURS,
+  ECHOES,
+  MEDIAS,
+  MOTIONS,
+  TONES,
+  drumName,
+  emptyPattern,
   fitNotes,
+  inScale,
+  instrumentName,
+  nextPatternId,
+  patternRows,
   pitchName,
   placeNote,
+  roleName,
+  scaleName,
+  snapToScale,
   songSeconds,
-  sortNotes,
   stretchedLength,
-  voiceOf,
+  trackSeconds,
+  type ColourId,
+  type DrumId,
   type Duty,
+  type EchoId,
+  type InstrumentId,
+  type MediaId,
+  type MotionId,
   type Note,
+  type Pattern,
+  type ScaleId,
+  type SignatureId,
   type Song,
+  type ToneId,
   type Track,
-  type VoiceId
+  type TrackRole
 } from '../../shared/music'
 import {
+  auditionDrum,
   auditionNote,
   musicPlaying,
-  musicPosition,
+  musicPositions,
   pumpMusic,
   renderWav,
   startMusic,
@@ -50,24 +84,29 @@ export interface MusicHandlers {
   removeSong(id: string): void
 }
 
-/** How many semitones of a channel are on screen at once: one octave. */
+/** Semitones a melody lane shows at once. */
 const VISIBLE = 12
-/** How tall one semitone is, in pixels. */
+/** Height of a semitone, in pixels. */
 const STEP = 9
-/** Where each channel starts looking, so the four do not all show C4. */
+/** Height of a drum line, in pixels. */
+const DRUM_STEP = 12
+/** Where each melody lane starts looking, so the four do not all show C4. */
 const BASES = [60, 48, 36, 84]
 
 let shown: Project | null = null
 let handlers: MusicHandlers | null = null
 let songId: string | null = null
 let trackIndex = 0
+let shownPattern = [0, 0, 0, 0]
 let cursorRow = 0
 let cursorPitch = 60
 /** How long a note made with a click is, in rows. */
 let brush = 1
 let bases = [...BASES]
 let animation = 0
-let dragging: { note: Note; track: Track } | null = null
+let dragging: { note: Note; pattern: Pattern; rows: number } | null = null
+/** The clock readings of the tempo knob, for tapping a speed in. */
+let taps: number[] = []
 
 // --------------------------------- helpers -----------------------------------
 
@@ -94,9 +133,13 @@ function button(className: string, label: string): HTMLButtonElement {
   return node
 }
 
-function field(text: string, control: HTMLElement): HTMLLabelElement {
+/**
+ * A labelled field. The English name goes on the control, so the helper in the
+ * corner and the tests can ask for a field by name in either language.
+ */
+function field(text: string, control: HTMLElement, key?: string): HTMLLabelElement {
   const label = make('label', 'field')
-  control.dataset.field = englishOf(text)
+  control.dataset.field = key ?? englishOf(text)
   label.append(make('span', '', t(text)), control)
   return label
 }
@@ -127,32 +170,34 @@ function selectOf(
 /** The song the window is showing, or the first one there is. */
 function current(): Song | null {
   if (!shown) return null
-  const found = shown.music.songs.find((song) => song.id === songId)
-  if (found) return found
-  return shown.music.songs[0] ?? null
+  return shown.music.songs.find((song) => song.id === songId) ?? shown.music.songs[0] ?? null
 }
 
-function lane(track: number): VoiceId {
-  return voiceOf(track)
+/** The pattern of a track that the grid is showing. */
+function shownOf(track: Track, index: number): Pattern {
+  const at = Math.min(Math.max(0, shownPattern[index] ?? 0), track.patterns.length - 1)
+  return track.patterns[at] ?? emptyPattern('p1')
 }
 
-function laneName(track: number): string {
-  const voice = lane(track)
-  if (voice === 'pulse1') return t('Pulse 1')
-  if (voice === 'pulse2') return t('Pulse 2')
-  if (voice === 'triangle') return t('Triangle')
-  return t('Noise')
+function laneRows(track: Track): number {
+  return track.role === 'rhythm' ? DRUMS.length : VISIBLE
+}
+
+function laneStep(track: Track): number {
+  return track.role === 'rhythm' ? DRUM_STEP : STEP
 }
 
 function isBlack(pitch: number): boolean {
   return [1, 3, 6, 8, 10].includes(((pitch % 12) + 12) % 12)
 }
 
-/** What an empty channel has to say for itself in the list of channels. */
+/** What a channel has to say for itself in one line. */
 function trackSummary(track: Track): string {
-  const count = track.notes.length
-  if (!count) return t('No notes')
-  return count === 1 ? t('1 note') : t('{count} notes', { count })
+  if (track.role === 'silent') return t('Silent')
+  const notes = track.patterns.reduce((total, pattern) => total + pattern.notes.length, 0)
+  const label = track.role === 'rhythm' ? t('Drums') : instrumentName(track.instrument)
+  if (!notes) return `${label} · ${t('No notes')}`
+  return `${label} · ${notes === 1 ? t('1 note') : t('{count} notes', { count: notes })}`
 }
 
 // ------------------------------- the window ----------------------------------
@@ -163,34 +208,32 @@ export function buildMusic(project: Project, next: MusicHandlers): void {
   const song = current()
   songId = song ? song.id : null
   if (song) {
-    if (!song.tracks.some((track, index) => index === trackIndex && track.notes.length)) {
-      trackIndex = Math.max(
-        0,
-        song.tracks.findIndex((track) => track.notes.length > 0)
-      )
-    }
-    cursorPitch = Math.min(topPitch(bases[trackIndex]), Math.max(bases[trackIndex], cursorPitch))
-    cursorRow = Math.min(song.rows - 1, cursorRow)
-    // A channel whose notes are all off the screen is a channel that looks
-    // empty: the window opens looking at them.
+    if (trackIndex < 0 || trackIndex >= song.tracks.length) trackIndex = 0
+    const track = song.tracks[trackIndex]
+    const pattern = shownOf(track, trackIndex)
+    cursorRow = Math.min(cursorRow, Math.max(0, patternRows(track, pattern) - 1))
     for (let index = 0; index < song.tracks.length; index++) fitOctave(song.tracks[index], index)
   }
   draw()
 }
 
-/** Moves a channel's window so the notes it has are on the screen. */
+/** The top note of a melody lane's window. */
+function topPitch(base: number): number {
+  return base + VISIBLE - 1
+}
+
+/** Moves a lane's window so the notes it has are on the screen. */
 function fitOctave(track: Track, index: number): void {
-  if (!track.notes.length) return
-  const low = Math.min(...track.notes.map((note) => note.pitch))
-  const high = Math.max(...track.notes.map((note) => note.pitch))
+  if (track.role !== 'melody') return
+  const pitches = track.patterns.flatMap((pattern) =>
+    pattern.notes.filter((note) => note.drum === null).map((note) => note.pitch)
+  )
+  if (!pitches.length) return
+  const low = Math.min(...pitches)
+  const high = Math.max(...pitches)
   if (low >= bases[index] && high <= topPitch(bases[index])) return
   const middle = Math.round((low + high) / 2) - Math.floor(VISIBLE / 2)
   bases[index] = Math.max(MIN_PITCH, Math.min(MAX_PITCH - VISIBLE + 1, middle))
-}
-
-/** The top note of a channel's window: an octave above its bottom. */
-function topPitch(base: number): number {
-  return base + VISIBLE - 1
 }
 
 function draw(): void {
@@ -199,31 +242,17 @@ function draw(): void {
   body.replaceChildren()
   if (!song) {
     body.append(
-      make(
-        'p',
-        'muted',
-        t('No songs yet. Make one: a melody of four channels, from silence.')
-      )
+      make('p', 'muted', t('No songs yet. Make one: a melody, a drum line, or both.'))
     )
     const add = button('ghost small', t('New song'))
+    add.dataset.act = 'add-song'
     add.addEventListener('click', () => handlers?.addSong())
     body.append(add)
     return
   }
   const side = make('aside', 'music-side')
-  side.append(songList(), songFields(song), mixer(song))
-  side.append(
-    make(
-      'p',
-      'muted small-text',
-      t(
-        'Click a cell to write a note; drag to the right to make it longer. Arrows move, Enter writes, Page Up and Down change channel.'
-      )
-    )
-  )
+  side.append(songList(), songFields(song), trackPanel(song), noteAboutGrid())
   body.append(side, rolls(song))
-  // The notes are drawn from the data every time, so a change of octave, of
-  // rows or of volume lands on the grid without a second code path.
   drawNotes()
 }
 
@@ -252,12 +281,16 @@ function songList(): HTMLElement {
   const add = button('ghost small', t('New song'))
   add.dataset.act = 'add-song'
   add.disabled = project.music.songs.length >= MAX_SONGS
-  add.addEventListener('click', () => handlers?.addSong())
+  add.addEventListener('click', () => {
+    handlers?.addSong()
+    showNewest()
+  })
   const copy = button('ghost small', t('Copy'))
   copy.disabled = project.music.songs.length >= MAX_SONGS
   copy.addEventListener('click', () => {
     const song = current()
     if (song) handlers?.duplicateSong(song.id)
+    showNewest()
   })
   const cut = button('ghost small danger', t('Delete'))
   cut.addEventListener('click', () => {
@@ -267,6 +300,16 @@ function songList(): HTMLElement {
   actions.append(add, copy, cut)
   box.append(actions)
   return box
+}
+
+/** After a song is made, the window shows it: that is the one being written. */
+function showNewest(): void {
+  const songs = shown?.music.songs ?? []
+  const last = songs[songs.length - 1]
+  if (!last) return
+  songId = last.id
+  cursorRow = 0
+  draw()
 }
 
 function songFields(song: Song): HTMLElement {
@@ -284,8 +327,15 @@ function songFields(song: Song): HTMLElement {
   })
   box.append(field(t('Song name'), name))
 
+  // The tempo: beats a minute, which is the unit every tracker of this family
+  // uses, with the length of a row written next to it so it means something.
   const speed = numberInput(song.bpm, MIN_BPM, MAX_BPM)
-  speed.dataset.field = 'Speed'
+  const tap = button('tiny', t('Tap'))
+  tap.dataset.act = 'tap'
+  tap.title = t('Tap the speed four times')
+  const row = make('div', 'pair')
+  const tempo = make('div', 'tempo-row')
+  tempo.append(speed, tap)
   speed.addEventListener('change', () => {
     handlers?.begin()
     song.bpm = Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(Number(speed.value) || 120)))
@@ -293,16 +343,66 @@ function songFields(song: Song): HTMLElement {
     handlers?.commit()
     draw()
   })
-  const rows = numberInput(song.rows, MIN_ROWS, MAX_ROWS)
-  rows.dataset.field = 'Rows'
-  rows.addEventListener('change', () => {
+  tap.addEventListener('click', () => {
+    const now = Date.now()
+    taps = taps.filter((at) => now - at < 2200)
+    taps.push(now)
+    if (taps.length > 4) taps.shift()
+    if (taps.length < 2) return
+    const gaps = taps.slice(1).map((at, index) => at - taps[index])
+    const average = gaps.reduce((total, gap) => total + gap, 0) / gaps.length
+    const bpm = Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(60000 / Math.max(120, average))))
     handlers?.begin()
-    song.rows = Math.min(MAX_ROWS, Math.max(MIN_ROWS, Math.round(Number(rows.value) || 32)))
-    rows.value = String(song.rows)
-    for (const track of song.tracks) track.notes = fitNotes(track.notes, song.rows)
+    song.bpm = bpm
     handlers?.commit()
     draw()
   })
+  const tempoField = field(t('Speed'), tempo)
+  // The name is on the number itself: the line around it is a drawing.
+  speed.dataset.field = 'Song speed'
+  row.append(tempoField, field(t('Loop'), loopSelect(song)))
+  box.append(row)
+  box.append(
+    make(
+      'p',
+      'muted small-text',
+      t('{bpm} beats a minute, one row is {row} seconds. {seconds} seconds long.', {
+        bpm: song.bpm,
+        row: (60 / song.bpm / 4).toFixed(3),
+        seconds: songSeconds(song).toFixed(1)
+      })
+    )
+  )
+
+  // The finish of the whole mix: the two knobs worth having, and no more.
+  const colour = selectOf(
+    COLOURS.map((id) => ({ value: id, label: colourName(id) })),
+    song.colour
+  )
+  colour.addEventListener('change', () => {
+    handlers?.begin()
+    song.colour = colour.value as ColourId
+    handlers?.commit()
+  })
+  const media = selectOf(
+    MEDIAS.map((id) => ({ value: id, label: mediaName(id) })),
+    song.media
+  )
+  media.addEventListener('change', () => {
+    handlers?.begin()
+    song.media = media.value as MediaId
+    handlers?.commit()
+  })
+  const finishes = make('div', 'pair')
+  finishes.append(
+    field(t('Colour'), colour, 'Colour of the mix'),
+    field(t('Medium'), media, 'Medium of the mix')
+  )
+  box.append(finishes)
+  return box
+}
+
+function loopSelect(song: Song): HTMLSelectElement {
   const loop = selectOf(
     [
       { value: 'on', label: t('Round and round') },
@@ -316,58 +416,210 @@ function songFields(song: Song): HTMLElement {
     song.loop = loop.value === 'on'
     handlers?.commit()
   })
-  // The helper in the corner knows these two by name: "Rows" alone would send it
-  // to the size of the map.
-  speed.dataset.field = 'Song speed'
-  rows.dataset.field = 'Song rows'
-  const numbers = make('div', 'pair')
-  numbers.append(field(t('Speed'), speed), field(t('Rows'), rows))
-  box.append(numbers, field(t('Loop'), loop))
-
-  const length = make('p', 'muted', t('{seconds} seconds long', { seconds: songSeconds(song).toFixed(1) }))
-  box.append(length)
-  return box
+  return loop
 }
 
-function mixer(song: Song): HTMLElement {
-  const box = make('div', 'music-mixer')
-  box.append(make('h3', '', t('Channels')))
-  song.tracks.forEach((track, index) => {
-    const row = make('div', 'mix-row')
-    const pick = button(`mix-name${index === trackIndex ? ' active' : ''}`, laneName(index))
-    pick.addEventListener('click', () => {
-      trackIndex = index
+/** The panel of the track that has the cursor: everything about it, in order. */
+function trackPanel(song: Song): HTMLElement {
+  const box = make('div', 'music-track')
+  const track = song.tracks[trackIndex]
+  const pattern = shownOf(track, trackIndex)
+  box.append(
+    make('h3', '', t('Channel {n} of 4', { n: trackIndex + 1 })),
+    make('p', 'muted small-text', trackSummary(track))
+  )
+
+  const role = selectOf(
+    ROLES.map((id) => ({ value: id, label: roleName(id) })),
+    track.role
+  )
+  role.addEventListener('change', () => {
+    handlers?.begin()
+    track.role = role.value as TrackRole
+    if (track.role === 'melody' && track.instrument === 'noise') track.instrument = 'pulse'
+    handlers?.commit()
+    draw()
+  })
+  box.append(field(t('This channel is'), role))
+
+  if (track.role === 'melody') {
+    const instrument = selectOf(
+      INSTRUMENTS.map((id) => ({ value: id, label: instrumentName(id) })),
+      track.instrument
+    )
+    instrument.dataset.field = 'Instrument'
+    instrument.addEventListener('change', () => {
+      handlers?.begin()
+      track.instrument = instrument.value as InstrumentId
+      handlers?.commit()
       draw()
     })
-    const volume = numberInput(track.volume, 0, MAX_VOLUME)
-    volume.dataset.field = `Volume ${index + 1}`
-    volume.title = t('Volume, from 0 to 15')
-    volume.addEventListener('change', () => {
-      handlers?.begin()
-      track.volume = Math.min(MAX_VOLUME, Math.max(0, Math.round(Number(volume.value) || 0)))
-      volume.value = String(track.volume)
-      handlers?.commit()
-      drawNotes()
-    })
-    row.append(pick, volume)
-    if (index < 2) {
+    box.append(field(t('Instrument'), instrument))
+    if (track.instrument === 'pulse') {
       const duty = selectOf(
         DUTIES.map((value) => ({ value: String(value), label: `${value}%` })),
         String(track.duty)
       )
-      duty.title = t('The shape of the wave')
       duty.addEventListener('change', () => {
         handlers?.begin()
         track.duty = Number(duty.value) as Duty
         handlers?.commit()
       })
-      row.append(duty)
+      box.append(field(t('Wave'), duty, 'The shape of the wave'))
     }
-    const summary = make('span', 'muted small-text', trackSummary(track))
-    row.append(summary)
-    box.append(row)
+    // The scale: the help that makes a wrong note hard to write.
+    const root = selectOf(
+      NOTE_NAMES.map((name, index) => ({ value: String(index), label: name })),
+      String(track.scaleRoot)
+    )
+    root.dataset.field = 'Key of the scale'
+    root.addEventListener('change', () => {
+      handlers?.begin()
+      track.scaleRoot = Number(root.value)
+      handlers?.commit()
+      drawNotes()
+    })
+    const scale = selectOf(
+      SCALES.map((id) => ({ value: id, label: scaleName(id) })),
+      track.scale
+    )
+    scale.dataset.field = 'Scale'
+    scale.addEventListener('change', () => {
+      handlers?.begin()
+      track.scale = scale.value as ScaleId
+      handlers?.commit()
+      drawLanes()
+    })
+    const keys = make('div', 'pair')
+    keys.append(field(t('Key of the scale'), root), field(t('Scale'), scale))
+    box.append(keys)
+    box.append(
+      make(
+        'p',
+        'muted small-text',
+        inScale(cursorPitch, track.scale, track.scaleRoot)
+          ? t('The grid dims the notes outside the scale, and a click outside lands on the nearest one.')
+          : t('This note is outside the scale: a click there would land on {name}.', {
+              name: pitchName(snapToScale(cursorPitch, track.scale, track.scaleRoot))
+            })
+      )
+    )
+  }
+
+  const signature = selectOf(
+    SIGNATURES.map((id) => ({ value: id, label: id })),
+    track.signature
+  )
+  signature.dataset.field = 'Signature'
+  signature.addEventListener('change', () => {
+    handlers?.begin()
+    track.signature = signature.value as SignatureId
+    handlers?.commit()
+    draw()
   })
+  box.append(field(t('Signature'), signature))
+
+  const volume = numberInput(track.volume, 0, MAX_VOLUME)
+  volume.dataset.field = 'Volume'
+  volume.title = t('Volume, from 0 to 15')
+  volume.addEventListener('change', () => {
+    handlers?.begin()
+    track.volume = Math.min(MAX_VOLUME, Math.max(0, Math.round(Number(volume.value) || 0)))
+    volume.value = String(track.volume)
+    handlers?.commit()
+    drawNotes()
+  })
+  box.append(field(t('Volume'), volume))
+
+  // The effects of this track: a tone, a movement, and how much echo it sends.
+  const tone = selectOf(
+    TONES.map((id) => ({ value: id, label: toneName(id) })),
+    track.tone
+  )
+  tone.dataset.field = 'Tone'
+  tone.addEventListener('change', () => {
+    handlers?.begin()
+    track.tone = tone.value as ToneId
+    handlers?.commit()
+  })
+  const motion = selectOf(
+    MOTIONS.map((id) => ({ value: id, label: motionName(id) })),
+    track.motion
+  )
+  motion.dataset.field = 'Movement'
+  motion.addEventListener('change', () => {
+    handlers?.begin()
+    track.motion = motion.value as MotionId
+    handlers?.commit()
+  })
+  const echo = selectOf(
+    ECHOES.map((id) => ({ value: id, label: echoName(id) })),
+    track.echo
+  )
+  echo.dataset.field = 'Echo'
+  echo.addEventListener('change', () => {
+    handlers?.begin()
+    track.echo = echo.value as EchoId
+    handlers?.commit()
+  })
+  box.append(make('h4', '', t('Effects of this channel')))
+  box.append(field(t('Tone'), tone))
+  const pair = make('div', 'pair')
+  pair.append(field(t('Movement'), motion), field(t('Echo'), echo))
+  box.append(pair)
+
+  // The pattern being written: how many bars, and the two buttons that copy it.
+  const bars = numberInput(pattern.bars, 1, MAX_BARS)
+  bars.dataset.field = 'Bars in this pattern'
+  bars.addEventListener('change', () => {
+    handlers?.begin()
+    pattern.bars = Math.min(MAX_BARS, Math.max(1, Math.round(Number(bars.value) || 1)))
+    bars.value = String(pattern.bars)
+    const rows = patternRows(track, pattern)
+    pattern.notes = fitNotes(pattern.notes, rows)
+    handlers?.commit()
+    draw()
+  })
+  box.append(make('h4', '', t('Pattern {n}', { n: shownPattern[trackIndex] + 1 })))
+  box.append(field(t('Bars in this pattern'), bars))
+
+  const patternActions = make('div', 'row')
+  const copyPattern = button('ghost small', t('Copy the pattern'))
+  copyPattern.disabled = track.patterns.length >= MAX_PATTERNS
+  copyPattern.addEventListener('click', () => {
+    handlers?.begin()
+    const copy: Pattern = {
+      id: nextPatternId(track),
+      bars: pattern.bars,
+      notes: pattern.notes.map((note) => ({ ...note }))
+    }
+    track.patterns.push(copy)
+    shownPattern[trackIndex] = track.patterns.length - 1
+    handlers?.commit()
+    draw()
+  })
+  const removePattern = button('ghost small danger', t('Remove the pattern'))
+  removePattern.disabled = track.patterns.length <= 1
+  removePattern.addEventListener('click', () => {
+    handlers?.begin()
+    track.patterns = track.patterns.filter((one) => one !== pattern)
+    shownPattern[trackIndex] = Math.max(0, Math.min(track.patterns.length - 1, shownPattern[trackIndex]))
+    handlers?.commit()
+    draw()
+  })
+  patternActions.append(copyPattern, removePattern)
+  box.append(patternActions)
   return box
+}
+
+function noteAboutGrid(): HTMLElement {
+  return make(
+    'p',
+    'muted small-text',
+    t(
+      'Click a cell to write; drag to the right to make it longer; click it again to take it away. Arrows move, Enter writes, Page Up and Down change channel.'
+    )
+  )
 }
 
 function rolls(song: Song): HTMLElement {
@@ -395,146 +647,243 @@ function rolls(song: Song): HTMLElement {
   tools.append(play, wav, make('span', 'grow'), length, shorter, longer)
   wrap.append(tools)
 
-  song.tracks.forEach((track, index) => {
-    wrap.append(laneBox(song, track, index))
-  })
+  const lanes = make('div', 'roll-lanes')
+  lanes.dataset.act = 'lanes'
+  wrap.append(lanes)
+  drawLanesInto(lanes, song)
   return wrap
 }
 
-/** One channel: its name, the octave it is looking at, and the grid. */
-function laneBox(song: Song, track: Track, index: number): HTMLElement {
+/** Rebuilds the four lanes: used when a pattern, a role or a metre changes. */
+function drawLanes(): void {
+  const song = current()
+  const lanes = el('music-body').querySelector<HTMLElement>('[data-act="lanes"]')
+  if (!song || !lanes) return
+  drawLanesInto(lanes, song)
+  drawNotes()
+}
+
+function drawLanesInto(lanes: HTMLElement, song: Song): void {
+  lanes.replaceChildren()
+  song.tracks.forEach((track, index) => lanes.append(laneBox(track, index)))
+}
+
+/** One track: its head with the patterns, and its grid. */
+function laneBox(track: Track, index: number): HTMLElement {
   const box = make('div', `lane${index === trackIndex ? ' active' : ''}`)
   box.dataset.track = String(index)
   const head = make('div', 'lane-head')
-  const name = make('span', 'lane-name', laneName(index))
-  const down = button('tiny', '◀')
-  down.title = t('An octave lower')
-  const up = button('tiny', '▶')
-  up.title = t('An octave higher')
-  const range = make(
-    'span',
-    'lane-range',
-    `${pitchName(bases[index])}–${pitchName(topPitch(bases[index]))}`
-  )
-  const cell = make('span', 'lane-cell', '')
-  const fit = button('tiny ghost', t('Fit'))
-  fit.title = t('Show the notes of this channel')
-  fit.addEventListener('click', () => {
-    fitOctave(track, index)
+  const name = button('lane-name', `${index + 1} · ${trackSummary(track)}`)
+  name.dataset.act = 'pick-track'
+  name.addEventListener('click', () => {
+    trackIndex = index
     draw()
   })
-  down.addEventListener('click', () => {
-    bases[index] = Math.max(MIN_PITCH, bases[index] - 12)
+  const patterns = make('div', 'pattern-tabs')
+  track.patterns.forEach((_, at) => {
+    const tab = button(`pattern-tab${at === shownPattern[index] ? ' active' : ''}`, String(at + 1))
+    tab.title = t('Pattern {n}', { n: at + 1 })
+    tab.addEventListener('click', () => {
+      trackIndex = index
+      shownPattern[index] = at
+      draw()
+    })
+    patterns.append(tab)
+  })
+  const addPattern = button('pattern-tab plus', '+')
+  addPattern.dataset.act = 'add-pattern'
+  addPattern.disabled = track.patterns.length >= MAX_PATTERNS
+  addPattern.title = t('Another pattern for this channel')
+  addPattern.addEventListener('click', () => {
+    handlers?.begin()
+    track.patterns.push(emptyPattern(nextPatternId(track), track.patterns[0]?.bars ?? 2))
+    shownPattern[index] = track.patterns.length - 1
+    handlers?.commit()
     draw()
   })
-  up.addEventListener('click', () => {
-    bases[index] = Math.min(MAX_PITCH - VISIBLE + 1, bases[index] + 12)
-    draw()
-  })
-  head.append(name, down, range, up, cell, fit)
+  patterns.append(addPattern)
+  head.append(name, patterns)
+
+  if (track.role === 'melody') {
+    const down = button('tiny', '◀')
+    down.title = t('An octave lower')
+    down.addEventListener('click', () => {
+      bases[index] = Math.max(MIN_PITCH, bases[index] - 12)
+      draw()
+    })
+    const up = button('tiny', '▶')
+    up.title = t('An octave higher')
+    up.addEventListener('click', () => {
+      bases[index] = Math.min(MAX_PITCH - VISIBLE + 1, bases[index] + 12)
+      draw()
+    })
+    const range = make('span', 'lane-range', `${pitchName(bases[index])}–${pitchName(topPitch(bases[index]))}`)
+    const fit = button('tiny ghost', t('Fit'))
+    fit.title = t('Show the notes of this channel')
+    fit.addEventListener('click', () => {
+      fitOctave(track, index)
+      draw()
+    })
+    const cell = make('span', 'lane-cell', '')
+    head.append(down, range, up, cell, fit)
+  } else if (track.role === 'rhythm') {
+    head.append(make('span', 'lane-range', t('Eight drums')))
+    const cell = make('span', 'lane-cell', '')
+    head.append(cell)
+  } else {
+    head.append(make('span', 'lane-range', t('Silent')))
+  }
   box.append(head)
 
-  const rows = make('div', 'lane-rows')
+  if (track.role === 'silent') return box
+
+  const pattern = shownOf(track, index)
+  const rows = patternRows(track, pattern)
+  const step = laneStep(track)
+  const rowsBox = make('div', 'lane-rows')
   const keys = make('div', 'lane-keys')
+  keys.style.gridAutoRows = `${step}px`
   const roll = make('div', 'lane-roll')
   roll.dataset.roll = String(index)
   roll.tabIndex = 0
-  // A line every row, a brighter one every beat: the count of rows is a
-  // setting, so the grid is measured here and not written in the stylesheet.
+  roll.style.height = `${laneRows(track) * step}px`
+  // A line every row, a brighter one every beat and every bar of this track.
+  const perBar = rowsPerBarRows(track)
   roll.style.backgroundImage =
     'linear-gradient(to right, var(--line) 0 1px, transparent 1px),' +
-    ' linear-gradient(to right, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px)'
-  roll.style.backgroundSize = `calc(100% / ${Math.max(1, song.rows / 4)}) 100%, calc(100% / ${song.rows}) 100%`
-  const base = bases[index]
-  for (let step = VISIBLE - 1; step >= 0; step--) {
-    const pitch = base + step
-    // Only the Cs are named: twelve labels ten pixels apart would be a wall.
-    const name = pitch % 12 === 0 ? pitchName(pitch) : ''
-    const key = make('div', `key${isBlack(pitch) ? ' black' : ''}`, name)
-    keys.append(key)
-    const row = make('div', `grid-row${isBlack(pitch) ? ' black' : ''}`)
-    row.style.top = `${(VISIBLE - 1 - step) * STEP}px`
-    row.style.height = `${STEP}px`
-    roll.append(row)
+    ' linear-gradient(to right, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px),' +
+    ' linear-gradient(to right, rgba(255, 255, 255, 0.11) 0 1px, transparent 1px)'
+  roll.style.backgroundSize = [
+    `calc(100% / ${rows}) 100%`,
+    `calc(100% / ${rows / 4}) 100%`,
+    `calc(100% / ${Math.max(1, rows / perBar)}) 100%`
+  ].join(', ')
+
+  if (track.role === 'rhythm') {
+    for (const drum of DRUMS) {
+      keys.append(make('div', 'key drum', drumName(drum)))
+      const row = make('div', 'grid-row')
+      row.style.top = `${DRUMS.indexOf(drum) * step}px`
+      row.style.height = `${step}px`
+      roll.append(row)
+    }
+  } else {
+    for (let at = VISIBLE - 1; at >= 0; at--) {
+      const pitch = bases[index] + at
+      const outside = !inScale(pitch, track.scale, track.scaleRoot)
+      const key = make('div', `key${isBlack(pitch) ? ' black' : ''}${outside ? ' outside' : ''}`)
+      key.textContent = pitch % 12 === 0 ? pitchName(pitch) : ''
+      keys.append(key)
+      const row = make('div', `grid-row${isBlack(pitch) ? ' black' : ''}${outside ? ' outside' : ''}`)
+      row.style.top = `${(VISIBLE - 1 - at) * step}px`
+      row.style.height = `${step}px`
+      roll.append(row)
+    }
   }
   const notes = make('div', 'lane-notes')
   roll.append(notes)
-  const playhead = make('div', 'playhead')
-  roll.append(playhead)
-  const ring = make('div', 'cursor-ring')
-  roll.append(ring)
-  rows.append(keys, roll)
-  box.append(rows)
+  roll.append(make('div', 'playhead'))
+  roll.append(make('div', 'cursor-ring'))
+  rowsBox.append(keys, roll)
+  box.append(rowsBox)
 
-  roll.addEventListener('pointerdown', (event) => startDrag(event, song, track, index, roll))
-  roll.addEventListener('pointermove', (event) => moveDrag(event, song, roll))
+  roll.addEventListener('pointerdown', (event) => startDrag(event, track, index, pattern))
+  roll.addEventListener('pointermove', (event) => moveDrag(event, pattern))
   roll.addEventListener('pointerup', () => endDrag())
   roll.addEventListener('pointercancel', () => endDrag())
   return box
 }
 
+/** How many rows a bar of this track takes, for the bar lines of the grid. */
+function rowsPerBarRows(track: Track): number {
+  return Math.max(1, patternRows(track, { id: '', bars: 1, notes: [] }))
+}
+
 // -------------------------------- the grid ----------------------------------
 
-/** Where a point on a roll falls, in rows and pitches. */
+/** Where a point on a roll falls: a row, and a pitch or a drum. */
 function where(
   event: PointerEvent,
   roll: HTMLElement,
-  song: Song,
+  track: Track,
+  pattern: Pattern,
   index: number
-): { row: number; pitch: number } {
+): { row: number; pitch: number; drum: DrumId | null } {
   const box = roll.getBoundingClientRect()
+  const rows = patternRows(track, pattern)
+  const step = laneStep(track)
   const share = Math.min(0.999, Math.max(0, (event.clientX - box.left) / box.width))
-  const row = Math.min(song.rows - 1, Math.floor(share * song.rows))
-  const down = Math.min(VISIBLE - 1, Math.max(0, Math.floor((event.clientY - box.top) / STEP)))
-  return { row, pitch: bases[index] + (VISIBLE - 1 - down) }
+  const row = Math.min(rows - 1, Math.floor(share * rows))
+  const down = Math.max(0, Math.floor((event.clientY - box.top) / step))
+  if (track.role === 'rhythm') {
+    return { row, pitch: 60, drum: DRUMS[Math.min(DRUMS.length - 1, down)] }
+  }
+  const raw = bases[index] + (VISIBLE - 1 - Math.min(VISIBLE - 1, down))
+  return { row, pitch: raw, drum: null }
 }
 
 function startDrag(
   event: PointerEvent,
-  song: Song,
   track: Track,
   index: number,
-  roll: HTMLElement
+  pattern: Pattern
 ): void {
   if (event.button !== 0) return
   event.preventDefault()
+  const roll = event.currentTarget as HTMLElement
   roll.focus()
   trackIndex = index
-  const spot = where(event, roll, song, index)
+  const rows = patternRows(track, pattern)
+  const spot = where(event, roll, track, pattern, index)
   cursorRow = spot.row
-  cursorPitch = spot.pitch
-  const existing = track.notes.find((note) => note.row === spot.row && note.pitch === spot.pitch)
+  const existing =
+    spot.drum === null
+      ? pattern.notes.find(
+          (one) =>
+            one.drum === null &&
+            one.row === spot.row &&
+            one.pitch === snapToScale(spot.pitch, track.scale, track.scaleRoot)
+        )
+      : pattern.notes.find((one) => one.drum === spot.drum && one.row === spot.row)
   handlers?.begin()
   if (existing) {
-    track.notes = track.notes.filter((note) => note !== existing)
+    pattern.notes = pattern.notes.filter((note) => note !== existing)
     handlers?.commit()
     drawNotes()
     return
   }
-  placeNote(track, spot.row, spot.pitch, brush, song.rows)
-  const made = track.notes.find((note) => note.row === spot.row && note.pitch === spot.pitch)
+  const pitch =
+    spot.drum === null ? snapToScale(spot.pitch, track.scale, track.scaleRoot) : spot.pitch
+  if (spot.drum === null) cursorPitch = pitch
+  placeNote(pattern, { row: spot.row, pitch, drum: spot.drum, length: brush }, rows)
+  const made = pattern.notes.find(
+    (one) =>
+      one.row === spot.row &&
+      (spot.drum === null ? one.drum === null && one.pitch === pitch : one.drum === spot.drum)
+  )
   if (made) {
     // The change stays open: a stretch is one step of undo, not four.
-    dragging = { note: made, track }
+    dragging = { note: made, pattern, rows }
     try {
       roll.setPointerCapture(event.pointerId)
     } catch {
-      // A pointer the page does not own (a test, a pen that left) cannot be
-      // captured. The drag still works, it simply stops at the window's edge.
+      // A pointer the page does not own cannot be captured: the drag still
+      // works, it simply stops at the window's edge.
     }
-    auditionNote(lane(index), spot.pitch, track.volume, track.duty)
+    if (spot.drum !== null) auditionDrum(spot.drum, track.volume)
+    else auditionNote(track.instrument, pitch, track.volume, track.duty)
   }
   drawNotes()
 }
 
-function moveDrag(event: PointerEvent, song: Song, roll: HTMLElement): void {
-  if (!dragging) return
+function moveDrag(event: PointerEvent, pattern: Pattern): void {
+  if (!dragging || dragging.pattern !== pattern) return
+  const roll = event.currentTarget as HTMLElement
   const box = roll.getBoundingClientRect()
   const share = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width))
-  const length = stretchedLength(dragging.note, share * song.rows, song.rows)
+  const length = stretchedLength(dragging.note, share * dragging.rows, dragging.rows)
   if (length === dragging.note.length) return
   dragging.note.length = length
-  dragging.track.notes = sortNotes(dragging.track.notes)
   drawNotes()
 }
 
@@ -544,71 +893,102 @@ function endDrag(): void {
   handlers?.commit()
 }
 
-/** Redraws the notes of every channel, leaving the rest of the window alone. */
+/** Redraws the notes of every lane, leaving the rest of the window alone. */
 function drawNotes(): void {
   const song = current()
-  const project = shown
-  if (!song || !project) return
+  if (!song) return
   const body = el('music-body')
   song.tracks.forEach((track, index) => {
     const roll = body.querySelector<HTMLElement>(`[data-roll="${index}"]`)
     if (!roll) return
     const layer = roll.querySelector<HTMLElement>('.lane-notes')
     if (!layer) return
+    const pattern = shownOf(track, index)
+    const rows = patternRows(track, pattern)
+    const step = laneStep(track)
     layer.replaceChildren()
-    const base = bases[index]
     let above = 0
     let below = 0
-    for (const note of track.notes) {
-      const step = note.pitch - base
-      if (step >= VISIBLE) {
-        above += 1
-        continue
+    for (const note of pattern.notes) {
+      let top = -1
+      if (track.role === 'rhythm') {
+        const at = DRUMS.indexOf(note.drum ?? 'kick')
+        if (at >= 0) top = at * step
+      } else {
+        const at = note.pitch - bases[index]
+        if (at >= VISIBLE) above += 1
+        else if (at < 0) below += 1
+        else top = (VISIBLE - 1 - at) * step
       }
-      if (step < 0) {
-        below += 1
-        continue
-      }
+      if (top < 0) continue
       const div = make('div', 'note')
-      div.style.left = `${(note.row / song.rows) * 100}%`
-      div.style.width = `${(note.length / song.rows) * 100}%`
-      div.style.top = `${(VISIBLE - 1 - step) * STEP}px`
-      div.style.height = `${STEP}px`
+      div.style.left = `${(note.row / rows) * 100}%`
+      div.style.width = `${(note.length / rows) * 100}%`
+      div.style.top = `${top}px`
+      div.style.height = `${step}px`
       layer.append(div)
     }
     // A note off the top or the bottom is not lost, and the channel says so.
     const range = roll.closest('.lane')?.querySelector<HTMLElement>('.lane-range')
-    if (range) {
+    if (range && track.role === 'melody') {
+      const base = bases[index]
       const marks = [above ? `↑${above}` : '', below ? `↓${below}` : ''].filter(Boolean)
       const said = `${pitchName(base)}–${pitchName(topPitch(base))}${marks.length ? ' ' + marks.join(' ') : ''}`
       if (range.textContent !== said) range.textContent = said
     }
-    const head = roll.closest('.lane')?.querySelector<HTMLElement>('.lane-cell')
-    if (head) {
-      const said = index === trackIndex ? `${pitchName(cursorPitch)} · ${cursorRow + 1}` : ''
-      if (head.textContent !== said) head.textContent = said
+    const cell = roll.closest('.lane')?.querySelector<HTMLElement>('.lane-cell')
+    if (cell) {
+      const position = musicPositions()?.[index]
+      const playing = musicPlaying()?.id === song.id && position
+      const said =
+        index === trackIndex
+          ? track.role === 'rhythm'
+            ? `${cursorRow + 1}`
+            : `${pitchName(cursorPitch)} · ${cursorRow + 1}`
+          : ''
+      const live = playing ? `▶ ${position.pattern + 1}` : ''
+      const text = [said, live].filter(Boolean).join('  ')
+      if (cell.textContent !== text) cell.textContent = text
     }
     const ring = roll.querySelector<HTMLElement>('.cursor-ring')
     if (ring) {
-      const step = cursorPitch - base
-      const shownCursor = index === trackIndex && step >= 0 && step < VISIBLE
+      const step = laneStep(track)
+      const at = track.role === 'rhythm' ? -1 : cursorPitch - bases[index]
+      const shownCursor = index === trackIndex && at >= 0 && at < VISIBLE
       ring.classList.toggle('hidden', !shownCursor)
       if (shownCursor) {
-        ring.style.left = `${(cursorRow / song.rows) * 100}%`
-        ring.style.width = `${100 / song.rows}%`
-        ring.style.top = `${(VISIBLE - 1 - step) * STEP}px`
-        ring.style.height = `${STEP}px`
+        ring.style.left = `${(cursorRow / rows) * 100}%`
+        ring.style.width = `${100 / rows}%`
+        ring.style.top = `${(VISIBLE - 1 - at) * step}px`
+        ring.style.height = `${step}px`
       }
     }
   })
-  const side = body.querySelector<HTMLElement>('.music-mixer')
-  if (side) {
-    const summaries = side.querySelectorAll<HTMLElement>('.mix-row .small-text')
-    song.tracks.forEach((track, index) => {
-      const node = summaries[index]
-      if (node) node.textContent = trackSummary(track)
-    })
-  }
+  drawPlayheads()
+}
+
+/** One amber line per lane, each on its own metre: that is what polymeter looks like. */
+function drawPlayheads(): void {
+  const song = current()
+  if (!song) return
+  const positions = musicPositions()
+  const body = el('music-body')
+  song.tracks.forEach((track, index) => {
+    const roll = body.querySelector<HTMLElement>(`[data-roll="${index}"]`)
+    const head = roll?.querySelector<HTMLElement>('.playhead')
+    if (!roll || !head) return
+    const position = positions?.[index]
+    const playing = musicPlaying()?.id === song.id
+    if (!playing || !position || position.pattern !== shownPattern[index]) {
+      head.style.left = '0%'
+      head.classList.add('hidden')
+      return
+    }
+    head.classList.remove('hidden')
+    const pattern = shownOf(track, index)
+    const total = patternRows(track, pattern) * (60 / song.bpm / 4)
+    head.style.left = `${Math.min(100, (position.offset / Math.max(0.001, total)) * 100)}%`
+  })
 }
 
 // ------------------------------- the keyboard --------------------------------
@@ -624,46 +1004,60 @@ export function musicKeys(event: KeyboardEvent, target: HTMLElement): boolean {
   if (!Number.isFinite(index)) return false
   trackIndex = index
   const track = song.tracks[index]
-  if (!track) return false
+  if (!track || track.role === 'silent') return false
+  const pattern = shownOf(track, index)
+  const rows = patternRows(track, pattern)
+  cursorRow = Math.min(cursorRow, rows - 1)
   switch (event.code) {
     case 'ArrowLeft':
       cursorRow = Math.max(0, cursorRow - 1)
       break
     case 'ArrowRight':
-      cursorRow = Math.min(song.rows - 1, cursorRow + 1)
+      cursorRow = Math.min(rows - 1, cursorRow + 1)
       break
     case 'ArrowDown':
+      if (track.role === 'rhythm') break
       cursorPitch = Math.max(bases[index], cursorPitch - 1)
-      if (cursorPitch < bases[index]) cursorPitch = bases[index]
       break
     case 'ArrowUp':
+      if (track.role === 'rhythm') break
       cursorPitch = Math.min(topPitch(bases[index]), cursorPitch + 1)
       break
     case 'PageDown':
-      trackIndex = Math.min(3, index + 1)
-      focusLane(trackIndex)
+      trackIndex = Math.min(song.tracks.length - 1, index + 1)
+      draw()
       break
     case 'PageUp':
       trackIndex = Math.max(0, index - 1)
-      focusLane(trackIndex)
+      draw()
       break
     case 'Enter':
     case 'NumpadEnter':
     case 'Space': {
       handlers?.begin()
-      placeNote(track, cursorRow, cursorPitch, brush, song.rows)
+      if (track.role === 'rhythm') {
+        const drum = DRUMS[Math.min(DRUMS.length - 1, Math.floor(cursorRow / 4) % DRUMS.length)]
+        placeNote(pattern, { row: cursorRow, drum, length: 1 }, rows)
+        auditionDrum(drum, track.volume)
+      } else {
+        const pitch = snapToScale(cursorPitch, track.scale, track.scaleRoot)
+        placeNote(pattern, { row: cursorRow, pitch, drum: null, length: brush }, rows)
+        auditionNote(track.instrument, pitch, track.volume, track.duty)
+      }
       handlers?.commit()
-      auditionNote(lane(index), cursorPitch, track.volume, track.duty)
       break
     }
     case 'Delete':
     case 'Backspace': {
-      const note = track.notes.find(
-        (one) => one.row === cursorRow && one.pitch === cursorPitch
-      )
+      const note =
+        track.role === 'rhythm'
+          ? pattern.notes.find((one) => one.row === cursorRow && one.drum !== null)
+          : pattern.notes.find(
+              (one) => one.row === cursorRow && one.drum === null && one.pitch === cursorPitch
+            )
       if (!note) return true
       handlers?.begin()
-      track.notes = track.notes.filter((one) => one !== note)
+      pattern.notes = pattern.notes.filter((one) => one !== note)
       handlers?.commit()
       break
     }
@@ -672,11 +1066,6 @@ export function musicKeys(event: KeyboardEvent, target: HTMLElement): boolean {
   }
   drawNotes()
   return true
-}
-
-function focusLane(track: number): void {
-  const roll = el('music-body').querySelector<HTMLElement>(`[data-roll="${track}"]`)
-  roll?.focus()
 }
 
 // -------------------------------- the sound ---------------------------------
@@ -688,28 +1077,36 @@ function togglePlay(song: Song, control: HTMLButtonElement): void {
     stopTicking()
     return
   }
+  for (let index = 0; index < song.tracks.length; index++) shownPattern[index] = 0
+  drawLanes()
   startMusic(song, song.loop)
   control.textContent = t('Stop')
   startTicking(song, control)
 }
 
-/** Moves the playhead along the grid while the song sounds. */
+/** Follows the song: the playheads walk, and the patterns follow what is playing. */
 function startTicking(song: Song, control: HTMLButtonElement): void {
   stopTicking()
-  const body = el('music-body')
   const step = (): void => {
     pumpMusic()
-    if (musicPlaying()?.id !== song.id || !song.loop && (musicPosition() ?? 0) >= songSeconds(song)) {
+    if (musicPlaying()?.id !== song.id) {
       control.textContent = t('Play')
-      for (const head of body.querySelectorAll<HTMLElement>('.playhead')) head.style.left = '0%'
-      animation = 0
+      stopTicking()
+      drawPlayheads()
       return
     }
-    const at = musicPosition()
-    const share = at === null ? 0 : at / Math.max(0.001, songSeconds(song))
-    for (const head of body.querySelectorAll<HTMLElement>('.playhead')) {
-      head.style.left = `${Math.min(100, share * 100)}%`
-    }
+    const positions = musicPositions()
+    let changed = false
+    song.tracks.forEach((track, index) => {
+      const position = positions?.[index]
+      if (!position) return
+      if (position.pattern !== shownPattern[index]) {
+        shownPattern[index] = Math.min(position.pattern, track.patterns.length - 1)
+        changed = true
+      }
+    })
+    if (changed) drawLanes()
+    else drawPlayheads()
     animation = requestAnimationFrame(step)
   }
   animation = requestAnimationFrame(step)
@@ -750,4 +1147,47 @@ export function stopMusicWindow(): void {
   stopTicking()
   stopMusic()
   dragging = null
+  taps = []
+}
+
+// ------------------------------- the names ----------------------------------
+
+/** What a tone is called in the list. */
+export function toneName(tone: ToneId): string {
+  if (tone === 'warm') return t('Warm')
+  if (tone === 'bright') return t('Bright')
+  if (tone === 'thin') return t('Thin')
+  return t('Off')
+}
+
+export function motionName(motion: MotionId): string {
+  if (motion === 'vibrato') return t('Vibrato')
+  if (motion === 'tremolo') return t('Tremolo')
+  if (motion === 'chorus') return t('Chorus')
+  return t('Off')
+}
+
+export function echoName(echo: EchoId): string {
+  if (echo === 'little') return t('A little')
+  if (echo === 'much') return t('A lot')
+  return t('Off')
+}
+
+export function colourName(colour: ColourId): string {
+  if (colour === 'warm') return t('Warm')
+  if (colour === 'drive') return t('Drive')
+  if (colour === 'crush') return t('Crush')
+  return t('Off')
+}
+
+export function mediaName(media: MediaId): string {
+  if (media === 'tape') return t('Tape')
+  if (media === 'radio') return t('Radio')
+  if (media === 'vinyl') return t('Vinyl')
+  return t('Off')
+}
+
+/** How long a track takes to come round, for the window and the tests. */
+export function laneLength(song: Song, track: Track): number {
+  return trackSeconds(song, track)
 }

@@ -250,10 +250,22 @@
     <div id="music-overlay" class="overlay hidden">
       <div class="dialog music">
         <h2 data-i18n>Music</h2>
-        <p class="muted" data-i18n>Four channels, as many as a handheld had: two of them pulse, one triangle, one noise. Write a bar, hear it, keep it in the world.</p>
+        <p class="muted" data-i18n>Four tracks, and each one keeps its own time: a melody of pulses, a drum line, a walking bass, a track left silent. Write a pattern, hear it, keep it in the world.</p>
         <div id="music-body" class="music-body"></div>
         <div class="row end">
           <button id="music-close" class="primary" data-i18n>Close</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="song-overlay" class="overlay hidden">
+      <div class="dialog song-picker">
+        <h2 id="song-title" data-i18n>Which song?</h2>
+        <p class="muted" id="song-note"></p>
+        <div id="song-body"></div>
+        <div class="row end">
+          <button id="song-cancel" class="ghost" data-i18n>Cancel</button>
+          <button id="song-use" class="primary" data-i18n>Choose</button>
         </div>
       </div>
     </div>

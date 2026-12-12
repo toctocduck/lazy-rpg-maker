@@ -1169,6 +1169,11 @@ export interface Scene {
   transition: TransitionId | null
   /** A story scene, or the fight the world's combat system is played in. */
   kind: SceneKind
+  /**
+   * The song this scene starts, or null to let whatever is playing play on.
+   * A scene with no music of its own is how a tune carries on across rooms.
+   */
+  song: string | null
 }
 
 export interface Project {
@@ -1212,7 +1217,7 @@ export interface Project {
 }
 
 export const FORMAT = 'lazy-rpg-maker'
-export const FORMAT_VERSION = 8
+export const FORMAT_VERSION = 9
 
 /** An empty world: all grass, hero in the middle. */
 export function createMap(cols = DEFAULT_COLS, rows = DEFAULT_ROWS): GameMap {
@@ -1795,9 +1800,13 @@ export function projectsEqual(a: Project, b: Project): boolean {
   }
   return (
     canonical(a.assets) === canonical(b.assets) &&
+    canonical(a.pictures) === canonical(b.pictures) &&
     canonical(a.rooms) === canonical(b.rooms) &&
     canonical(a.portals) === canonical(b.portals) &&
     canonical(a.scenes) === canonical(b.scenes) &&
+    // The music is a part of the project like the map is: a note added to a
+    // song is a step of history, and a reason to write the file.
+    canonical(a.music) === canonical(b.music) &&
     canonical(a.items) === canonical(b.items) &&
     canonical(a.bag) === canonical(b.bag) &&
     canonical(a.coins) === canonical(b.coins) &&
@@ -2530,7 +2539,8 @@ function normalizeScenes(
       steps: normalizeSteps(raw.steps, map.cols, map.rows, pictures, songs),
       transition: isTransition(raw.transition) ? raw.transition : null,
       kind:
-        raw.kind === 'battle' ? 'battle' : raw.kind === 'title' ? 'title' : 'story'
+        raw.kind === 'battle' ? 'battle' : raw.kind === 'title' ? 'title' : 'story',
+      song: typeof raw.song === 'string' && songs.has(raw.song) ? raw.song : null
     })
     if (scenes.length >= MAX_SCENES) break
   }

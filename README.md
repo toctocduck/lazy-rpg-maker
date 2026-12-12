@@ -584,41 +584,63 @@ way tomorrow, and turning it off gives back the drawing pixel for pixel. The
 exported game carries the same code, so the file you hand to somebody looks like
 the one you tested.
 
-## Four channels, and a bar you can read
+## Four tracks, and each one keeps its own time
 
 The Music window is a tracker and a piano roll at the same time, because that is
-how the two trades drew the same thing: **time runs left to right, pitch bottom
-to top**, one lane per channel, the four lanes stacked so a bar reads down the
-page like a tracker. A note is a bar you can click, drag longer, and delete by
-clicking it again.
+how the two trades drew the same thing: **time runs left to right, pitch bottom to
+top**, one lane per track, the four lanes stacked so a bar reads down the page like
+a tracker. A note is a bar you can click, drag longer, and delete by clicking it
+again.
 
-Four channels, and no more, because that is what a handheld had: **two pulse, one
-triangle, one noise**. The two pulse channels choose one of the four duty cycles
-of the hardware (12, 25, 50, 75 percent), every channel has a volume from zero to
-fifteen, and a song sets its speed in beats per minute, its length in rows (a row
-is a sixteenth of a beat) and whether it goes round or stops. **A channel plays one
-note at a time**, as the silicon did: a new note cuts whatever it runs into, so the
-grid can never hold a chord that could not have existed.
+A track says what it plays: **a melody, drums, or nothing**. A melody picks an
+instrument (pulse with its four duty cycles, triangle, saw, sine, noise) and reads
+its notes from a scale; a drum track is eight lines instead of twelve semitones
+(kick, snare, closed and open hat, tom, clap, shaker, crash), and a hat left long is
+an open hat. A silent track keeps what is written on it without making a sound.
 
-You do not have to find the notes with the mouse. Click a cell and the channel has
-a cursor: arrows move it, `Enter` writes and takes away, `Page Up` and `Page Down`
-change channel, and the head of the lane says which note and which row you are on.
-`Fit` moves the window of a channel onto the notes it already holds, and the
-octave buttons move it by twelve. When notes are left above or below the visible
-octave the lane says so (`↑2`), so nothing is ever lost off the edge of a strip
-that only shows one octave.
+**Each track counts in its own metre** — 2/4, 3/4, 4/4, 5/4, 6/4, 7/4, 3/8, 6/8,
+12/8 — and the grids are drawn accordingly, so a melody in three-four can run
+against drums in four-four. The speed is one number for the whole song, beats a
+minute, with the length of a row written under it in seconds; **Tap** reads the
+tempo out of four taps of your finger. A track holds up to four patterns of one to
+eight bars, plays them in order and starts again, so a two-bar phrase against a
+four-bar one meets itself every four bars: polymeter, and deliberately not a
+mistake.
 
-**Play** starts the song on the spot and an amber line walks the grid with it. The
-same window renders the song to a **wave file** you can keep or send: it is done
-off the audio clock, so it works with the sound switched off and gives the same
-bytes on any machine.
+The scales are the twelve a person actually uses — major, minor, the modes, the two
+pentatonics, the blues, and all twelve notes for anybody who wants no help. The
+grid **dims the notes outside the scale** and a click on one lands on the nearest
+note that is inside, ties going up. It is a hand on the shoulder, not a lock.
+
+There are three effects on a track — **tone** (a filter), **movement** (vibrato,
+tremolo, chorus) and **echo** — and two on the whole song: **colour** (warm, drive,
+crush) and **medium** (tape, radio, vinyl). That is five knobs and no more: this
+maker has seen what eighty knobs do to a person who only wants a tune for a village.
+The names come from the way a small FM synthesizer is organised; the code is this
+maker's own, and the credits say whose reading list it was on.
+
+You do not have to find the notes with the mouse. Click a cell and the track has a
+cursor: arrows move it, `Enter` writes and takes away, `Page Up` and `Page Down`
+change track, and the head of the lane says which note and which row you are on.
+`Fit` moves the window of a track onto the notes it already holds, and the octave
+buttons move it by twelve. When notes are left above or below the visible octave
+the lane says so (`↑2`), so nothing is lost off the edge of a strip that only shows
+one octave.
+
+**Play** starts the song on the spot and a playhead walks **every lane on its own
+metre**, which is the quickest way to hear that the patterns do not line up. The
+same window renders the song to a **wave file** you can keep or send: it is done off
+the audio clock, so it works with the sound switched off and gives the same bytes on
+any machine.
 
 In the game the songs belong to the world. *Rules → The music* turns music on or
-off and chooses the song a new game starts with, and a scene can change it with a
-step (`Change the music`, or silence). The songs travel inside the project file
-and inside the exported HTML: they are numbers, not recordings, so a four channel
-song of two bars weighs less than a single line of the README, and the single file
-you send still plays it.
+off and chooses the tune a new game starts with, from a list that **plays each song
+before you choose it**. A scene brings in a song of its own, and a scene without one
+lets the music play on: that is how a theme carries from room to room, and how a
+boss theme can start in the corridor before the door. The songs travel inside the
+project file and inside the exported HTML: they are numbers, not recordings, so a
+song of two bars weighs less than a line of this README and the single file you send
+still plays it.
 
 What it is not: there is no MIDI import and no sound effect editor. A song is
 written by hand, as it was on the machines this maker looks like. The shape of a
@@ -796,7 +818,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 262 unit tests
+npm test             # 277 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -812,10 +834,14 @@ back, takes the horse out of the world again,
 opens the quests window and makes a quest with the wizard, checks the autosave file, sets a clock and a journal and sees the journal
 cover the screen in Play mode, walks into the front door in Play mode to see the
 room and the cutscene, opens the music window, writes a note on the grid with the
-mouse, plays the song and stops it, turns music off in the rules and on again,
-gives a scene a step that changes the tune, then builds a game file from the export
+mouse and takes it back, gives a track a second pattern and a metre of its own,
+watches a click outside the scale land on it, checks that the helper has a note for
+every field of that window, plays the song and stops it, turns music off in the
+rules and on again, picks the tune of a new game from a list, gives a scene a step
+that changes the music and the scene a song of its own, then builds a game file from
+the export
 and plays *that* — so the promise "one file that works" is checked, not assumed.
-There are 330 checks, in English and in Italian. Screenshots land in
+There are 360 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
@@ -842,11 +868,14 @@ falls back to memory, the reading of a project saved by version 1, and the finis
 of the picture: that a flat colour lands on one ink, that the eight inks and the
 four greens are the only colours left, and that a project asking for a finish this
 version does not have falls back to the drawing instead of to a blank screen; and
-the music: a channel that stays monophonic whatever is written on it, a note cut
-instead of dropped when a song is made shorter, the four tracks a broken file asks
-for and gets anyway, the seconds of a bar at two speeds, the events a silent
-channel does not produce, the oscillators and the noise a pass books on a context
-that counts them, the header of a wave file, and the song the game starts with.
+the music: a melody that stays monophonic whatever is written on it, a kick and a
+snare that sound together while two kicks do not, a note cut instead of dropped when
+a pattern is made shorter, the rows a bar holds in every metre, a 3/4 track against a
+4/4 one, a click that snaps onto the scale with the ties going up, the four tracks a
+broken file asks for and gets anyway, a song of the first version turned into
+patterns without losing a note, the events a silent track does not produce, the
+oscillators and the noise a pass books on a context that counts them, the header of
+a wave file, and the song a scene brings in or lets play on.
 
 ## Credits
 
@@ -866,6 +895,10 @@ was taken from each. Naming them costs a paragraph and is the honest thing to do
 - **Pan Docs**, the public documentation of the handheld: the four duty cycles,
   the noise channel as a shift register, the volume from zero to fifteen. The
   facts of a machine are not owned by anybody.
+- **demake-synth**, the FM-1 firmware by Iñigo Hernández (GPL-3.0): the way a small
+  synthesizer is laid out — a character per patch, a movement on it, then a colour
+  and a medium over the whole mix — and the names of the last two. No code was
+  copied: a licence is not a suggestion, and the idea is what was needed.
 - The **pixel fonts** are drawn by this maker, one pixel at a time, so they carry
   no licence and need no credit; the **voices** are the ones already installed on
   your machine.

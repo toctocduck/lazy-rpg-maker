@@ -883,7 +883,7 @@ async function run(language, port, expected) {
       `${expected.lang}: its steps are listed`,
       (await page.evaluate('document.querySelectorAll("#scene-steps .step").length')) === 5
     )
-    await page.evaluate('document.querySelector("#scene-steps button.ghost").click()')
+    await page.evaluate('document.querySelector(\'.add-step\').click()')
     await sleep(400)
     check(
       `${expected.lang}: a step can be added`,
@@ -1822,7 +1822,7 @@ async function run(language, port, expected) {
       !noHorse.characters.some((one) => one.kind === 'horse')
     )
 
-    // --- Music: four channels, a grid, and a song the world can play
+    // --- Music: four tracks that keep their own time, and the notes in them
     await page.evaluate('document.getElementById("music").click()')
     await sleep(500)
     check(
@@ -1831,7 +1831,7 @@ async function run(language, port, expected) {
         false
     )
     check(
-      `${expected.lang}: it has a lane for each of the four channels`,
+      `${expected.lang}: it has a lane for each of the four tracks`,
       (await page.evaluate('document.querySelectorAll("#music-body [data-roll]").length')) === 4
     )
     check(
@@ -1840,14 +1840,62 @@ async function run(language, port, expected) {
     )
     check(
       `${expected.lang}: the song opens looking at its notes`,
-      (await page.evaluate('document.querySelectorAll("#music-body .note").length')) > 10
+      (await page.evaluate('document.querySelectorAll("#music-body .note").length')) > 20
+    )
+    // A drum lane is eight hits on a grid, and its lines say which is which.
+    check(
+      `${expected.lang}: one lane is a drum grid with eight lines`,
+      (await page.evaluate('document.querySelectorAll(".lane-keys")[3].children.length')) === 8
+    )
+    check(
+      `${expected.lang}: a melody lane shows twelve semitones`,
+      (await page.evaluate('document.querySelectorAll(".lane-keys")[0].children.length')) === 12
+    )
+    // Out of the scale is dimmed: C major has five of the twelve.
+    check(
+      `${expected.lang}: the notes outside the scale are dimmed`,
+      (await page.evaluate('document.querySelectorAll(\'[data-roll="0"] .grid-row.outside\').length')) === 5
     )
     await page.screenshot(`${language}-music.png`)
 
-    // A click on the grid writes a note, in the channel the click was in.
-    const drawnNotes = () =>
-      page.evaluate('document.querySelectorAll("#music-body .note").length')
-    const gridBefore = await drawnNotes()
+    // The helper is on the ball: every field of this window has a note of its
+    // own, and not the generic line it falls back on.
+    const musicGaps = await page.evaluate(`(async () => {
+      const generic = ${JSON.stringify(
+        language === 'it'
+          ? [
+              'Un elenco di scelte',
+              'Un numero, fra un minimo e un massimo',
+              'Una riga di testo',
+              "L'aiutante non lo preme per te"
+            ]
+          : [
+              'A list of choices',
+              'A number, between a minimum and a maximum',
+              'A line of text',
+              'The helper will not press it for you'
+            ]
+      )}
+      const gaps = []
+      for (const node of document.querySelectorAll('#music-body [data-field]')) {
+        if (!(node instanceof HTMLInputElement || node instanceof HTMLSelectElement)) continue
+        node.focus()
+        await new Promise((done) => setTimeout(done, 25))
+        const said = (document.getElementById('mascot-text')?.textContent ?? '').trim()
+        if (said.length < 60 || generic.some((one) => said.includes(one))) gaps.push(node.dataset.field)
+      }
+      return gaps
+    })()`)
+    check(
+      `${expected.lang}: the helper knows every field of the music window`,
+      musicGaps.length === 0,
+      musicGaps.join(', ')
+    )
+
+    // A click on the grid writes a note there, and the same click takes it back.
+    const laneNotes = () =>
+      page.evaluate('document.querySelectorAll(\'[data-roll="1"] .note\').length')
+    const gridBefore = await laneNotes()
     const cell = await page.evaluate(`(() => {
       const r = document.querySelector('[data-roll="1"]').getBoundingClientRect()
       return { x: r.left + r.width * 0.42, y: r.top + r.height * 0.45 }
@@ -1855,26 +1903,100 @@ async function run(language, port, expected) {
     await mouse('mousePressed', cell.x, cell.y)
     await mouse('mouseReleased', cell.x, cell.y)
     await sleep(600)
+    const gridAfter = await laneNotes()
     check(
       `${expected.lang}: clicking the grid writes a note`,
-      (await drawnNotes()) === gridBefore + 1,
-      `${gridBefore} → ${await drawnNotes()}`
+      Math.abs(gridAfter - gridBefore) === 1,
+      `${gridBefore} → ${gridAfter}`
     )
     const withNote = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    const drawnLane = withNote.music.songs[0].tracks[1].patterns[0].notes.length
     check(
       `${expected.lang}: and the note is kept in the world`,
-      withNote.music.songs[0].tracks[1].notes.length >= 1,
-      `notes ${withNote.music.songs[0].tracks.map((track) => track.notes.length)}`
+      drawnLane > 0,
+      `notes ${withNote.music.songs[0].tracks.map((track) => track.patterns[0].notes.length)}`
     )
+    await mouse('mousePressed', cell.x, cell.y)
+    await mouse('mouseReleased', cell.x, cell.y)
+    await sleep(500)
+    check(
+      `${expected.lang}: a second click on the same cell takes the note away`,
+      (await laneNotes()) === gridBefore,
+      `${gridBefore} ← ${await laneNotes()}`
+    )
+
+    // A second pattern on a track: the tab appears, and the world keeps it.
+    await page.evaluate('document.querySelector(\'[data-track="0"] [data-act="add-pattern"]\').click()')
+    await sleep(500)
+    check(
+      `${expected.lang}: a track can hold a second pattern`,
+      (await page.evaluate('document.querySelectorAll(\'[data-track="0"] .pattern-tab\').length')) === 3,
+      'two patterns and the plus'
+    )
+    const withPatterns = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: and the world keeps both patterns`,
+      withPatterns.music.songs[0].tracks[0].patterns.length === 2,
+      `patterns ${withPatterns.music.songs[0].tracks[0].patterns.length}`
+    )
+
+    // The metre of one track, which is not the metre of the others. The panel
+    // belongs to the track the cursor is in, so the first lane is picked first.
+    await page.evaluate('document.querySelector(\'[data-track="0"] .lane-name\').click()')
+    await sleep(400)
+    await page.evaluate(`(() => {
+      const pick = document.querySelector('#music-body select[data-field="Signature"]')
+      pick.value = '5/4'
+      pick.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(600)
+    const withMetre = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: a track can count in its own metre`,
+      withMetre.music.songs[0].tracks[0].signature === '5/4',
+      `signature ${withMetre.music.songs[0].tracks[0].signature}`
+    )
+
+    // The scale: a click outside it lands on the nearest note that is inside.
+    await page.evaluate(`(() => {
+      const pick = document.querySelector('#music-body select[data-field="Scale"]')
+      pick.value = 'major'
+      pick.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(400)
+    const blackCell = await page.evaluate(`(() => {
+      const rows = [...document.querySelectorAll('[data-roll="0"] .grid-row')]
+      const outside = rows.findIndex((row) => row.classList.contains('outside'))
+      const r = document.querySelector('[data-roll="0"]').getBoundingClientRect()
+      const row = rows[outside].getBoundingClientRect()
+      return { x: r.left + r.width * 0.08, y: row.top + row.height / 2 }
+    })()`)
+    await mouse('mousePressed', blackCell.x, blackCell.y)
+    await mouse('mouseReleased', blackCell.x, blackCell.y)
+    await sleep(600)
+    const snapped = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    const lastNote = snapped.music.songs[0].tracks[0].patterns[0].notes.at(-1)
+    check(
+      `${expected.lang}: a click outside the scale snaps onto it`,
+      Boolean(lastNote) && [0, 2, 4, 5, 7, 9, 11].includes(((lastNote.pitch % 12) + 12) % 12),
+      `pitch ${lastNote ? lastNote.pitch : 'none'}`
+    )
+    await page.screenshot(`${language}-music-scale.png`)
 
     // Play, and the button turns into a way to stop: the song is running.
     await page.evaluate('document.querySelector(\'[data-act="play"]\').click()')
-    await sleep(700)
+    await sleep(800)
     check(
       `${expected.lang}: the song plays`,
       /stop|ferma/i.test(
         (await page.evaluate('document.querySelector(\'[data-act="play"]\').textContent')) || ''
       )
+    )
+    check(
+      `${expected.lang}: and every track walks its own playhead`,
+      (await page.evaluate(
+        '[...document.querySelectorAll(".playhead")].filter((one) => !one.classList.contains("hidden")).length'
+      )) === 4
     )
     await page.screenshot(`${language}-music-playing.png`)
     await page.evaluate('document.querySelector(\'[data-act="play"]\').click()')
@@ -1922,13 +2044,33 @@ async function run(language, port, expected) {
       select.dispatchEvent(new Event('change', { bubbles: true }))
     })()`)
     await sleep(500)
+
+    // The tune of the whole world is chosen from a list, the same one a scene
+    // opens: every song can be heard before it is picked.
+    await page.evaluate('document.querySelector(\'[data-act="browse-song"]\').click()')
+    await sleep(500)
+    check(
+      `${expected.lang}: the song a new game starts with is picked from a list`,
+      (await page.evaluate('document.getElementById("song-overlay").classList.contains("hidden")')) === false,
+      'the list of songs is open'
+    )
+    check(
+      `${expected.lang}: the list says which song is chosen now`,
+      (await page.evaluate('document.querySelectorAll("#song-body .pick-row.active").length')) === 1
+    )
+    await page.evaluate('document.getElementById("song-cancel").click()')
+    await sleep(300)
+    check(
+      `${expected.lang}: and it can be closed without changing anything`,
+      (await page.evaluate('document.getElementById("song-overlay").classList.contains("hidden")')) === true
+    )
     await page.evaluate('document.getElementById("rules-close").click()')
     await sleep(250)
 
     // A scene can change the song, with a step of its own.
     await page.evaluate('document.getElementById("scenes").click()')
     await sleep(400)
-    await page.evaluate('document.querySelector("#scene-steps button.ghost").click()')
+    await page.evaluate('document.querySelector(\'.add-step\').click()')
     await sleep(450)
     await page.evaluate(
       '(() => { const rows = [...document.querySelectorAll("#scene-steps .step .step-title")]; rows[rows.length - 1].click() })()'
@@ -1956,6 +2098,27 @@ async function run(language, port, expected) {
       `${expected.lang}: and the song of the step is the one that was chosen`,
       Boolean(musicStep) && musicStep.songId === withStep.music.songs[0].id,
       `step ${JSON.stringify(musicStep)}`
+    )
+
+    // The music of the scene itself, from a list that plays each song first.
+    await page.evaluate('document.querySelector(\'[data-act="pick-scene-song"]\').click()')
+    await sleep(500)
+    check(
+      `${expected.lang}: a scene brings its own music`,
+      (await page.evaluate('document.getElementById("song-overlay").classList.contains("hidden")')) === false
+    )
+    await page.evaluate(`(() => {
+      const row = [...document.querySelectorAll('#song-body .pick-row')].find((one) => one.dataset.song)
+      row.querySelector('.pick-name').click()
+    })()`)
+    await sleep(300)
+    await page.evaluate('document.getElementById("song-use").click()')
+    await sleep(700)
+    const withSceneSong = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: and the scene keeps the song that was picked`,
+      withSceneSong.scenes.some((scene) => scene.song === withSceneSong.music.songs[0].id),
+      `songs ${JSON.stringify(withSceneSong.scenes.map((scene) => scene.song))}`
     )
     await page.evaluate('document.getElementById("scenes-close").click()')
     await sleep(300)

@@ -386,6 +386,7 @@ export function createStarterProject(): Project {
       name: t('The treasure'),
       transition: null,
       kind: 'story',
+      song: 'm1',
       steps: [
         { kind: 'fade', colour: 'black', alpha: 0.7, duration: 0.18 },
         { kind: 'fade', colour: 'black', alpha: 0, duration: 0.3 },

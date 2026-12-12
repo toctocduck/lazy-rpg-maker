@@ -61,13 +61,73 @@ const FIELD_HELP: Record<string, () => string> = {
     t(
       'The tune that plays when a new game begins, and the one a loaded save goes back to. A scene can change it with a step, and silence is always one of the options.'
     ),
+  'Song name': () =>
+    t(
+      'What this song is called in the lists. Rename it once it is more than a test: the list a scene shows is made of these names and nothing else.'
+    ),
   'Song speed': () =>
     t(
-      'Beats per minute, and a beat is a quarter note. Four rows of the grid make a beat, so doubling this number halves the song.'
+      'The tempo in beats a minute, a beat being a quarter note. One row of the grid is a sixteenth, so a bar of four-four is sixteen rows. Tap sets it for you: press it with the rhythm in your head, four times.'
     ),
-  'Song rows': () =>
+  Loop: () =>
     t(
-      'How long one pass lasts, counted in rows: a row is a sixteenth of a beat, so a bar in four-four time is sixteen rows. Eight to one hundred and twenty-eight.'
+      'Round and round until something stops it, or one pass and silence. A game usually wants the loop: a song that stops in the middle of a dungeon is a song somebody forgot to finish.'
+    ),
+  'Colour of the mix': () =>
+    t(
+      'The finish of the whole song: warm like a tape, driven like a small amp, or crushed into a few steps. Off is the cleanest. Try it after the notes are written, never before.'
+    ),
+  'Medium of the mix': () =>
+    t(
+      'What the song was recorded on: a tape, a radio, a vinyl record. It adds wobble and hiss to everything. One medium is usually enough.'
+    ),
+  'This channel is': () =>
+    t(
+      'What this track plays. A melody reads notes from a scale; drums are eight hits on a grid; silent keeps the track out of the way without losing what is written on it.'
+    ),
+  Instrument: () =>
+    t(
+      'The voice of the melody. Pulse is the square wave a handheld had, triangle is rounder and fits a bass, saw is sharp, sine is soft, noise is breath.'
+    ),
+  'The shape of the wave': () =>
+    t(
+      'The duty of a pulse wave: thinner sounds nasal, fifty percent is hollow. Two melodies in different duties stay apart without any mixing.'
+    ),
+  'Key of the scale': () =>
+    t(
+      'The root of the scale: the note the melody is built around. Changing the key moves the whole grid, dimmed notes included.'
+    ),
+  Scale: () =>
+    t(
+      'Which notes belong in this melody. The grid dims the others, and a click outside lands on the nearest note of the scale, so a wrong note is hard to write by accident.'
+    ),
+  Signature: () =>
+    t(
+      "The metre of this track, and it may differ from the other tracks: three-four against four-four is a waltz against a march. A bar is as many rows as the metre says."
+    ),
+  Volume: () =>
+    t(
+      'How loud this track sits against the others, from nothing to fifteen. Two melodies at the same volume fight: give one ten and the other twelve.'
+    ),
+  Tone: () =>
+    t(
+      'A filter on this track alone: warm takes the edge off, bright takes the body, thin keeps only the middle. It is a colour, not a cure for a bad note.'
+    ),
+  Movement: () =>
+    t(
+      'A small life on this track: vibrato moves the pitch, tremolo the volume, chorus doubles it slightly late. Subtle is the whole point.'
+    ),
+  Echo: () =>
+    t(
+      'How much of this track goes to the echo. A little suits a lead, a lot suits a cave, off suits a bass: low notes in an echo turn to mud.'
+    ),
+  'Bars in this pattern': () =>
+    t(
+      "How long this pattern is, in bars of this track's own metre. A track plays its patterns in order and starts again, so a two bar pattern against a four bar one meets itself every four bars."
+    ),
+  'Music of the scene': () =>
+    t(
+      'The song this scene brings in. Empty means the music plays on, which is how one tune carries from a room to the next. The list plays each song before you choose it.'
     ),
   'The journal': () =>
     t(

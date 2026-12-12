@@ -1,50 +1,83 @@
-// The four voices, played for real: WebAudio, no model, no library.
+// The instruments, played for real: WebAudio, no library, no sample.
 //
-// Pulse and triangle are oscillators, the noise channel is a buffer of held-on
-// random signs (which is what a shift register sounds like), and notes are
-// booked a quarter of a second ahead of the clock, so a slow frame cannot leave
-// a hole in the music. The same code plays in the editor, in Play mode and in
-// the exported game, because all three have a browser underneath.
+// A melody track is an oscillator: a pulse with one of four duty cycles, a
+// triangle, a saw, a sine, or the same noise a drum machine is made of. A drum
+// track is eight sounds built out of a sine that falls in pitch (the kick and
+// the tom), a burst of noise (the snare, the hats, the shaker, the crash) or
+// both (the clap).
 //
-// Nothing here decides anything: game.ts says which song should be playing and
-// this file plays it. The one exception is the audition of a single note, which
-// the music window asks for while somebody is writing.
+// Around the notes there is a small chain of effects, kept deliberately short:
+// per track a tone, a motion and how much echo it sends; over the whole mix a
+// colour and a medium. They are native nodes — a biquad, a delay, an LFO, a
+// waveshaper — so the cost is one filter per track, not a pedalboard.
+//
+// Nothing here decides anything: music.ts says what a song is, game.ts says
+// which song should be playing, and this file makes the sound.
 
 import type { Project } from './doc'
 import type { GameState } from './game'
 import {
+  patternEvents,
+  patternRows,
   pitchFrequency,
-  songEvents,
+  rowSeconds,
   songSeconds,
+  trackSeconds,
+  type ColourId,
+  type DrumId,
   type Duty,
+  type EchoId,
+  type InstrumentId,
+  type MediaId,
+  type MotionId,
+  type Pattern,
   type Song,
-  type VoiceId
+  type ToneId,
+  type Track
 } from './music'
 
 /** How far ahead notes are booked. One frame lasts less than this. */
 const LOOKAHEAD = 0.25
 /** Where a noise sample is taken from, in steps per second, before pitching. */
 const NOISE_BASE = 22050
-/** Headroom for four channels at once: one of them alone would be louder. */
-const MASTER_GAIN = 0.55
+/** Headroom for four tracks at once: one of them alone would be louder. */
+const MASTER_GAIN = 0.5
 /** A note never starts later than this after it was asked for. */
 const START_GAP = 0.06
 
 interface Playing {
   song: Song
   loop: boolean
-  /** The clock reading when the first pass begins. */
+  /** When the first pass of each track begins, on the audio clock. */
   startedAt: number
-  /** The clock reading the next pass must be booked at. */
-  nextPassAt: number
-  /** Set once the single pass of a song that does not loop has been written. */
-  finished: boolean
+  /** When the next pass of each track must be booked. */
+  nextAt: number[]
+  /** Set once the single pass of a track in a song that does not loop is written. */
+  finished: boolean[]
+}
+
+interface TrackRig {
+  /** Where the notes of the track go. */
+  input: GainNode
+  /** The output stage: gain, tremolo and the echo send hang off it. */
+  post: GainNode
+  /** Vibrato hands itself to every note; the others do not need it. */
+  vibrato: GainNode | null
+}
+
+interface Rig {
+  tracks: TrackRig[]
+  /** Where the whole mix goes before the master gain. */
+  out: GainNode
+  /** Nodes that must be stopped when the song ends: LFOs, noise, delays. */
+  stop: Array<() => void>
 }
 
 let context: AudioContext | null = null
 /** The volume of the whole thing, and the switch that silences it. */
 let master: GainNode | null = null
 let bus: GainNode | null = null
+let rig: Rig | null = null
 let playing: Playing | null = null
 let resumeAskedAt = -1
 const noiseBuffers = new WeakMap<BaseAudioContext, AudioBuffer>()
@@ -72,6 +105,8 @@ function audio(): AudioContext | null {
   bus.connect(master)
   return context
 }
+
+// ---------------------------------- shapes -----------------------------------
 
 /** The shape of a pulse channel: one of the four duty cycles of the hardware. */
 function pulseWave(ctx: BaseAudioContext, duty: Duty): PeriodicWave {
@@ -124,39 +159,164 @@ function noisePlaybackRate(pitch: number): number {
   return Math.max(120, Math.min(NOISE_BASE * 8, rate)) / NOISE_BASE
 }
 
-/** The gain of a channel, from a volume a Game Boy understood. */
+/** The gain of a track, from a volume a Game Boy understood. */
 export function gainOf(volume: number): number {
   const share = Math.max(0, Math.min(1, volume / 15))
   return Math.pow(share, 1.6)
 }
 
+/** A curve for a waveshaper: a little drive, or a stepped crush. */
+function curveOf(steps: number, amount: number): Float32Array<ArrayBuffer> {
+  const length = 1024
+  const curve = new Float32Array(length)
+  for (let i = 0; i < length; i++) {
+    const x = (i / (length - 1)) * 2 - 1
+    const shaped = Math.tanh(x * amount)
+    curve[i] = steps > 0 ? Math.round(shaped * steps) / steps : shaped
+  }
+  return curve
+}
+
+// --------------------------------- the drums ---------------------------------
+
 /**
- * Books one note on a context. Everything is set on the audio clock, so a note
- * booked now plays exactly then, whatever the frame rate is doing.
+ * One drum, booked on the clock. Each one is a handful of nodes and a short
+ * envelope: pitched where it has a body, noise where it has a skin.
  */
-function scheduleNote(
+function scheduleDrum(
   ctx: BaseAudioContext,
   out: AudioNode,
-  voice: VoiceId,
+  drum: DrumId,
+  at: number,
+  level: number
+): void {
+  if (at < 0 || level <= 0) return
+  const gain = ctx.createGain()
+  gain.connect(out)
+  const envelope = (peak: number, decay: number, hold = 0.004): void => {
+    gain.gain.setValueAtTime(0, at)
+    gain.gain.linearRampToValueAtTime(peak, at + 0.002)
+    if (hold > 0.004) gain.gain.linearRampToValueAtTime(peak * 0.6, at + hold)
+    gain.gain.exponentialRampToValueAtTime(0.0005, at + Math.max(0.02, decay))
+    gain.gain.linearRampToValueAtTime(0, at + Math.max(0.03, decay + 0.02))
+  }
+  const sine = (from: number, to: number, decay: number, peak: number): void => {
+    const osc = ctx.createOscillator()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(from, at)
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), at + Math.max(0.03, decay * 0.7))
+    osc.connect(gain)
+    osc.start(at)
+    osc.stop(at + decay + 0.05)
+    envelope(peak, decay)
+  }
+  const noise = (rate: number, decay: number, peak: number, filter?: 'high' | 'low'): void => {
+    const source = ctx.createBufferSource()
+    source.buffer = noiseBuffer(ctx)
+    source.loop = true
+    source.playbackRate.value = rate
+    let tail: AudioNode = gain
+    if (filter) {
+      const biquad = ctx.createBiquadFilter()
+      biquad.type = filter === 'high' ? 'highpass' : 'lowpass'
+      biquad.frequency.value = filter === 'high' ? 6000 : 3000
+      biquad.connect(gain)
+      tail = biquad
+    }
+    source.connect(tail)
+    source.start(at)
+    source.stop(at + decay + 0.05)
+    envelope(peak, decay)
+  }
+
+  switch (drum) {
+    case 'kick':
+      sine(150, 45, 0.22, 0.9 * level)
+      return
+    case 'tom':
+      sine(240, 110, 0.18, 0.7 * level)
+      return
+    case 'snare': {
+      noise(1.9, 0.14, 0.55 * level, 'high')
+      const osc = ctx.createOscillator()
+      const body = ctx.createGain()
+      osc.type = 'triangle'
+      osc.frequency.setValueAtTime(190, at)
+      body.gain.setValueAtTime(0, at)
+      body.gain.linearRampToValueAtTime(0.35 * level, at + 0.002)
+      body.gain.exponentialRampToValueAtTime(0.0005, at + 0.09)
+      osc.connect(body)
+      body.connect(out)
+      osc.start(at)
+      osc.stop(at + 0.14)
+      return
+    }
+    case 'hat':
+      noise(5, 0.04, 0.3 * level, 'high')
+      return
+    case 'openhat':
+      noise(4.2, 0.2, 0.26 * level, 'high')
+      return
+    case 'crash':
+      noise(2.4, 0.9, 0.3 * level, 'high')
+      return
+    case 'shaker':
+      noise(6.5, 0.03, 0.22 * level, 'high')
+      return
+    case 'clap': {
+      // A clap is one hit with a stutter in it: three fast bursts of noise.
+      const bursts = [0, 0.012, 0.024]
+      for (const offset of bursts) {
+        const source = ctx.createBufferSource()
+        source.buffer = noiseBuffer(ctx)
+        source.loop = true
+        source.playbackRate.value = 2.6
+        const burst = ctx.createGain()
+        burst.gain.setValueAtTime(0, at + offset)
+        burst.gain.linearRampToValueAtTime(0.4 * level, at + offset + 0.002)
+        burst.gain.exponentialRampToValueAtTime(0.0005, at + offset + 0.05)
+        source.connect(burst)
+        burst.connect(out)
+        source.start(at + offset)
+        source.stop(at + offset + 0.08)
+      }
+      return
+    }
+    default:
+      return
+  }
+}
+
+// -------------------------------- the notes ----------------------------------
+
+/**
+ * Books one melodic note on a context. Everything is set on the audio clock, so
+ * a note booked now plays exactly then, whatever the frame rate is doing.
+ */
+function scheduleMelody(
+  ctx: BaseAudioContext,
+  out: AudioNode,
+  instrument: InstrumentId,
   at: number,
   duration: number,
   pitch: number,
   volume: number,
-  duty: Duty
+  duty: Duty,
+  vibrato: AudioNode | null
 ): void {
   if (at < 0 || duration <= 0 || volume <= 0) return
   const level = gainOf(volume) * 0.7
   const gain = ctx.createGain()
   gain.connect(out)
   const end = at + duration
-  const release = voice === 'noise' ? 0.01 : 0.03
+  const release = instrument === 'noise' ? 0.01 : 0.03
   gain.gain.setValueAtTime(0, at)
   gain.gain.linearRampToValueAtTime(level, at + 0.004)
   // A held note falls away a little, the way a battery-powered envelope did.
-  gain.gain.linearRampToValueAtTime(level * (voice === 'noise' ? 0.35 : 0.72), end)
+  gain.gain.linearRampToValueAtTime(level * (instrument === 'noise' ? 0.4 : 0.72), end)
   gain.gain.linearRampToValueAtTime(0, end + release)
 
-  if (voice === 'noise') {
+  if (instrument === 'noise') {
     const source = ctx.createBufferSource()
     source.buffer = noiseBuffer(ctx)
     source.loop = true
@@ -167,37 +327,273 @@ function scheduleNote(
     return
   }
   const osc = ctx.createOscillator()
-  if (voice === 'triangle') osc.type = 'triangle'
-  else osc.setPeriodicWave(pulseWave(ctx, duty))
+  if (instrument === 'pulse') osc.setPeriodicWave(pulseWave(ctx, duty))
+  else if (instrument === 'saw') osc.type = 'sawtooth'
+  else if (instrument === 'sine') osc.type = 'sine'
+  else osc.type = 'triangle'
   osc.frequency.value = pitchFrequency(pitch)
+  if (vibrato) vibrato.connect(osc.detune)
   osc.connect(gain)
   osc.start(at)
   osc.stop(end + release + 0.01)
 }
 
 /**
- * Books a whole pass of a song at a given moment on the clock. Exported because
- * the tests book it on a fake context and count what came out.
+ * Books one pass of one pattern at a given moment on the clock.
+ * Exported because the tests book it on a fake context and count what came out.
  */
-export function schedulePass(
+export function schedulePattern(
   ctx: BaseAudioContext,
   out: AudioNode,
   song: Song,
-  at: number
+  track: Track,
+  pattern: Pattern,
+  at: number,
+  vibrato: AudioNode | null = null
 ): number {
-  for (const event of songEvents(song)) {
-    scheduleNote(
+  const events = patternEvents(song, track, pattern)
+  for (const event of events) {
+    if (event.drum) {
+      scheduleDrum(ctx, out, event.drum, at + event.at, gainOf(event.volume))
+      continue
+    }
+    scheduleMelody(
       ctx,
       out,
-      event.voice,
+      event.instrument,
       at + event.at,
       event.duration,
       event.pitch,
       event.volume,
-      event.duty
+      event.duty,
+      vibrato
     )
   }
-  return songSeconds(song)
+  return patternRows(track, pattern) * rowSeconds(song)
+}
+
+/** Books every pattern of a track, one after the other. Returns its length. */
+export function scheduleTrack(
+  ctx: BaseAudioContext,
+  out: AudioNode,
+  song: Song,
+  track: Track,
+  at: number,
+  vibrato: AudioNode | null = null
+): number {
+  let cursor = at
+  for (const pattern of track.patterns) {
+    cursor += schedulePattern(ctx, out, song, track, pattern, cursor, vibrato)
+  }
+  return cursor - at
+}
+
+// -------------------------------- the effects --------------------------------
+
+interface ToneSpec {
+  type: BiquadFilterType
+  frequency: number
+  q: number
+}
+
+/** A filter per track: the four tones, and the one that does nothing. */
+const TONES: Record<ToneId, ToneSpec> = {
+  off: { type: 'lowpass', frequency: 18000, q: 0.0001 },
+  warm: { type: 'lowpass', frequency: 2600, q: 0.9 },
+  bright: { type: 'highpass', frequency: 700, q: 0.7 },
+  thin: { type: 'bandpass', frequency: 1200, q: 1.4 }
+}
+
+/** The life of a track, as an LFO to hand to something. */
+const MOTIONS: Record<MotionId, { rate: number; depth: number; target: 'pitch' | 'level' | 'delay' }> = {
+  off: { rate: 0, depth: 0, target: 'pitch' },
+  vibrato: { rate: 5.5, depth: 22, target: 'pitch' },
+  tremolo: { rate: 5.2, depth: 0.35, target: 'level' },
+  chorus: { rate: 0.55, depth: 0.004, target: 'delay' }
+}
+
+/** How much of a track goes to the echo. */
+const ECHO_SEND: Record<EchoId, number> = { off: 0, little: 0.22, much: 0.45 }
+
+/** The finish of the whole mix. */
+const COLOURS: Record<ColourId, { steps: number; amount: number; lowpass: number }> = {
+  off: { steps: 0, amount: 1, lowpass: 18000 },
+  warm: { steps: 0, amount: 1.35, lowpass: 5200 },
+  drive: { steps: 0, amount: 3.4, lowpass: 8000 },
+  crush: { steps: 7, amount: 1.1, lowpass: 6000 }
+}
+
+/** The medium the mix was recorded on. */
+const MEDIAS: Record<MediaId, { highpass: number; lowpass: number; hiss: number }> = {
+  off: { highpass: 20, lowpass: 18000, hiss: 0 },
+  tape: { highpass: 70, lowpass: 4200, hiss: 0.004 },
+  radio: { highpass: 330, lowpass: 2600, hiss: 0.002 },
+  vinyl: { highpass: 60, lowpass: 5200, hiss: 0.012 }
+}
+
+/** Builds the whole chain of a song: four tracks, an echo, a colour, a medium. */
+function buildRig(ctx: BaseAudioContext, song: Song, destination: AudioNode): Rig {
+  const stop: Array<() => void> = []
+  const out = ctx.createGain()
+  out.gain.value = 1
+
+  // The echo is one delay for the whole song, fed by every track that sends.
+  const echo = ctx.createDelay(2)
+  echo.delayTime.value = rowSeconds(song) * 6
+  const feedback = ctx.createGain()
+  feedback.gain.value = 0.34
+  const echoReturn = ctx.createGain()
+  echoReturn.gain.value = 0.55
+  echo.connect(feedback)
+  feedback.connect(echo)
+  echo.connect(echoReturn)
+  echoReturn.connect(out)
+
+  const tracks: TrackRig[] = song.tracks.map((track) => {
+    const input = ctx.createGain()
+    input.gain.value = 1
+    const filter = ctx.createBiquadFilter()
+    const tone = TONES[track.tone] ?? TONES.off
+    filter.type = tone.type
+    filter.frequency.value = tone.frequency
+    filter.Q.value = tone.q
+    const post = ctx.createGain()
+    post.gain.value = 1
+    let vibrato: GainNode | null = null
+    const motion = MOTIONS[track.motion] ?? MOTIONS.off
+    let lfo: OscillatorNode | null = null
+    let lfoDepth: GainNode | null = null
+
+    if (motion.target === 'delay') {
+      // A chorus is a short delay that breathes: the track goes through it.
+      const delay = ctx.createDelay(0.2)
+      delay.delayTime.value = 0.018
+      lfo = ctx.createOscillator()
+      lfo.type = 'sine'
+      lfo.frequency.value = motion.rate
+      lfoDepth = ctx.createGain()
+      lfoDepth.gain.value = motion.depth
+      lfo.connect(lfoDepth)
+      lfoDepth.connect(delay.delayTime)
+      input.connect(filter)
+      filter.connect(delay)
+      delay.connect(post)
+      lfo.start()
+      stop.push(() => lfo?.stop())
+    } else {
+      input.connect(filter)
+      filter.connect(post)
+      if (motion.target === 'pitch') {
+        lfo = ctx.createOscillator()
+        lfo.type = 'sine'
+        lfo.frequency.value = motion.rate
+        lfoDepth = ctx.createGain()
+        lfoDepth.gain.value = motion.depth
+        lfo.connect(lfoDepth)
+        vibrato = lfoDepth
+        lfo.start()
+        stop.push(() => lfo?.stop())
+      } else if (motion.target === 'level') {
+        // Tremolo: the level of the track is pushed up and down around a middle.
+        post.gain.value = 0.62
+        lfo = ctx.createOscillator()
+        lfo.type = 'sine'
+        lfo.frequency.value = motion.rate
+        lfoDepth = ctx.createGain()
+        lfoDepth.gain.value = motion.depth
+        lfo.connect(lfoDepth)
+        lfoDepth.connect(post.gain)
+        lfo.start()
+        stop.push(() => lfo?.stop())
+      }
+    }
+
+    post.connect(out)
+    const send = ECHO_SEND[track.echo] ?? 0
+    if (send > 0) {
+      const amount = ctx.createGain()
+      amount.gain.value = send
+      post.connect(amount)
+      amount.connect(echo)
+    }
+    return { input, post, vibrato }
+  })
+
+  // Colour: a shaper and a filter over everything, or nothing at all.
+  const colour = COLOURS[song.colour] ?? COLOURS.off
+  let tail: AudioNode = out
+  if (colour.amount !== 1 || colour.steps > 0) {
+    const shaper = ctx.createWaveShaper()
+    shaper.curve = curveOf(colour.steps, colour.amount)
+    shaper.oversample = '2x'
+    tail.connect(shaper)
+    tail = shaper
+  }
+  if (colour.lowpass < 18000) {
+    const lowpass = ctx.createBiquadFilter()
+    lowpass.type = 'lowpass'
+    lowpass.frequency.value = colour.lowpass
+    lowpass.Q.value = 0.6
+    tail.connect(lowpass)
+    tail = lowpass
+  }
+
+  // Media: the band of a tape, a radio or a record, and the hiss it brings.
+  const media = MEDIAS[song.media] ?? MEDIAS.off
+  if (media.highpass > 20) {
+    const highpass = ctx.createBiquadFilter()
+    highpass.type = 'highpass'
+    highpass.frequency.value = media.highpass
+    highpass.Q.value = 0.6
+    tail.connect(highpass)
+    tail = highpass
+  }
+  if (media.lowpass < 18000) {
+    const lowpass = ctx.createBiquadFilter()
+    lowpass.type = 'lowpass'
+    lowpass.frequency.value = media.lowpass
+    lowpass.Q.value = 0.6
+    tail.connect(lowpass)
+    tail = lowpass
+  }
+  if (media.hiss > 0) {
+    const source = ctx.createBufferSource()
+    source.buffer = noiseBuffer(ctx)
+    source.loop = true
+    const hiss = ctx.createGain()
+    hiss.gain.value = media.hiss
+    const shelf = ctx.createBiquadFilter()
+    shelf.type = 'highpass'
+    shelf.frequency.value = 1200
+    source.connect(shelf)
+    shelf.connect(hiss)
+    hiss.connect(tail)
+    source.start()
+    stop.push(() => source.stop())
+  }
+  tail.connect(destination)
+  return { tracks, out, stop }
+}
+
+/** Takes a rig apart: nothing keeps running after the music stops. */
+function dropRig(old: Rig | null): void {
+  if (!old) return
+  for (const stopNode of old.stop) {
+    try {
+      stopNode()
+    } catch {
+      // A node that was already stopped is a node that is already silent.
+    }
+  }
+  try {
+    old.out.disconnect()
+    for (const track of old.tracks) {
+      track.input.disconnect()
+      track.post.disconnect()
+    }
+  } catch {
+    // Disconnecting twice is not an error worth telling anybody about.
+  }
 }
 
 // ------------------------------ the player -----------------------------------
@@ -208,36 +604,52 @@ export function startMusic(song: Song, loop = song.loop): void {
   if (!ctx || !bus) return
   if (playing && playing.song.id === song.id) return
   const at = ctx.currentTime
+  dropRig(rig)
+  rig = buildRig(ctx, song, bus)
   bus.gain.cancelScheduledValues(at)
   bus.gain.setValueAtTime(0, at)
   bus.gain.linearRampToValueAtTime(1, at + START_GAP)
-  playing = { song, loop, startedAt: at + START_GAP, nextPassAt: at + START_GAP, finished: false }
+  const startedAt = at + START_GAP
+  playing = {
+    song,
+    loop,
+    startedAt,
+    nextAt: song.tracks.map(() => startedAt),
+    finished: song.tracks.map(() => false)
+  }
   pumpMusic()
 }
 
 /** Silences everything, with a short fade so a stop is not a click. */
 export function stopMusic(): void {
   playing = null
-  if (!context || !bus) return
-  const at = context.currentTime
-  // A ramp already in flight is held where it is before the fade down, or a
-  // stop during the opening fade would jump to full volume for a moment.
-  if (typeof bus.gain.cancelAndHoldAtTime === 'function') {
-    bus.gain.cancelAndHoldAtTime(at)
-  } else {
-    bus.gain.cancelScheduledValues(at)
-    bus.gain.setValueAtTime(bus.gain.value, at)
+  const old = rig
+  rig = null
+  if (context && bus) {
+    const at = context.currentTime
+    // A ramp already in flight is held where it is before the fade down, or a
+    // stop during the opening fade would jump to full volume for a moment.
+    if (typeof bus.gain.cancelAndHoldAtTime === 'function') {
+      bus.gain.cancelAndHoldAtTime(at)
+    } else {
+      bus.gain.cancelScheduledValues(at)
+      bus.gain.setValueAtTime(bus.gain.value, at)
+    }
+    bus.gain.linearRampToValueAtTime(0, at + 0.04)
   }
-  bus.gain.linearRampToValueAtTime(0, at + 0.04)
+  // The effects are torn down once the fade is over, so a stop is not a click.
+  if (old) setTimeout(() => dropRig(old), 120)
 }
 
 /**
- * Books whatever falls inside the next quarter of a second. Called once a frame
- * by both hosts, and by the music window while it is previewing.
+ * Books whatever falls inside the next quarter of a second, track by track:
+ * every track has its own length, so every track has its own queue.
  */
 export function pumpMusic(): void {
   const ctx = context
-  if (!ctx || !bus || !playing) return
+  const state = playing
+  const current = rig
+  if (!ctx || !current || !state) return
   // A browser blocks sound until somebody touches the page: this asks again,
   // twice a second, instead of throwing away a song nobody will hear.
   if (ctx.state === 'suspended' && ctx.currentTime - resumeAskedAt > 0.5) {
@@ -245,23 +657,62 @@ export function pumpMusic(): void {
     void ctx.resume().catch(() => undefined)
   }
   const horizon = ctx.currentTime + LOOKAHEAD
-  let guard = 0
-  while (!playing.finished && playing.nextPassAt < horizon && guard < 64) {
-    playing.nextPassAt += schedulePass(ctx, bus, playing.song, playing.nextPassAt)
-    if (!playing.loop) playing.finished = true
-    guard += 1
-  }
+  const loop = state.loop
+  state.song.tracks.forEach((track, index) => {
+    if (state.finished[index]) return
+    let guard = 0
+    while (state.nextAt[index] < horizon && guard < 32) {
+      const length = scheduleTrack(
+        ctx,
+        current.tracks[index].input,
+        state.song,
+        track,
+        state.nextAt[index],
+        current.tracks[index].vibrato
+      )
+      state.nextAt[index] += Math.max(0.05, length)
+      if (!loop) state.finished[index] = true
+      guard += 1
+    }
+  })
 }
 
-/** Where the song is, in seconds from its beginning, or null when it is silent. */
+/** Where each track is, for a window that draws a playhead in every lane. */
+export interface TrackPosition {
+  /** Which pattern of the track is sounding. */
+  pattern: number
+  /** Seconds from the beginning of that pattern. */
+  offset: number
+}
+
+export function musicPositions(): TrackPosition[] | null {
+  const state = playing
+  if (!state || !context) return null
+  const elapsed = context.currentTime - state.startedAt
+  const loop = state.loop
+  return state.song.tracks.map((track) => {
+    const total = trackSeconds(state.song, track)
+    if (total <= 0) return { pattern: 0, offset: 0 }
+    const at = loop ? ((elapsed % total) + total) % total : Math.max(0, Math.min(total, elapsed))
+    let cursor = 0
+    for (let index = 0; index < track.patterns.length; index++) {
+      const length = patternRows(track, track.patterns[index]) * rowSeconds(state.song)
+      if (at < cursor + length || index === track.patterns.length - 1) {
+        return { pattern: index, offset: Math.max(0, at - cursor) }
+      }
+      cursor += length
+    }
+    return { pattern: 0, offset: 0 }
+  })
+}
+
+/** Where the longest track is, in seconds: what a single line would follow. */
 export function musicPosition(): number | null {
   if (!playing || !context) return null
+  const elapsed = context.currentTime - playing.startedAt
   const total = songSeconds(playing.song)
   if (total <= 0) return null
-  const elapsed = context.currentTime - playing.startedAt
-  if (elapsed < 0) return 0
-  if (!playing.loop && elapsed >= total) return total
-  return playing.loop ? elapsed % total : Math.min(total, elapsed)
+  return Math.max(0, Math.min(total, elapsed))
 }
 
 /** The song that is playing, for the window that draws its playhead. */
@@ -288,6 +739,8 @@ export function musicTick(state: GameState, project: Project): void {
 /** Forgets the music, with no fade to wait for: a closed window is silent. */
 export function forgetMusic(): void {
   playing = null
+  dropRig(rig)
+  rig = null
   if (context && bus) {
     bus.gain.cancelScheduledValues(context.currentTime)
     bus.gain.setValueAtTime(1, context.currentTime)
@@ -295,11 +748,24 @@ export function forgetMusic(): void {
 }
 
 /** A single note, so placing one on the grid can be heard while writing it. */
-export function auditionNote(voice: VoiceId, pitch: number, volume = 12, duty: Duty = 50): void {
+export function auditionNote(
+  instrument: InstrumentId,
+  pitch: number,
+  volume = 12,
+  duty: Duty = 50
+): void {
   const ctx = audio()
   if (!ctx || !bus) return
   if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined)
-  scheduleNote(ctx, bus, voice, ctx.currentTime + 0.02, 0.18, pitch, volume, duty)
+  scheduleMelody(ctx, bus, instrument, ctx.currentTime + 0.02, 0.18, pitch, volume, duty, null)
+}
+
+/** A single drum, for the same reason. */
+export function auditionDrum(drum: DrumId, volume = 12): void {
+  const ctx = audio()
+  if (!ctx || !bus) return
+  if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined)
+  scheduleDrum(ctx, bus, drum, ctx.currentTime + 0.02, gainOf(volume))
 }
 
 // ------------------------------- a wave file ---------------------------------
@@ -336,16 +802,20 @@ export function wavBytes(samples: Float32Array, rate: number): ArrayBuffer {
 
 /**
  * The song as a wave file, rendered off the clock: no device, no output, and it
- * works on a machine with the sound turned off. One pass, plus a breath at the
- * end so the last note is not cut.
+ * works on a machine with the sound turned off. One pass of every track, plus a
+ * breath at the end so the last note is not cut. The effects go in too, because
+ * they are part of what the song sounds like.
  */
 export async function renderWav(song: Song, rate = 32000): Promise<Blob> {
-  const seconds = songSeconds(song) + 0.4
+  const seconds = songSeconds(song) + 1.2
   const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(seconds * rate)), rate)
-  const out = offline.createGain()
-  out.gain.value = MASTER_GAIN
-  out.connect(offline.destination)
-  schedulePass(offline, out, song, 0.05)
+  const volume = offline.createGain()
+  volume.gain.value = MASTER_GAIN
+  volume.connect(offline.destination)
+  const built = buildRig(offline, song, volume)
+  song.tracks.forEach((track, index) => {
+    scheduleTrack(offline, built.tracks[index].input, song, track, 0.05, built.tracks[index].vibrato)
+  })
   const buffer = await offline.startRendering()
   return new Blob([wavBytes(buffer.getChannelData(0), rate)], { type: 'audio/wav' })
 }

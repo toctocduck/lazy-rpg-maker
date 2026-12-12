@@ -1613,6 +1613,9 @@ export function startOpening(state: GameState, project: Project): void {
 export function startScene(state: GameState, project: Project, sceneId: string): boolean {
   const scene = findScene(project, sceneId)
   if (!scene) return false
+  // A scene with a song of its own takes the music with it; a scene without one
+  // leaves the tune where it is, so a corridor does not restart the theme.
+  if (project.music.enabled && scene.song) state.song = scene.song
   state.dialogue = null
   state.cutscene = { sceneId, step: 0, elapsed: 0, waiting: false, fromFade: 0, fromFocus: null }
   state.actors = {}
