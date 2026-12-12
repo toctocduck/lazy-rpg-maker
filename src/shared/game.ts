@@ -32,6 +32,7 @@ import {
   type Direction,
   type Portal,
   type Project,
+  type Ride,
   type Room,
   type Item,
   type Pocket,
@@ -221,6 +222,11 @@ export interface GameState {
   wet: number
   /** True while the hero is swimming, so the drawing can hide the legs. */
   swimming: boolean
+  /**
+   * The vehicle being ridden, by id, or null. The hero stands on its cell, is
+   * drawn on its back, and moves as fast as the ride says.
+   */
+  riding: string | null
   /** A short message on screen, like "you cannot swim". */
   notice: { text: string; left: number } | null
   /** Seconds since the game started: only for effects that need a clock. */
@@ -339,6 +345,7 @@ export function createState(
     start: { x, y, direction: hero ? hero.direction : 'down' },
     wet: 0,
     swimming: false,
+    riding: null,
     notice: null,
     clock: 0,
     bag: startingBag(project),
@@ -405,8 +412,10 @@ export function canStand(
   project: Project,
   x: number,
   y: number,
-  ignore?: string,
-  area?: Room | null
+  ignore?: string | string[],
+  area?: Room | null,
+  /** True when the hero is on something that floats: water carries it too. */
+  floats = false
 ): boolean {
   const left = (x - BODY_HALF_WIDTH) * TILE_SIZE
   const right = (x + BODY_HALF_WIDTH) * TILE_SIZE
@@ -442,7 +451,9 @@ export function canStand(
       // Water keeps its own rules: either you can walk (or swim) on it, and its
       // solid mask does not count, or you cannot go in at all.
       if (water) {
-        if (project.rules.water === 'block' || project.rules.water === 'warn') return false
+        if (!floats && (project.rules.water === 'block' || project.rules.water === 'warn')) {
+          return false
+        }
       } else if (
         maskBlocksBox(tileMask(ground), localLeft, localTop, localRight, localBottom)
       ) {
@@ -1131,6 +1142,10 @@ export function transitionOf(project: Project, portal: Portal): TransitionId {
 
 /** Takes the hero to the other end of a portal, screen effects and all. */
 export function startTrip(state: GameState, project: Project, portal: Portal): void {
+  // A door is a door for the hero on foot: the horse stays where it is, so a
+  // portal can never leave somebody riding something that is not there.
+  state.riding = null
+  state.swimming = false
   const transition = transitionOf(project, portal)
   if (transition === 'none') {
     land(state, project, portal.toCol, portal.toRow, portal.toDirection, portal.roomId)
@@ -1797,10 +1812,13 @@ export function advance(
   if (dx !== 0) state.hero.direction = dx < 0 ? 'left' : 'right'
   else state.hero.direction = dy < 0 ? 'up' : 'down'
 
-  const step = SPEED * dt
+  // What the hero is riding says how fast, and whether water will carry it.
+  const ride = rideOf(project, state.riding)
+  const step = SPEED * (ride ? ride.speed : 1) * dt
   const nextX = state.hero.x + dx * step
   const nextY = state.hero.y + dy * step
-  if (canStand(project, nextX, nextY, state.heroId ?? undefined, state.room)) {
+  const skip = skipIds(state.heroId, state.riding)
+  if (canStand(project, nextX, nextY, skip, state.room, ride?.floats === true)) {
     state.hero.x = nextX
     state.hero.y = nextY
     state.hero.steps += step
@@ -1820,6 +1838,7 @@ export function tell(state: GameState, text: string): void {
 /** Pushes against water that is not meant to be entered: say so. */
 function warnAboutWater(state: GameState, project: Project, x: number, y: number): void {
   if (project.rules.water !== 'warn') return
+  if (floatsNow(state, project)) return
   if (!isWaterAt(project, Math.floor(x), Math.floor(y))) return
   tell(state, 'You cannot swim.')
 }
@@ -1836,8 +1855,11 @@ function settle(state: GameState, project: Project, dt: number): void {
   const col = Math.floor(state.hero.x)
   const row = Math.floor(state.hero.y)
   const wet = isWaterAt(project, col, row)
-  state.swimming = wet && project.rules.water === 'swim'
-  if (wet && project.rules.water === 'drown') {
+  const afloat = floatsNow(state, project)
+  // A raft over a lake is not a swimmer and cannot drown: the water rule is
+  // about the hero's own feet, and those are not in the water.
+  state.swimming = wet && project.rules.water === 'swim' && !afloat
+  if (wet && project.rules.water === 'drown' && !afloat) {
     state.wet += dt
     if (state.wet >= DROWN_SECONDS) drown(state, project)
     return
@@ -1869,6 +1891,8 @@ function respawnTo(
   state: GameState,
   target: { x: number; y: number; direction: Direction }
 ): void {
+  state.riding = null
+  state.swimming = false
   state.dialogue = null
   state.cutscene = null
   state.actors = {}
@@ -1911,6 +1935,88 @@ export function cellInFront(hero: Hero): [number, number] {
   return [col + 1, row]
 }
 
+/** The ids a move must not bump into: the hero, and whatever carries them. */
+function skipIds(...ids: Array<string | null>): string[] {
+  return ids.filter((id): id is string => typeof id === 'string' && id.length > 0)
+}
+
+/** What somebody offers to ride, or null. */
+function rideOf(project: Project, id: string | null): Ride | null {
+  if (!id) return null
+  return project.characters.find((entry) => entry.id === id)?.ride ?? null
+}
+
+/** True while the hero floats: the rules about water have nothing to say. */
+export function floatsNow(state: GameState, project: Project): boolean {
+  return rideOf(project, state.riding)?.floats === true
+}
+
+/**
+ * Climbs on what is in front. The hero ends up on the mount's cell, and from
+ * then on a move ignores both of them: one body, one speed, one picture.
+ */
+function mount(state: GameState, project: Project, who: Character): boolean {
+  const ride = who.ride
+  if (!ride) return false
+  state.riding = who.id
+  state.hero.x = who.x + 0.5
+  state.hero.y = who.y + FEET_IN_CELL
+  state.hero.steps = 0
+  state.swimming = false
+  state.wet = 0
+  // A boat is entered from the bank, and the water under it is no dry ground to
+  // come back to: only remember a place the hero could stand.
+  if (!isWaterAt(project, Math.floor(state.hero.x), Math.floor(state.hero.y))) {
+    state.safe = { x: state.hero.x, y: state.hero.y, direction: state.hero.direction }
+  }
+  // Two lines, not one with a condition inside: the scanner that keeps the
+  // Italian complete reads the words where they are written.
+  if (ride.floats) tell(state, 'You climb aboard.')
+  else tell(state, 'You climb on.')
+  return true
+}
+
+/**
+ * Gets off where there is room. The mount keeps the cell the hero was standing
+ * on and the hero steps to the first free neighbour — forward first, because
+ * that is where they are looking.
+ */
+function dismount(state: GameState, project: Project): boolean {
+  const mount = project.characters.find((entry) => entry.id === state.riding) ?? null
+  if (!mount) {
+    state.riding = null
+    return false
+  }
+  const col = Math.floor(state.hero.x)
+  const row = Math.floor(state.hero.y - FEET_IN_CELL + 0.01)
+  const [frontCol, frontRow] = cellInFront(state.hero)
+  const order: Array<[number, number]> = [
+    [frontCol, frontRow],
+    [col, row + 1],
+    [col, row - 1],
+    [col - 1, row],
+    [col + 1, row]
+  ]
+  const skip = skipIds(state.heroId, mount.id)
+  for (const [nextCol, nextRow] of order) {
+    if (nextCol === col && nextRow === row) continue
+    // The hero steps off on their own feet: what floats stays behind.
+    if (!canStand(project, nextCol + 0.5, nextRow + FEET_IN_CELL, skip, state.room)) continue
+    mount.x = col
+    mount.y = row
+    state.hero.x = nextCol + 0.5
+    state.hero.y = nextRow + FEET_IN_CELL
+    state.hero.steps = 0
+    state.riding = null
+    state.swimming = false
+    state.wet = 0
+    tell(state, 'You get off.')
+    return true
+  }
+  tell(state, 'There is no room to get off here.')
+  return true
+}
+
 /** Who is in front of the hero, if anyone. */
 export function inFrontOf(project: Project, hero: Hero): Character | null {
   const [col, row] = cellInFront(hero)
@@ -1934,6 +2040,9 @@ export function talk(state: GameState, project: Project): boolean {
   // During a scene the hero does not chat with the neighbours.
   if (state.cutscene || state.transition) return false
   const who = inFrontOf(project, state.hero)
+  // A thing you can ride answers the action key before anything else: that is
+  // how you get on it.
+  if (who && who.ride && !state.riding) return mount(state, project, who)
   if (who) {
     // A chest, a crate, a gem: whatever is inside comes out once.
     if (takeGift(state, project, who)) return true
@@ -1952,6 +2061,8 @@ export function talk(state: GameState, project: Project): boolean {
     }
   }
   if (!who) {
+    // Nobody in front: the action key is how you get off.
+    if (state.riding) return dismount(state, project)
     // Nobody to talk to: the action key still answers when it is the water
     // saying no.
     const [col, row] = cellInFront(state.hero)

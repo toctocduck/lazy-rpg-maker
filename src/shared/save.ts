@@ -47,6 +47,8 @@ export interface SaveData {
   minutes: number
   /** The hero the player made at the top of the game, or null for the world's. */
   heroDoll?: Doll | null
+  /** What the hero was riding when the game was put down, or null. */
+  riding?: string | null
 }
 
 /**
@@ -318,6 +320,7 @@ export function readSave(data: unknown): SaveData | null {
   }
 
   return {
+    riding: typeof raw.riding === 'string' && raw.riding ? raw.riding : null,
     version: wholeNumber(raw.version, 0, 1000) ?? SAVE_VERSION,
     at: typeof raw.at === 'number' && Number.isFinite(raw.at) ? raw.at : 0,
     hero,
@@ -348,7 +351,8 @@ export function captureSave(state: GameState): SaveData {
     opened: [...state.opened],
     quests: { ...state.quests },
     minutes: state.minutes,
-    heroDoll: state.heroDoll ? { ...state.heroDoll } : null
+    heroDoll: state.heroDoll ? { ...state.heroDoll } : null,
+    riding: state.riding
   }
 }
 
@@ -446,6 +450,12 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
   state.focus = null
   state.wet = 0
   state.swimming = false
+  // A save can be taken on a horse: it is remembered only if that thing is still
+  // in this world and still rideable.
+  state.riding =
+    data.riding && project.characters.some((c) => c.id === data.riding && c.ride)
+      ? data.riding
+      : null
   state.notice = null
   state.bagOpen = false
   state.bagIndex = 0

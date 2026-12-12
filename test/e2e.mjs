@@ -248,8 +248,14 @@ async function run(language, port, expected) {
       (await page.evaluate('document.querySelectorAll("#tiles .tile").length')) === 13
     )
     check(
-      `${expected.lang}: 8 characters to place`,
-      (await page.evaluate('document.querySelectorAll("#characters .character").length')) === 8
+      `${expected.lang}: 10 characters to place`,
+      (await page.evaluate('document.querySelectorAll("#characters .character").length')) === 10
+    )
+    check(
+      `${expected.lang}: a horse and a boat are among them`,
+      (await page.evaluate(
+        `[...document.querySelectorAll('#characters .character')].filter((node) => ['Horse', 'Cavallo', 'Boat', 'Barca'].includes(node.getAttribute('aria-label'))).length`
+      )) === 2
     )
     check(
       `${expected.lang}: the starter world is already there, named in ${expected.lang}`,
@@ -1759,6 +1765,63 @@ async function run(language, port, expected) {
     )
     await sleep(700)
 
+    // --- A horse: the hero can ride it, and the card says how
+    await page.evaluate(
+      `[...document.querySelectorAll('#characters .character')].find((node) => ['Horse', 'Cavallo'].includes(node.getAttribute('aria-label'))).click()`
+    )
+    // Not the middle of the map: somebody is standing there already, and a click
+    // on a cell that is taken selects instead of placing.
+    await mouse('mousePressed', box.x + 96, box.y + 64)
+    await mouse('mouseReleased', box.x + 96, box.y + 64)
+    await sleep(400)
+    check(
+      `${expected.lang}: the click puts a horse where there was grass`,
+      String(await page.evaluate('document.querySelector("#card h3 span").textContent')).trim() ===
+        expected.horse,
+      `card says ${String(await page.evaluate('document.querySelector("#card h3 span").textContent')).trim()}`
+    )
+    check(
+      `${expected.lang}: a horse arrives ready to be ridden`,
+      (await page.evaluate(
+        '(() => { const node = [...document.querySelectorAll("#card input")].find((entry) => entry.dataset.field === "Ride"); return node ? node.checked : "none" })()'
+      )) === true
+    )
+    check(
+      `${expected.lang}: it says how fast, and that it does not float`,
+      (await page.evaluate(
+        '(() => { const speed = [...document.querySelectorAll("#card select")].find((entry) => entry.dataset.field === "Ride speed"); const floats = [...document.querySelectorAll("#card input")].find((entry) => entry.dataset.field === "Ride floats"); return speed && floats ? speed.options.length + "/" + floats.checked : "none" })()'
+      )) === '3/false'
+    )
+    await page.evaluate(
+      '(() => { const node = [...document.querySelectorAll("#card input")].find((entry) => entry.dataset.field === "Ride"); node.checked = false; node.dispatchEvent(new Event("change")) })()'
+    )
+    await sleep(700)
+    const noRide = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: the ride can be taken away, and then it only talks`,
+      noRide.characters.some((one) => one.kind === 'horse' && one.ride === null)
+    )
+    await page.evaluate(
+      '(() => { const node = [...document.querySelectorAll("#card input")].find((entry) => entry.dataset.field === "Ride"); node.checked = true; node.dispatchEvent(new Event("change")) })()'
+    )
+    await sleep(700)
+    const withRide = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: and given back, three times a walk`,
+      withRide.characters.some(
+        (one) => one.kind === 'horse' && one.ride && one.ride.speed === 3 && one.ride.floats === false
+      )
+    )
+    await page.evaluate(
+      '(() => { const node = [...document.querySelectorAll("#card button")].find((entry) => entry.className.includes("danger")); if (node) node.click() })()'
+    )
+    await sleep(700)
+    const noHorse = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: and the horse can be taken out of the world again`,
+      !noHorse.characters.some((one) => one.kind === 'horse')
+    )
+
     check(
       `${expected.lang}: the editor ran without errors`,
       page.problems.length === 0,
@@ -1837,6 +1900,7 @@ await run('en-US', 9341, {
   painted: 'painted',
   starterName: 'The lazy village',
   farmer: 'Farmer',
+  horse: 'Horse',
   titleWord: 'title',
   door: 'Door',
   nothing: 'Nothing selected.'
@@ -1848,6 +1912,7 @@ await run('it-IT', 9342, {
   painted: 'dipinte',
   starterName: 'Il villaggio dei pigri',
   farmer: 'Contadino',
+  horse: 'Cavallo',
   titleWord: 'titolo',
   door: 'Porta',
   nothing: 'Niente selezionato.'

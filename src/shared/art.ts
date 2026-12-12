@@ -433,6 +433,115 @@ function drawGem(ctx: Ctx): void {
   rect(ctx, 7, 20, 2, 1, P.waterLit)
 }
 
+/**
+ * A horse, saddled and patient: four legs with hooves, a long back, a head that
+ * leans over the cell in front. Side on for left and right — the mirror draws
+ * the other side — and head on or from behind for down and up.
+ *
+ * The rider is not part of this drawing: the engine puts the hero on the saddle
+ * at the height the ride says, so one horse carries whoever is playing.
+ */
+function drawHorse(ctx: Ctx, direction: Direction, step: number): void {
+  if (direction === 'left') {
+    const front = step === 1 ? 1 : 0
+    const back = step === 2 ? 1 : 0
+    // Tail first: the body is drawn over its root.
+    rect(ctx, 14, 9 - back, 1, 7, P.woodDark)
+    rect(ctx, 15, 11 - back, 1, 3, P.woodDark)
+    rect(ctx, 3, 10, 12, 9, P.wood)
+    rect(ctx, 3, 17, 12, 2, P.woodDark)
+    rect(ctx, 4 + front, 19, 2, 4, P.woodDark)
+    rect(ctx, 7 - back, 19, 2, 3, P.woodDark)
+    rect(ctx, 11 + back, 19, 2, 4, P.woodDark)
+    rect(ctx, 13 - front, 19, 2, 3, P.woodDark)
+    rect(ctx, 4 + front, 22, 2, 2, P.ink)
+    rect(ctx, 11 + back, 22, 2, 2, P.ink)
+    // Neck and head, low and forward, like a horse that is walking.
+    rect(ctx, 1, 6, 4, 7, P.wood)
+    rect(ctx, 0, 4, 5, 3, P.wood)
+    rect(ctx, 0, 9, 4, 2, P.cream)
+    rect(ctx, 4, 2, 1, 8, P.woodDark)
+    px(ctx, 1, 5, P.ink)
+    return
+  }
+  if (direction === 'up') {
+    // From behind: two ears, a back that bulges at the flanks, and a tail
+    // hanging down the middle — a box with a stripe is a crate.
+    rect(ctx, 5, 2, 2, 3, P.wood)
+    rect(ctx, 9, 2, 2, 3, P.wood)
+    rect(ctx, 5, 5, 6, 1, P.wood)
+    rect(ctx, 4, 6, 8, 12, P.wood)
+    rect(ctx, 3, 10, 1, 6, P.wood)
+    rect(ctx, 12, 10, 1, 6, P.wood)
+    // The tail, longer than the body is wide, and thinning at the end.
+    rect(ctx, 7, 6, 2, 11, P.woodDark)
+    rect(ctx, 8, 17, 1, 5, P.woodDark)
+    // Where the rump folds into the legs.
+    rect(ctx, 4, 17, 8, 2, P.woodDark)
+    rect(ctx, 4, 19, 2, 4, P.woodDark)
+    rect(ctx, 10, 19, 2, 4, P.woodDark)
+    rect(ctx, 4, 22, 2, 2, P.ink)
+    rect(ctx, 10, 22, 2, 2, P.ink)
+    return
+  }
+  // Facing us: the head is narrower than the barrel, which is what makes it a
+  // horse and not a dog with a long face.
+  const left = step === 1 ? -1 : 0
+  const right = step === 2 ? 1 : 0
+  rect(ctx, 4, 2, 2, 3, P.wood)
+  rect(ctx, 10, 2, 2, 3, P.wood)
+  rect(ctx, 5, 4, 6, 5, P.wood)
+  // A short blaze, and the eyes on either side of it.
+  rect(ctx, 7, 6, 2, 3, P.cream)
+  px(ctx, 6, 6, P.ink)
+  px(ctx, 9, 6, P.ink)
+  // The mane falls over the shoulders, not over the face.
+  rect(ctx, 5, 3, 1, 2, P.woodDark)
+  rect(ctx, 10, 3, 1, 2, P.woodDark)
+  rect(ctx, 3, 9, 10, 9, P.wood)
+  rect(ctx, 5, 9, 6, 1, P.woodDark)
+  rect(ctx, 3, 16, 10, 2, P.woodDark)
+  rect(ctx, 4 + left, 19, 2, 4, P.woodDark)
+  rect(ctx, 10 + right, 19, 2, 4, P.woodDark)
+  rect(ctx, 4 + left, 22, 2, 2, P.ink)
+  rect(ctx, 10 + right, 22, 2, 2, P.ink)
+}
+
+/**
+ * A little boat seen from above: a hull, the shadow of its inside, a bench
+ * across it. The same drawing for every direction, because a boat is a boat from
+ * wherever you look at it, and that is one drawing less to keep in step.
+ */
+function drawBoat(ctx: Ctx, _direction: Direction, _step: number): void {
+  // Seen from above a hull is a lens, pointed at the bow and the stern: a
+  // rectangle with the corners taken off is a basket, and that is what it looked
+  // like before. Three tones, in this order: the outline, the rim that catches
+  // the light, the hollow that does not.
+  rect(ctx, 6, 8, 4, 1, P.woodDark)
+  rect(ctx, 5, 9, 6, 1, P.woodDark)
+  rect(ctx, 4, 10, 8, 1, P.woodDark)
+  rect(ctx, 3, 11, 10, 1, P.woodDark)
+  rect(ctx, 2, 12, 12, 6, P.woodDark)
+  rect(ctx, 3, 18, 10, 1, P.woodDark)
+  rect(ctx, 4, 19, 8, 1, P.woodDark)
+  rect(ctx, 5, 20, 6, 1, P.woodDark)
+  rect(ctx, 6, 21, 4, 1, P.woodDark)
+  // The rim, one pixel in.
+  rect(ctx, 5, 9, 6, 1, P.wood)
+  rect(ctx, 4, 10, 8, 1, P.wood)
+  rect(ctx, 3, 11, 10, 1, P.wood)
+  rect(ctx, 2, 12, 12, 1, P.wood)
+  rect(ctx, 2, 17, 12, 1, P.wood)
+  rect(ctx, 3, 18, 10, 1, P.wood)
+  rect(ctx, 4, 19, 8, 1, P.wood)
+  rect(ctx, 5, 20, 6, 1, P.wood)
+  // The hollow: where the water that came in sits.
+  rect(ctx, 4, 13, 8, 4, P.woodDark)
+  // One bench, across the middle. No oars: at this size they read as splinters,
+  // and a boat that is clearly a boat does not need to mime the rowing.
+  rect(ctx, 4, 15, 8, 1, P.woodLit)
+}
+
 type CharacterDrawing = (ctx: Ctx, direction: Direction, step: number) => void
 
 const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
@@ -443,7 +552,9 @@ const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
   sign: (ctx) => drawSign(ctx),
   chest: (ctx) => drawChest(ctx),
   crate: (ctx) => drawCrate(ctx),
-  gem: (ctx) => drawGem(ctx)
+  gem: (ctx) => drawGem(ctx),
+  horse: (ctx, direction, step) => drawHorse(ctx, direction, step),
+  boat: (ctx, direction, step) => drawBoat(ctx, direction, step)
 }
 
 const characterCache = new Map<string, HTMLCanvasElement>()

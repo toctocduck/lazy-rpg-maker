@@ -221,6 +221,39 @@ where someone is. Transitions can be set for the world (the default), for a
 scene, and for a single portal, in that order of specificity: no transition,
 fade to black, fade to white, and four wipes.
 
+## What carries you: a horse, a boat, and anything you draw
+
+A **horse** and a **boat** are in the palette, and they are not scenery: face one
+and press the action key, and the hero climbs on.
+
+- the hero **stands on the mount's cell** and is drawn on its back — one body, one
+  picture, no second collider to keep in step. Which of the two is drawn first
+  follows the direction, because it follows where you are looking from: sideways
+  the rider is in front of the animal, and facing the camera the animal's head is;
+- the ride says **how fast**: 1.5× a cart, 2× a walking pace, 3× a gallop, and the
+  field is on the character's card, so one horse can be faster than another;
+- pressing the action key again **gets you off** where there is room: the mount
+  keeps the cell you were standing on and the hero steps to the first free
+  neighbour, forward first, because that is where you are looking. If there is no
+  room at all, it says so instead of quietly putting you inside a wall;
+- a boat **floats**: the rules about water have nothing to say while you are in it,
+  which is how a lake gets crossed in a world where water blocks the way. A
+  floating ride also cannot drown you, and the step off is on your own feet, so a
+  boat must be beached to be left;
+- a portal, a respawn and a dead end all **leave the mount behind**: a door is a
+  door for the hero on foot.
+
+Any character can be given this, not only the two that come with the app: the card
+has *The hero can ride this one*, a speed and *It floats*. Import a 16 × 24 sheet
+and a cart, a bike, a camel or a raft is yours; the sheet says nothing about how
+high the rider sits, so an imported mount puts the rider at ground level until the
+drawing is adjusted — the horse's saddle, at ten pixels above the floor, is the
+built-in art's own business.
+
+The checks say the two things that would otherwise be silent: a mount that **also
+holds an item** (the climb wins, so the gift can never come out), and something
+that **floats in a world with no water** to float on.
+
 ## Water, hearts and the checks
 
 The Rules window is where the world decides how it behaves, once, instead of in
@@ -708,7 +741,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 225 unit tests
+npm test             # 237 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -719,17 +752,22 @@ wizard and checks where it comes out, takes it away again, adds a step to the
 starter cutscene, opens the world window, changes a rule and reads the check it
 provokes, picks a combat mechanic and reads the battle scene the maker builds for
 it, makes the opening scene and watches its cards end on the menu in Play mode,
+places a horse, reads the ride fields on its card, takes the ride away and gives it
+back, takes the horse out of the world again,
 opens the quests window and makes a quest with the wizard, checks the autosave file, sets a clock and a journal and sees the journal
 cover the screen in Play mode, walks into the front door in Play mode to see the
 room and the cutscene, then builds a game file from the export and plays
 *that* — so the promise "one file that works" is checked, not assumed. There are
-290 checks, in English and in Italian. Screenshots land in
+304 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
 refusals, the PNG header reader, a portal trip and its no-bounce rule, the road
 that leaves one room and comes back from the far side of the next one, every
-water rule and the drowning clock, the hearts and the two ways back, the checks
+water rule and the drowning clock, the hearts and the two ways back, the horse you
+climb on and the boat that floats over water the rules would not let a walker
+cross, the step off that needs room, the save that remembers what you were riding,
+the checks
 themselves, the four box styles and fonts, the room camera and its walls, every
 kind of scene step, the transitions, the map resize, the bag and its two pockets,
 the gift a chest gives once, the purse and its currencies, the fifteen combat

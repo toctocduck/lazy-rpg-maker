@@ -9,6 +9,7 @@ import {
   JOURNAL_STATE_NAMES,
   PHASE_NAMES,
   QUEST_KINDS,
+  RIDE_SEAT,
   TILE_SIZE,
   findPicture,
   findScene,
@@ -450,12 +451,20 @@ function drawCharacters(
   view: View
 ): void {
   const standing: Standing[] = []
+  // What the hero is on, if anything: it is drawn under them instead of where
+  // the world put it, and the hero is lifted onto its back.
+  const mount = state.riding
+    ? project.characters.find((entry) => entry.id === state.riding) ?? null
+    : null
+  const seat = mount ? RIDE_SEAT[mount.kind] : 0
 
   for (const character of project.characters) {
     const isHero = character.id === state.heroId
     const actor = actorViewOf(state, character.id)
     const visible = isHero ? true : actor.visible
     if (!visible) continue
+    // A horse does not stand in the field while somebody is sitting on it.
+    if (!isHero && mount && character.id === mount.id) continue
     const direction = isHero
       ? state.hero.direction
       : actor.direction ?? character.direction
@@ -477,10 +486,30 @@ function drawCharacters(
       opacity: isHero ? 1 : actor.opacity,
       scale: isHero ? 1 : actor.scale,
       offsetX: isHero ? 0 : actor.offsetX,
-      offsetY: isHero ? 0 : actor.offsetY,
+      offsetY: isHero ? -seat : actor.offsetY,
       sortY: baseY * TILE_SIZE + (isHero ? 0 : actor.offsetY)
     }
     standing.push(entry)
+  }
+
+  // The mount carries the hero: same cell, same direction, same step. Which of
+  // the two is drawn first depends on where you are looking from: sideways the
+  // rider is in front of the animal, and facing the camera — or away from it —
+  // the head and the rump of the animal are nearer to you than the rider is.
+  if (mount) {
+    const facing = state.hero.direction === 'down' || state.hero.direction === 'up'
+    standing.push({
+      character: mount,
+      x: state.hero.x * TILE_SIZE,
+      y: state.hero.y * TILE_SIZE,
+      direction: state.hero.direction,
+      step: walkFrame(state.hero.steps),
+      opacity: 1,
+      scale: 1,
+      offsetX: 0,
+      offsetY: 0,
+      sortY: state.hero.y * TILE_SIZE + (facing ? 1 : -4)
+    })
   }
 
   // Lower characters are drawn last, so they overlap the ones behind them.

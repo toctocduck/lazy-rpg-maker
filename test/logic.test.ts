@@ -68,6 +68,7 @@ import {
 import {
   DROWN_SECONDS,
   NOTICE_SECONDS,
+  SPEED,
   addItem,
   advance,
   advanceDialogue,
@@ -428,6 +429,206 @@ describe('talking', () => {
     const x = state.hero.x
     advance(state, project, { up: false, down: false, left: true, right: false }, 0.1)
     expect(state.hero.x).toBe(x)
+  })
+})
+
+describe('what the hero rides', () => {
+  /** A world with a hero at 2,2 facing down and room for a mount at 2,3. */
+  function rideWorld(kind: CharacterKind = 'horse'): { project: Project; state: GameState } {
+    const project = normalizeProject({
+      name: 'Ride',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }]
+    })
+    placeCharacter(project, kind, 2, 3)
+    return { project, state: createState(project) }
+  }
+
+  const right = { up: false, down: false, left: false, right: true }
+  const still = { up: false, down: false, left: false, right: false }
+
+  it('a horse and a boat arrive ready to be ridden, a farmer does not', () => {
+    const project = testProject()
+    const horse = placeCharacter(project, 'horse', 2, 3)
+    expect(horse.ride).toEqual({ speed: 3, floats: false })
+    // A copy, not the shape of the kind: one fast horse must not change them all.
+    expect(horse.ride).not.toBe(CHARACTERS.horse.ride)
+    const boat = placeCharacter(project, 'boat', 2, 4)
+    expect(boat.ride).toEqual({ speed: 2, floats: true })
+    expect(placeCharacter(project, 'farmer', 4, 4).ride).toBeNull()
+  })
+
+  it('climbs on what is in front, and stands where it stood', () => {
+    const { project, state } = rideWorld()
+    const horse = project.characters[1]
+    expect(talk(state, project)).toBe(true)
+    expect(state.riding).toBe(horse.id)
+    expect(state.hero.x).toBe(2.5)
+    expect(state.hero.y).toBe(3 + FEET_IN_CELL)
+    expect(state.notice?.text).toBe('You climb on.')
+  })
+
+  it('does not climb on what is beside or behind the hero', () => {
+    const project = normalizeProject({
+      name: 'Beside',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }]
+    })
+    placeCharacter(project, 'horse', 3, 2)
+    const state = createState(project)
+    talk(state, project)
+    expect(state.riding).toBeNull()
+  })
+
+  it('goes as fast as the ride says, and the ground it stands on does not stop it', () => {
+    const { project, state } = rideWorld()
+    talk(state, project)
+    const start = state.hero.x
+    advance(state, project, right, 0.1)
+    // Three times the walking step: a horse, not a stroll.
+    expect(state.hero.x - start).toBeCloseTo(SPEED * 3 * 0.1, 3)
+    // And the horse's own cell is not a wall in front of the hero.
+    expect(canStand(project, 2.5, 3 + FEET_IN_CELL, ['hero', 'npc'], null, false)).toBe(false)
+    expect(canStand(project, 2.5, 3 + FEET_IN_CELL, ['hero', project.characters[1].id])).toBe(true)
+  })
+
+  it('gets off where there is room, and the mount keeps the cell', () => {
+    const { project, state } = rideWorld()
+    const horse = project.characters[1]
+    talk(state, project)
+    // A second press with nobody in front is the way down.
+    expect(talk(state, project)).toBe(true)
+    expect(state.riding).toBeNull()
+    expect(state.hero.y).toBe(4 + FEET_IN_CELL)
+    expect(state.hero.x).toBe(2.5)
+    expect(horse.x).toBe(2)
+    expect(horse.y).toBe(3)
+    expect(state.notice?.text).toBe('You get off.')
+    // And it can be ridden again from where it was left.
+    state.hero.direction = 'up'
+    expect(talk(state, project)).toBe(true)
+    expect(state.riding).toBe(horse.id)
+  })
+
+  it('says so when there is no room to get off', () => {
+    const { project, state } = rideWorld()
+    talk(state, project)
+    // A ring of trees: the horse is on 2,3, and every neighbour of 2,4 is a wall.
+    const tree = TILES.findIndex((tile) => tile.name === 'Tree')
+    for (const [col, row] of [[2, 4], [1, 3], [3, 3], [2, 2]]) setTile(project.map, col, row, tree)
+    expect(talk(state, project)).toBe(true)
+    expect(state.riding).not.toBeNull()
+    expect(state.notice?.text).toBe('There is no room to get off here.')
+  })
+
+  it('a boat crosses water that would stop the hero on foot', () => {
+    const { project, state } = rideWorld('boat')
+    project.rules = { ...project.rules, water: 'block' }
+    for (let col = 0; col < 10; col++) setTile(project.map, col, 3, TILE_INDEX.water)
+    // The hero is on the bank at 2,2 and the boat is at 2,3, in the water.
+    const walker = createState(project)
+    expect(canStand(project, 3.5, 3 + FEET_IN_CELL, undefined, null, false)).toBe(false)
+    expect(canStand(project, 3.5, 3 + FEET_IN_CELL, undefined, null, true)).toBe(true)
+
+    talk(state, project)
+    expect(state.riding).toBe(project.characters[1].id)
+    advance(state, project, right, 0.2)
+    expect(state.hero.x).toBeGreaterThan(3)
+    // On foot the same move would never have started.
+    advance(walker, project, { up: false, down: true, left: false, right: false }, 0.2)
+    expect(walker.hero.y).toBeLessThan(3)
+  })
+
+  it('does not drown while it floats, and drowns on foot', () => {
+    const { project, state } = rideWorld('boat')
+    project.rules = { ...project.rules, water: 'drown' }
+    for (let col = 0; col < 10; col++) setTile(project.map, col, 3, TILE_INDEX.water)
+    talk(state, project)
+    for (let i = 0; i < Math.ceil(DROWN_SECONDS / 0.1) + 4; i++) advance(state, project, still, 0.1)
+    expect(state.wet).toBe(0)
+    expect(state.transition).toBeNull()
+    expect(state.riding).not.toBeNull()
+
+    // The same water, without a boat under the feet.
+    const walker = rideWorld().project
+    walker.rules = { ...walker.rules, water: 'drown' }
+    for (let col = 0; col < 10; col++) setTile(walker.map, col, 3, TILE_INDEX.water)
+    const alone = createState(walker)
+    alone.hero.x = 2.5
+    alone.hero.y = 3 + FEET_IN_CELL
+    for (let i = 0; i < Math.ceil(DROWN_SECONDS / 0.1) + 4; i++) advance(alone, walker, still, 0.1)
+    expect(alone.transition).not.toBeNull()
+  })
+
+  it('leaves the horse behind when a portal takes the hero', () => {
+    const { project, state } = rideWorld()
+    talk(state, project)
+    const door = project.portals[0] ?? null
+    expect(door).toBeNull()
+    const portal = {
+      id: 'way',
+      kind: 'door' as const,
+      col: 2,
+      row: 3,
+      toCol: 5,
+      toRow: 5,
+      toDirection: 'down' as const,
+      transition: 'none' as const,
+      sceneId: null,
+      roomId: null
+    }
+    startTrip(state, project, portal)
+    expect(state.riding).toBeNull()
+    expect(state.hero.y).toBe(5 + FEET_IN_CELL)
+  })
+
+  it('remembers what the hero was riding in a save', () => {
+    const { project, state } = rideWorld()
+    talk(state, project)
+    const riding = state.riding
+    const store = memoryStore()
+    store.write(captureSave(state))
+
+    const again = createState(project, store)
+    expect(resumeFrom(again, project, store.read())).toBe(true)
+    expect(again.riding).toBe(riding)
+    expect(again.hero.x).toBe(2.5)
+    expect(again.hero.y).toBe(3 + FEET_IN_CELL)
+
+    // A ride that is gone from the world is not believed.
+    const tidied = normalizeProject(JSON.parse(JSON.stringify(project)))
+    tidied.characters = tidied.characters.filter((entry) => entry.ride === null)
+    const orphan = createState(tidied)
+    expect(resumeFrom(orphan, tidied, store.read())).toBe(true)
+    expect(orphan.riding).toBeNull()
+  })
+
+  it('warns when a ride also holds something, because the climb wins', () => {
+    const { project } = rideWorld()
+    const horse = project.characters[1]
+    project.items.push({
+      id: 'apple',
+      name: 'An apple',
+      icon: 'leaf',
+      pocket: 'bag',
+      effect: 'heal',
+      lines: [],
+      start: 0
+    })
+    horse.gives = { itemId: 'apple', currencyId: null, count: 1 }
+    const issue = checkProject(project).find((entry) => entry.key === 'ride-gives')
+    expect(issue?.level).toBe('error')
+    expect(issue?.values.name).toBe('Horse')
+  })
+
+  it('says when something floats in a world without water', () => {
+    const { project } = rideWorld('boat')
+    const issue = checkProject(project).find((entry) => entry.key === 'float-without-water')
+    expect(issue?.level).toBe('info')
+    expect(issue?.values.name).toBe('Boat')
+    // With a lake in the world, the note goes away.
+    setTile(project.map, 8, 8, TILE_INDEX.water)
+    expect(checkProject(project).some((entry) => entry.key === 'float-without-water')).toBe(false)
   })
 })
 

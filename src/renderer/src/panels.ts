@@ -20,6 +20,9 @@ import {
   type CharacterKind,
   type Direction,
   type Gift,
+  type Ride,
+  RIDE_SPEEDS,
+  defaultRide,
   type Portal,
   type PortalKind,
   type Project,
@@ -53,6 +56,8 @@ export interface PanelHandlers {
   removeSelected(): void
   /** What a chest, a crate or a gem gives the first time it is opened. */
   setGives(id: string, gives: Gift | null): void
+  /** What the hero can climb on, or null for a character that carries nothing. */
+  setRide(id: string, ride: Ride | null): void
   removePortal(id: string): void
   changePortal(id: string, patch: Partial<Portal>): void
   openScenes(): void
@@ -250,7 +255,8 @@ function spriteFor(
     battleSceneId: null,
     combatSheetId: null,
     doll,
-    voice: null
+    voice: null,
+    ride: null
   }
   drawCharacterSprite(ctx, project, fake, {
     direction: 'down',
@@ -402,6 +408,7 @@ function renderCharacterCard(
     note(container, t('One sentence per line, at most {max}.', { max: MAX_LINES }))
     container.append(aiLink(handlers))
     container.append(giftField(project, selected, handlers))
+    container.append(rideField(selected, handlers))
 
     // A foe is a walker that starts a fight instead of a sentence.
     const battles = project.scenes.filter((scene) => scene.kind === 'battle')
@@ -503,6 +510,64 @@ function giftField(
     note(box, t('Add an item in the Bag window to put something in here.'))
   }
 
+  return box
+}
+
+/**
+ * What the hero climbs on. One tick, and two fields that only make sense while
+ * it is ticked: how fast it goes, and whether water carries it.
+ *
+ * A horse and a boat arrive with the tick already on. Everything else is left
+ * off, because most of a village is not a vehicle.
+ */
+function rideField(character: Character, handlers: PanelHandlers): HTMLElement {
+  const box = document.createElement('div')
+  box.className = 'ride'
+
+  const on = document.createElement('input')
+  on.type = 'checkbox'
+  on.checked = character.ride !== null
+  on.dataset.field = 'Ride'
+  on.addEventListener('change', () => {
+    // A horse goes like a horse again: the tick starts from what the kind is,
+    // so unticking and reticking does not quietly make everything a cart.
+    const fresh = defaultRide(character.kind) ?? { speed: 2, floats: false }
+    handlers.setRide(character.id, on.checked ? { ...fresh } : null)
+  })
+  box.append(label(t('The hero can ride this one'), on))
+
+  if (!character.ride) {
+    note(box, t('Off: talking to this one says what it says, and nothing else.'))
+    return box
+  }
+
+  const speed = select(
+    RIDE_SPEEDS.map((value) => ({ value: String(value), label: `${value}×` })),
+    String(character.ride.speed)
+  )
+  speed.dataset.field = 'Ride speed'
+  speed.addEventListener('change', () => {
+    if (!character.ride) return
+    handlers.setRide(character.id, { ...character.ride, speed: Number(speed.value) || 2 })
+  })
+  box.append(label(t('Speed while riding'), speed))
+
+  const floats = document.createElement('input')
+  floats.type = 'checkbox'
+  floats.checked = character.ride.floats
+  floats.dataset.field = 'Ride floats'
+  floats.addEventListener('change', () => {
+    if (!character.ride) return
+    handlers.setRide(character.id, { ...character.ride, floats: floats.checked })
+  })
+  box.append(label(t('It floats: water stops nothing'), floats))
+
+  note(
+    box,
+    character.ride.floats
+      ? t('Ride it and the rules about water have nothing to say: that is how a lake gets crossed.')
+      : t('It goes faster, and the water rules still apply to the ground under it.')
+  )
   return box
 }
 

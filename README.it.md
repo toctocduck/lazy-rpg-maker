@@ -229,6 +229,41 @@ predefinita), per una scena e per un singolo portale, in quest'ordine di
 specificità: nessuna transizione, dissolvenza al nero, dissolvenza al bianco, e
 quattro tendine.
 
+## Quello che ti porta: un cavallo, una barca, e qualunque cosa disegni
+
+Un **cavallo** e una **barca** stanno nella tavolozza, e non sono paesaggio: mettiti
+davanti a uno e premi il tasto azione, e l'eroe sale.
+
+- l'eroe **sta sulla casella della cavalcatura** ed è disegnato sulla sua schiena —
+  un corpo solo, un disegno solo, nessun secondo collider da tenere allineato. Chi
+  dei due si disegna per primo dipende dalla direzione, perché dipende da dove
+  guardi: di fianco il cavaliere è davanti all'animale, di fronte è la testa
+  dell'animale a essere davanti;
+- la cavalcatura dice **quanto va veloce**: 1,5× un carretto, 2× un passo d'uomo,
+  3× un galoppo, e il campo sta sulla scheda del personaggio, così un cavallo può
+  essere più rapido di un altro;
+- premendo di nuovo il tasto azione si **scende** dove c'è spazio: la cavalcatura
+  tiene la casella dove stavi e l'eroe passa al primo vicino libero, davanti per
+  primo, perché è lì che stai guardando. Se non c'è spazio in nessuna direzione lo
+  dice, invece di metterti dentro un muro;
+- una barca **galleggia**: le regole sull'acqua non hanno niente da dire finché ci
+  sei sopra, ed è così che si attraversa un lago in un mondo dove l'acqua blocca.
+  Una cavalcatura che galleggia non ti fa nemmeno annegare, e si scende sui propri
+  piedi: la barca va portata a riva per lasciarla;
+- un portale, un ritorno dopo la morte e un vicolo cieco **lasciano la cavalcatura
+  dov'è**: una porta è una porta per l'eroe a piedi.
+
+Non solo le due che arrivano col maker: la scheda ha *L'eroe può cavalcarlo*, una
+velocità e *Galleggia*. Importa un foglio 16 × 24 e un carretto, una bici, un
+cammello o una zattera sono tuoi; il foglio non dice a che altezza sta chi cavalca,
+quindi una cavalcatura importata mette il cavaliere a terra finché il disegno non
+viene sistemato — la sella del cavallo, dieci pixel sopra il pavimento, è affare
+del disegno che arriva col maker.
+
+I controlli dicono le due cose che altrimenti resterebbero mute: una cavalcatura
+che **tiene anche un oggetto** (vince il salire, quindi il dono non esce mai) e una
+che **galleggia in un mondo senza acqua** su cui galleggiare.
+
 ## Acqua, cuori e controlli
 
 La finestra Regole è dove il mondo decide una volta come si comporta, invece che
@@ -732,7 +767,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 225 test automatici
+npm test             # 237 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -746,18 +781,21 @@ maker costruisce per lei, crea la scena d'apertura e guarda le sue scritte finir
 sul menu in modalità Gioca, apre la finestra Missioni e crea una missione con la
 procedura guidata, costruisce l'interno di una nave, controlla il file di
 salvataggio, accende un orologio e un diario e guarda il diario coprire lo schermo in
-modalità Gioca, apre il menu del gioco e salva in uno slot, chiude e ricarica, entra
-dalla porta in
-modalità Gioca per vedere la stanza e la cutscene, poi costruisce un file di gioco
+modalità Gioca, apre il menu del gioco e salva in uno slot, chiude e ricarica, posa
+un cavallo, legge i campi della cavalcatura sulla sua scheda, toglie il cavalcare e
+lo rimette, toglie il cavallo dal mondo, entra dalla porta in modalità Gioca per
+vedere la stanza e la cutscene, poi costruisce un file di gioco
 dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 290 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 304 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
 di sprite e i rifiuti, la lettura dell'intestazione PNG, un viaggio fra portali e
 la regola che evita il rimbalzo, il sentiero che esce da una stanza e rientra dal
 lato opposto della successiva, ogni regola dell'acqua e l'orologio
-dell'annegamento, i cuori e i due ritorni, i controlli stessi, i quattro riquadri
+dell'annegamento, i cuori e i due ritorni, il cavallo su cui si sale e la barca che
+galleggia dove le regole non farebbero passare chi va a piedi, lo scendere che vuole
+spazio, il salvataggio che ricorda cosa stavi cavalcando, i controlli stessi, i quattro riquadri
 e i sette caratteri, le tre dimensioni del testo e la striscia di anteprima, la
 telecamera della stanza e i suoi muri, ogni tipo di passo
 di una scena, le transizioni, il ridimensionamento della mappa, la borsa e le sue

@@ -1027,5 +1027,28 @@ export const ITALIAN: Record<string, string> = {
   'Back to the drawing': 'Torna al disegno',
   'A person is a recipe, not a file: the drawing is made here every time, and the export carries it as it is — {cols} by {rows} pixels of walk, like a sprite sheet.':
     'Una persona è una ricetta, non un file: il disegno si fa qui ogni volta, e l\'esportazione se lo porta com\'è — {cols} per {rows} pixel di camminata, come un foglio di sprite.',
-  'Read it aloud': 'Leggilo ad alta voce'
+  'Read it aloud': 'Leggilo ad alta voce',
+
+  // Vehicles: what the hero climbs on, and what that changes
+  'Horse': 'Cavallo',
+  'Boat': 'Barca',
+  'A patient horse, saddled and waiting.': 'Un cavallo paziente, sellato e fermo.',
+  'A little boat, tied to the bank.': 'Una barchetta legata alla riva.',
+  'The hero can ride this one': "L'eroe può cavalcarlo",
+  'Off: talking to this one says what it says, and nothing else.':
+    'Spento: parlandoci senti solo quello che dice.',
+  'Speed while riding': 'Velocità in groppa',
+  'It floats: water stops nothing': "Galleggia: l'acqua non ferma niente",
+  'Ride it and the rules about water have nothing to say: that is how a lake gets crossed.':
+    "Cavalcalo e le regole sull'acqua non hanno più niente da dire: è così che si attraversa un lago.",
+  'It goes faster, and the water rules still apply to the ground under it.':
+    "Va più veloce, e le regole sull'acqua valgono ancora per il terreno che ha sotto.",
+  'You climb on.': 'Sali in groppa.',
+  'You climb aboard.': 'Sali a bordo.',
+  'You get off.': 'Scendi.',
+  'There is no room to get off here.': "Qui non c'è spazio per scendere.",
+  '{name} can be ridden and also holds something: the action key climbs on, so what it holds never comes out.':
+    '{name} si può cavalcare e tiene anche qualcosa: il tasto azione fa salire in groppa, quindi quello che tiene non esce mai.',
+  '{name} floats, and this world has no water to float on.':
+    "{name} galleggia, e in questo mondo non c'è acqua su cui galleggiare."
 }

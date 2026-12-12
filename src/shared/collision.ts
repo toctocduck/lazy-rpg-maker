@@ -61,7 +61,12 @@ export const CHARACTER_FEET: Record<CharacterKind, Box> = {
   chest: { x: 2, y: 12, w: 12, h: 12 },
   crate: { x: 3, y: 13, w: 10, h: 11 },
   // The gem sits on the ground: it is picked up, never bumped into.
-  gem: { x: 0, y: 0, w: 1, h: 1 }
+  gem: { x: 0, y: 0, w: 1, h: 1 },
+  // Four legs under one long body: you bump into the hooves, and the head that
+  // leans over the cell in front of you is only a picture.
+  horse: { x: 3, y: 20, w: 10, h: 4 },
+  // A hull, not a mast: the water carries it, so only the bottom counts.
+  boat: { x: 2, y: 18, w: 12, h: 4 }
 }
 
 function emptyMask(): Uint8Array {

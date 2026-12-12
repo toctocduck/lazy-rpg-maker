@@ -1184,6 +1184,10 @@ export function issueText(issue: Issue): string {
       return t('The title points at a logo that is not in this world any more.')
     case 'quest-no-fight':
       return t('The quest {name} asks to beat {target}, who has no battle scene.', issue.values)
+    case 'ride-gives':
+      return t('{name} can be ridden and also holds something: the action key climbs on, so what it holds never comes out.', issue.values)
+    case 'float-without-water':
+      return t('{name} floats, and this world has no water to float on.', issue.values)
     case 'quest-nowhere':
       return t('Nothing in this world gives {item}, so the quest {name} cannot be finished.', issue.values)
     default:

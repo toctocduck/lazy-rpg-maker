@@ -445,6 +445,15 @@ const handlers: PanelHandlers = {
     renderCardNow()
     scheduleSave()
   },
+  setRide(id, ride) {
+    const character = state.project.characters.find((entry) => entry.id === id)
+    if (!character) return
+    state.history.begin(state.project)
+    character.ride = ride
+    state.history.commit(state.project)
+    renderCardNow()
+    scheduleSave()
+  },
   pickTile(index) {
     state.tile = index
     state.tool = 'brush'

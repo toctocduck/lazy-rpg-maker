@@ -202,6 +202,22 @@ ground in `src/shared/art.ts`, and adding one means adding a definition to
 not just a picture, it is also a collision shape, and the two must come from the
 same numbers.
 
+## A mount is a sheet like any other
+
+A vehicle is the same 16 × 24 sheet as a chest: nothing new to learn. What the
+sheet cannot say is **how high the rider sits on it**, because that is a number
+about the drawing, not about the file. The two mounts that come with the app carry
+their own: the horse at ten pixels above the floor, the boat at two.
+
+An imported mount puts the rider at ground level — standing on the roof, in other
+words. The cure is to draw the saddle where the ground would be, or to use a
+drawing whose bottom edge is the top of the back; the maker does not guess, because
+a wrong guess is worse than an obvious one.
+
+The rest of a mount is ordinary: it blocks the way with its feet box, it is placed
+and moved like a villager, and the ride — speed, floats — is data on the character,
+so it survives a save and costs nothing in the project file.
+
 ## The finish does not touch your art
 
 The rules can put the whole game through a finish — eight colours like a Color

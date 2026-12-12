@@ -76,6 +76,28 @@ export type CharacterKind =
   | 'chest'
   | 'crate'
   | 'gem'
+  | 'horse'
+  | 'boat'
+
+/**
+ * Something the hero can climb on: it changes the sprite, the speed, and — for
+ * the things that float — which ground will carry the hero.
+ *
+ * No physics and no second body: while the hero rides, they stand on the
+ * vehicle's cell and are drawn with the vehicle's picture, which is exactly how
+ * the games this one learns from did it.
+ */
+export interface Ride {
+  /** Times the walking speed: 1.5 is a cart, 3 is a gallop. */
+  speed: number
+  /** True when it floats, so the rules about water stop nothing. */
+  floats: boolean
+}
+
+export const RIDE_SPEEDS = [1.5, 2, 3]
+
+/** What a horse goes like before anybody changes it. */
+export const DEFAULT_RIDE: Ride = { speed: 2, floats: false }
 
 export interface CharacterDefinition {
   /** The name shown in the palette. */
@@ -84,6 +106,12 @@ export interface CharacterDefinition {
   solid: boolean
   /** What they say out of the box: you can play before writing a word. */
   lines: string[]
+  /**
+   * What this kind is like to ride, when it is meant to be ridden at all. The
+   * maker copies it onto the character when it is placed, and the field stays
+   * editable per character: one horse can be faster than the other.
+   */
+  ride?: Ride
 }
 
 /**
@@ -103,7 +131,20 @@ export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
   chest: { name: 'Chest', solid: true, lines: ['You found the treasure!'] },
   crate: { name: 'Crate', solid: true, lines: ['A wooden crate, nailed shut.'] },
   // A thing worth taking, not a neighbour: it does not block the way.
-  gem: { name: 'Gem', solid: false, lines: ['A gem, humming faintly.'] }
+  gem: { name: 'Gem', solid: false, lines: ['A gem, humming faintly.'] },
+  // The two that carry you. They block the way too: a horse is not a puddle.
+  horse: {
+    name: 'Horse',
+    solid: true,
+    lines: ['A patient horse, saddled and waiting.'],
+    ride: { speed: 3, floats: false }
+  },
+  boat: {
+    name: 'Boat',
+    solid: true,
+    lines: ['A little boat, tied to the bank.'],
+    ride: { speed: 2, floats: true }
+  }
 }
 
 /**
@@ -112,6 +153,34 @@ export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
  */
 export function defaultLines(kind: CharacterKind): string[] {
   return CHARACTERS[kind].lines.map((line) => t(line))
+}
+
+/**
+ * What a kind rides like the moment it is placed, or null for the ones that
+ * carry nothing. Copied, not shared: editing one horse must not edit the world.
+ */
+export function defaultRide(kind: CharacterKind): Ride | null {
+  const ride = CHARACTERS[kind].ride
+  return ride ? { speed: ride.speed, floats: ride.floats } : null
+}
+
+/**
+ * How far above the ground the rider's feet sit on each kind of mount, in sprite
+ * pixels. A horse carries you on its back; a boat you stand up in. An imported
+ * sheet says nothing about this, so it starts at nothing: the rider stands on
+ * the roof until the drawing is changed.
+ */
+export const RIDE_SEAT: Record<CharacterKind, number> = {
+  hero: 0,
+  farmer: 0,
+  mage: 0,
+  cat: 0,
+  sign: 0,
+  chest: 0,
+  crate: 0,
+  gem: 0,
+  horse: 10,
+  boat: 2
 }
 
 /** The maximum number of lines one character can say. */
@@ -779,6 +848,12 @@ export interface Character {
    * and a character without a doll follows their kind.
    */
   voice: DollBody | null
+  /**
+   * What the hero climbs on when they press the action key facing this one, or
+   * null for everybody else. A horse and a boat are born with it; any character
+   * can be given one, because a maker may well import a cart.
+   */
+  ride: Ride | null
 }
 
 /**
@@ -1194,10 +1269,11 @@ export function characterAt(
   project: Project,
   col: number,
   row: number,
-  ignore?: string
+  ignore?: string | string[]
 ): Character | null {
+  const skip = ignore === undefined ? [] : Array.isArray(ignore) ? ignore : [ignore]
   for (const character of project.characters) {
-    if (character.id === ignore) continue
+    if (skip.includes(character.id)) continue
     if (Math.floor(character.x) === col && Math.floor(character.y) === row) return character
   }
   return null
@@ -1295,7 +1371,8 @@ export function placeCharacter(
     voice: null,
     gives: null,
     battleSceneId: null,
-    combatSheetId: null
+    combatSheetId: null,
+    ride: defaultRide(kind)
   }
   project.characters.push(created)
   return created
@@ -1808,6 +1885,8 @@ export type IssueKey =
   | 'quest-nowhere'
   | 'picture-missing'
   | 'title-logo-missing'
+  | 'ride-gives'
+  | 'float-without-water'
 
 export interface Issue {
   level: 'error' | 'info'
@@ -1981,7 +2060,35 @@ export function checkProject(project: Project): Issue[] {
     issues.push({ level: 'error', key: 'title-logo-missing', values: {} })
   }
 
+  // A thing you can climb on answers the action key before anything else, so
+  // what it holds can never come out: one of the two has to go.
+  for (const character of project.characters) {
+    if (!character.ride) continue
+    if (character.gives) {
+      issues.push({
+        level: 'error',
+        key: 'ride-gives',
+        values: { name: nameOf(project, character) }
+      })
+    }
+    // Something that floats is a promise about water: a world without a drop of
+    // it has nothing to keep.
+    if (character.ride.floats && !hasWater) {
+      issues.push({
+        level: 'info',
+        key: 'float-without-water',
+        values: { name: nameOf(project, character) }
+      })
+    }
+  }
+
   return issues
+}
+
+/** The name a character is known by, for a message. */
+function nameOf(project: Project, character: Character): string {
+  const sheet = character.sheetId ? findSheet(project, character.sheetId) : null
+  return sheet ? sheet.name : t(CHARACTERS[character.kind].name)
 }
 
 // ------------------------------ Forgiving loading ------------------------------
@@ -2056,6 +2163,17 @@ function normalizeGift(data: unknown): Gift | null {
   return { itemId, currencyId, count: wholeNumber(raw.count, 1, 1, 99) }
 }
 
+/** What the hero climbs on, or null. Out of range speeds are pulled back. */
+function normalizeRide(data: unknown): Ride | null {
+  if (!data || typeof data !== 'object') return null
+  const raw = data as Partial<Ride>
+  const speed = decimalNumber(raw.speed, DEFAULT_RIDE.speed)
+  return {
+    speed: Math.min(4, Math.max(1, Math.round(speed * 2) / 2)),
+    floats: raw.floats === true
+  }
+}
+
 function normalizeCharacters(
   data: unknown,
   map: GameMap,
@@ -2102,6 +2220,9 @@ function normalizeCharacters(
         typeof raw.combatSheetId === 'string' && sheetIds.has(raw.combatSheetId)
           ? raw.combatSheetId
           : null,
+      // Anything can be ridden if the maker says so, and the ones that are born
+      // rideable keep it when the field is missing.
+      ride: 'ride' in raw ? normalizeRide(raw.ride) : defaultRide(kind),
       // Only a person can wear a doll: a chest with a face would be a bug that
       // outlives whoever wrote it.
       doll: raw.doll && canWearDoll(kind) ? normalizeDoll(raw.doll) : null,
@@ -2699,7 +2820,8 @@ export function normalizeProject(data: unknown): Project {
       voice: null,
       gives: null,
       battleSceneId: null,
-      combatSheetId: null
+      combatSheetId: null,
+      ride: null
     })
   }
 
