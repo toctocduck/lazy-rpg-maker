@@ -6,12 +6,29 @@
 import {
   GRASS,
   MAX_LINES,
+  PORTALS,
   TILES,
+  clampRoom,
+  nextPortalId,
+  nextRoomId,
+  nextSceneId,
+  nextSheetId,
   normalizeProject,
   removeCharacter,
+  removePortal,
+  removeRoom,
+  removeScene,
+  resizeMap,
+  roomAt,
   type CharacterKind,
-  type Project
+  type Portal,
+  type PortalKind,
+  type Project,
+  type SceneStep,
+  type TransitionId
 } from '../../shared/doc'
+import type { SheetProblem } from '../../shared/assets'
+import { importSheet } from '../../shared/sheets'
 import {
   currentLanguage,
   languageFromSystem,
@@ -27,13 +44,27 @@ import { MapEditor, type Tool } from './editor'
 import { PlayMode } from './play'
 import {
   buildCharacters,
+  buildPortals,
+  buildSheets,
   buildTiles,
   markCharacters,
+  markPortals,
+  markSheets,
   markTiles,
   markTools,
   renderCard,
   type PanelHandlers
 } from './panels'
+import {
+  buildScenes,
+  buildWorld,
+  closeDialog,
+  isDialogOpen,
+  openDialog,
+  showStep,
+  type SceneHandlers,
+  type WorldHandlers
+} from './dialogs'
 
 const element = <T extends HTMLElement>(id: string): T => {
   const found = document.getElementById(id)
@@ -46,7 +77,14 @@ interface AppState {
   tool: Tool
   tile: number
   kind: CharacterKind
+  /** The sprite sheet picked in the palette, or null for the app's drawing. */
+  sheet: string | null
+  /** The kind of portal the palette is going to place. */
+  portalKind: PortalKind
+  /** The first click of a portal, waiting for the second. */
+  portalStart: { col: number; row: number } | null
   selectedId: string | null
+  selectedPortalId: string | null
   history: History
 }
 
@@ -99,6 +137,11 @@ function showToast(text: string, actionLabel?: string, action?: () => void): voi
   toastTimer = window.setTimeout(() => toast.classList.add('hidden'), 7000)
 }
 
+function hideToast(): void {
+  element('toast').classList.add('hidden')
+  window.clearTimeout(toastTimer)
+}
+
 function translatePage(): void {
   document.documentElement.lang = currentLanguage()
   for (const node of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
@@ -112,20 +155,109 @@ function translatePage(): void {
 
 // ---------------------------------- panels ----------------------------------
 
+/** A whole new project: history, panels, camera, autosave. */
+function applyProject(next: Project): void {
+  state.history.begin(state.project)
+  state.project = next
+  state.history.commit(next)
+  state.selectedId = null
+  state.selectedPortalId = null
+  projectReplaced()
+}
+
+function sheetProblemText(problem: SheetProblem): string {
+  if (problem.reason === 'not-png') return t('That file is not a PNG.')
+  if (problem.reason === 'unreadable') return t('That PNG could not be read.')
+  return t(
+    '{width}×{height} is not a size a sprite can be. A sheet is 48×96 pixels (a character who walks) or 16×24 (a thing that stays put).',
+    { width: problem.width, height: problem.height }
+  )
+}
+
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(new Error('unreadable'))
+    reader.readAsDataURL(file)
+  })
+}
+
+async function importSpriteFile(file: File): Promise<void> {
+  try {
+    const png = await readAsDataUrl(file)
+    const result = await importSheet(png)
+    if (!result.ok) {
+      showToast(sheetProblemText(result.problem))
+      return
+    }
+    state.history.begin(state.project)
+    const sheet = {
+      id: nextSheetId(state.project),
+      name: file.name.replace(/\.png$/i, '').slice(0, 40) || t('Imported sprite'),
+      kind: result.sheet.kind,
+      png,
+      feet: result.sheet.feet
+    }
+    state.project.assets.push(sheet)
+    state.history.commit(state.project)
+    state.sheet = sheet.id
+    state.tool = 'character'
+    buildSheets(element('sheets'), state.project, state.sheet, handlers)
+    syncPanels()
+    scheduleSave()
+    showToast(t('Imported {name}: {kind}.', {
+      name: sheet.name,
+      kind:
+        sheet.kind === 'walker' ? t('a character who walks') : t('a thing that stays put')
+    }))
+  } catch {
+    showToast(t('That file could not be opened.'))
+  }
+}
+
+function openScenesWindow(): void {
+  buildScenes(state.project, sceneHandlers)
+  openDialog('scenes-overlay')
+}
+
+function openWorldWindow(): void {
+  buildWorld(state.project, worldHandlers)
+  openDialog('world-overlay')
+}
+
 const handlers: PanelHandlers = {
   pickTile(index) {
     state.tile = index
     state.tool = 'brush'
+    state.portalStart = null
     syncPanels()
   },
   pickKind(kind) {
     state.kind = kind
+    state.sheet = null
     state.tool = 'character'
+    state.portalStart = null
     syncPanels()
+  },
+  pickSheet(sheetId) {
+    state.sheet = sheetId
+    state.tool = 'character'
+    state.portalStart = null
+    syncPanels()
+  },
+  pickPortal(kind) {
+    state.portalKind = kind
+    state.tool = 'portal'
+    state.portalStart = null
+    syncPanels()
+    showToast(t('Click where the portal starts, then where it comes out.'))
   },
   setTool(tool) {
     state.tool = tool
+    if (tool !== 'portal') state.portalStart = null
     syncPanels()
+    editor.requestDraw()
   },
   setLines(id, text) {
     const character = state.project.characters.find((c) => c.id === id)
@@ -140,6 +272,25 @@ const handlers: PanelHandlers = {
     scheduleSave()
     syncStatus()
   },
+  setFacing(id, direction) {
+    const character = state.project.characters.find((c) => c.id === id)
+    if (!character || character.direction === direction) return
+    state.history.begin(state.project)
+    character.direction = direction
+    state.history.commit(state.project)
+    editor.requestDraw()
+    scheduleSave()
+  },
+  setCharacterSheet(id, sheetId) {
+    const character = state.project.characters.find((c) => c.id === id)
+    if (!character) return
+    state.history.begin(state.project)
+    character.sheetId = sheetId
+    state.history.commit(state.project)
+    renderCardNow()
+    editor.requestDraw()
+    scheduleSave()
+  },
   removeSelected() {
     if (!state.selectedId) return
     state.history.begin(state.project)
@@ -148,6 +299,30 @@ const handlers: PanelHandlers = {
       select(null)
       scheduleSave()
     }
+  },
+  removePortal(id) {
+    if (!state.project.portals.some((portal) => portal.id === id)) return
+    state.history.begin(state.project)
+    if (removePortal(state.project, id)) {
+      state.history.commit(state.project)
+      if (state.selectedPortalId === id) state.selectedPortalId = null
+      renderCardNow()
+      editor.requestDraw()
+      scheduleSave()
+    }
+  },
+  changePortal(id, patch) {
+    const portal = state.project.portals.find((entry) => entry.id === id)
+    if (!portal) return
+    state.history.begin(state.project)
+    Object.assign(portal, patch)
+    state.history.commit(state.project)
+    renderCardNow()
+    editor.requestDraw()
+    scheduleSave()
+  },
+  openScenes() {
+    openScenesWindow()
   },
   newWorld() {
     replaceProject(createEmptyProject())
@@ -159,9 +334,154 @@ const handlers: PanelHandlers = {
   }
 }
 
+const sceneHandlers: SceneHandlers = {
+  addScene() {
+    state.history.begin(state.project)
+    state.project.scenes.push({
+      id: nextSceneId(state.project),
+      name: t('Scene {n}', { n: state.project.scenes.length + 1 }),
+      steps: [],
+      transition: null
+    })
+    state.history.commit(state.project)
+    buildScenes(state.project, sceneHandlers)
+    scheduleSave()
+  },
+  removeScene(id) {
+    state.history.begin(state.project)
+    if (removeScene(state.project, id)) {
+      state.history.commit(state.project)
+      buildScenes(state.project, sceneHandlers)
+      renderCardNow()
+      scheduleSave()
+    }
+  },
+  renameScene(id, name) {
+    const scene = state.project.scenes.find((entry) => entry.id === id)
+    if (!scene || scene.name === name) return
+    state.history.begin(state.project)
+    scene.name = name.slice(0, 40)
+    state.history.commit(state.project)
+    buildScenes(state.project, sceneHandlers)
+    scheduleSave()
+  },
+  setSceneTransition(id, transition) {
+    const scene = state.project.scenes.find((entry) => entry.id === id)
+    if (!scene) return
+    state.history.begin(state.project)
+    scene.transition = transition
+    state.history.commit(state.project)
+    scheduleSave()
+  },
+  addStep(sceneId) {
+    const scene = state.project.scenes.find((entry) => entry.id === sceneId)
+    if (!scene) return
+    state.history.begin(state.project)
+    scene.steps.push({ kind: 'wait', duration: 0.5 })
+    state.history.commit(state.project)
+    showStep(scene.steps.length - 1)
+    buildScenes(state.project, sceneHandlers)
+    scheduleSave()
+  },
+  removeStep(sceneId, index) {
+    const scene = state.project.scenes.find((entry) => entry.id === sceneId)
+    if (!scene || !scene.steps[index]) return
+    state.history.begin(state.project)
+    scene.steps.splice(index, 1)
+    state.history.commit(state.project)
+    showStep(Math.min(index, scene.steps.length - 1))
+    buildScenes(state.project, sceneHandlers)
+    scheduleSave()
+  },
+  moveStep(sceneId, index, delta) {
+    const scene = state.project.scenes.find((entry) => entry.id === sceneId)
+    if (!scene) return
+    const target = index + delta
+    if (target < 0 || target >= scene.steps.length) return
+    state.history.begin(state.project)
+    const moved: SceneStep = scene.steps[index]
+    scene.steps.splice(index, 1)
+    scene.steps.splice(target, 0, moved)
+    state.history.commit(state.project)
+    showStep(target)
+    buildScenes(state.project, sceneHandlers)
+    scheduleSave()
+  },
+  changeStep(sceneId, index, step) {
+    const scene = state.project.scenes.find((entry) => entry.id === sceneId)
+    if (!scene || !scene.steps[index]) return
+    state.history.begin(state.project)
+    scene.steps[index] = step
+    state.history.commit(state.project)
+    buildScenes(state.project, sceneHandlers)
+    scheduleSave()
+  }
+}
+
+const worldHandlers: WorldHandlers = {
+  resizeMap(cols, rows) {
+    if (cols === state.project.map.cols && rows === state.project.map.rows) return
+    const map = resizeMap(state.project.map, cols, rows)
+    applyProject(normalizeProject({ ...state.project, map }))
+    buildWorld(state.project, worldHandlers)
+    showToast(t('The world is now {cols}×{rows} tiles.', { cols, rows }))
+  },
+  setTransition(id: TransitionId) {
+    if (state.project.transition === id) return
+    state.history.begin(state.project)
+    state.project.transition = id
+    state.history.commit(state.project)
+    scheduleSave()
+  },
+  addRoom() {
+    const project = state.project
+    const cols = Math.min(12, project.map.cols)
+    const rows = Math.min(10, project.map.rows)
+    const box = clampRoom(
+      {
+        col: Math.max(0, project.map.cols - cols - 3),
+        row: Math.max(0, project.map.rows - rows - 3),
+        cols,
+        rows
+      },
+      project.map
+    )
+    state.history.begin(project)
+    project.rooms.push({
+      id: nextRoomId(project),
+      name: t('Room {n}', { n: project.rooms.length + 1 }),
+      ...box
+    })
+    state.history.commit(project)
+    buildWorld(state.project, worldHandlers)
+    editor.requestDraw()
+    scheduleSave()
+  },
+  changeRoom(id, patch) {
+    const room = state.project.rooms.find((entry) => entry.id === id)
+    if (!room) return
+    state.history.begin(state.project)
+    Object.assign(room, clampRoom({ ...room, ...patch }, state.project.map))
+    state.history.commit(state.project)
+    editor.requestDraw()
+    scheduleSave()
+  },
+  removeRoom(id) {
+    state.history.begin(state.project)
+    if (removeRoom(state.project, id)) {
+      state.history.commit(state.project)
+      editor.requestDraw()
+      scheduleSave()
+    }
+    buildWorld(state.project, worldHandlers)
+  }
+}
+
 function syncPanels(): void {
   markTiles(element('tiles'), state.tile, state.tool)
   markCharacters(element('characters'), state.kind, state.tool)
+  markSheets(element('sheets'), state.sheet)
+  markPortals(element('portals'), state.portalKind, state.tool)
   markTools(document.body, state.tool)
   undoButton.disabled = !state.history.canUndo
   redoButton.disabled = !state.history.canRedo
@@ -170,22 +490,37 @@ function syncPanels(): void {
 function syncStatus(): void {
   const { map, characters } = state.project
   const painted = map.ground.filter((value) => value !== 0).length
-  countsLabel.textContent = t('{cols}×{rows} tiles · {painted} painted · {characters} characters', {
-    cols: map.cols,
-    rows: map.rows,
-    painted,
-    characters: characters.length
-  })
+  const portals = state.project.portals.length
+  const scenes = state.project.scenes.length
+  countsLabel.textContent = t(
+    '{cols}×{rows} tiles · {painted} painted · {characters} characters · portals {portals} · scenes {scenes}',
+    {
+      cols: map.cols,
+      rows: map.rows,
+      painted,
+      characters: characters.length,
+      portals,
+      scenes
+    }
+  )
   undoButton.disabled = !state.history.canUndo
   redoButton.disabled = !state.history.canRedo
 }
 
 function renderCardNow(): void {
-  renderCard(element('card'), state.project, state.selectedId, handlers)
+  renderCard(element('card'), state.project, state.selectedId, state.selectedPortalId, handlers)
 }
 
 function select(id: string | null): void {
   state.selectedId = id
+  if (id) state.selectedPortalId = null
+  renderCardNow()
+  editor.requestDraw()
+}
+
+function selectPortal(id: string | null): void {
+  state.selectedPortalId = id
+  if (id) state.selectedId = null
   renderCardNow()
   editor.requestDraw()
 }
@@ -193,7 +528,12 @@ function select(id: string | null): void {
 /** Everything that has to happen when the project changes as a whole. */
 function projectReplaced(): void {
   gameName.value = state.project.name
-  select(null)
+  state.selectedId = null
+  state.selectedPortalId = null
+  state.portalStart = null
+  state.sheet = null
+  buildSheets(element('sheets'), state.project, state.sheet, handlers)
+  renderCardNow()
   syncPanels()
   syncStatus()
   editor.fit()
@@ -301,7 +641,20 @@ async function showAbout(): Promise<void> {
 // ---------------------------------- boot ----------------------------------
 
 function bindButtons(): void {
-  element('play').addEventListener('click', () => play.start(state.project))
+  element('play').addEventListener('click', () => {
+    hideToast()
+    play.start(state.project)
+  })
+  element('world').addEventListener('click', () => openWorldWindow())
+  element('scenes').addEventListener('click', () => openScenesWindow())
+  element('world-close').addEventListener('click', () => closeDialog('world-overlay'))
+  element('scenes-close').addEventListener('click', () => closeDialog('scenes-overlay'))
+  element<HTMLInputElement>('sprite-file').addEventListener('change', (event) => {
+    const input = event.target as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (file) void importSpriteFile(file)
+  })
   element('export').addEventListener('click', () => void exportGame())
   element('about').addEventListener('click', () => void showAbout())
   element('about-close').addEventListener('click', () => {
@@ -356,7 +709,10 @@ function redo(): void {
 }
 
 function onMenu(action: MenuAction): void {
-  if (action === 'play') play.start(state.project)
+  if (action === 'play') {
+    hideToast()
+    play.start(state.project)
+  }
   else if (action === 'undo') undo()
   else if (action === 'redo') redo()
   else if (action === 'export-game') void exportGame()
@@ -383,6 +739,7 @@ function bindKeys(): void {
 
     if (event.key === 'F5') {
       event.preventDefault()
+      hideToast()
       play.start(state.project)
       return
     }
@@ -472,9 +829,18 @@ function bindKeys(): void {
     if (event.key === 'b' || event.key === 'B') handlers.setTool('brush')
     else if (event.key === 'g' || event.key === 'G') handlers.setTool('fill')
     else if (event.key === 'Delete' || event.key === 'Backspace') handlers.removeSelected()
+    else if (event.key === 'p' || event.key === 'P') handlers.pickPortal(state.portalKind)
     else if (event.key === 'Escape') {
-      select(null)
-      editor.clearCursor()
+      if (isDialogOpen('scenes-overlay')) closeDialog('scenes-overlay')
+      else if (isDialogOpen('world-overlay')) closeDialog('world-overlay')
+      else if (state.portalStart) {
+        state.portalStart = null
+        editor.requestDraw()
+      } else {
+        select(null)
+        selectPortal(null)
+        editor.clearCursor()
+      }
     }
   })
 }
@@ -511,7 +877,11 @@ async function boot(): Promise<void> {
     tool: 'brush',
     tile: 0,
     kind: 'farmer',
+    sheet: null,
+    portalKind: 'door',
+    portalStart: null,
     selectedId: null,
+    selectedPortalId: null,
     history: new History()
   }
 
@@ -523,6 +893,36 @@ async function boot(): Promise<void> {
     tool: () => state.tool,
     pickedTile: () => state.tile,
     pickedKind: () => state.kind,
+    pickedSheet: () => state.sheet,
+    pickedPortalKind: () => state.portalKind,
+    portalStart: () => state.portalStart,
+    setPortalStart: (cell) => {
+      state.portalStart = cell
+      editor.requestDraw()
+    },
+    addPortal: (kind, from, to) => {
+      const project = state.project
+      const portal: Portal = {
+        id: nextPortalId(project),
+        kind,
+        col: from.col,
+        row: from.row,
+        toCol: to.col,
+        toRow: to.row,
+        toDirection: 'down',
+        transition: PORTALS[kind].transition,
+        sceneId: null,
+        roomId: roomAt(project, to.col, to.row)?.id ?? null
+      }
+      project.portals.push(portal)
+      state.selectedPortalId = portal.id
+      state.selectedId = null
+      renderCardNow()
+      syncPanels()
+      scheduleSave()
+    },
+    selectedPortalId: () => state.selectedPortalId,
+    selectPortal: (id) => selectPortal(id),
     selectedId: () => state.selectedId,
     select: (id) => select(id),
     begin: () => state.history.begin(state.project),
@@ -550,6 +950,8 @@ async function boot(): Promise<void> {
 
   buildTiles(element('tiles'), handlers)
   buildCharacters(element('characters'), handlers)
+  buildSheets(element('sheets'), state.project, state.sheet, handlers)
+  buildPortals(element('portals'), handlers)
   renderCardNow()
   gameName.value = state.project.name
   syncPanels()

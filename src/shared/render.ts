@@ -4,9 +4,29 @@
 // One function, used twice. That is the whole trick behind "what you see when
 // you press Play is what you get in the file".
 
-import { FEET_IN_CELL, TILE_SIZE, tileAt, type Character, type Project } from './doc'
-import { camera, walkFrame, type GameState, type View } from './game'
-import { ART_TILE, CHARACTER_HEIGHT, characterImage, tileImage, tileVariantAt } from './art'
+import {
+  FEET_IN_CELL,
+  TILE_SIZE,
+  findSheet,
+  tileAt,
+  type Character,
+  type Direction,
+  type Project
+} from './doc'
+import { actorViewOf, camera, transitionPaint, walkFrame, type GameState, type View } from './game'
+import {
+  ART_TILE,
+  CHARACTER_HEIGHT,
+  PORTAL_FRAMES,
+  characterImage,
+  portalFrame,
+  portalImage,
+  tileImage,
+  tileVariantAt
+} from './art'
+import { directionRow, frameBox, shapeFor } from './assets'
+import { sheetImage } from './sheets'
+import { PALETTE } from './palette'
 import { t } from './i18n'
 
 export interface Viewport {
@@ -45,7 +65,7 @@ export interface SceneOptions {
   rows: number
   /** Device pixels per world pixel. */
   scale: number
-  /** Milliseconds, used to blink the little arrows. */
+  /** Milliseconds, used to blink the little arrows and turn a teleport ring. */
   now: number
 }
 
@@ -59,6 +79,59 @@ export function sceneWidth(options: SceneOptions): number {
 /** How tall the drawn scene is, in real pixels. */
 export function sceneHeight(options: SceneOptions): number {
   return Math.round(options.rows * TILE_SIZE * options.scale)
+}
+
+/** Where a character goes on the canvas, in world pixels. */
+export interface Placement {
+  direction: Direction
+  /** 0 still, 1 and 2 mid-step. */
+  step: number
+  /** Centre of the cell, in world pixels. */
+  x: number
+  /** The line the feet stand on, in world pixels. */
+  y: number
+  opacity?: number
+  scale?: number
+  offsetX?: number
+  offsetY?: number
+}
+
+/**
+ * Draws one character, with an imported sheet when it has one and with the
+ * drawing that comes with the app otherwise. The pivot is the feet, so growing
+ * a character makes it grow out of the floor instead of sinking into it.
+ */
+export function drawCharacterSprite(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  character: Character,
+  place: Placement
+): void {
+  const sheet = character.sheetId ? findSheet(project, character.sheetId) : null
+  const image = sheet ? sheetImage(sheet.id, sheet.png) : null
+  const opacity = place.opacity ?? 1
+  if (opacity <= 0.01) return
+
+  ctx.save()
+  ctx.globalAlpha = Math.max(0, Math.min(1, opacity))
+  ctx.translate(
+    Math.round(place.x + (place.offsetX ?? 0)),
+    Math.round(place.y + (place.offsetY ?? 0))
+  )
+  const scale = place.scale ?? 1
+  if (scale !== 1) ctx.scale(scale, scale)
+
+  if (sheet && image) {
+    const shape = shapeFor(sheet.kind)
+    const row = shape.rows > 1 ? directionRow(place.direction) : 0
+    const step = shape.cols > 1 ? place.step % shape.cols : 0
+    const box = frameBox(shape, row, step)
+    ctx.drawImage(image, box.x, box.y, box.w, box.h, -box.w / 2, -box.h, box.w, box.h)
+  } else {
+    const sprite = characterImage(character.kind, place.direction, place.step)
+    ctx.drawImage(sprite, -ART_TILE / 2, -CHARACTER_HEIGHT)
+  }
+  ctx.restore()
 }
 
 function drawGround(ctx: CanvasRenderingContext2D, project: Project, view: View): void {
@@ -75,12 +148,42 @@ function drawGround(ctx: CanvasRenderingContext2D, project: Project, view: View)
   }
 }
 
+/** Portals are floor pieces: drawn over the ground, under everybody. */
+function drawPortals(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  view: View,
+  now: number
+): void {
+  for (const portal of project.portals) {
+    if (
+      portal.col < view.x - 1 ||
+      portal.row < view.y - 1 ||
+      portal.col > view.x + view.cols + 1 ||
+      portal.row > view.y + view.rows + 1
+    ) {
+      continue
+    }
+    const frame = portalFrame(portal.kind, now)
+    const image = portalImage(portal.kind, frame)
+    ctx.drawImage(image, portal.col * TILE_SIZE, portal.row * TILE_SIZE)
+  }
+}
+
+/** How many frames a portal has, for the editor. */
+export { PORTAL_FRAMES }
+
 interface Standing {
   character: Character
   x: number
   y: number
-  direction: 'down' | 'up' | 'left' | 'right'
+  direction: Direction
   step: number
+  opacity: number
+  scale: number
+  offsetX: number
+  offsetY: number
+  sortY: number
 }
 
 function drawCharacters(
@@ -93,37 +196,56 @@ function drawCharacters(
 
   for (const character of project.characters) {
     const isHero = character.id === state.heroId
-    if (isHero) {
-      standing.push({
-        character,
-        x: state.hero.x * TILE_SIZE,
-        y: state.hero.y * TILE_SIZE,
-        direction: state.hero.direction,
-        step: walkFrame(state.hero.steps)
-      })
-    } else {
-      standing.push({
-        character,
-        x: (character.x + 0.5) * TILE_SIZE,
-        y: (character.y + FEET_IN_CELL) * TILE_SIZE,
-        direction: 'down',
-        step: 0
-      })
+    const actor = actorViewOf(state, character.id)
+    const visible = isHero ? true : actor.visible
+    if (!visible) continue
+    const direction = isHero
+      ? state.hero.direction
+      : actor.direction ?? character.direction
+    const step = isHero ? walkFrame(state.hero.steps) : walkFrame(actor.walk)
+    const baseX = isHero ? state.hero.x : character.x + 0.5
+    const baseY = isHero ? state.hero.y : character.y + FEET_IN_CELL
+    const entry: Standing = {
+      character,
+      x: baseX * TILE_SIZE,
+      y: baseY * TILE_SIZE,
+      direction,
+      step,
+      opacity: isHero ? 1 : actor.opacity,
+      scale: isHero ? 1 : actor.scale,
+      offsetX: isHero ? 0 : actor.offsetX,
+      offsetY: isHero ? 0 : actor.offsetY,
+      sortY: baseY * TILE_SIZE + (isHero ? 0 : actor.offsetY)
     }
+    standing.push(entry)
   }
 
   // Lower characters are drawn last, so they overlap the ones behind them.
-  standing.sort((a, b) => a.y - b.y)
+  standing.sort((a, b) => a.sortY - b.sortY)
 
   for (const item of standing) {
-    if (item.x < view.x * TILE_SIZE - ART_TILE || item.x > (view.x + view.cols) * TILE_SIZE) {
+    if (
+      item.x + item.offsetX < view.x * TILE_SIZE - ART_TILE ||
+      item.x + item.offsetX > (view.x + view.cols) * TILE_SIZE + ART_TILE
+    ) {
       continue
     }
-    if (item.y < view.y * TILE_SIZE - CHARACTER_HEIGHT || item.y > (view.y + view.rows) * TILE_SIZE) {
+    if (
+      item.y + item.offsetY < view.y * TILE_SIZE - CHARACTER_HEIGHT ||
+      item.y + item.offsetY > (view.y + view.rows) * TILE_SIZE + CHARACTER_HEIGHT
+    ) {
       continue
     }
-    const image = characterImage(item.character.kind, item.direction, item.step)
-    ctx.drawImage(image, Math.round(item.x - ART_TILE / 2), Math.round(item.y - CHARACTER_HEIGHT))
+    drawCharacterSprite(ctx, project, item.character, {
+      direction: item.direction,
+      step: item.step,
+      x: item.x,
+      y: item.y,
+      opacity: item.opacity,
+      scale: item.scale,
+      offsetX: item.offsetX,
+      offsetY: item.offsetY
+    })
   }
 }
 
@@ -190,11 +312,18 @@ function drawDialogue(
   ctx.textBaseline = 'top'
   ctx.fillStyle = '#7ec8a0'
   ctx.font = 'bold 17px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'
-  ctx.fillText(t(dialogue.speaker), x + 22, y + 18)
+  if (dialogue.speaker) ctx.fillText(t(dialogue.speaker), x + 22, y + 18)
 
   ctx.fillStyle = '#e6e8ee'
   ctx.font = '17px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'
-  wrapText(ctx, dialogue.lines[dialogue.index] ?? '', x + 22, y + 46, boxWidth - 44, 23)
+  wrapText(
+    ctx,
+    dialogue.lines[dialogue.index] ?? '',
+    x + 22,
+    dialogue.speaker ? y + 46 : y + 30,
+    boxWidth - 44,
+    23
+  )
 
   if (now % 900 < 500) {
     ctx.fillStyle = '#7ec8a0'
@@ -205,6 +334,51 @@ function drawDialogue(
     ctx.closePath()
     ctx.fill()
   }
+}
+
+/**
+ * Fades and wipes, drawn over everything and in real pixels: a curtain that only
+ * covers the world would leave the bars of the letterbox untouched.
+ */
+function drawOverlay(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  width: number,
+  height: number
+): void {
+  const ink = BACKGROUND
+  const paper = PALETTE.white
+
+  if (state.screen.fadeAlpha > 0.002) {
+    ctx.globalAlpha = Math.min(1, state.screen.fadeAlpha)
+    ctx.fillStyle = state.screen.fadeColour === 'white' ? paper : ink
+    ctx.fillRect(0, 0, width, height)
+    ctx.globalAlpha = 1
+  }
+
+  const paint = transitionPaint(state.transition)
+  if (!paint || paint.cover <= 0.002) return
+  ctx.globalAlpha = Math.min(1, paint.cover)
+  ctx.fillStyle = paint.tone === 'white' ? paper : ink
+  const cover = Math.min(1, paint.cover)
+  switch (paint.wipe) {
+    case 'left':
+      ctx.fillRect(0, 0, width * cover, height)
+      break
+    case 'right':
+      ctx.fillRect(width * (1 - cover), 0, width * cover, height)
+      break
+    case 'up':
+      ctx.fillRect(0, height * (1 - cover), width, height * cover)
+      break
+    case 'down':
+      ctx.fillRect(0, 0, width, height * cover)
+      break
+    default:
+      ctx.fillRect(0, 0, width, height)
+      break
+  }
+  ctx.globalAlpha = 1
 }
 
 /**
@@ -230,8 +404,26 @@ export function drawScene(
 
   ctx.setTransform(options.scale, 0, 0, options.scale, 0, 0)
   ctx.save()
-  ctx.translate(offsetX - view.x * TILE_SIZE, offsetY - view.y * TILE_SIZE)
+  // A shake moves the world, never the window.
+  ctx.translate(
+    offsetX - view.x * TILE_SIZE + state.screen.shakeX,
+    offsetY - view.y * TILE_SIZE + state.screen.shakeY
+  )
+  const room = state.room
+  if (room) {
+    // Nothing outside the room is drawn: the black around it is the screen of a
+    // handheld, not a meadow seen through a hole in the wall.
+    ctx.beginPath()
+    ctx.rect(
+      room.col * TILE_SIZE,
+      room.row * TILE_SIZE,
+      room.cols * TILE_SIZE,
+      room.rows * TILE_SIZE
+    )
+    ctx.clip()
+  }
   drawGround(ctx, project, view)
+  drawPortals(ctx, project, view, options.now)
   drawCharacters(ctx, project, state, view)
   ctx.restore()
 
@@ -242,4 +434,5 @@ export function drawScene(
     options.rows * TILE_SIZE,
     options.now
   )
+  drawOverlay(ctx, state, canvas.width, canvas.height)
 }

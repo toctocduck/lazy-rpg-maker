@@ -7,12 +7,14 @@
 
 import { t } from './i18n'
 import {
+  DEFAULT_TRANSITION,
   FORMAT,
   FORMAT_VERSION,
   TILES,
   createMap,
   isSolidAt,
   placeCharacter,
+  type Character,
   type CharacterKind,
   type GameMap,
   type Project
@@ -95,8 +97,20 @@ function house(map: GameMap, x: number, y: number, width: number): void {
   fill(map, x, y + 4, x + width - 1, y + 4, WALL)
 }
 
+/** The starter world is wider than the village: the storeroom lives beside it. */
+export const STARTER_COLS = 60
+export const STARTER_ROWS = 40
+
+/** The storeroom, cut out of the meadow on the east side. */
+export const STOREROOM = { col: 43, row: 22, cols: 15, rows: 16 }
+
+/** Where the front door of the west house puts you down, and where it leads. */
+export const DOORSTEP = { col: 8, row: 10 }
+export const STOREROOM_ARRIVAL = { col: 45, row: 34 }
+export const STOREROOM_EXIT = { col: 45, row: 35 }
+
 export function createStarterMap(): GameMap {
-  const map = createMap(40, 25)
+  const map = createMap(STARTER_COLS, STARTER_ROWS)
   const random = seeded(20261212)
 
   // The starting lawn, with loose clumps of taller grass. A plain ellipse would
@@ -159,42 +173,101 @@ export function createStarterMap(): GameMap {
   }
 
   // The woods around the edge: they close the world without drawing a fence.
-  for (let col = 0; col < 40; col++) {
+  for (let col = 0; col < map.cols; col++) {
     put(map, col, 0, TREE)
-    put(map, col, 24, TREE)
+    put(map, col, map.rows - 1, TREE)
   }
-  for (let row = 0; row < 25; row++) {
+  for (let row = 0; row < map.rows; row++) {
     put(map, 0, row, TREE)
-    put(map, 39, row, TREE)
+    put(map, map.cols - 1, row, TREE)
+  }
+
+  // The east meadow: a few trees, so the walk from the village to the storeroom
+  // is a walk and not a blank page.
+  for (let i = 0; i < 26; i++) {
+    const x = 42 + Math.floor(random() * 16)
+    const y = 2 + Math.floor(random() * 18)
+    if (map.ground[y * map.cols + x] === GRASS) put(map, x, y, TREE)
+  }
+  for (let i = 0; i < 18; i++) {
+    const x = 41 + Math.floor(random() * 17)
+    const y = 1 + Math.floor(random() * 20)
+    if (map.ground[y * map.cols + x] === GRASS) put(map, x, y, TALL_GRASS)
+  }
+
+  // The storeroom: walls all around, stone floor inside, one way out.
+  fill(
+    map,
+    STOREROOM.col,
+    STOREROOM.row,
+    STOREROOM.col + STOREROOM.cols - 1,
+    STOREROOM.row + STOREROOM.rows - 1,
+    WALL
+  )
+  fill(
+    map,
+    STOREROOM.col + 1,
+    STOREROOM.row + 1,
+    STOREROOM.col + STOREROOM.cols - 2,
+    STOREROOM.row + STOREROOM.rows - 2,
+    STONE
+  )
+
+  // A copse around the storeroom. What you are looking at is the inside of a
+  // house: from the meadow you should see trees, not the back of the furniture.
+  for (let row = STOREROOM.row - 2; row < STOREROOM.row + STOREROOM.rows + 2; row++) {
+    for (let col = STOREROOM.col - 2; col < STOREROOM.col + STOREROOM.cols + 2; col++) {
+      const inside =
+        col >= STOREROOM.col &&
+        row >= STOREROOM.row &&
+        col < STOREROOM.col + STOREROOM.cols &&
+        row < STOREROOM.row + STOREROOM.rows
+      if (!inside) put(map, col, row, TREE)
+    }
   }
 
   return map
 }
 
 /** The project you find on launch, already playable. */
-export function createStarterProject(): Project {  const project: Project = {
+export function createStarterProject(): Project {
+  const project: Project = {
     format: FORMAT,
     version: FORMAT_VERSION,
     name: t('The lazy village'),
+    transition: DEFAULT_TRANSITION,
     map: createStarterMap(),
-    characters: []
+    characters: [],
+    assets: [],
+    rooms: [
+      {
+        id: 'room1',
+        name: t('The storeroom'),
+        col: STOREROOM.col,
+        row: STOREROOM.row,
+        cols: STOREROOM.cols,
+        rows: STOREROOM.rows
+      }
+    ],
+    portals: [],
+    scenes: []
   }
 
   // If a cell is taken, the first free one nearby is used: the starter world
   // must never be born with two characters stacked on top of each other.
-  function place(kind: CharacterKind, col: number, row: number): void {
+  function place(kind: CharacterKind, col: number, row: number): Character | null {
     for (let radius = 0; radius < 6; radius++) {
       for (let dy = -radius; dy <= radius; dy++) {
         for (let dx = -radius; dx <= radius; dx++) {
           const x = col + dx
           const y = row + dy
           if (!isSolidAt(project, x, y)) {
-            placeCharacter(project, kind, x, y)
-            return
+            return placeCharacter(project, kind, x, y)
           }
         }
       }
     }
+    return null
   }
 
   place('hero', 12, 13)
@@ -202,7 +275,51 @@ export function createStarterProject(): Project {  const project: Project = {
   place('mage', 25, 11)
   place('cat', 11, 15)
   place('sign', 20, 14)
-  place('chest', 35, 21)
+  const chest = place('chest', 50, 28)
+
+  // The front door of the west house takes you into the storeroom, and the door
+  // of the storeroom takes you back out. Two portals, one room, one cutscene.
+  project.portals.push(
+    {
+      id: 'portal1',
+      kind: 'door',
+      col: DOORSTEP.col,
+      row: DOORSTEP.row,
+      toCol: STOREROOM_ARRIVAL.col,
+      toRow: STOREROOM_ARRIVAL.row,
+      toDirection: 'up',
+      transition: 'fade-black',
+      sceneId: chest ? 'scene1' : null,
+      roomId: 'room1'
+    },
+    {
+      id: 'portal2',
+      kind: 'door',
+      col: STOREROOM_EXIT.col,
+      row: STOREROOM_EXIT.row,
+      toCol: DOORSTEP.col,
+      toRow: DOORSTEP.row + 1,
+      toDirection: 'down',
+      transition: 'fade-black',
+      sceneId: null,
+      roomId: null
+    }
+  )
+
+  if (chest) {
+    project.scenes.push({
+      id: 'scene1',
+      name: t('The treasure'),
+      transition: null,
+      steps: [
+        { kind: 'fade', colour: 'black', alpha: 0.7, duration: 0.18 },
+        { kind: 'fade', colour: 'black', alpha: 0, duration: 0.3 },
+        { kind: 'disappear', characterId: chest.id, effect: 'shrink', duration: 0.3 },
+        { kind: 'appear', characterId: chest.id, effect: 'grow', duration: 0.5 },
+        { kind: 'say', speaker: '', lines: [t('The chest was here all along.')] }
+      ]
+    })
+  }
 
   return project
 }
@@ -213,8 +330,13 @@ export function createEmptyProject(): Project {
     format: FORMAT,
     version: FORMAT_VERSION,
     name: t('My game'),
+    transition: DEFAULT_TRANSITION,
     map: createMap(),
-    characters: []
+    characters: [],
+    assets: [],
+    rooms: [],
+    portals: [],
+    scenes: []
   }
   placeCharacter(project, 'hero', Math.floor(project.map.cols / 2), Math.floor(project.map.rows / 2))
   return project

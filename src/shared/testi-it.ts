@@ -59,8 +59,6 @@ export const ITALIAN: Record<string, string> = {
     'Scegli un terreno a sinistra e trascina sulla mappa.',
   'Pick a character and click: they already have something to say.':
     'Scegli un personaggio e fai clic: ha già qualcosa da dire.',
-  'Click a placed character to change their words.':
-    'Clicca un personaggio posato per cambiargli le parole.',
   'Press Play whenever you want. There is no save button: it saves itself.':
     'Premi Gioca quando vuoi. Non c\'è il pulsante Salva: si salva da solo.',
   'Start over': 'Ricomincia da zero',
@@ -77,8 +75,8 @@ export const ITALIAN: Record<string, string> = {
   'That file does not look like a project.': 'Quel file non sembra un progetto.',
 
   // Barra di stato e salvataggio
-  '{cols}×{rows} tiles · {painted} painted · {characters} characters':
-    '{cols}×{rows} tile · {painted} dipinti · {characters} personaggi',
+  '{cols}×{rows} tiles · {painted} painted · {characters} characters · portals {portals} · scenes {scenes}':
+    '{cols}×{rows} caselle · {painted} dipinte · {characters} personaggi · portali {portals} · scene {scenes}',
   'Saving…': 'Sto salvando…',
   Saved: 'Salvato',
   'Could not save': 'Non riesco a salvare',
@@ -137,5 +135,129 @@ export const ITALIAN: Record<string, string> = {
 
   // I nomi dei mondi pronti
   'My game': 'Il mio gioco',
-  'The lazy village': 'Il villaggio dei pigri'
+  'The lazy village': 'Il villaggio dei pigri',
+
+  // Il mondo, le stanze, le transizioni
+  World: 'Mondo',
+  'Map size': 'Dimensione della mappa',
+  Resize: 'Ridimensiona',
+  Columns: 'Colonne',
+  Rows: 'Righe',
+  Transitions: 'Transizioni',
+  'Default transition': 'Transizione predefinita',
+  'A portal or a scene can pick its own; this is what they use when they do not.':
+    'Un portale o una scena possono sceglierne una propria; questa è quella che usano quando non lo fanno.',
+  Rooms: 'Stanze',
+  'A room is a rectangle of the map where the camera stays: the inside of a house, a cave, a shop. Reach it with a portal.':
+    'Una stanza è un rettangolo della mappa dove resta la telecamera: l\'interno di una casa, una grotta, un negozio. Ci si arriva con un portale.',
+  'Add a room': 'Aggiungi una stanza',
+  'Room {n}': 'Stanza {n}',
+  Name: 'Nome',
+  Remove: 'Rimuovi',
+  'The world is now {cols}×{rows} tiles.': 'Adesso il mondo è {cols}×{rows} caselle.',
+  'No transition': 'Nessuna transizione',
+  'Fade to black': 'Dissolvenza al nero',
+  'Fade to white': 'Dissolvenza al bianco',
+  'Wipe from the left': 'Tendina da sinistra',
+  'Wipe from the right': 'Tendina da destra',
+  'Wipe from the bottom': 'Tendina dal basso',
+  'Wipe from the top': 'Tendina dall\'alto',
+  'World default': 'Predefinita del mondo',
+  Transition: 'Transizione',
+  Column: 'Colonna',
+  Row: 'Riga',
+  Up: 'Su',
+  Down: 'Giù',
+  Left: 'Sinistra',
+  Right: 'Destra',
+  'Looks towards': 'Guarda verso',
+  'You come out looking': 'Esci guardando',
+  'From {from} to {to}.': 'Da {from} a {to}.',
+  'Arrives in the room: {name}': 'Arriva nella stanza: {name}',
+  'Arrives in the open world.': 'Arriva allo scoperto.',
+
+  // I portali
+  Portals: 'Portali',
+  'Two clicks: in, then out.': 'Due clic: entrata, poi uscita.',
+  'Click where the portal starts, then where it comes out.':
+    'Clicca dove parte il portale, poi dove si esce.',
+  Door: 'Porta',
+  'Stairs up': 'Scale su',
+  'Stairs down': 'Scale giù',
+  Cave: 'Grotta',
+  Tunnel: 'Tunnel',
+  Elevator: 'Ascensore',
+  'Teleport circle': 'Cerchio di teletrasporto',
+  'No scene': 'Nessuna scena',
+  'A portal is two clicks: where you go in, where you come out.':
+    'Un portale sono due clic: dove entri e dove esci.',
+  'Scene on arrival': 'Scena all\'arrivo',
+  'Remove the portal': 'Togli il portale',
+
+  // Le scene
+  Scenes: 'Scene',
+  'Scene {n}': 'Scena {n}',
+  'A scene is a cutscene: what happens, in order, while the player watches.':
+    'Una scena è una cutscene: cosa succede, in ordine, mentre il giocatore guarda.',
+  'New scene': 'Nuova scena',
+  'Delete the scene': 'Elimina la scena',
+  'Transition of the scene': 'Transizione della scena',
+  'No scenes yet. A scene is a cutscene: a list of things that happen, one after the other.':
+    'Nessuna scena. Una scena è una cutscene: un elenco di cose che succedono, una dopo l\'altra.',
+  'Add a step': 'Aggiungi un passo',
+  'Step {n}': 'Passo {n}',
+  'Move up': 'Sposta su',
+  'Move down': 'Sposta giù',
+  'Remove the step': 'Togli il passo',
+  'What happens': 'Cosa succede',
+  Say: 'Dice',
+  Appear: 'Compare',
+  Disappear: 'Scompare',
+  'Walk to': 'Cammina fino a',
+  Look: 'Guarda',
+  Wait: 'Attesa',
+  'Fade the screen': 'Dissolvenza dello schermo',
+  'Shake the screen': 'Scossa dello schermo',
+  'Move the camera': 'Muovi la telecamera',
+  'Who is talking': 'Chi parla',
+  'Name on the box': 'Nome sul riquadro',
+  'What is said': 'Cosa dice',
+  Seconds: 'Secondi',
+  Black: 'Nero',
+  White: 'Bianco',
+  Colour: 'Colore',
+  'How dark': 'Quanto scuro',
+  Strength: 'Intensità',
+  Who: 'Chi',
+  Effect: 'Effetto',
+  Towards: 'Verso',
+  Fade: 'Dissolvenza',
+  'Slide from the left': 'Entra da sinistra',
+  'Slide from the right': 'Entra da destra',
+  'Slide from above': 'Entra dall\'alto',
+  'Slide from below': 'Entra dal basso',
+  'Grow in': 'Cresce',
+  'Shrink out': 'Si rimpicciolisce',
+  'A scene never edits the world: what it makes appear or disappear is put back when it ends. A walk, on the other hand, does move the character.':
+    'Una scena non modifica il mondo: quello che fa comparire o scomparire torna com\'era quando finisce. Un cammino, invece, sposta davvero il personaggio.',
+  'Edit the scenes': 'Modifica le scene',
+
+  // Gli sprite importati
+  'Import a sprite…': 'Importa uno sprite…',
+  'Imported sprite': 'Sprite importato',
+  'Imported {name}: {kind}.': 'Importato {name}: {kind}.',
+  'a character who walks': 'un personaggio che cammina',
+  'a thing that stays put': 'una cosa che sta ferma',
+  Sprite: 'Sprite',
+  'Drawing included': 'Disegno incluso',
+  'That file is not a PNG.': 'Quel file non è un PNG.',
+  'That PNG could not be read.': 'Quel PNG non si riesce a leggere.',
+  '{width}×{height} is not a size a sprite can be. A sheet is 48×96 pixels (a character who walks) or 16×24 (a thing that stays put).':
+    '{width}×{height} non è una misura da sprite. Un foglio di sprite è 48×96 pixel (un personaggio che cammina) oppure 16×24 (una cosa che sta ferma).',
+  'That file could not be opened.': 'Quel file non si riesce ad aprire.',
+
+  // Il mondo pronto
+  'The storeroom': 'La dispensa',
+  'The treasure': 'Il tesoro',
+  'The chest was here all along.': 'Il forziere era qui fin dall\'inizio.'
 }

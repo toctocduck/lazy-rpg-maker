@@ -11,8 +11,10 @@ import {
   CHARACTER_HEIGHT,
   CHARACTERS,
   FEET_IN_CELL,
+  PORTALS,
   TILES,
   characterAt,
+  clampRoom,
   cloneProject,
   createMap,
   defaultLines,
@@ -23,23 +25,46 @@ import {
   placeCharacter,
   projectsEqual,
   removeCharacter,
+  removeScene,
+  resizeMap,
+  roomAt,
   setTile,
   tileAt,
   type CharacterKind,
-  type Project
+  type PortalKind,
+  type Project,
+  type Scene
 } from '../src/shared/doc'
 import {
   advance,
   advanceDialogue,
+  advanceScene,
+  actorViewOf,
   camera,
   canStand,
   cellInFront,
   createState,
+  endScene,
+  startScene,
+  startTrip,
   talk,
+  transitionPaint,
   walkFrame,
   BODY,
-  BODY_BELOW
+  BODY_BELOW,
+  type TransitionRun
 } from '../src/shared/game'
+import {
+  PROP,
+  WALKER,
+  checkSheet,
+  classifySheet,
+  defaultFeet,
+  directionRow,
+  frameBox,
+  pngSize,
+  shapeFor
+} from '../src/shared/assets'
 import {
   blockedPixels,
   characterMask,
@@ -720,6 +745,9 @@ describe('the Italian translation', () => {
 function allPhrases(): Set<string> {
   const phrases = new Set<string>(collectPhrases())
   for (const tile of TILES) phrases.add(tile.name)
+  for (const kind of Object.keys(PORTALS) as PortalKind[]) {
+    phrases.add(PORTALS[kind].name)
+  }
   for (const kind of Object.keys(CHARACTERS) as CharacterKind[]) {
     phrases.add(CHARACTERS[kind].name)
     for (const line of CHARACTERS[kind].lines) phrases.add(line)
@@ -766,3 +794,542 @@ function sourceFiles(dir: string): string[] {
   }
   return files
 }
+
+// ------------------------------- the new parts -------------------------------
+
+/** A minimal PNG header: signature, IHDR, width and height. Nothing to draw. */
+function fakePng(width: number, height: number, signed = true): string {
+  const bytes = new Uint8Array(33)
+  if (signed) bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0)
+  bytes.set([0, 0, 0, 13], 8)
+  bytes.set([0x49, 0x48, 0x44, 0x52], 12)
+  bytes.set([(width >>> 24) & 255, (width >>> 16) & 255, (width >>> 8) & 255, width & 255], 16)
+  bytes.set([(height >>> 24) & 255, (height >>> 16) & 255, (height >>> 8) & 255, height & 255], 20)
+  bytes.set([8, 6, 0, 0, 0], 24)
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return `data:image/png;base64,${btoa(binary)}`
+}
+
+describe('the sprite sheet format', () => {
+  it('knows a character who walks from a thing that stays put', () => {
+    expect(classifySheet(48, 96)?.kind).toBe('walker')
+    expect(classifySheet(16, 24)?.kind).toBe('prop')
+    // Anything else is refused: that is the whole point of a standard.
+    expect(classifySheet(32, 96)).toBeNull()
+    expect(classifySheet(48, 24)).toBeNull()
+    expect(classifySheet(16, 16)).toBeNull()
+    expect(classifySheet(64, 96)).toBeNull()
+  })
+
+  it('reads the size out of the file, so nothing has to be typed in', () => {
+    expect(pngSize(fakePng(48, 96))).toEqual({ width: 48, height: 96 })
+    expect(pngSize(fakePng(16, 24))).toEqual({ width: 16, height: 24 })
+    expect(pngSize('data:image/png;base64,AAAA')).toBeNull()
+    expect(pngSize(fakePng(48, 96, false))).toBeNull()
+  })
+
+  it('accepts the two sizes it knows and says why it refuses the others', () => {
+    const walker = checkSheet(fakePng(48, 96))
+    expect(walker.ok).toBe(true)
+    if (walker.ok) expect(walker.shape.cols * walker.shape.rows).toBe(12)
+
+    const prop = checkSheet(fakePng(16, 24))
+    expect(prop.ok).toBe(true)
+    if (prop.ok) expect(prop.shape.width).toBe(16)
+
+    const odd = checkSheet(fakePng(20, 20))
+    expect(odd.ok).toBe(false)
+    if (!odd.ok) {
+      expect(odd.problem).toEqual({ reason: 'size', width: 20, height: 20 })
+    }
+
+    const huge = checkSheet(fakePng(600, 96))
+    expect(huge.ok).toBe(false)
+    if (!huge.ok) expect(huge.problem.reason).toBe('huge')
+
+    const notPng = checkSheet('data:image/jpeg;base64,AAAA')
+    expect(notPng.ok).toBe(false)
+    if (!notPng.ok) expect(notPng.problem.reason).toBe('not-png')
+  })
+
+  it('puts every frame where it belongs', () => {
+    // Three columns, four rows, in the order of DIRECTIONS: down, left, right, up.
+    expect(directionRow('down')).toBe(0)
+    expect(directionRow('left')).toBe(1)
+    expect(directionRow('right')).toBe(2)
+    expect(directionRow('up')).toBe(3)
+    expect(frameBox(WALKER, directionRow('up'), 2)).toEqual({ x: 32, y: 72, w: 16, h: 24 })
+    expect(frameBox(WALKER, 0, 1)).toEqual({ x: 16, y: 0, w: 16, h: 24 })
+    // A prop has one frame, and asking for another one does not fall off it.
+    expect(frameBox(PROP, 3, 5)).toEqual({ x: 0, y: 0, w: 16, h: 24 })
+  })
+
+  it('has a sensible footprint before anything is measured', () => {
+    const walker = defaultFeet('walker')
+    const prop = defaultFeet('prop')
+    expect(walker.w).toBeLessThan(16)
+    expect(prop.w).toBeGreaterThanOrEqual(walker.w)
+    expect(walker.y + walker.h).toBeLessThanOrEqual(24)
+    expect(shapeFor('walker').cols).toBe(3)
+    expect(shapeFor('prop').cols).toBe(1)
+  })
+
+  it('blocks with the feet the sheet brings, not with the app box', () => {
+    const project = normalizeProject({
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 5.9, y: 5, lines: [] },
+        { id: 'p2', kind: 'farmer', x: 5, y: 5, lines: [], sheetId: 'a1' }
+      ],
+      assets: [
+        {
+          id: 'a1',
+          name: 'Broom',
+          kind: 'prop',
+          png: fakePng(16, 24),
+          feet: { x: 7, y: 20, w: 2, h: 4 }
+        }
+      ]
+    })
+    // A thin broom: standing to its right, the hero does not touch it.
+    expect(canStand(project, 5.9, 5.75, 'hero')).toBe(true)
+
+    // The farmer's own box is wider, and would have blocked.
+    const withoutSheet = cloneProject(project)
+    withoutSheet.characters[1].sheetId = null
+    expect(canStand(withoutSheet, 5.9, 5.75, 'hero')).toBe(false)
+  })
+})
+
+describe('portals', () => {
+  function portalProject(transition: 'none' | 'fade-black' = 'none'): Project {
+    return normalizeProject({
+      name: 'Portals',
+      map: { cols: 12, rows: 12, ground: new Array(144).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      portals: [
+        {
+          id: 'g1',
+          kind: 'door',
+          col: 3,
+          row: 2,
+          toCol: 8,
+          toRow: 8,
+          toDirection: 'down',
+          transition,
+          sceneId: null,
+          roomId: null
+        }
+      ]
+    })
+  }
+
+  it('takes the hero to the other end', () => {
+    const project = portalProject()
+    const state = createState(project)
+    const right = { up: false, down: false, left: false, right: true }
+    let landed = false
+    for (let i = 0; i < 30 && !landed; i++) {
+      advance(state, project, right, 0.02)
+      landed = Math.floor(state.hero.y) === 8
+    }
+    expect(landed).toBe(true)
+    expect(Math.floor(state.hero.x)).toBe(8)
+    expect(state.hero.direction).toBe('down')
+  })
+
+  it('does not bounce back the moment the hero arrives on another portal', () => {
+    // A door in, and a door on the very cell you come out on: standing there
+    // must not fire the second one, or the two would ping-pong for ever.
+    const project = portalProject()
+    project.portals.push({
+      id: 'g2',
+      kind: 'teleport',
+      col: 8,
+      row: 8,
+      toCol: 1,
+      toRow: 1,
+      toDirection: 'down',
+      transition: 'none',
+      sceneId: null,
+      roomId: null
+    })
+    const state = createState(project)
+    startTrip(state, project, project.portals[0])
+    expect(state.hero.x).toBeCloseTo(8.5)
+    expect(state.ignorePortal).toBe(true)
+    const still = { up: false, down: false, left: false, right: false }
+    for (let i = 0; i < 12; i++) advance(state, project, still, 0.05)
+    expect(state.hero.x).toBeCloseTo(8.5)
+
+    // Step off, then back on: now it is a door again.
+    const right = { up: false, down: false, left: false, right: true }
+    const left = { up: false, down: false, left: true, right: false }
+    for (let i = 0; i < 10; i++) advance(state, project, right, 0.02)
+    expect(state.ignorePortal).toBe(false)
+    let bounced = false
+    for (let i = 0; i < 30 && !bounced; i++) {
+      advance(state, project, left, 0.02)
+      bounced = Math.floor(state.hero.y) === 1
+    }
+    expect(bounced).toBe(true)
+    expect(Math.floor(state.hero.x)).toBe(1)
+  })
+
+  it('fades out, moves, fades back in', () => {
+    const project = portalProject('fade-black')
+    const state = createState(project)
+    startTrip(state, project, project.portals[0])
+    const run = state.transition as TransitionRun
+    expect(run.phase).toBe('out')
+    expect(state.hero.x).toBeCloseTo(2.5)
+    // A tenth of a second is a fifth of the way through a door.
+    const still = { up: false, down: false, left: false, right: false }
+    advance(state, project, still, 0.1)
+    expect(transitionPaint(state.transition)?.cover).toBeCloseTo(0.1 / run.half, 5)
+    expect(state.hero.x).toBeCloseTo(2.5)
+    // Past the halfway point the hero is already there, and the screen clears.
+    for (let i = 0; i < 10; i++) advance(state, project, still, 0.05)
+    expect(state.transition).toBeNull()
+    expect(state.hero.x).toBeCloseTo(8.5)
+    expect(state.hero.y).toBeCloseTo(8 + FEET_IN_CELL)
+  })
+
+  it('knows which way a curtain moves', () => {
+    const make = (transition: TransitionRun['transition']): TransitionRun => ({
+      transition,
+      phase: 'out',
+      elapsed: 0.2,
+      half: 0.4,
+      toCol: 0,
+      toRow: 0,
+      toDirection: 'down',
+      sceneId: null,
+      roomId: null
+    })
+    expect(transitionPaint(make('fade-black'))).toEqual({ tone: 'black', cover: 0.5, wipe: null })
+    expect(transitionPaint(make('fade-white'))?.tone).toBe('white')
+    expect(transitionPaint(make('wipe-left'))).toEqual({ tone: 'black', cover: 0.5, wipe: 'left' })
+    expect(transitionPaint(make('wipe-up'))?.wipe).toBe('up')
+    expect(transitionPaint(make('wipe-down'))?.wipe).toBe('down')
+    expect(transitionPaint(make('wipe-right'))?.wipe).toBe('right')
+    expect(transitionPaint(make('none'))).toBeNull()
+
+    // On the way back the curtain retreats.
+    const back = make('fade-black')
+    back.phase = 'in'
+    expect(transitionPaint(back)?.cover).toBeCloseTo(0.5)
+    back.elapsed = 0.4
+    expect(transitionPaint(back)?.cover).toBe(0)
+  })
+
+  it('steps into the room the portal points at', () => {
+    const project = portalProject()
+    project.rooms.push({ id: 'r1', name: 'Cellar', col: 6, row: 6, cols: 6, rows: 6 })
+    project.portals[0].roomId = 'r1'
+    const state = createState(project)
+    startTrip(state, project, project.portals[0])
+    expect(state.room?.id).toBe('r1')
+  })
+
+  it('finds the room by itself when the portal does not name one', () => {
+    const project = portalProject()
+    project.rooms.push({ id: 'r1', name: 'Cellar', col: 6, row: 6, cols: 6, rows: 6 })
+    const state = createState(project)
+    startTrip(state, project, project.portals[0])
+    expect(state.room?.id).toBe('r1')
+  })
+})
+
+describe('rooms', () => {
+  function roomProject(): Project {
+    return normalizeProject({
+      map: { cols: 30, rows: 20, ground: new Array(600).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 10, y: 10, lines: [] }],
+      rooms: [{ id: 'r1', name: 'Room', col: 5, row: 4, cols: 8, rows: 6 }]
+    })
+  }
+
+  it('keeps the camera inside, and centres the room when it is small', () => {
+    const project = roomProject()
+    const state = createState(project)
+    expect(state.room).toBeNull()
+    state.room = roomAt(project, 6, 5)
+    // The hero is outside the room, so the view is pushed to the near wall.
+    expect(camera(state, project, 20, 14)).toEqual({ x: 5, y: 4, cols: 8, rows: 6 })
+    // With the hero inside, a small window follows it and still stops at the walls.
+    state.hero.x = 6.5
+    state.hero.y = 5.75
+    expect(camera(state, project, 4, 3)).toEqual({ x: 5, y: 4.25, cols: 4, rows: 3 })
+  })
+
+  it('does not let the hero walk out of the room', () => {
+    const project = roomProject()
+    const room = roomAt(project, 6, 5)
+    expect(canStand(project, 6.5, 5.75, undefined, room)).toBe(true)
+    expect(canStand(project, 13.5, 5.75, undefined, room)).toBe(false)
+    expect(canStand(project, 4.5, 5.75, undefined, room)).toBe(false)
+    // The same spot is fine outside a room: the room is the one being strict.
+    expect(canStand(project, 13.5, 5.75)).toBe(true)
+  })
+
+  it('keeps a room inside the map whatever it is asked for', () => {
+    const map = createMap(20, 15)
+    expect(clampRoom({ col: -5, row: 99, cols: 2, rows: 900 }, map)).toEqual({
+      col: 0,
+      row: 0,
+      cols: 4,
+      rows: 15
+    })
+    expect(clampRoom({ col: 18, row: 13, cols: 9, rows: 9 }, map)).toEqual({
+      col: 11,
+      row: 6,
+      cols: 9,
+      rows: 9
+    })
+  })
+})
+
+describe('cutscenes', () => {
+  function sceneProject(steps: Scene['steps']): Project {
+    return normalizeProject({
+      map: { cols: 12, rows: 12, ground: new Array(144).fill(0) },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] },
+        { id: 'chest', kind: 'chest', x: 6, y: 6, lines: [] }
+      ],
+      scenes: [{ id: 's1', name: 'Test', transition: null, steps }]
+    })
+  }
+
+  const still = { up: false, down: false, left: false, right: false }
+
+  it('waits for a line to be read before going on', () => {
+    const project = sceneProject([
+      { kind: 'say', speaker: 'Narrator', lines: ['Once upon a time.'] },
+      { kind: 'wait', duration: 0.2 }
+    ])
+    const state = createState(project)
+    expect(startScene(state, project, 's1')).toBe(true)
+    expect(state.dialogue?.speaker).toBe('Narrator')
+    expect(state.cutscene?.waiting).toBe(true)
+
+    advance(state, project, still, 0.1)
+    expect(state.cutscene?.step).toBe(0)
+    expect(talk(state, project)).toBe(true)
+    advance(state, project, still, 0.1)
+    expect(state.cutscene?.step).toBe(1)
+    advance(state, project, still, 0.1)
+    advance(state, project, still, 0.1)
+    expect(state.cutscene).toBeNull()
+    expect(state.dialogue).toBeNull()
+  })
+
+  it('brings a character in with a clip effect', () => {
+    const project = sceneProject([
+      { kind: 'appear', characterId: 'chest', effect: 'grow', duration: 0.4 }
+    ])
+    const state = createState(project)
+    startScene(state, project, 's1')
+    advanceScene(state, project, 0.1)
+    const half = actorViewOf(state, 'chest')
+    const first = half.scale
+    expect(first).toBeGreaterThan(0.2)
+    expect(first).toBeLessThan(1)
+    expect(half.opacity).toBe(1)
+    advanceScene(state, project, 0.1)
+    expect(actorViewOf(state, 'chest').scale).toBeGreaterThan(first)
+    // And when the scene is over, the costume comes off.
+    advanceScene(state, project, 0.1)
+    advanceScene(state, project, 0.1)
+    expect(state.cutscene).toBeNull()
+    expect(actorViewOf(state, 'chest').scale).toBe(1)
+    expect(actorViewOf(state, 'chest').visible).toBe(true)
+  })
+
+  it('slides a character out and leaves the world as it was', () => {
+    const project = sceneProject([
+      { kind: 'disappear', characterId: 'chest', effect: 'slide-left', duration: 0.2 }
+    ])
+    const state = createState(project)
+    startScene(state, project, 's1')
+    advanceScene(state, project, 0.1)
+    expect(actorViewOf(state, 'chest').offsetX).toBeLessThan(0)
+    advanceScene(state, project, 0.1)
+    expect(state.cutscene).toBeNull()
+    expect(actorViewOf(state, 'chest').offsetX).toBe(0)
+    expect(actorViewOf(state, 'chest').visible).toBe(true)
+  })
+
+  it('walks a character for real, and the walk stays', () => {
+    const project = sceneProject([
+      { kind: 'move', characterId: 'chest', col: 8, row: 6, duration: 0.2 }
+    ])
+    const state = createState(project)
+    startScene(state, project, 's1')
+    const chest = (): { x: number; y: number } => {
+      const found = project.characters.find((entry) => entry.id === 'chest')
+      if (!found) throw new Error('no chest')
+      return found
+    }
+    advanceScene(state, project, 0.1)
+    // Halfway: still drawn from the old cell, sliding towards the new one.
+    expect(chest().x).toBe(6)
+    expect(actorViewOf(state, 'chest').offsetX).toBeGreaterThan(0)
+    advanceScene(state, project, 0.1)
+    expect(chest().x).toBe(8)
+    expect(actorViewOf(state, 'chest').offsetX).toBe(0)
+  })
+
+  it('fades, shakes and looks without losing the camera', () => {
+    const project = sceneProject([
+      { kind: 'fade', colour: 'white', alpha: 1, duration: 0.2 },
+      { kind: 'shake', strength: 4, duration: 0.2 },
+      { kind: 'look', col: 10, row: 10, duration: 0.2 }
+    ])
+    const state = createState(project)
+    startScene(state, project, 's1')
+    advanceScene(state, project, 0.1)
+    expect(state.screen.fadeColour).toBe('white')
+    expect(state.screen.fadeAlpha).toBeGreaterThan(0.4)
+    // The fade ends, the shake starts: halfway through it the screen is moving.
+    advanceScene(state, project, 0.1)
+    expect(state.screen.shakeX).not.toBe(0)
+    // The shake ends and the camera starts to move towards the cell asked for.
+    advanceScene(state, project, 0.1)
+    expect(state.focus).not.toBeNull()
+    expect(state.focus?.x).toBeGreaterThan(3)
+    expect(camera(state, project, 6, 6).x).toBeGreaterThan(1)
+    // The last step finishes and everything goes back to normal.
+    advanceScene(state, project, 0.1)
+    expect(state.cutscene).toBeNull()
+    expect(state.focus).toBeNull()
+    expect(state.screen.fadeAlpha).toBe(0)
+  })
+
+  it('can be stopped in the middle without leaving a ghost behind', () => {
+    const project = sceneProject([
+      { kind: 'appear', characterId: 'chest', effect: 'slide-up', duration: 2 }
+    ])
+    const state = createState(project)
+    startScene(state, project, 's1')
+    advanceScene(state, project, 0.1)
+    expect(actorViewOf(state, 'chest').offsetY).toBeLessThan(0)
+    endScene(state)
+    expect(state.cutscene).toBeNull()
+    expect(actorViewOf(state, 'chest').offsetY).toBe(0)
+  })
+})
+
+describe('old projects and new fields', () => {
+  it('opens a project from before portals and fills in what is missing', () => {
+    const old = {
+      format: 'lazy-rpg-maker',
+      version: 1,
+      name: 'Old village',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(3) },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 1, y: 2, lines: ['Hello.'] },
+        { id: 'p2', kind: 'cat', x: 4, y: 4, lines: [] }
+      ]
+    }
+    const project = normalizeProject(old)
+    expect(project.version).toBe(2)
+    expect(project.assets).toEqual([])
+    expect(project.rooms).toEqual([])
+    expect(project.portals).toEqual([])
+    expect(project.scenes).toEqual([])
+    expect(project.transition).toBe('fade-black')
+    expect(tileAt(project.map, 0, 0)).toBe(3)
+    expect(findHero(project)?.direction).toBe('down')
+    expect(findHero(project)?.sheetId).toBeNull()
+    expect(project.characters[1].direction).toBe('down')
+  })
+
+  it('drops a portal that points at a scene that no longer exists', () => {
+    const project = normalizeProject({
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] }],
+      scenes: [{ id: 's1', name: 'Gone', steps: [], transition: null }],
+      portals: [
+        {
+          id: 'g1',
+          kind: 'cave',
+          col: 2,
+          row: 2,
+          toCol: 4,
+          toRow: 4,
+          sceneId: 's1'
+        }
+      ]
+    })
+    expect(project.portals[0].sceneId).toBe('s1')
+    removeScene(project, 's1')
+    expect(project.portals[0].sceneId).toBeNull()
+  })
+
+  it('grows and shrinks a map without losing what was painted', () => {
+    const map = createMap(6, 6)
+    setTile(map, 2, 3, 7)
+    const bigger = resizeMap(map, 9, 8)
+    expect(bigger.cols).toBe(9)
+    expect(bigger.rows).toBe(8)
+    expect(tileAt(bigger, 2, 3)).toBe(7)
+    const smaller = resizeMap(bigger, 4, 4)
+    expect(tileAt(smaller, 2, 3)).toBe(7)
+    expect(tileAt(smaller, 5, 5)).toBe(0)
+    // Nothing but the map changes: the coordinates are kept where they fit.
+    expect(map.cols).toBe(6)
+  })
+
+  it('tells two worlds apart when only a portal moved', () => {
+    const project = testProject()
+    const copy = cloneProject(project)
+    expect(projectsEqual(project, copy)).toBe(true)
+
+    copy.portals.push({
+      id: 'g1',
+      kind: 'door',
+      col: 1,
+      row: 1,
+      toCol: 5,
+      toRow: 5,
+      toDirection: 'down',
+      transition: null,
+      sceneId: null,
+      roomId: null
+    })
+    expect(projectsEqual(project, copy)).toBe(false)
+
+    copy.portals[0].toCol = 6
+    const after = cloneProject(copy)
+    expect(projectsEqual(copy, after)).toBe(true)
+    after.portals[0].toCol = 7
+    expect(projectsEqual(copy, after)).toBe(false)
+  })
+
+  it('carries the new parts through a clone', () => {
+    const project = createStarterProject()
+    const copy = cloneProject(project)
+    expect(copy.portals).toHaveLength(project.portals.length)
+    expect(copy.rooms).toHaveLength(project.rooms.length)
+    expect(copy.scenes[0].steps).toHaveLength(project.scenes[0].steps.length)
+    expect(projectsEqual(project, copy)).toBe(true)
+    // A deep copy: changing the copy does not touch the original.
+    copy.scenes[0].steps.push({ kind: 'wait', duration: 1 })
+    expect(project.scenes[0].steps).toHaveLength(5)
+  })
+
+  it('a starter world is already a walking game with a portal', () => {
+    const project = createStarterProject()
+    expect(project.portals.length).toBeGreaterThanOrEqual(2)
+    expect(project.rooms.length).toBeGreaterThanOrEqual(1)
+    expect(project.scenes.length).toBeGreaterThanOrEqual(1)
+    expect(project.characters.some((entry) => entry.kind === 'hero')).toBe(true)
+    // The door in the village really is a portal, and it points inside.
+    const door = project.portals.find((portal) => portal.col === 8 && portal.row === 10)
+    expect(door).toBeTruthy()
+    expect(door?.roomId).toBe(project.rooms[0].id)
+  })
+})

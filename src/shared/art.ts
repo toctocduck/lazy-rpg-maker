@@ -8,7 +8,7 @@
 // The shapes that block movement are imported from collision.ts, so what you
 // see and what you bump into are the same numbers.
 
-import { CHARACTER_HEIGHT, TILE_SIZE, type CharacterKind } from './doc'
+import { CHARACTER_HEIGHT, TILE_SIZE, type CharacterKind, type PortalKind } from './doc'
 import { PALETTE as P } from './palette'
 import { BUSH_BLOB, CHARACTER_FEET, ROCK_BLOB, TREE_CANOPY, TREE_TRUNK } from './collision'
 import type { Direction } from './game'
@@ -442,7 +442,133 @@ export function characterImage(
   return canvas
 }
 
+// ---------------------------------- Portals ----------------------------------
+// One drawing per way of leaving a place. They are floor pieces: the hero walks
+// over them, so they cannot be tall or they would cover the hero's head.
+
+type PortalDrawing = (ctx: Ctx, frame: number) => void
+
+/** A dark threshold with a timber frame: the bottom of a doorway. */
+function drawDoorPortal(ctx: Ctx, frame: number): void {
+  rect(ctx, 1, 2, 14, 13, P.woodDark)
+  rect(ctx, 2, 4, 12, 10, P.ink)
+  rect(ctx, 2, 4, 12, 1, P.wood)
+  rect(ctx, 4 + (frame % 2), 9, 2, 2, P.gold)
+  rect(ctx, 1, 15, 14, 1, P.ink)
+}
+
+/** Three steps climbing away from you. */
+function drawStairsUpPortal(ctx: Ctx, _frame: number): void {
+  rect(ctx, 1, 12, 14, 3, P.stoneDark)
+  rect(ctx, 3, 9, 10, 3, P.stone)
+  rect(ctx, 5, 6, 6, 3, P.stoneLit)
+  rect(ctx, 1, 11, 14, 1, P.ink)
+  rect(ctx, 3, 8, 10, 1, P.ink)
+  rect(ctx, 5, 5, 6, 1, P.ink)
+}
+
+/** A stairwell going down, each step catching less light. */
+function drawStairsDownPortal(ctx: Ctx, _frame: number): void {
+  rect(ctx, 1, 1, 14, 14, P.ink)
+  rect(ctx, 2, 2, 12, 3, P.stoneLit)
+  rect(ctx, 2, 6, 12, 3, P.stone)
+  rect(ctx, 2, 10, 12, 3, P.stoneDark)
+  rect(ctx, 6, 12, 4, 2, P.ink)
+}
+
+/** A rocky mouth with nothing visible inside. */
+function drawCavePortal(ctx: Ctx, _frame: number): void {
+  rect(ctx, 2, 2, 12, 12, P.stoneDark)
+  rect(ctx, 4, 4, 8, 10, P.ink)
+  rect(ctx, 3, 1, 10, 2, P.stone)
+  rect(ctx, 1, 3, 2, 9, P.stone)
+  rect(ctx, 13, 3, 2, 9, P.stone)
+}
+
+/** A hole you can see through: a hint of the other side at the far end. */
+function drawTunnelPortal(ctx: Ctx, frame: number): void {
+  rect(ctx, 1, 4, 14, 8, P.stoneDark)
+  rect(ctx, 2, 5, 12, 6, P.ink)
+  rect(ctx, 1, 4, 14, 1, P.stone)
+  rect(ctx, 6 + (frame % 2), 6, 4, 4, P.waterDark)
+}
+
+/** A metal platform, breathing up and down. */
+function drawElevatorPortal(ctx: Ctx, frame: number): void {
+  const bob = frame % 2
+  rect(ctx, 1, 1, 14, 14, P.stoneDark)
+  rect(ctx, 2, 2 + bob, 12, 12, P.stone)
+  rect(ctx, 3, 3 + bob, 10, 1, P.stoneLit)
+  rect(ctx, 6, 8 + bob, 4, 2, P.gold)
+  rect(ctx, 3, 12 + bob, 2, 1, P.stoneLit)
+  rect(ctx, 11, 12 + bob, 2, 1, P.stoneLit)
+}
+
+/** A ring of light that turns on the floor. */
+function drawTeleportPortal(ctx: Ctx, frame: number): void {
+  rect(ctx, 2, 2, 12, 12, P.robe)
+  rect(ctx, 3, 3, 10, 10, P.robeLit)
+  rect(ctx, 5, 5, 6, 6, P.robe)
+  rect(ctx, 6, 6, 4, 4, P.robeLit)
+  // Four sparks, one for each turn of the ring.
+  const sparks: Array<[number, number]> = [
+    [7, 1],
+    [13, 7],
+    [7, 13],
+    [1, 7]
+  ]
+  for (let i = 0; i < sparks.length; i++) {
+    if (i % 4 === frame % 4) rect(ctx, sparks[i][0], sparks[i][1], 2, 2, P.white)
+  }
+  rect(ctx, 7, 7, 2, 2, P.white)
+}
+
+const PORTAL_DRAWINGS: Record<PortalKind, PortalDrawing> = {
+  door: drawDoorPortal,
+  'stairs-up': drawStairsUpPortal,
+  'stairs-down': drawStairsDownPortal,
+  cave: drawCavePortal,
+  tunnel: drawTunnelPortal,
+  elevator: drawElevatorPortal,
+  teleport: drawTeleportPortal
+}
+
+/** How many frames of animation each portal has. */
+export const PORTAL_FRAMES: Record<PortalKind, number> = {
+  door: 2,
+  'stairs-up': 1,
+  'stairs-down': 1,
+  cave: 1,
+  tunnel: 2,
+  elevator: 2,
+  teleport: 4
+}
+
+const portalCache = new Map<string, HTMLCanvasElement>()
+
+/** Which frame a portal is showing at this moment, in milliseconds. */
+export function portalFrame(kind: PortalKind, now: number): number {
+  const count = PORTAL_FRAMES[kind] ?? 1
+  if (count <= 1) return 0
+  const speed = kind === 'teleport' ? 170 : 430
+  return Math.floor(now / speed) % count
+}
+
+/** The drawing of a portal on the floor. */
+export function portalImage(kind: PortalKind, frame = 0): HTMLCanvasElement {
+  const count = PORTAL_FRAMES[kind] ?? 1
+  const safe = count <= 1 ? 0 : frame % count
+  const key = `${kind}-${safe}`
+  const cached = portalCache.get(key)
+  if (cached) return cached
+  const { canvas, ctx } = canvasOf(ART_TILE, ART_TILE)
+  const draw = PORTAL_DRAWINGS[kind] ?? drawDoorPortal
+  draw(ctx, safe)
+  portalCache.set(key, canvas)
+  return canvas
+}
+
 /** How many drawings have been prepared so far: only the about box uses it. */
 export function cachedDrawings(): number {
-  return tileCache.size + characterCache.size
+  return tileCache.size + characterCache.size + portalCache.size
 }

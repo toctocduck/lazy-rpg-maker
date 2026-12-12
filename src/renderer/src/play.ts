@@ -4,7 +4,7 @@
 // lives in shared/render.ts and the input in shared/gamepad.ts, so this file is
 // only the loop around them.
 
-import type { Project } from '../../shared/doc'
+import { cloneProject, type Project } from '../../shared/doc'
 import { advance, createState, talk, type GameState } from '../../shared/game'
 import { Controller } from '../../shared/gamepad'
 import { chooseViewport, drawScene, sceneHeight, sceneWidth } from '../../shared/render'
@@ -39,8 +39,10 @@ export class PlayMode {
   }
 
   start(project: Project): void {
-    this.project = project
-    this.state = createState(project)
+    // A copy: a cutscene can move characters around, and Play must never
+    // rearrange the world you are editing.
+    this.project = cloneProject(project)
+    this.state = createState(this.project)
     this.previous = 0
     this.talkQueued = false
     this.controller.reset()

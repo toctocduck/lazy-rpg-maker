@@ -8,7 +8,14 @@
 // The shapes live here, and art.ts draws from these very numbers, so a tree
 // cannot end up looking like one thing and blocking like another.
 
-import { CHARACTER_HEIGHT, FEET_IN_CELL, TILE_SIZE, TILES, type CharacterKind } from './doc'
+import {
+  CHARACTER_HEIGHT,
+  FEET_IN_CELL,
+  TILE_SIZE,
+  TILES,
+  type Box,
+  type CharacterKind
+} from './doc'
 
 const SIDE = TILE_SIZE
 
@@ -29,12 +36,7 @@ export interface Blob {
   r: number
 }
 
-export interface Box {
-  x: number
-  y: number
-  w: number
-  h: number
-}
+export type { Box }
 
 // The shapes that block the way. Shared with the drawings.
 export const TREE_CANOPY: Blob = { cx: 8, cy: 6, r: 6 }
@@ -131,20 +133,27 @@ export function tileMask(value: number): Uint8Array {
   return mask
 }
 
-const characterMaskCache = new Map<CharacterKind, Uint8Array>()
+const characterMaskCache = new Map<string, Uint8Array>()
 
-/** Which pixels of a character block the way: the feet box, nothing else. */
-export function characterMask(kind: CharacterKind): Uint8Array {
-  const cached = characterMaskCache.get(kind)
+function maskFromFeet(feet: Box): Uint8Array {
+  const key = `${feet.x},${feet.y},${feet.w},${feet.h}`
+  const cached = characterMaskCache.get(key)
   if (cached) return cached
   const mask = emptyMask()
-  const feet = CHARACTER_FEET[kind]
-  if (feet) {
-    // The feet are given in sprite pixels; the mask lives in cell pixels.
-    fillRect(mask, { x: feet.x, y: feet.y - SPRITE_OFFSET, w: feet.w, h: feet.h })
-  }
-  characterMaskCache.set(kind, mask)
+  // The feet are given in sprite pixels; the mask lives in cell pixels.
+  fillRect(mask, { x: feet.x, y: feet.y - SPRITE_OFFSET, w: feet.w, h: feet.h })
+  characterMaskCache.set(key, mask)
   return mask
+}
+
+/**
+ * Which pixels of a character block the way: the feet box, nothing else.
+ *
+ * An imported sheet brings its own feet box, measured from its own silhouette,
+ * so a wide cart blocks like a cart and not like a villager.
+ */
+export function characterMask(kind: CharacterKind, feet?: Box | null): Uint8Array {
+  return maskFromFeet(feet ?? CHARACTER_FEET[kind])
 }
 
 /**

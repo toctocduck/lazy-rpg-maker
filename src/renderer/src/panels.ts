@@ -1,26 +1,46 @@
-// The side panels: the palette you paint with, and the little card that tells
-// you what the selected character says.
+// The side panels: the palette you paint and place with, and the little card
+// that tells you what the selected thing is.
 //
 // Everything here is plain DOM: no framework, no build magic. The palette is
-// built once, the card when the selection changes.
+// built when the project changes, the card when the selection changes.
 
 import {
   CHARACTERS,
+  DIRECTIONS,
   MAX_LINES,
+  PORTALS,
+  PORTAL_KINDS,
   TILES,
+  TRANSITIONS,
+  findSheet,
+  roomAt,
   type CharacterKind,
-  type Project
+  type Direction,
+  type Portal,
+  type PortalKind,
+  type Project,
+  type TransitionId
 } from '../../shared/doc'
-import { ART_TILE, CHARACTER_HEIGHT, characterImage, tileImage } from '../../shared/art'
+import { ART_TILE, CHARACTER_HEIGHT, characterImage, portalImage, tileImage } from '../../shared/art'
+import { shapeFor } from '../../shared/assets'
+import { sheetImage } from '../../shared/sheets'
+import { drawCharacterSprite } from '../../shared/render'
 import { t } from '../../shared/i18n'
 import type { Tool } from './editor'
 
 export interface PanelHandlers {
   pickTile(index: number): void
   pickKind(kind: CharacterKind): void
+  pickSheet(sheetId: string): void
+  pickPortal(kind: PortalKind): void
   setTool(tool: Tool): void
   setLines(id: string, text: string): void
+  setFacing(id: string, direction: Direction): void
+  setCharacterSheet(id: string, sheetId: string | null): void
   removeSelected(): void
+  removePortal(id: string): void
+  changePortal(id: string, patch: Partial<Portal>): void
+  openScenes(): void
   newWorld(): void
   starterWorld(): void
 }
@@ -32,23 +52,56 @@ function smallCanvas(width: number, height: number): HTMLCanvasElement {
   return canvas
 }
 
+function button(className: string, label: string, title?: string): HTMLButtonElement {
+  const node = document.createElement('button')
+  node.className = className
+  node.type = 'button'
+  node.textContent = label
+  if (title) node.title = title
+  return node
+}
+
+/** A select with a first "nothing chosen" entry. */
+function select(
+  options: Array<{ value: string; label: string }>,
+  value: string
+): HTMLSelectElement {
+  const node = document.createElement('select')
+  for (const option of options) {
+    const entry = document.createElement('option')
+    entry.value = option.value
+    entry.textContent = option.label
+    node.append(entry)
+  }
+  node.value = value
+  return node
+}
+
+function numberField(value: number, min: number, max: number): HTMLInputElement {
+  const node = document.createElement('input')
+  node.type = 'number'
+  node.min = String(min)
+  node.max = String(max)
+  node.value = String(Math.round(value))
+  return node
+}
+
+// ---------------------------------- palette ----------------------------------
+
 /** The grounds, four to a row, each one drawn from its own tile image. */
 export function buildTiles(container: HTMLElement, handlers: PanelHandlers): void {
   container.replaceChildren()
   TILES.forEach((definition, index) => {
-    const button = document.createElement('button')
-    button.className = 'tile'
-    button.type = 'button'
-    button.dataset.index = String(index)
-    button.title = t(definition.name)
-    button.setAttribute('aria-label', t(definition.name))
+    const node = button('tile', '', t(definition.name))
+    node.dataset.index = String(index)
+    node.setAttribute('aria-label', t(definition.name))
 
     const canvas = smallCanvas(ART_TILE, ART_TILE)
     canvas.getContext('2d')?.drawImage(tileImage(index), 0, 0)
-    button.append(canvas)
+    node.append(canvas)
 
-    button.addEventListener('click', () => handlers.pickTile(index))
-    container.append(button)
+    node.addEventListener('click', () => handlers.pickTile(index))
+    container.append(node)
   })
 }
 
@@ -57,128 +110,225 @@ export function buildCharacters(container: HTMLElement, handlers: PanelHandlers)
   container.replaceChildren()
   const kinds = Object.keys(CHARACTERS) as CharacterKind[]
   for (const kind of kinds) {
-    const button = document.createElement('button')
-    button.className = 'character'
-    button.type = 'button'
-    button.dataset.kind = kind
-    button.title = t(CHARACTERS[kind].name)
-    button.setAttribute('aria-label', t(CHARACTERS[kind].name))
+    const node = button('character', '', t(CHARACTERS[kind].name))
+    node.dataset.kind = kind
+    node.setAttribute('aria-label', t(CHARACTERS[kind].name))
 
     const canvas = smallCanvas(ART_TILE, CHARACTER_HEIGHT)
     canvas.getContext('2d')?.drawImage(characterImage(kind, 'down', 0), 0, 0)
-    button.append(canvas)
+    node.append(canvas)
 
-    button.addEventListener('click', () => handlers.pickKind(kind))
-    container.append(button)
+    node.addEventListener('click', () => handlers.pickKind(kind))
+    container.append(node)
+  }
+}
+
+/** The sprite sheets the world carries, a row of faces you can place. */
+export function buildSheets(
+  container: HTMLElement,
+  project: Project,
+  picked: string | null,
+  handlers: PanelHandlers
+): void {
+  container.replaceChildren()
+  for (const sheet of project.assets) {
+    const node = button('character sheet', '', sheet.name)
+    node.dataset.sheet = sheet.id
+    node.setAttribute('aria-label', sheet.name)
+
+    const canvas = smallCanvas(ART_TILE, CHARACTER_HEIGHT)
+    const ctx = canvas.getContext('2d')
+    const image = sheetImage(sheet.id, sheet.png)
+    if (ctx && image) {
+      const shape = shapeFor(sheet.kind)
+      ctx.imageSmoothingEnabled = false
+      ctx.drawImage(image, 0, 0, shape.cellWidth, shape.cellHeight, 0, 0, ART_TILE, CHARACTER_HEIGHT)
+    }
+    node.append(canvas)
+
+    node.addEventListener('click', () => handlers.pickSheet(sheet.id))
+    container.append(node)
+  }
+  const importButton = button('ghost small wide', t('Import a sprite…'))
+  importButton.id = 'import-sprite'
+  importButton.addEventListener('click', () => {
+    const input = document.getElementById('sprite-file') as HTMLInputElement | null
+    input?.click()
+  })
+  container.append(importButton)
+  markSheets(container, picked)
+}
+
+/** The ways out of a place, one button each, drawn from their own art. */
+export function buildPortals(container: HTMLElement, handlers: PanelHandlers): void {
+  container.replaceChildren()
+  for (const kind of PORTAL_KINDS) {
+    const node = button('portal', '', t(PORTALS[kind].name))
+    node.dataset.portal = kind
+    node.setAttribute('aria-label', t(PORTALS[kind].name))
+
+    const canvas = smallCanvas(ART_TILE, ART_TILE)
+    canvas.getContext('2d')?.drawImage(portalImage(kind, 0), 0, 0)
+    node.append(canvas)
+
+    node.addEventListener('click', () => handlers.pickPortal(kind))
+    container.append(node)
   }
 }
 
 /** Shows which ground and which tool are active. */
 export function markTiles(container: HTMLElement, picked: number, tool: Tool): void {
-  for (const button of container.querySelectorAll<HTMLButtonElement>('.tile')) {
-    const index = Number(button.dataset.index)
-    button.classList.toggle('active', tool !== 'character' && index === picked)
+  for (const node of container.querySelectorAll<HTMLButtonElement>('.tile')) {
+    const index = Number(node.dataset.index)
+    node.classList.toggle('active', tool !== 'character' && tool !== 'portal' && index === picked)
   }
 }
 
 /** Shows which character is going to be placed. */
-export function markCharacters(
-  container: HTMLElement,
-  kind: CharacterKind,
-  tool: Tool
-): void {
-  for (const button of container.querySelectorAll<HTMLButtonElement>('.character')) {
-    button.classList.toggle('active', tool === 'character' && button.dataset.kind === kind)
+export function markCharacters(container: HTMLElement, kind: CharacterKind, tool: Tool): void {
+  for (const node of container.querySelectorAll<HTMLButtonElement>('.character[data-kind]')) {
+    node.classList.toggle('active', tool === 'character' && node.dataset.kind === kind)
   }
 }
 
-/** Shows which tool is active between Brush and Fill. */
+export function markSheets(container: HTMLElement, picked: string | null): void {
+  for (const node of container.querySelectorAll<HTMLButtonElement>('.sheet')) {
+    node.classList.toggle('active', node.dataset.sheet === picked)
+  }
+}
+
+export function markPortals(container: HTMLElement, kind: PortalKind, tool: Tool): void {
+  for (const node of container.querySelectorAll<HTMLButtonElement>('.portal')) {
+    node.classList.toggle('active', tool === 'portal' && node.dataset.portal === kind)
+  }
+}
+
+/** Shows which tool is active. */
 export function markTools(container: HTMLElement, tool: Tool): void {
-  for (const button of container.querySelectorAll<HTMLButtonElement>('.tool')) {
-    button.classList.toggle('active', button.dataset.tool === tool)
+  for (const node of container.querySelectorAll<HTMLButtonElement>('.tool')) {
+    node.classList.toggle('active', node.dataset.tool === tool)
   }
 }
 
-function sprite(kind: CharacterKind): HTMLCanvasElement {
+// ----------------------------------- cards -----------------------------------
+
+function spriteFor(project: Project, kind: CharacterKind, sheetId: string | null): HTMLCanvasElement {
   const canvas = smallCanvas(ART_TILE, CHARACTER_HEIGHT)
-  canvas.getContext('2d')?.drawImage(characterImage(kind, 'down', 0), 0, 0)
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return canvas
+  const fake = {
+    id: '',
+    kind,
+    x: 0,
+    y: 0,
+    lines: [],
+    direction: 'down' as Direction,
+    sheetId
+  }
+  drawCharacterSprite(ctx, project, fake, {
+    direction: 'down',
+    step: 0,
+    x: ART_TILE / 2,
+    y: CHARACTER_HEIGHT
+  })
   return canvas
 }
 
-/**
- * The card on the right. It shows the selected character, or the four lines of
- * help that replace a manual.
- *
- * The card is rebuilt only when the selection changes: rebuilding it while you
- * type would take the cursor away from the text box.
- */
-export function renderCard(
+function heading(container: HTMLElement, canvas: HTMLCanvasElement, text: string): void {
+  const h3 = document.createElement('h3')
+  h3.append(canvas)
+  const span = document.createElement('span')
+  span.textContent = text
+  h3.append(span)
+  container.append(h3)
+}
+
+function note(container: HTMLElement, text: string): void {
+  const node = document.createElement('p')
+  node.className = 'muted'
+  node.textContent = text
+  container.append(node)
+}
+
+function label(text: string, control: HTMLElement): HTMLLabelElement {
+  const wrapper = document.createElement('label')
+  wrapper.className = 'field'
+  const span = document.createElement('span')
+  span.textContent = text
+  wrapper.append(span, control)
+  return wrapper
+}
+
+export function transitionOptions(): Array<{ value: string; label: string }> {
+  return [
+    { value: '', label: t('World default') },
+    ...TRANSITIONS.map((id: TransitionId) => ({ value: id, label: transitionName(id) }))
+  ]
+}
+
+export function transitionName(id: TransitionId): string {
+  switch (id) {
+    case 'none':
+      return t('No transition')
+    case 'fade-black':
+      return t('Fade to black')
+    case 'fade-white':
+      return t('Fade to white')
+    case 'wipe-left':
+      return t('Wipe from the left')
+    case 'wipe-right':
+      return t('Wipe from the right')
+    case 'wipe-up':
+      return t('Wipe from the bottom')
+    case 'wipe-down':
+      return t('Wipe from the top')
+    default:
+      return id
+  }
+}
+
+function sheetOptions(project: Project): Array<{ value: string; label: string }> {
+  return [
+    { value: '', label: t('Drawing included') },
+    ...project.assets.map((sheet) => ({ value: sheet.id, label: sheet.name }))
+  ]
+}
+
+/** The card of one character: who it is, how it looks, what it says. */
+function renderCharacterCard(
   container: HTMLElement,
   project: Project,
-  selectedId: string | null,
+  id: string,
   handlers: PanelHandlers
 ): void {
-  container.replaceChildren()
-  const selected = selectedId
-    ? project.characters.find((character) => character.id === selectedId)
-    : undefined
+  const selected = project.characters.find((character) => character.id === id)
+  if (!selected) return
+  const sheet = findSheet(project, selected.sheetId)
 
-  if (!selected) {
-    const title = document.createElement('p')
-    title.className = 'big'
-    title.textContent = t('Nothing selected.')
+  heading(
+    container,
+    spriteFor(project, selected.kind, selected.sheetId),
+    sheet ? sheet.name : t(CHARACTERS[selected.kind].name)
+  )
 
-    const tips = document.createElement('ul')
-    tips.className = 'tips'
-    for (const tip of [
-      t('Pick a ground on the left and drag on the map.'),
-      t('Pick a character and click: they already have something to say.'),
-      t('Click a placed character to change their words.'),
-      t('Press Play whenever you want. There is no save button: it saves itself.'),
-      t('Without a mouse: arrows move the cursor, space paints, X erases.')
-    ]) {
-      const item = document.createElement('li')
-      item.textContent = tip
-      tips.append(item)
-    }
+  const ownSheet = select(sheetOptions(project), selected.sheetId ?? '')
+  ownSheet.addEventListener('change', () =>
+    handlers.setCharacterSheet(selected.id, ownSheet.value || null)
+  )
+  container.append(label(t('Sprite'), ownSheet))
 
-    const row = document.createElement('div')
-    row.className = 'row'
-
-    const newWorld = document.createElement('button')
-    newWorld.className = 'ghost small'
-    newWorld.type = 'button'
-    newWorld.textContent = t('Start over')
-    newWorld.addEventListener('click', handlers.newWorld)
-
-    const starter = document.createElement('button')
-    starter.className = 'ghost small'
-    starter.type = 'button'
-    starter.textContent = t('Starter village')
-    starter.addEventListener('click', handlers.starterWorld)
-
-    row.append(newWorld, starter)
-    container.append(title, tips, row)
-    return
-  }
-
-  const heading = document.createElement('h3')
-  heading.append(sprite(selected.kind))
-  const name = document.createElement('span')
-  name.textContent = t(CHARACTERS[selected.kind].name)
-  heading.append(name)
-  container.append(heading)
+  const facing = select(
+    DIRECTIONS.map((direction) => ({ value: direction, label: directionName(direction) })),
+    selected.direction
+  )
+  facing.addEventListener('change', () =>
+    handlers.setFacing(selected.id, facing.value as Direction)
+  )
+  container.append(label(t('Looks towards'), facing))
 
   if (selected.kind === 'hero') {
-    const note = document.createElement('p')
-    note.className = 'muted'
-    note.textContent = t('This is the character you walk around with.')
-    container.append(note)
+    note(container, t('This is the character you walk around with.'))
   } else {
-    const label = document.createElement('label')
-    label.textContent = t('What they say')
-    label.htmlFor = 'lines'
-
     const area = document.createElement('textarea')
     area.id = 'lines'
     area.spellcheck = false
@@ -186,21 +336,161 @@ export function renderCard(
     area.placeholder = t('One sentence per line.')
     area.value = selected.lines.join('\n')
     area.addEventListener('input', () => handlers.setLines(selected.id, area.value))
-
-    const note = document.createElement('p')
-    note.className = 'muted'
-    note.textContent = t('One sentence per line, at most {max}.', { max: MAX_LINES })
-
-    container.append(label, area, note)
+    container.append(label(t('What they say'), area))
+    note(container, t('One sentence per line, at most {max}.', { max: MAX_LINES }))
   }
 
   const row = document.createElement('div')
   row.className = 'row'
-  const remove = document.createElement('button')
-  remove.className = 'danger'
-  remove.type = 'button'
-  remove.textContent = t('Remove from the world')
+  const remove = button('danger', t('Remove from the world'))
   remove.addEventListener('click', handlers.removeSelected)
   row.append(remove)
   container.append(row)
+}
+
+function directionName(direction: Direction): string {
+  switch (direction) {
+    case 'up':
+      return t('Up')
+    case 'down':
+      return t('Down')
+    case 'left':
+      return t('Left')
+    default:
+      return t('Right')
+  }
+}
+
+/** The card of a portal: where it goes, how it looks while going there. */
+function renderPortalCard(
+  container: HTMLElement,
+  project: Project,
+  id: string,
+  handlers: PanelHandlers
+): void {
+  const portal = project.portals.find((entry) => entry.id === id)
+  if (!portal) return
+
+  heading(
+    container,
+    (() => {
+      const canvas = smallCanvas(ART_TILE, ART_TILE)
+      canvas.getContext('2d')?.drawImage(portalImage(portal.kind, 0), 0, 0)
+      return canvas
+    })(),
+    t(PORTALS[portal.kind].name)
+  )
+  note(container, t('From {from} to {to}.', { from: `${portal.col}, ${portal.row}`, to: `${portal.toCol}, ${portal.toRow}` }))
+
+  const transition = select(transitionOptions(), portal.transition ?? '')
+  transition.addEventListener('change', () =>
+    handlers.changePortal(portal.id, { transition: (transition.value || null) as TransitionId | null })
+  )
+  container.append(label(t('Transition'), transition))
+
+  const destination = document.createElement('div')
+  destination.className = 'triple'
+  const toCol = numberField(portal.toCol, 0, project.map.cols - 1)
+  const toRow = numberField(portal.toRow, 0, project.map.rows - 1)
+  toCol.addEventListener('change', () => handlers.changePortal(portal.id, { toCol: Number(toCol.value) }))
+  toRow.addEventListener('change', () => handlers.changePortal(portal.id, { toRow: Number(toRow.value) }))
+  destination.append(label(t('Column'), toCol), label(t('Row'), toRow))
+  container.append(destination)
+
+  const facing = select(
+    DIRECTIONS.map((direction) => ({ value: direction, label: directionName(direction) })),
+    portal.toDirection
+  )
+  facing.addEventListener('change', () =>
+    handlers.changePortal(portal.id, { toDirection: facing.value as Direction })
+  )
+  container.append(label(t('You come out looking'), facing))
+
+  const scenes = select(
+    [
+      { value: '', label: t('No scene') },
+      ...project.scenes.map((scene) => ({ value: scene.id, label: scene.name }))
+    ],
+    portal.sceneId ?? ''
+  )
+  scenes.addEventListener('change', () =>
+    handlers.changePortal(portal.id, { sceneId: scenes.value || null })
+  )
+  container.append(label(t('Scene on arrival'), scenes))
+
+  const room = roomAt(project, portal.toCol, portal.toRow)
+  if (room) note(container, t('Arrives in the room: {name}', { name: room.name }))
+  else note(container, t('Arrives in the open world.'))
+
+  const editScenes = button('ghost small wide', t('Edit the scenes'))
+  editScenes.addEventListener('click', handlers.openScenes)
+  container.append(editScenes)
+
+  const row = document.createElement('div')
+  row.className = 'row'
+  const remove = button('danger', t('Remove the portal'))
+  remove.addEventListener('click', () => handlers.removePortal(portal.id))
+  row.append(remove)
+  container.append(row)
+}
+
+/**
+ * The card on the right: the selected character, the selected portal, or the
+ * four lines of help that replace a manual.
+ */
+export function renderCard(
+  container: HTMLElement,
+  project: Project,
+  selectedId: string | null,
+  selectedPortalId: string | null,
+  handlers: PanelHandlers
+): void {
+  container.replaceChildren()
+
+  if (selectedPortalId) {
+    renderPortalCard(container, project, selectedPortalId, handlers)
+    return
+  }
+  if (selectedId && project.characters.some((character) => character.id === selectedId)) {
+    renderCharacterCard(container, project, selectedId, handlers)
+    return
+  }
+
+  const title = document.createElement('p')
+  title.className = 'big'
+  title.textContent = t('Nothing selected.')
+
+  const tips = document.createElement('ul')
+  tips.className = 'tips'
+  for (const tip of [
+    t('Pick a ground on the left and drag on the map.'),
+    t('Pick a character and click: they already have something to say.'),
+    t('A portal is two clicks: where you go in, where you come out.'),
+    t('Press Play whenever you want. There is no save button: it saves itself.'),
+    t('Without a mouse: arrows move the cursor, space paints, X erases.')
+  ]) {
+    const item = document.createElement('li')
+    item.textContent = tip
+    tips.append(item)
+  }
+
+  const row = document.createElement('div')
+  row.className = 'row'
+
+  const scenes = button('ghost small', t('Scenes'))
+  scenes.addEventListener('click', handlers.openScenes)
+
+  const newWorld = button('ghost small', t('Start over'))
+  newWorld.addEventListener('click', handlers.newWorld)
+
+  const starter = button('ghost small', t('Starter village'))
+  starter.addEventListener('click', handlers.starterWorld)
+
+  row.append(scenes, newWorld, starter)
+  container.append(title, tips, row)
+}
+
+/** The scenes of the world, for the "Scene on arrival" picker. */
+export function sceneNames(project: Project): string[] {
+  return project.scenes.map((scene) => scene.name)
 }

@@ -1,23 +1,39 @@
-// The engine: how the hero moves, what blocks it, how talking works.
+// The engine: how the hero moves, what blocks it, how talking works, how a
+// portal takes you somewhere and how a cutscene plays.
 //
 // All arithmetic, no drawing and no DOM. The same code runs in the editor when
 // you press Play, in the unit tests, and inside the exported HTML game.
 
 import {
+  ACTOR_EFFECTS,
   CHARACTERS,
+  DEFAULT_TRANSITION,
   FEET_IN_CELL,
+  PORTALS,
   TILE_SIZE,
   characterAt,
   defaultLines,
   findHero,
+  findScene,
+  findSheet,
+  findRoom,
   inMap,
+  portalAt,
+  roomAt,
   tileAt,
+  type ActorEffect,
   type Character,
-  type Project
+  type Direction,
+  type Portal,
+  type Project,
+  type Room,
+  type Scene,
+  type SceneStep,
+  type TransitionId
 } from './doc'
 import { characterMask, maskBlocksBox, tileMask } from './collision'
 
-export type Direction = 'down' | 'up' | 'left' | 'right'
+export type { Direction }
 
 /**
  * The hero collides with its feet, not with its whole body: a head is not an
@@ -53,11 +69,87 @@ export interface Dialogue {
   index: number
 }
 
+/**
+ * What a scene has done to a character. A scene never edits the world: it puts
+ * a costume on it, and the costume comes off when the scene ends.
+ */
+export interface ActorView {
+  visible: boolean
+  /** 0 is invisible, 1 is solid. */
+  opacity: number
+  /** Shift from the cell the character stands on, in pixels. */
+  offsetX: number
+  offsetY: number
+  /** 1 is the normal size. */
+  scale: number
+  /** Which way to look, or null for the character's own direction. */
+  direction: Direction | null
+  /** Tiles walked since the scene began, for the legs. */
+  walk: number
+}
+
+export const DEFAULT_ACTOR: ActorView = Object.freeze({
+  visible: true,
+  opacity: 1,
+  offsetX: 0,
+  offsetY: 0,
+  scale: 1,
+  direction: null,
+  walk: 0
+})
+
+export interface ScreenState {
+  /** A fade left behind by a scene: black or white, and how much. */
+  fadeColour: 'black' | 'white'
+  fadeAlpha: number
+  shakeX: number
+  shakeY: number
+}
+
+/** A portal trip, in two halves: the screen goes out, then comes back. */
+export interface TransitionRun {
+  transition: TransitionId
+  phase: 'out' | 'in'
+  elapsed: number
+  /** Length of each half, in seconds. */
+  half: number
+  toCol: number
+  toRow: number
+  toDirection: Direction
+  sceneId: string | null
+  roomId: string | null
+}
+
+export interface CutsceneRun {
+  sceneId: string
+  /** Index of the step being played. */
+  step: number
+  elapsed: number
+  /** True while a line is on screen waiting for the player. */
+  waiting: boolean
+  /** The fade at the start of the step, to tween from. */
+  fromFade: number
+  /** The camera before the step, to tween the look from. */
+  fromFocus: { x: number; y: number } | null
+}
+
 export interface GameState {
   hero: Hero
   dialogue: Dialogue | null
   /** Which character is the hero: keeps it from bumping into itself. */
   heroId: string | null
+  actors: Record<string, ActorView>
+  screen: ScreenState
+  transition: TransitionRun | null
+  cutscene: CutsceneRun | null
+  /** True while standing on the portal just used: stops it firing in a loop. */
+  ignorePortal: boolean
+  /** Where the camera looks instead of the hero, in tiles. */
+  focus: { x: number; y: number } | null
+  /** The room the camera is locked to, or null for the open world. */
+  room: Room | null
+  /** Seconds since the game started: only for effects that need a clock. */
+  clock: number
 }
 
 /** What the player is holding down. */
@@ -68,19 +160,44 @@ export interface Input {
   right: boolean
 }
 
+function freshScreen(): ScreenState {
+  return { fadeColour: 'black', fadeAlpha: 0, shakeX: 0, shakeY: 0 }
+}
+
 /** A world ready to play: the hero starts where you placed it. */
 export function createState(project: Project): GameState {
   const hero = findHero(project)
+  const x = hero ? hero.x + 0.5 : project.map.cols / 2
+  const y = hero ? hero.y + FEET_IN_CELL : project.map.rows / 2
   return {
     hero: {
-      x: hero ? hero.x + 0.5 : project.map.cols / 2,
-      y: hero ? hero.y + FEET_IN_CELL : project.map.rows / 2,
-      direction: 'down',
+      x,
+      y,
+      direction: hero ? hero.direction : 'down',
       steps: 0
     },
     dialogue: null,
-    heroId: hero ? hero.id : null
+    heroId: hero ? hero.id : null,
+    actors: {},
+    screen: freshScreen(),
+    transition: null,
+    cutscene: null,
+    // Standing on a portal when the game starts must not fire it at once.
+    ignorePortal: portalAt(project, Math.floor(x), Math.floor(y)) !== null,
+    focus: null,
+    room: roomAt(project, Math.floor(x), Math.floor(y)),
+    clock: 0
   }
+}
+
+function characterById(project: Project, id: string): Character | null {
+  return project.characters.find((c) => c.id === id) ?? null
+}
+
+/** The pixels a character blocks with: its own, or the sheet's. */
+function feetOf(project: Project, character: Character) {
+  const sheet = character.sheetId ? findSheet(project, character.sheetId) : null
+  return sheet ? sheet.feet : null
 }
 
 /**
@@ -95,12 +212,20 @@ export function canStand(
   project: Project,
   x: number,
   y: number,
-  ignore?: string
+  ignore?: string,
+  area?: Room | null
 ): boolean {
   const left = (x - BODY_HALF_WIDTH) * TILE_SIZE
   const right = (x + BODY_HALF_WIDTH) * TILE_SIZE
   const top = (y - BODY_ABOVE) * TILE_SIZE
   const bottom = (y + BODY_BELOW) * TILE_SIZE
+
+  // A room is a promise: the hero cannot walk out of the picture.
+  if (area) {
+    if (left < area.col * TILE_SIZE || top < area.row * TILE_SIZE) return false
+    if (right > (area.col + area.cols) * TILE_SIZE) return false
+    if (bottom > (area.row + area.rows) * TILE_SIZE) return false
+  }
 
   const firstCol = Math.floor(left / TILE_SIZE)
   const lastCol = Math.floor((right - 0.01) / TILE_SIZE)
@@ -133,7 +258,7 @@ export function canStand(
       if (character && CHARACTERS[character.kind].solid) {
         if (
           maskBlocksBox(
-            characterMask(character.kind),
+            characterMask(character.kind, feetOf(project, character)),
             localLeft,
             localTop,
             localRight,
@@ -148,8 +273,356 @@ export function canStand(
   return true
 }
 
+// --------------------------------- Portals -----------------------------------
+
+/** Which transition a portal uses: its own, or the world's. */
+export function transitionOf(project: Project, portal: Portal): TransitionId {
+  return portal.transition ?? project.transition ?? DEFAULT_TRANSITION
+}
+
+/** Takes the hero to the other end of a portal, screen effects and all. */
+export function startTrip(state: GameState, project: Project, portal: Portal): void {
+  const transition = transitionOf(project, portal)
+  if (transition === 'none') {
+    land(state, project, portal.toCol, portal.toRow, portal.toDirection, portal.roomId)
+    if (portal.sceneId) startScene(state, project, portal.sceneId)
+    return
+  }
+  const duration = PORTALS[portal.kind]?.duration ?? 0.5
+  state.transition = {
+    transition,
+    phase: 'out',
+    elapsed: 0,
+    half: Math.max(0.08, duration / 2),
+    toCol: portal.toCol,
+    toRow: portal.toRow,
+    toDirection: portal.toDirection,
+    sceneId: portal.sceneId,
+    roomId: portal.roomId
+  }
+}
+
+function land(
+  state: GameState,
+  project: Project,
+  toCol: number,
+  toRow: number,
+  toDirection: Direction,
+  roomId: string | null
+): void {
+  state.hero.x = toCol + 0.5
+  state.hero.y = toRow + FEET_IN_CELL
+  state.hero.direction = toDirection
+  // The camera is locked to the room we land in, or let go of the last one.
+  state.room = findRoom(project, roomId) ?? roomAt(project, toCol, toRow)
+  state.hero.steps = 0
+  state.ignorePortal = true
+  state.actors = {}
+  state.focus = null
+  state.screen.fadeAlpha = 0
+  state.screen.shakeX = 0
+  state.screen.shakeY = 0
+}
+
+function advanceTrip(state: GameState, project: Project, dt: number): void {
+  const run = state.transition
+  if (!run) return
+  run.elapsed += dt
+  if (run.elapsed < run.half) return
+  if (run.phase === 'out') {
+    land(state, project, run.toCol, run.toRow, run.toDirection, run.roomId)
+    run.phase = 'in'
+    run.elapsed = 0
+    return
+  }
+  const sceneId = run.sceneId
+  state.transition = null
+  if (sceneId) startScene(state, project, sceneId)
+}
+
 /**
- * Lets time pass: moves the hero according to the input.
+ * What to paint over the scene during a trip. `cover` goes from 0 to 1 while the
+ * screen goes out, and back to 0 while it comes in.
+ */
+export interface TransitionPaint {
+  tone: 'black' | 'white'
+  cover: number
+  /** Which way the curtain moves, or null for a plain fade. */
+  wipe: 'left' | 'right' | 'up' | 'down' | null
+}
+
+export function transitionPaint(run: TransitionRun | null): TransitionPaint | null {
+  if (!run || run.transition === 'none') return null
+  const progress = Math.min(1, Math.max(0, run.elapsed / run.half))
+  const cover = run.phase === 'out' ? progress : 1 - progress
+  const tone = run.transition === 'fade-white' ? 'white' : 'black'
+  const wipe =
+    run.transition === 'wipe-left'
+      ? 'left'
+      : run.transition === 'wipe-right'
+        ? 'right'
+        : run.transition === 'wipe-up'
+          ? 'up'
+          : run.transition === 'wipe-down'
+            ? 'down'
+            : null
+  return { tone, cover, wipe }
+}
+
+// --------------------------------- Cutscenes ---------------------------------
+
+/** The view of a character, ready to be changed. */
+export function actorView(state: GameState, id: string): ActorView {
+  const existing = state.actors[id]
+  if (existing) return existing
+  const created: ActorView = { ...DEFAULT_ACTOR }
+  state.actors[id] = created
+  return created
+}
+
+/** The view of a character, for reading. Never writes. */
+export function actorViewOf(state: GameState, id: string): ActorView {
+  return state.actors[id] ?? DEFAULT_ACTOR
+}
+
+function smooth(t: number): number {
+  return t * t * (3 - 2 * t)
+}
+
+function lerp(from: number, to: number, t: number): number {
+  return from + (to - from) * t
+}
+
+/** The pose a character has at the far end of an appear or disappear. */
+function pose(effect: ActorEffect): Partial<ActorView> {
+  switch (effect) {
+    case 'slide-left':
+      return { offsetX: -TILE_SIZE * 3 }
+    case 'slide-right':
+      return { offsetX: TILE_SIZE * 3 }
+    case 'slide-up':
+      return { offsetY: -TILE_SIZE * 3 }
+    case 'slide-down':
+      return { offsetY: TILE_SIZE * 3 }
+    case 'grow':
+      return { scale: 0.2 }
+    case 'shrink':
+      return { scale: 1.8 }
+    case 'fade':
+    default:
+      return { opacity: 0 }
+  }
+}
+
+/** How long a step lasts. A line lasts as long as it takes to read. */
+function stepDuration(step: SceneStep): number {
+  switch (step.kind) {
+    case 'appear':
+    case 'disappear':
+    case 'move':
+    case 'wait':
+    case 'fade':
+    case 'shake':
+    case 'look':
+      return Math.max(0, step.duration)
+    case 'face':
+    case 'say':
+    default:
+      return 0
+  }
+}
+
+function beginStep(state: GameState, project: Project, scene: Scene, index: number): void {
+  const run = state.cutscene
+  if (!run) return
+  run.step = index
+  run.elapsed = 0
+  run.waiting = false
+  run.fromFade = state.screen.fadeAlpha
+  run.fromFocus = state.focus ? { ...state.focus } : null
+  const step = scene.steps[index]
+  if (!step) {
+    endScene(state)
+    return
+  }
+  if (step.kind === 'say') {
+    state.dialogue = {
+      speaker: step.speaker.trim(),
+      kind: 'scene',
+      lines: step.lines.length ? [...step.lines] : [''],
+      index: 0
+    }
+    run.waiting = true
+  } else if (step.kind === 'face') {
+    const who = characterById(project, step.characterId)
+    if (who) actorView(state, who.id).direction = step.direction
+  }
+}
+
+/** Stops the scene and takes every costume off. */
+export function endScene(state: GameState): void {
+  state.cutscene = null
+  state.dialogue = null
+  state.actors = {}
+  state.focus = null
+  state.screen.fadeAlpha = 0
+  state.screen.shakeX = 0
+  state.screen.shakeY = 0
+}
+
+/** Plays a scene from the top. The hero keeps standing where it was. */
+export function startScene(state: GameState, project: Project, sceneId: string): boolean {
+  const scene = findScene(project, sceneId)
+  if (!scene) return false
+  state.dialogue = null
+  state.cutscene = { sceneId, step: 0, elapsed: 0, waiting: false, fromFade: 0, fromFocus: null }
+  state.actors = {}
+  state.screen.fadeAlpha = 0
+  state.screen.shakeX = 0
+  state.screen.shakeY = 0
+  beginStep(state, project, scene, 0)
+  return true
+}
+
+function applyTween(
+  state: GameState,
+  project: Project,
+  step: SceneStep,
+  run: CutsceneRun,
+  t: number
+): void {
+  const e = smooth(t)
+  switch (step.kind) {
+    case 'appear':
+    case 'disappear': {
+      const who = characterById(project, step.characterId)
+      if (!who) return
+      const view = actorView(state, who.id)
+      const far = pose(step.effect)
+      const near = { opacity: 1, offsetX: 0, offsetY: 0, scale: 1 }
+      const start = step.kind === 'appear' ? far : near
+      const end = step.kind === 'appear' ? near : far
+      view.opacity = lerp(start.opacity ?? 1, end.opacity ?? 1, e)
+      view.offsetX = lerp(start.offsetX ?? 0, end.offsetX ?? 0, e)
+      view.offsetY = lerp(start.offsetY ?? 0, end.offsetY ?? 0, e)
+      view.scale = lerp(start.scale ?? 1, end.scale ?? 1, e)
+      view.visible = view.opacity > 0.01
+      return
+    }
+    case 'move': {
+      const who = characterById(project, step.characterId)
+      if (!who) return
+      const view = actorView(state, who.id)
+      const dx = (step.col - who.x) * TILE_SIZE
+      const dy = (step.row - who.y) * TILE_SIZE
+      view.offsetX = dx * e
+      view.offsetY = dy * e
+      view.walk = (Math.abs(step.col - who.x) + Math.abs(step.row - who.y)) * e
+      if (Math.abs(dx) > Math.abs(dy)) view.direction = dx < 0 ? 'left' : 'right'
+      else if (dy !== 0) view.direction = dy < 0 ? 'up' : 'down'
+      return
+    }
+    case 'fade': {
+      state.screen.fadeColour = step.colour
+      state.screen.fadeAlpha = lerp(run.fromFade, step.alpha, e)
+      return
+    }
+    case 'shake': {
+      const left = 1 - e
+      state.screen.shakeX = Math.sin(run.elapsed * 47) * step.strength * left
+      state.screen.shakeY = Math.cos(run.elapsed * 53) * step.strength * left
+      return
+    }
+    case 'look': {
+      const startX = run.fromFocus
+        ? run.fromFocus.x
+        : state.hero.x
+      const startY = run.fromFocus ? run.fromFocus.y : state.hero.y
+      state.focus = {
+        x: lerp(startX, step.col + 0.5, e),
+        y: lerp(startY, step.row + 0.5, e)
+      }
+      return
+    }
+    default:
+      return
+  }
+}
+
+function finishStep(state: GameState, project: Project, step: SceneStep): void {
+  if (step.kind === 'move') {
+    const who = characterById(project, step.characterId)
+    if (who) {
+      who.x = step.col
+      who.y = step.row
+      const view = actorView(state, who.id)
+      view.offsetX = 0
+      view.offsetY = 0
+      view.walk = 0
+    }
+  }
+  if (step.kind === 'appear' || step.kind === 'disappear') {
+    const who = characterById(project, step.characterId)
+    if (who) {
+      const view = actorView(state, who.id)
+      view.offsetX = 0
+      view.offsetY = 0
+      view.scale = 1
+      view.opacity = step.kind === 'appear' ? 1 : 0
+      view.visible = step.kind === 'appear'
+    }
+  }
+}
+
+/**
+ * Lets a cutscene move on. It runs itself: each step knows how long it lasts,
+ * and a line waits for the player. Positions changed by a move are written into
+ * the world when the step ends, so an actor that walks somewhere stays there.
+ */
+export function advanceScene(state: GameState, project: Project, seconds: number): void {
+  const run = state.cutscene
+  if (!run) return
+  const dt = Math.min(Math.max(seconds, 0), 0.1)
+  // A few instant steps can be crossed in one frame; the guard stops a loop
+  // that would never end if a scene were malformed.
+  for (let guard = 0; guard < 64; guard++) {
+    const scene = findScene(project, run.sceneId)
+    if (!scene) {
+      endScene(state)
+      return
+    }
+    const step = scene.steps[run.step]
+    if (!step) {
+      endScene(state)
+      return
+    }
+    if (run.waiting) {
+      if (state.dialogue) return
+      beginStep(state, project, scene, run.step + 1)
+      continue
+    }
+    const duration = stepDuration(step)
+    if (duration <= 0) {
+      beginStep(state, project, scene, run.step + 1)
+      continue
+    }
+    run.elapsed += dt
+    const t = Math.min(1, run.elapsed / duration)
+    applyTween(state, project, step, run, t)
+    if (t >= 1) {
+      finishStep(state, project, step)
+      beginStep(state, project, scene, run.step + 1)
+      continue
+    }
+    return
+  }
+}
+
+// --------------------------------- Moving -----------------------------------
+
+/**
+ * Lets time pass: moves the hero according to the input, plays what has to be
+ * played, and takes the hero through a portal.
  *
  * `seconds` is the elapsed time. It is capped at a tenth of a second: if the
  * window freezes for a moment, the hero does not walk through walls.
@@ -160,8 +633,18 @@ export function advance(
   input: Input,
   seconds: number
 ): void {
-  if (state.dialogue) return
   const dt = Math.min(Math.max(seconds, 0), 0.1)
+  state.clock += dt
+
+  if (state.transition) {
+    advanceTrip(state, project, dt)
+    return
+  }
+  if (state.cutscene) {
+    advanceScene(state, project, dt)
+    return
+  }
+  if (state.dialogue) return
 
   // No diagonal movement, like the games we grew up with: it is also more
   // predictable.
@@ -176,6 +659,7 @@ export function advance(
   if (dx === 0 && dy === 0) {
     // Standing still: snap the step counter so the legs come back to rest.
     state.hero.steps = Math.round(state.hero.steps)
+    rememberPortal(state, project)
     return
   }
 
@@ -185,11 +669,27 @@ export function advance(
   const step = SPEED * dt
   const nextX = state.hero.x + dx * step
   const nextY = state.hero.y + dy * step
-  if (!canStand(project, nextX, nextY, state.heroId ?? undefined)) return
+  if (canStand(project, nextX, nextY, state.heroId ?? undefined, state.room)) {
+    state.hero.x = nextX
+    state.hero.y = nextY
+    state.hero.steps += step
+    takePortal(state, project)
+  }
+  rememberPortal(state, project)
+}
 
-  state.hero.x = nextX
-  state.hero.y = nextY
-  state.hero.steps += step
+/** Steps on a portal, unless it is the one we have just arrived on. */
+function takePortal(state: GameState, project: Project): void {
+  if (state.ignorePortal) return
+  const portal = portalAt(project, Math.floor(state.hero.x), Math.floor(state.hero.y))
+  if (!portal) return
+  startTrip(state, project, portal)
+}
+
+/** Once the hero is off the portal, it can be used again. */
+function rememberPortal(state: GameState, project: Project): void {
+  const portal = portalAt(project, Math.floor(state.hero.x), Math.floor(state.hero.y))
+  if (!portal) state.ignorePortal = false
 }
 
 /** The cell right in front of the hero's nose. */
@@ -217,6 +717,8 @@ export function talk(state: GameState, project: Project): boolean {
     advanceDialogue(state)
     return true
   }
+  // During a scene the hero does not chat with the neighbours.
+  if (state.cutscene || state.transition) return false
   const who = inFrontOf(project, state.hero)
   if (!who) return false
   const lines = who.lines.length ? who.lines : defaultLines(who.kind)
@@ -247,7 +749,7 @@ export interface View {
 
 /**
  * A frame centred on the hero and pinned to the edges of the world, so you
- * never see the void beyond the map.
+ * never see the void beyond the map. A scene can borrow the camera with `look`.
  */
 export function camera(
   state: GameState,
@@ -256,10 +758,18 @@ export function camera(
   rows: number
 ): View {
   const map = project.map
-  const width = Math.min(Math.max(cols, 1), map.cols)
-  const height = Math.min(Math.max(rows, 1), map.rows)
-  const x = Math.min(Math.max(state.hero.x - width / 2, 0), map.cols - width)
-  const y = Math.min(Math.max(state.hero.y - height / 2, 0), map.rows - height)
+  // Inside a room the window never leaves the room: that is what makes a
+  // twenty by fourteen room feel like a room and not like a hole in a meadow.
+  const areaCols = state.room ? state.room.cols : map.cols
+  const areaRows = state.room ? state.room.rows : map.rows
+  const areaX = state.room ? state.room.col : 0
+  const areaY = state.room ? state.room.row : 0
+  const width = Math.min(Math.max(cols, 1), areaCols)
+  const height = Math.min(Math.max(rows, 1), areaRows)
+  const focusX = state.focus ? state.focus.x : state.hero.x
+  const focusY = state.focus ? state.focus.y : state.hero.y
+  const x = Math.min(Math.max(focusX - width / 2, areaX), areaX + areaCols - width)
+  const y = Math.min(Math.max(focusY - height / 2, areaY), areaY + areaRows - height)
   return { x, y, cols: width, rows: height }
 }
 
@@ -268,3 +778,6 @@ export function walkFrame(steps: number): number {
   const phase = Math.floor(steps * 4) % 4
   return phase === 1 ? 1 : phase === 3 ? 2 : 0
 }
+
+/** The effects a scene step can use, for the editor's drop down. */
+export const EFFECTS: ActorEffect[] = ACTOR_EFFECTS

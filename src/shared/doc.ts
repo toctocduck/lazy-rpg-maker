@@ -1,4 +1,5 @@
-// The game model: the map, the ground types, the characters.
+// The game model: the map, the ground types, the characters, the portals, the
+// scenes and the imported sprite sheets.
 //
 // No drawing and no windows here, only data and arithmetic. That is why the
 // unit tests can check it, and why the editor, play mode and the exported HTML
@@ -25,6 +26,14 @@ export const FEET_IN_CELL = 0.75
 /** How big a brand new world is, in tiles. */
 export const DEFAULT_COLS = 40
 export const DEFAULT_ROWS = 25
+
+/** A rectangle in pixels, measured from the top left corner of a cell. */
+export interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
 
 export interface TileDefinition {
   /** The name shown in the palette. */
@@ -95,15 +104,48 @@ export function defaultLines(kind: CharacterKind): string[] {
 /** The maximum number of lines one character can say. */
 export const MAX_LINES = 12
 
+/** How many imported sheets, portals and scenes one world accepts. */
+export const MAX_ASSETS = 60
+export const MAX_PORTALS = 200
+export const MAX_SCENES = 60
+export const MAX_STEPS = 120
+export const MAX_ROOMS = 40
+
+/** How small and how big a room can be, in tiles. */
+export const MIN_ROOM = 4
+
 /** How big a world can be, in tiles. Bigger than this helps nobody. */
 const MIN_SIDE = 5
 const MAX_SIDE = 120
+
+export type Direction = 'down' | 'left' | 'right' | 'up'
+
+/** The walk cycle frames, in the order they appear in a sheet. */
+export const DIRECTIONS: Direction[] = ['down', 'left', 'right', 'up']
 
 export interface GameMap {
   cols: number
   rows: number
   /** One number per tile, row by row: the position in TILES. */
   ground: number[]
+}
+
+/**
+ * A room is a rectangle of the map the camera stays inside of.
+ *
+ * Why not a map of its own: every area of every Game Boy village could have
+ * been its own map, but they were often one big table with the camera locked to
+ * a window. Doing it that way here means a portal is a jump, not a change of
+ * world, and nothing has to be loaded.
+ */
+export interface Room {
+  id: string
+  name: string
+  /** Top left corner, in tiles. */
+  col: number
+  row: number
+  cols: number
+  rows: number
 }
 
 export interface Character {
@@ -114,6 +156,176 @@ export interface Character {
   y: number
   /** What they say, one sentence per entry. Empty means they stay quiet. */
   lines: string[]
+  /** Where they look when nothing else happens. */
+  direction: Direction
+  /** An imported sprite sheet, or null for the drawing that comes with the app. */
+  sheetId: string | null
+}
+
+/** The two shapes a sprite sheet can have. See docs/ASSET-FORMAT.md. */
+export type SheetKind = 'walker' | 'prop'
+
+/**
+ * A sprite sheet imported from a PNG file and carried inside the project, so a
+ * saved game never depends on files that stayed on someone's disk.
+ */
+export interface Sheet {
+  id: string
+  name: string
+  kind: SheetKind
+  /** The PNG itself, as a data URL. */
+  png: string
+  /** The pixels that stand on the ground, in cell coordinates. */
+  feet: Box
+}
+
+// ---------------------------------- Portals ----------------------------------
+
+/**
+ * Every way of going somewhere. The list is meant to be complete: if a new kind
+ * shows up it needs its own drawing and its own animation, so it has to be added
+ * here and in art.ts together.
+ */
+export type PortalKind =
+  | 'door'
+  | 'stairs-up'
+  | 'stairs-down'
+  | 'cave'
+  | 'tunnel'
+  | 'elevator'
+  | 'teleport'
+
+export type TransitionId =
+  | 'none'
+  | 'fade-black'
+  | 'fade-white'
+  | 'wipe-left'
+  | 'wipe-right'
+  | 'wipe-up'
+  | 'wipe-down'
+
+export const TRANSITIONS: TransitionId[] = [
+  'none',
+  'fade-black',
+  'fade-white',
+  'wipe-left',
+  'wipe-right',
+  'wipe-up',
+  'wipe-down'
+]
+
+/** What a portal does when you step on it, unless the portal says otherwise. */
+export const DEFAULT_TRANSITION: TransitionId = 'fade-black'
+
+export interface PortalDefinition {
+  /** The name shown in the palette. */
+  name: string
+  /** How long the trip takes, in seconds. */
+  duration: number
+  /** The transition this kind of portal uses unless the portal overrides it. */
+  transition: TransitionId
+}
+
+export const PORTALS: Record<PortalKind, PortalDefinition> = {
+  door: { name: 'Door', duration: 0.45, transition: 'fade-black' },
+  'stairs-up': { name: 'Stairs up', duration: 0.45, transition: 'wipe-up' },
+  'stairs-down': { name: 'Stairs down', duration: 0.45, transition: 'wipe-down' },
+  cave: { name: 'Cave', duration: 0.7, transition: 'fade-black' },
+  tunnel: { name: 'Tunnel', duration: 0.5, transition: 'wipe-left' },
+  elevator: { name: 'Elevator', duration: 1.2, transition: 'fade-black' },
+  teleport: { name: 'Teleport circle', duration: 0.8, transition: 'fade-white' }
+}
+
+export const PORTAL_KINDS: PortalKind[] = [
+  'door',
+  'stairs-up',
+  'stairs-down',
+  'cave',
+  'tunnel',
+  'elevator',
+  'teleport'
+]
+
+export interface Portal {
+  id: string
+  kind: PortalKind
+  /** Where you step on it. */
+  col: number
+  row: number
+  /** Where you come out. */
+  toCol: number
+  toRow: number
+  /** Where you look when you arrive. */
+  toDirection: Direction
+  /** null means "use the world's default transition". */
+  transition: TransitionId | null
+  /** A scene that plays once you arrive, or null. */
+  sceneId: string | null
+  /** The room you land in, or null for the open world. */
+  roomId: string | null
+}
+
+// ---------------------------------- Scenes -----------------------------------
+
+/**
+ * How a character comes in or goes out. These are the clip effects of the
+ * trade: fade, slide from a side, grow in place.
+ */
+export type ActorEffect =
+  | 'fade'
+  | 'slide-left'
+  | 'slide-right'
+  | 'slide-up'
+  | 'slide-down'
+  | 'grow'
+  | 'shrink'
+
+export const ACTOR_EFFECTS: ActorEffect[] = [
+  'fade',
+  'slide-left',
+  'slide-right',
+  'slide-up',
+  'slide-down',
+  'grow',
+  'shrink'
+]
+
+export type SceneStep =
+  | { kind: 'say'; speaker: string; lines: string[] }
+  | { kind: 'appear'; characterId: string; effect: ActorEffect; duration: number }
+  | { kind: 'disappear'; characterId: string; effect: ActorEffect; duration: number }
+  | { kind: 'move'; characterId: string; col: number; row: number; duration: number }
+  | { kind: 'face'; characterId: string; direction: Direction }
+  | { kind: 'wait'; duration: number }
+  | { kind: 'fade'; colour: 'black' | 'white'; alpha: number; duration: number }
+  | { kind: 'shake'; strength: number; duration: number }
+  | { kind: 'look'; col: number; row: number; duration: number }
+
+export type SceneStepKind = SceneStep['kind']
+
+export const STEP_KINDS: SceneStepKind[] = [
+  'say',
+  'appear',
+  'disappear',
+  'move',
+  'face',
+  'wait',
+  'fade',
+  'shake',
+  'look'
+]
+
+/**
+ * A cutscene: a list of steps played in order. Positions changed by a scene are
+ * only for the length of the scene, so a cutscene never quietly rewrites the
+ * world it is played in.
+ */
+export interface Scene {
+  id: string
+  name: string
+  steps: SceneStep[]
+  /** Transition used when the scene starts, or null for the world's default. */
+  transition: TransitionId | null
 }
 
 export interface Project {
@@ -122,10 +334,16 @@ export interface Project {
   name: string
   map: GameMap
   characters: Character[]
+  assets: Sheet[]
+  rooms: Room[]
+  portals: Portal[]
+  scenes: Scene[]
+  /** The default transition of the world: portals and scenes can override it. */
+  transition: TransitionId
 }
 
 export const FORMAT = 'lazy-rpg-maker'
-export const FORMAT_VERSION = 1
+export const FORMAT_VERSION = 2
 
 /** An empty world: all grass, hero in the middle. */
 export function createMap(cols = DEFAULT_COLS, rows = DEFAULT_ROWS): GameMap {
@@ -159,6 +377,25 @@ export function setTile(map: GameMap, col: number, row: number, value: number): 
 export function isSolidTile(value: number): boolean {
   const tile = TILES[value]
   return tile ? tile.solid : false
+}
+
+/**
+ * A new map of another size with the old one copied into its top left corner,
+ * so growing a world never throws work away.
+ */
+export function resizeMap(map: GameMap, cols: number, rows: number): GameMap {
+  const next = createMap(
+    Math.min(MAX_SIDE, Math.max(MIN_SIDE, Math.round(cols))),
+    Math.min(MAX_SIDE, Math.max(MIN_SIDE, Math.round(rows)))
+  )
+  const copyCols = Math.min(map.cols, next.cols)
+  const copyRows = Math.min(map.rows, next.rows)
+  for (let row = 0; row < copyRows; row++) {
+    for (let col = 0; col < copyCols; col++) {
+      next.ground[row * next.cols + col] = map.ground[row * map.cols + col]
+    }
+  }
+  return next
 }
 
 /** Who stands on a cell. `ignore` lets the hero avoid colliding with itself. */
@@ -200,6 +437,24 @@ export function nextId(project: Project): string {
   return `p${n}`
 }
 
+function nextFreeId(used: Set<string>, prefix: string): string {
+  let n = 1
+  while (used.has(`${prefix}${n}`)) n += 1
+  return `${prefix}${n}`
+}
+
+export function nextPortalId(project: Project): string {
+  return nextFreeId(new Set(project.portals.map((p) => p.id)), 'g')
+}
+
+export function nextSceneId(project: Project): string {
+  return nextFreeId(new Set(project.scenes.map((s) => s.id)), 's')
+}
+
+export function nextSheetId(project: Project): string {
+  return nextFreeId(new Set(project.assets.map((s) => s.id)), 'a')
+}
+
 /**
  * Places a character on a cell. Placing the hero twice moves the existing one
  * instead of creating a second: a game has one hero.
@@ -208,12 +463,14 @@ export function placeCharacter(
   project: Project,
   kind: CharacterKind,
   col: number,
-  row: number
+  row: number,
+  sheetId: string | null = null
 ): Character {
   const existing = kind === 'hero' ? findHero(project) : null
   if (existing) {
     existing.x = col
     existing.y = row
+    if (sheetId) existing.sheetId = sheetId
     return existing
   }
   const created: Character = {
@@ -221,7 +478,9 @@ export function placeCharacter(
     kind,
     x: col,
     y: row,
-    lines: defaultLines(kind)
+    lines: defaultLines(kind),
+    direction: 'down',
+    sheetId
   }
   project.characters.push(created)
   return created
@@ -247,24 +506,130 @@ export function removeCharacter(project: Project, id: string): boolean {
   return project.characters.length !== before
 }
 
+/** The portal you are standing on, or null. */
+export function portalAt(project: Project, col: number, row: number): Portal | null {
+  for (const portal of project.portals) {
+    if (portal.col === col && portal.row === row) return portal
+  }
+  return null
+}
+
+export function findPortal(project: Project, id: string): Portal | null {
+  return project.portals.find((p) => p.id === id) ?? null
+}
+
+export function findScene(project: Project, id: string | null): Scene | null {
+  if (!id) return null
+  return project.scenes.find((s) => s.id === id) ?? null
+}
+
+export function findSheet(project: Project, id: string | null): Sheet | null {
+  if (!id) return null
+  return project.assets.find((s) => s.id === id) ?? null
+}
+
+export function findRoom(project: Project, id: string | null): Room | null {
+  if (!id) return null
+  return project.rooms.find((room) => room.id === id) ?? null
+}
+
+/** The room a cell belongs to, or null for the open world. */
+export function roomAt(project: Project, col: number, row: number): Room | null {
+  for (const room of project.rooms) {
+    if (col < room.col || row < room.row) continue
+    if (col >= room.col + room.cols || row >= room.row + room.rows) continue
+    return room
+  }
+  return null
+}
+
+export function nextRoomId(project: Project): string {
+  return nextFreeId(new Set(project.rooms.map((r) => r.id)), 'r')
+}
+
+/** A room kept inside the map, whatever was asked for. */
+export function clampRoom(
+  room: Pick<Room, 'col' | 'row' | 'cols' | 'rows'>,
+  map: GameMap
+): Pick<Room, 'col' | 'row' | 'cols' | 'rows'> {
+  const cols = Math.min(Math.max(MIN_ROOM, Math.round(room.cols)), map.cols)
+  const rows = Math.min(Math.max(MIN_ROOM, Math.round(room.rows)), map.rows)
+  return {
+    col: Math.min(Math.max(0, Math.round(room.col)), map.cols - cols),
+    row: Math.min(Math.max(0, Math.round(room.row)), map.rows - rows),
+    cols,
+    rows
+  }
+}
+
+export function removeRoom(project: Project, id: string): boolean {
+  const before = project.rooms.length
+  project.rooms = project.rooms.filter((room) => room.id !== id)
+  for (const portal of project.portals) {
+    if (portal.roomId === id) portal.roomId = null
+  }
+  return project.rooms.length !== before
+}
+
+export function removePortal(project: Project, id: string): boolean {
+  const before = project.portals.length
+  project.portals = project.portals.filter((p) => p.id !== id)
+  return project.portals.length !== before
+}
+
+export function removeScene(project: Project, id: string): boolean {
+  const before = project.scenes.length
+  project.scenes = project.scenes.filter((s) => s.id !== id)
+  // A portal pointing at a scene that is gone must not point into the void.
+  for (const portal of project.portals) {
+    if (portal.sceneId === id) portal.sceneId = null
+  }
+  return project.scenes.length !== before
+}
+
 /** An independent copy, for undo and for saving. */
 export function cloneProject(project: Project): Project {
   return {
     format: FORMAT,
     version: FORMAT_VERSION,
     name: project.name,
+    transition: project.transition,
     map: {
       cols: project.map.cols,
       rows: project.map.rows,
       ground: [...project.map.ground]
     },
-    characters: project.characters.map((c) => ({ ...c, lines: [...c.lines] }))
+    characters: project.characters.map((c) => ({ ...c, lines: [...c.lines] })),
+    assets: project.assets.map((s) => ({ ...s, feet: { ...s.feet } })),
+    rooms: project.rooms.map((room) => ({ ...room })),
+    portals: project.portals.map((p) => ({ ...p })),
+    scenes: project.scenes.map((s) => ({ ...s, steps: s.steps.map(cloneStep) }))
   }
+}
+
+export function cloneStep(step: SceneStep): SceneStep {
+  switch (step.kind) {
+    case 'say':
+      return { kind: 'say', speaker: step.speaker, lines: [...step.lines] }
+    default:
+      return { ...step }
+  }
+}
+
+/** Every key in the same order, so two equal objects look identical. */
+function canonical(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
+  const entries = Object.keys(value as Record<string, unknown>)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${canonical((value as Record<string, unknown>)[key])}`)
+  return `{${entries.join(',')}}`
 }
 
 /** Are two projects the same? It keeps pointless undo steps out of the history. */
 export function projectsEqual(a: Project, b: Project): boolean {
   if (a.name !== b.name) return false
+  if (a.transition !== b.transition) return false
   if (a.map.cols !== b.map.cols || a.map.rows !== b.map.rows) return false
   if (a.map.ground.length !== b.map.ground.length) return false
   for (let i = 0; i < a.map.ground.length; i++) {
@@ -275,12 +640,18 @@ export function projectsEqual(a: Project, b: Project): boolean {
     const x = a.characters[i]
     const y = b.characters[i]
     if (x.id !== y.id || x.kind !== y.kind || x.x !== y.x || x.y !== y.y) return false
+    if (x.direction !== y.direction || x.sheetId !== y.sheetId) return false
     if (x.lines.length !== y.lines.length) return false
     for (let j = 0; j < x.lines.length; j++) {
       if (x.lines[j] !== y.lines[j]) return false
     }
   }
-  return true
+  return (
+    canonical(a.assets) === canonical(b.assets) &&
+    canonical(a.rooms) === canonical(b.rooms) &&
+    canonical(a.portals) === canonical(b.portals) &&
+    canonical(a.scenes) === canonical(b.scenes)
+  )
 }
 
 // ------------------------------ Forgiving loading ------------------------------
@@ -302,6 +673,22 @@ function decimalNumber(value: unknown, fallback: number): number {
 
 function isCharacterKind(value: unknown): value is CharacterKind {
   return typeof value === 'string' && value in CHARACTERS
+}
+
+function isDirection(value: unknown): value is Direction {
+  return value === 'down' || value === 'left' || value === 'right' || value === 'up'
+}
+
+function isTransition(value: unknown): value is TransitionId {
+  return typeof value === 'string' && (TRANSITIONS as string[]).includes(value)
+}
+
+function isPortalKind(value: unknown): value is PortalKind {
+  return typeof value === 'string' && (PORTAL_KINDS as string[]).includes(value)
+}
+
+function isEffect(value: unknown): value is ActorEffect {
+  return typeof value === 'string' && (ACTOR_EFFECTS as string[]).includes(value)
 }
 
 function normalizeMap(data: unknown): GameMap {
@@ -326,7 +713,7 @@ function normalizeLines(data: unknown): string[] {
     .slice(0, MAX_LINES)
 }
 
-function normalizeCharacters(data: unknown, map: GameMap): Character[] {
+function normalizeCharacters(data: unknown, map: GameMap, sheetIds: Set<string>): Character[] {
   if (!Array.isArray(data)) return []
   const seen = new Set<string>()
   const characters: Character[] = []
@@ -348,22 +735,255 @@ function normalizeCharacters(data: unknown, map: GameMap): Character[] {
       id = `p${n}`
     }
     seen.add(id)
+    const sheetId =
+      typeof raw.sheetId === 'string' && sheetIds.has(raw.sheetId) ? raw.sheetId : null
     characters.push({
       id,
       kind,
       x: wholeNumber(decimalNumber(raw.x, 0), 0, 0, map.cols - 1),
       y: wholeNumber(decimalNumber(raw.y, 0), 0, 0, map.rows - 1),
-      lines: normalizeLines(raw.lines)
+      lines: normalizeLines(raw.lines),
+      direction: isDirection(raw.direction) ? raw.direction : 'down',
+      sheetId
     })
   }
   return characters
+}
+
+function normalizeFeet(data: unknown, kind: SheetKind): Box {
+  const fallback = kind === 'walker' ? { x: 5, y: 18, w: 6, h: 6 } : { x: 3, y: 12, w: 10, h: 12 }
+  const raw = (data ?? {}) as Partial<Box>
+  const w = wholeNumber(raw.w, fallback.w, 1, TILE_SIZE)
+  const h = wholeNumber(raw.h, fallback.h, 1, CHARACTER_HEIGHT)
+  return {
+    x: wholeNumber(raw.x, fallback.x, 0, TILE_SIZE - w),
+    y: wholeNumber(raw.y, fallback.y, 0, CHARACTER_HEIGHT - h),
+    w,
+    h
+  }
+}
+
+function normalizeAssets(data: unknown): Sheet[] {
+  if (!Array.isArray(data)) return []
+  const sheets: Sheet[] = []
+  const seen = new Set<string>()
+  for (const entry of data) {
+    const raw = (entry ?? {}) as Partial<Sheet>
+    if (typeof raw.png !== 'string' || !raw.png.startsWith('data:image/png;base64,')) continue
+    if (raw.kind !== 'walker' && raw.kind !== 'prop') continue
+    let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : ''
+    if (!id || seen.has(id)) {
+      let n = sheets.length + 1
+      while (seen.has(`a${n}`)) n += 1
+      id = `a${n}`
+    }
+    seen.add(id)
+    const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : id
+    // A sheet can be large; a runaway file must not end up in every autosave.
+    if (raw.png.length > 4_000_000) continue
+    sheets.push({
+      id,
+      name: name.slice(0, 40),
+      kind: raw.kind,
+      png: raw.png,
+      feet: normalizeFeet(raw.feet, raw.kind)
+    })
+    if (sheets.length >= MAX_ASSETS) break
+  }
+  return sheets
+}
+
+function normalizeRooms(data: unknown, map: GameMap): Room[] {
+  if (!Array.isArray(data)) return []
+  const rooms: Room[] = []
+  const seen = new Set<string>()
+  for (const entry of data) {
+    const raw = (entry ?? {}) as Partial<Room>
+    let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : ''
+    if (!id || seen.has(id)) {
+      let n = rooms.length + 1
+      while (seen.has(`r${n}`)) n += 1
+      id = `r${n}`
+    }
+    seen.add(id)
+    const box = clampRoom(
+      {
+        col: wholeNumber(raw.col, 0, 0, map.cols - 1),
+        row: wholeNumber(raw.row, 0, 0, map.rows - 1),
+        cols: wholeNumber(raw.cols, MIN_ROOM, MIN_ROOM, map.cols),
+        rows: wholeNumber(raw.rows, MIN_ROOM, MIN_ROOM, map.rows)
+      },
+      map
+    )
+    const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : id
+    rooms.push({ id, name: name.slice(0, 40), ...box })
+    if (rooms.length >= MAX_ROOMS) break
+  }
+  return rooms
+}
+
+function normalizePortals(
+  data: unknown,
+  map: GameMap,
+  sceneIds: Set<string>,
+  roomIds: Set<string>
+): Portal[] {
+  if (!Array.isArray(data)) return []
+  const portals: Portal[] = []
+  const seen = new Set<string>()
+  for (const entry of data) {
+    const raw = (entry ?? {}) as Partial<Portal>
+    if (!isPortalKind(raw.kind)) continue
+    let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : ''
+    if (!id || seen.has(id)) {
+      let n = portals.length + 1
+      while (seen.has(`g${n}`)) n += 1
+      id = `g${n}`
+    }
+    seen.add(id)
+    portals.push({
+      id,
+      kind: raw.kind,
+      col: wholeNumber(raw.col, 0, 0, map.cols - 1),
+      row: wholeNumber(raw.row, 0, 0, map.rows - 1),
+      toCol: wholeNumber(raw.toCol, Math.floor(map.cols / 2), 0, map.cols - 1),
+      toRow: wholeNumber(raw.toRow, Math.floor(map.rows / 2), 0, map.rows - 1),
+      toDirection: isDirection(raw.toDirection) ? raw.toDirection : 'down',
+      transition: isTransition(raw.transition) ? raw.transition : null,
+      sceneId:
+        typeof raw.sceneId === 'string' && sceneIds.has(raw.sceneId) ? raw.sceneId : null,
+      roomId: typeof raw.roomId === 'string' && roomIds.has(raw.roomId) ? raw.roomId : null
+    })
+    if (portals.length >= MAX_PORTALS) break
+  }
+  return portals
+}
+
+function normalizeSteps(data: unknown, cols: number, rows: number): SceneStep[] {
+  if (!Array.isArray(data)) return []
+  const steps: SceneStep[] = []
+  for (const entry of data) {
+    const raw = (entry ?? {}) as Record<string, unknown>
+    const kind = raw.kind
+    if (typeof kind !== 'string' || !(STEP_KINDS as string[]).includes(kind)) continue
+    const duration = Math.min(20, Math.max(0.1, decimalNumber(raw.duration, 0.6)))
+    const characterId = typeof raw.characterId === 'string' ? raw.characterId : ''
+    switch (kind as SceneStepKind) {
+      case 'say': {
+        const lines = normalizeLines(raw.lines)
+        if (!lines.length) continue
+        steps.push({
+          kind: 'say',
+          speaker: typeof raw.speaker === 'string' ? raw.speaker.slice(0, 40) : '',
+          lines
+        })
+        break
+      }
+      case 'appear':
+      case 'disappear':
+        if (!characterId) continue
+        steps.push({
+          kind: kind as 'appear' | 'disappear',
+          characterId,
+          effect: isEffect(raw.effect) ? raw.effect : 'fade',
+          duration
+        })
+        break
+      case 'move':
+        if (!characterId) continue
+        steps.push({
+          kind: 'move',
+          characterId,
+          col: wholeNumber(raw.col, 0, 0, cols - 1),
+          row: wholeNumber(raw.row, 0, 0, rows - 1),
+          duration
+        })
+        break
+      case 'face':
+        if (!characterId) continue
+        steps.push({
+          kind: 'face',
+          characterId,
+          direction: isDirection(raw.direction) ? raw.direction : 'down'
+        })
+        break
+      case 'wait':
+        steps.push({ kind: 'wait', duration })
+        break
+      case 'fade':
+        steps.push({
+          kind: 'fade',
+          colour: raw.colour === 'white' ? 'white' : 'black',
+          alpha: Math.min(1, Math.max(0, decimalNumber(raw.alpha, 1))),
+          duration
+        })
+        break
+      case 'shake':
+        steps.push({
+          kind: 'shake',
+          strength: Math.min(8, Math.max(1, wholeNumber(raw.strength, 3, 1, 8))),
+          duration
+        })
+        break
+      case 'look':
+        steps.push({
+          kind: 'look',
+          col: wholeNumber(raw.col, 0, 0, cols - 1),
+          row: wholeNumber(raw.row, 0, 0, rows - 1),
+          duration
+        })
+        break
+      default:
+        break
+    }
+    if (steps.length >= MAX_STEPS) break
+  }
+  return steps
+}
+
+function normalizeScenes(data: unknown, map: GameMap): Scene[] {
+  if (!Array.isArray(data)) return []
+  const scenes: Scene[] = []
+  const seen = new Set<string>()
+  for (const entry of data) {
+    const raw = (entry ?? {}) as Partial<Scene>
+    let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : ''
+    if (!id || seen.has(id)) {
+      let n = scenes.length + 1
+      while (seen.has(`s${n}`)) n += 1
+      id = `s${n}`
+    }
+    seen.add(id)
+    const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : id
+    scenes.push({
+      id,
+      name: name.slice(0, 40),
+      steps: normalizeSteps(raw.steps, map.cols, map.rows),
+      transition: isTransition(raw.transition) ? raw.transition : null
+    })
+    if (scenes.length >= MAX_SCENES) break
+  }
+  return scenes
 }
 
 /** Turns any data into a valid project. It never fails. */
 export function normalizeProject(data: unknown): Project {
   const raw = (data ?? {}) as Partial<Project>
   const map = normalizeMap(raw.map)
-  const characters = normalizeCharacters(raw.characters, map)
+  const assets = normalizeAssets(raw.assets)
+  const rooms = normalizeRooms(raw.rooms, map)
+  const scenes = normalizeScenes(raw.scenes, map)
+  const characters = normalizeCharacters(
+    raw.characters,
+    map,
+    new Set(assets.map((s) => s.id))
+  )
+  const portals = normalizePortals(
+    raw.portals,
+    map,
+    new Set(scenes.map((s) => s.id)),
+    new Set(rooms.map((r) => r.id))
+  )
   const name =
     typeof raw.name === 'string' && raw.name.trim()
       ? raw.name.trim().slice(0, 60)
@@ -376,9 +996,22 @@ export function normalizeProject(data: unknown): Project {
       kind: 'hero',
       x: Math.floor(map.cols / 2),
       y: Math.floor(map.rows / 2),
-      lines: []
+      lines: [],
+      direction: 'down',
+      sheetId: null
     })
   }
 
-  return { format: FORMAT, version: FORMAT_VERSION, name, map, characters }
+  return {
+    format: FORMAT,
+    version: FORMAT_VERSION,
+    name,
+    transition: isTransition(raw.transition) ? raw.transition : DEFAULT_TRANSITION,
+    map,
+    characters,
+    assets,
+    rooms,
+    portals,
+    scenes
+  }
 }

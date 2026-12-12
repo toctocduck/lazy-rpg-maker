@@ -191,7 +191,7 @@ async function run(language, port, expected) {
     )
     check(
       `${expected.lang}: it says how big the world is`,
-      String(await page.evaluate('document.getElementById("counts").textContent')).includes('40×25')
+      String(await page.evaluate('document.getElementById("counts").textContent')).includes('60×40')
     )
     check(
       `${expected.lang}: the API is exposed`,
@@ -221,6 +221,20 @@ async function run(language, port, expected) {
         buttons: type === 'mouseReleased' ? 0 : 1,
         clickCount: 1
       })
+    const press = async (code, key, vk) => {
+      await page.send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        code,
+        key,
+        windowsVirtualKeyCode: vk
+      })
+      await page.send('Input.dispatchKeyEvent', {
+        type: 'keyUp',
+        code,
+        key,
+        windowsVirtualKeyCode: vk
+      })
+    }
     await mouse('mousePressed', box.x, box.y)
     await mouse('mouseMoved', box.x + 40, box.y)
     await mouse('mouseReleased', box.x + 40, box.y)
@@ -251,11 +265,14 @@ async function run(language, port, expected) {
       `expected ${before}`
     )
 
-    // --- Filling a whole area at once: one click, the whole road
+    // --- Filling a whole area at once: one key, the whole road.
+    // The keyboard cursor starts on the hero, who stands on the road: filling
+    // there takes in every connected road tile, which is a lot of them.
     await page.evaluate('document.getElementById("tool-fill").click()')
-    await mouse('mousePressed', box.x, box.y)
-    await mouse('mouseReleased', box.x, box.y)
-    await sleep(300)
+    await press('ArrowRight', 'ArrowRight', 39)
+    await sleep(150)
+    await press('Space', ' ', 32)
+    await sleep(400)
     const afterFill = await paintedCount()
     const fillRemoved = before - afterFill
     check(
@@ -274,20 +291,6 @@ async function run(language, port, expected) {
 
     // --- Painting from the keyboard
     const beforeKeyboard = await paintedCount()
-    const press = async (code, key, vk) => {
-      await page.send('Input.dispatchKeyEvent', {
-        type: 'keyDown',
-        code,
-        key,
-        windowsVirtualKeyCode: vk
-      })
-      await page.send('Input.dispatchKeyEvent', {
-        type: 'keyUp',
-        code,
-        key,
-        windowsVirtualKeyCode: vk
-      })
-    }
     await press('ArrowRight', 'ArrowRight', 39)
     await sleep(150)
     await press('Space', ' ', 32)
@@ -350,6 +353,96 @@ async function run(language, port, expected) {
         expected.nothing
     )
 
+    // --- A portal is two clicks: the keyboard does it without a mouse
+    const portalKinds = await page.evaluate('document.querySelectorAll("#portals .portal").length')
+    check(`${expected.lang}: seven kinds of portal in the palette`, portalKinds === 7)
+    await page.evaluate('document.querySelector("#portals .portal").click()')
+    await sleep(150)
+    check(
+      `${expected.lang}: picking a portal arms the two click tool`,
+      (await page.evaluate('document.querySelector("#portals .portal.active") !== null')) === true
+    )
+    await press('ArrowRight', 'ArrowRight', 39)
+    await sleep(120)
+    await press('Enter', 'Enter', 13)
+    await sleep(150)
+    await press('ArrowDown', 'ArrowDown', 40)
+    await sleep(120)
+    await press('Enter', 'Enter', 13)
+    await sleep(500)
+    const withPortal = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: the two clicks became a portal`,
+      withPortal.portals.length === 3,
+      `there are ${withPortal.portals.length}`
+    )
+    const cardPortal = String(
+      await page.evaluate('document.querySelector("#card h3 span").textContent')
+    ).trim()
+    check(
+      `${expected.lang}: the new portal opens its card`,
+      cardPortal === expected.door,
+      `card says ${cardPortal}`
+    )
+    await page.evaluate('document.querySelector("#card button.danger").click()')
+    await sleep(900)
+    const withoutPortal = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: the portal can be removed again`,
+      withoutPortal.portals.length === 2
+    )
+
+    // --- The scenes window: a cutscene is a list of steps
+    await page.evaluate('document.getElementById("scenes").click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: the scenes window opens`,
+      (await page.evaluate('document.getElementById("scenes-overlay").classList.contains("hidden")')) ===
+        false
+    )
+    check(
+      `${expected.lang}: the starter scene is listed`,
+      (await page.evaluate('document.querySelectorAll("#scene-list .scene").length')) === 1
+    )
+    check(
+      `${expected.lang}: its steps are listed`,
+      (await page.evaluate('document.querySelectorAll("#scene-steps .step").length')) === 5
+    )
+    await page.evaluate('document.querySelector("#scene-steps button.ghost").click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: a step can be added`,
+      (await page.evaluate('document.querySelectorAll("#scene-steps .step").length')) === 6
+    )
+    await page.screenshot(`${language}-scenes.png`)
+    await page.evaluate('document.getElementById("scenes-close").click()')
+    await sleep(200)
+    check(
+      `${expected.lang}: the scenes window closes`,
+      (await page.evaluate('document.getElementById("scenes-overlay").classList.contains("hidden")')) ===
+        true
+    )
+
+    // --- The world window: size, transitions, rooms
+    await page.evaluate('document.getElementById("world").click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: the world window opens`,
+      (await page.evaluate('document.getElementById("world-overlay").classList.contains("hidden")')) ===
+        false
+    )
+    check(
+      `${expected.lang}: it lists the room`,
+      (await page.evaluate('document.querySelectorAll("#world-body .room-card").length')) === 1
+    )
+    check(
+      `${expected.lang}: it offers the seven transitions`,
+      (await page.evaluate('document.querySelectorAll("#world-body select option").length')) === 8
+    )
+    await page.screenshot(`${language}-world.png`)
+    await page.evaluate('document.getElementById("world-close").click()')
+    await sleep(200)
+
     // --- The about box
     await page.evaluate('document.getElementById("about").click()')
     await sleep(400)
@@ -381,6 +474,44 @@ async function run(language, port, expected) {
 
     await page.screenshot(`${language}-editor.png`)
 
+    // --- A door one cell from the hero, pointing into the storeroom.
+    // Walking to the village door would be a matter of milliseconds; a portal
+    // next to the hero is the same code, and it cannot be missed.
+    await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`)
+    await sleep(150)
+    await page.evaluate('document.querySelector("#portals .portal").click()')
+    // The cursor lands on the hero: step right, where nobody stands, or Enter
+    // would pick the hero up instead of starting a portal.
+    await press('ArrowRight', 'ArrowRight', 39)
+    await sleep(120)
+    await press('ArrowRight', 'ArrowRight', 39)
+    await sleep(150)
+    await press('Enter', 'Enter', 13)
+    await sleep(150)
+    await press('ArrowRight', 'ArrowRight', 39)
+    await sleep(150)
+    await press('Enter', 'Enter', 13)
+    await sleep(400)
+    for (const [selector, value] of [
+      ['#card .triple input[type="number"]', '45'],
+      ['#card .triple label:nth-child(2) input[type="number"]', '34']
+    ]) {
+      await page.evaluate(`(() => {
+        const input = document.querySelector('${selector}')
+        input.value = '${value}'
+        input.dispatchEvent(new Event('change', { bubbles: true }))
+      })()`)
+      await sleep(250)
+    }
+    await sleep(800)
+    const withUnderfoot = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    const underfoot = withUnderfoot.portals[withUnderfoot.portals.length - 1]
+    check(
+      `${expected.lang}: a portal next to the hero can be pointed anywhere`,
+      underfoot.toCol === 45 && underfoot.toRow === 34,
+      `it points at ${underfoot.toCol},${underfoot.toRow}`
+    )
+
     // --- Play mode
     await page.evaluate('window.dispatchEvent(new KeyboardEvent("keydown", { key: "F5" }))')
     await sleep(500)
@@ -403,6 +534,53 @@ async function run(language, port, expected) {
     })()`)
     check(`${expected.lang}: something is drawn in it`, litPixels > 200, `lit=${litPixels}`)
     await page.screenshot(`${language}-play.png`)
+
+    // --- Walking into the front door: a portal, a fade, and a room
+    const darkEdge = async () =>
+      page.evaluate(`(() => {
+        const c = document.getElementById('play-canvas')
+        const ctx = c.getContext('2d')
+        const data = ctx.getImageData(0, 0, 8, c.height).data
+        let dark = 0
+        let total = 0
+        for (let i = 0; i < data.length; i += 4) {
+          total += 1
+          if (data[i] < 40 && data[i + 1] < 40 && data[i + 2] < 40) dark += 1
+        }
+        return dark / total
+      })()`)
+    const outInTheMeadow = await darkEdge()
+    check(
+      `${expected.lang}: the village fills the window`,
+      outInTheMeadow < 0.2,
+      `dark edge ${outInTheMeadow}`
+    )
+    const hold = async (key, code, vk, ms) => {
+      await page.send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        key,
+        code,
+        windowsVirtualKeyCode: vk
+      })
+      await sleep(ms)
+      await page.send('Input.dispatchKeyEvent', {
+        type: 'keyUp',
+        key,
+        code,
+        windowsVirtualKeyCode: vk
+      })
+    }
+    // The portal is one cell to the right of the hero: a short walk into it is
+    // the whole trip, and it cannot be missed.
+    await hold('ArrowRight', 'ArrowRight', 39, 260)
+    await sleep(2400)
+    const inside = await darkEdge()
+    check(
+      `${expected.lang}: the door takes you into a room, and the camera stays in it`,
+      inside > 0.5,
+      `dark edge ${inside}`
+    )
+    await page.screenshot(`${language}-inside.png`)
 
     await page.evaluate('window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }))')
     await sleep(300)
@@ -471,15 +649,17 @@ await run('en-US', 9341, {
   painted: 'painted',
   starterName: 'The lazy village',
   farmer: 'Farmer',
+  door: 'Door',
   nothing: 'Nothing selected.'
 })
 await run('it-IT', 9342, {
   lang: 'italiano',
   appName: 'Lazy RPG Maker',
   paint: 'Dipingi',
-  painted: 'dipinti',
+  painted: 'dipinte',
   starterName: 'Il villaggio dei pigri',
   farmer: 'Contadino',
+  door: 'Porta',
   nothing: 'Niente selezionato.'
 })
 

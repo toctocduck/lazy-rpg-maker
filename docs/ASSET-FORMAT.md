@@ -1,0 +1,136 @@
+# The sprite sheet format
+
+Every sprite you import has to be one of two things: **a character that walks**
+or **a thing that stays put**. That is the whole format, and it is decided by the
+size of the PNG. Nothing to fill in, no metadata file, no options screen.
+
+The reason is the two ways a sprite set goes wrong: a villager who only has a
+front view and looks frozen when they turn, and a chest that arrives with four
+identical rotations nobody will ever see. Here the first cannot happen (a walker
+must bring all four directions) and the second cannot happen either (a prop has
+exactly one frame).
+
+The numbers live in `src/shared/assets.ts`, and the tests check them. If this
+document and that file ever disagree, the file is right.
+
+## The two shapes
+
+| Kind | Size | Grid | What it is |
+| --- | --- | --- | --- |
+| `walker` | **48 × 96 px** | 3 columns × 4 rows | anything that moves: the hero, villagers, creatures, animals |
+| `prop` | **16 × 24 px** | 1 column × 1 row | anything that stays: signs, chests, pots, statues, bushes you place |
+
+Both are drawn on the same 16 × 16 tile grid the map uses, and both are 24 px
+tall, because a character is taller than the tile it stands on: the extra pixels
+above the cell are the head, and a head is not an obstacle.
+
+```text
+walker: 48 x 96                     prop: 16 x 24
+
++--------+--------+--------+        +--------+
+| still  | step A | step B |  down  |        |
++--------+--------+--------+        |  one   |
+| still  | step A | step B |  left  | frame, |
++--------+--------+--------+        |  any   |
+| still  | step A | step B |  right | time   |
++--------+--------+--------+        |        |
+| still  | step A | step B |  up    +--------+
++--------+--------+--------+
+  16 px    16 px    16 px
+```
+
+Each cell is 16 × 24. The rows are, in this order: **down, left, right, up**.
+The columns are, in this order: **standing still, step A, step B**. The walk
+cycle the game plays is still → A → still → B, so the first column is the one you
+see when nothing is happening.
+
+## Why those numbers and nothing else
+
+Because a sheet that does not fit is refused with a message that says what was
+found and what was expected. A file of 32 × 96 is not "close enough": it is
+refused. That is the point of having a format. Accepting everything means
+guessing, and guessing is how you end up with a villager whose legs are on
+backwards.
+
+The only two sizes accepted are **48 × 96** and **16 × 24**. Everything else is
+rejected, including 16 × 16 (the head would be cut off) and 64 × 96 (a fifth
+column nobody would draw).
+
+## The file itself
+
+- **PNG**, RGBA, always.
+- Transparent background: anything with an alpha of 0 is not drawn and not
+  touched.
+- Alpha under 24 (out of 255) counts as empty when the program measures the feet.
+- No interlacing tricks, no 16-bit channels needed: an ordinary 8-bit RGBA PNG
+  is what every pixel editor writes by default.
+- Draw at **1×**. The game scales whole pixels by an integer, so a sprite drawn
+  at 4× and then shrunk will be soft, and there is nothing to scale it back.
+
+The palette is yours, but the app's own art keeps to four colours per drawing
+and it is worth staying close: a sprite with forty colours will look pasted onto
+a Game Boy screen. The app does not recolour imported art, and does not count
+your colours either.
+
+## The feet, and why you do not have to think about them
+
+A character blocks the way with its feet, not with its hat. When a sheet is
+imported, the program reads the pixels of the first frame and measures the base
+of the shape: the lowest row that has colour, and the rows just above it (a
+sixth of the cell), narrowed to the columns that are actually painted. That
+rectangle becomes the feet box, and it is what the hero bumps into.
+
+So a wide cart blocks like a cart, a thin broom like a broom, and a cat blocks
+like a cat instead of like a wardrobe. There is no number to type and no option
+to find.
+
+If the measurement is impossible (an empty frame, say), a sensible box is used
+instead: 6 × 6 px for a walker, 10 × 12 px for a prop.
+
+## What is inside the project
+
+An imported sheet is stored **inside the project**, as a data URL, together with
+its kind and its measured feet box:
+
+```json
+{
+  "id": "a1",
+  "name": "Lantern seller",
+  "kind": "walker",
+  "png": "data:image/png;base64,iVBORw0KGgo…",
+  "feet": { "x": 5, "y": 18, "w": 6, "h": 6 }
+}
+```
+
+That is why a project file or an exported game never depends on a folder of
+images that stayed on someone else's disk. It also means a 48 × 96 sheet costs
+about a kilobyte or two in the project file: cheap enough to carry a whole
+village.
+
+## Using a sheet
+
+1. `Import a sprite…` in the palette, and pick a PNG.
+2. If the size is right, it appears in the palette with its own thumbnail and
+   the app says what it understood: *a character who walks* or *a thing that
+   stays put*.
+3. Pick it, click on the map: it is placed, and from then on it can be given
+   lines, a direction and a walk like anything else.
+4. A character drawn by the app can also be given an imported sheet in its card,
+   and an imported one can go back to the drawing included with the app.
+
+## Ground and other art
+
+Ground tiles are not imported: they are drawn by the program, one function per
+ground in `src/shared/art.ts`, and adding one means adding a definition to
+`TILES` and a drawing next to the others. That is deliberate: a ground tile is
+not just a picture, it is also a collision shape, and the two must come from the
+same numbers.
+
+## Checklist
+
+- [ ] PNG, RGBA, 8 bit, not interlaced.
+- [ ] 48 × 96 for anything that walks, 16 × 24 for anything that stays.
+- [ ] Four rows in the order down, left, right, up; three columns still, A, B.
+- [ ] Feet on the bottom edge of the cell, head above it.
+- [ ] Drawn at 1×, no anti-aliasing on the outline.
+- [ ] Transparent background, nothing hidden outside the cells.

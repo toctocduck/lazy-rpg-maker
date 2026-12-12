@@ -11,20 +11,18 @@ import {
   inMap,
   moveCharacter,
   placeCharacter,
+  portalAt,
+  removePortal,
   setTile,
   tileAt,
   type CharacterKind,
+  type PortalKind,
   type Project
 } from '../../shared/doc'
-import {
-  ART_TILE,
-  CHARACTER_HEIGHT,
-  characterImage,
-  tileImage,
-  tileVariantAt
-} from '../../shared/art'
+import { portalImage, tileImage, tileVariantAt } from '../../shared/art'
+import { drawCharacterSprite } from '../../shared/render'
 
-export type Tool = 'brush' | 'fill' | 'character'
+export type Tool = 'brush' | 'fill' | 'character' | 'portal'
 
 /** Everything the canvas needs to ask the rest of the app. */
 export interface EditorHost {
@@ -34,6 +32,16 @@ export interface EditorHost {
   pickedTile(): number
   /** The character currently picked in the palette. */
   pickedKind(): CharacterKind
+  /** The sprite sheet picked in the palette, or null for the app's drawing. */
+  pickedSheet(): string | null
+  /** The kind of portal picked in the palette. */
+  pickedPortalKind(): PortalKind
+  /** The first click of a portal, waiting for the second. */
+  portalStart(): { col: number; row: number } | null
+  setPortalStart(cell: { col: number; row: number } | null): void
+  addPortal(kind: PortalKind, from: { col: number; row: number }, to: { col: number; row: number }): void
+  selectedPortalId(): string | null
+  selectPortal(id: string | null): void
   selectedId(): string | null
   select(id: string | null): void
   /** A change is about to happen: the history takes a snapshot. */
@@ -186,15 +194,73 @@ export class MapEditor {
       ctx.stroke()
     }
 
+    for (const portal of project.portals) {
+      ctx.drawImage(portalImage(portal.kind, 0), portal.col * TILE_SIZE, portal.row * TILE_SIZE)
+    }
+
     const ordered = [...project.characters].sort((a, b) => a.y - b.y)
     for (const character of ordered) {
-      const x = Math.round((character.x + 0.5) * TILE_SIZE)
-      const y = Math.round((character.y + FEET_IN_CELL) * TILE_SIZE)
-      ctx.drawImage(
-        characterImage(character.kind, 'down', 0),
-        x - ART_TILE / 2,
-        y - CHARACTER_HEIGHT
+      drawCharacterSprite(ctx, project, character, {
+        direction: character.direction,
+        step: 0,
+        x: (character.x + 0.5) * TILE_SIZE,
+        y: (character.y + FEET_IN_CELL) * TILE_SIZE
+      })
+    }
+
+    // Portals are triggers, not decoration: a ring says "you can step here".
+    for (const portal of project.portals) {
+      const selected = portal.id === this.host.selectedPortalId()
+      ctx.strokeStyle = selected ? '#7ec8a0' : 'rgba(232, 196, 81, 0.85)'
+      ctx.lineWidth = (selected ? 2 : 1.5) / this.zoom
+      ctx.strokeRect(
+        portal.col * TILE_SIZE + 2,
+        portal.row * TILE_SIZE + 2,
+        TILE_SIZE - 4,
+        TILE_SIZE - 4
       )
+      if (selected) {
+        ctx.strokeStyle = '#7ec8a0'
+        ctx.beginPath()
+        ctx.moveTo((portal.toCol + 0.5) * TILE_SIZE, (portal.toRow + 0.5) * TILE_SIZE)
+        ctx.arc((portal.toCol + 0.5) * TILE_SIZE, (portal.toRow + 0.5) * TILE_SIZE, 5, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+    }
+
+    // The rooms, so you can see where the camera will stop.
+    for (const room of project.rooms) {
+      ctx.strokeStyle = 'rgba(126, 200, 160, 0.55)'
+      ctx.lineWidth = 1.5 / this.zoom
+      ctx.setLineDash([6 / this.zoom, 4 / this.zoom])
+      ctx.strokeRect(
+        room.col * TILE_SIZE,
+        room.row * TILE_SIZE,
+        room.cols * TILE_SIZE,
+        room.rows * TILE_SIZE
+      )
+      ctx.setLineDash([])
+      const size = Math.max(9, Math.round(11 / this.zoom))
+      ctx.font = `${size}px system-ui, sans-serif`
+      ctx.fillStyle = 'rgba(126, 200, 160, 0.9)'
+      ctx.fillText(room.name, room.col * TILE_SIZE + 2, room.row * TILE_SIZE + size)
+    }
+
+    // The first click of a portal: where you go in.
+    const start = this.host.portalStart()
+    if (start) {
+      ctx.strokeStyle = '#e8c451'
+      ctx.lineWidth = 2 / this.zoom
+      ctx.setLineDash([5 / this.zoom, 3 / this.zoom])
+      ctx.strokeRect(start.col * TILE_SIZE, start.row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
+      ctx.setLineDash([])
+      if (this.hover && inMap(project.map, this.hover.col, this.hover.row)) {
+        ctx.strokeStyle = 'rgba(232, 196, 81, 0.7)'
+        ctx.beginPath()
+        ctx.moveTo((start.col + 0.5) * TILE_SIZE, (start.row + 0.5) * TILE_SIZE)
+        ctx.lineTo((this.hover.col + 0.5) * TILE_SIZE, (this.hover.row + 0.5) * TILE_SIZE)
+        ctx.stroke()
+      }
     }
 
     // The selected character gets a ring around its feet.
@@ -279,6 +345,37 @@ export class MapEditor {
     }
 
     if (!inside) return
+
+    if (this.host.tool() === 'portal') {
+      const existing = portalAt(project, cell.col, cell.row)
+      if (event.button === 2) {
+        if (existing) {
+          this.host.begin()
+          removePortal(project, existing.id)
+          this.host.end()
+          this.host.changed()
+        }
+        return
+      }
+      if (event.button !== 0) return
+      const start = this.host.portalStart()
+      if (start) {
+        this.host.begin()
+        this.host.addPortal(this.host.pickedPortalKind(), start, cell)
+        this.host.end()
+        this.host.setPortalStart(null)
+        this.host.changed()
+        return
+      }
+      if (existing) {
+        this.host.selectPortal(existing.id)
+        this.host.changed()
+        return
+      }
+      this.host.setPortalStart(cell)
+      this.host.changed()
+      return
+    }
 
     // Right button: back to grass, the lazy eraser.
     if (event.button === 2) {
@@ -474,13 +571,33 @@ export class MapEditor {
       this.host.changed()
       return
     }
+    if (this.host.tool() === 'portal') {
+      const start = this.host.portalStart()
+      if (start) {
+        this.host.begin()
+        this.host.addPortal(this.host.pickedPortalKind(), start, { col, row })
+        this.host.end()
+        this.host.setPortalStart(null)
+        this.host.changed()
+      } else {
+        this.host.setPortalStart({ col, row })
+        this.host.changed()
+      }
+      return
+    }
     if (this.host.tool() !== 'character') {
       this.host.select(null)
       this.host.changed()
       return
     }
     this.host.begin()
-    const created = placeCharacter(project, this.host.pickedKind(), col, row)
+    const created = placeCharacter(
+      project,
+      this.host.pickedKind(),
+      col,
+      row,
+      this.host.pickedSheet()
+    )
     this.host.select(created.id)
     this.host.end()
     this.host.changed()

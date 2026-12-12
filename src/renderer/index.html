@@ -39,6 +39,8 @@
             <path d="M15 7l-4-4M15 7l-4 4" />
           </svg>
         </button>
+        <button id="world" class="ghost" data-i18n>World</button>
+        <button id="scenes" class="ghost" data-i18n>Scenes</button>
         <button id="export" class="ghost" data-i18n>Export game</button>
         <button id="play" class="primary" data-i18n-title title="Play (F5)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
@@ -75,6 +77,14 @@
         <div class="group">
           <h2 data-i18n>Place</h2>
           <div id="characters" class="characters"></div>
+          <div id="sheets" class="characters sheets"></div>
+          <input id="sprite-file" type="file" accept="image/png" class="hidden" />
+        </div>
+
+        <div class="group">
+          <h2 data-i18n>Portals</h2>
+          <div id="portals" class="portals"></div>
+          <p class="tiny-note" data-i18n>Two clicks: in, then out.</p>
         </div>
       </aside>
 
@@ -120,6 +130,30 @@
         <p class="muted" data-i18n>A tiny role playing game maker for people who cannot be bothered.</p>
         <dl id="about-info"></dl>
         <button id="about-close" class="primary" data-i18n>Close</button>
+      </div>
+    </div>
+
+    <div id="world-overlay" class="overlay hidden">
+      <div class="dialog world">
+        <h2 data-i18n>World</h2>
+        <div id="world-body"></div>
+        <div class="row end">
+          <button id="world-close" class="primary" data-i18n>Close</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="scenes-overlay" class="overlay hidden">
+      <div class="dialog scenes">
+        <h2 data-i18n>Scenes</h2>
+        <p class="muted" data-i18n>A scene is a cutscene: what happens, in order, while the player watches.</p>
+        <div class="scene-body">
+          <div id="scene-list" class="scene-list"></div>
+          <div id="scene-steps" class="scene-steps"></div>
+        </div>
+        <div class="row end">
+          <button id="scenes-close" class="primary" data-i18n>Close</button>
+        </div>
       </div>
     </div>
 
