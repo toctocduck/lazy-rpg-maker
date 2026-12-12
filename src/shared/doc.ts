@@ -5,6 +5,7 @@
 // unit tests can check it, and why the editor, play mode and the exported HTML
 // game all read the very same model.
 
+import { canWearDoll, normalizeDoll, type Doll } from './doll'
 import { t } from './i18n'
 
 /** Side of one tile, in pixels. 16 is the size the art was drawn for. */
@@ -729,6 +730,12 @@ export interface Character {
   battleSceneId: string | null
   /** The sheet used in a fight, when the combat system asks for one. */
   combatSheetId: string | null
+  /**
+   * A person built from a recipe instead of drawn: sex, skin, hair, clothes. It
+   * wins over the drawing that comes with the app, and a sprite sheet wins over
+   * it, because a file somebody imported is the last word on how they look.
+   */
+  doll: Doll | null
 }
 
 /** The two shapes a sprite sheet can have. See docs/ASSET-FORMAT.md. */
@@ -1192,6 +1199,7 @@ export function placeCharacter(
     lines: defaultLines(kind),
     direction: 'down',
     sheetId,
+    doll: null,
     gives: null,
     battleSceneId: null,
     combatSheetId: null
@@ -1983,7 +1991,10 @@ function normalizeCharacters(
       combatSheetId:
         typeof raw.combatSheetId === 'string' && sheetIds.has(raw.combatSheetId)
           ? raw.combatSheetId
-          : null
+          : null,
+      // Only a person can wear a doll: a chest with a face would be a bug that
+      // outlives whoever wrote it.
+      doll: raw.doll && canWearDoll(kind) ? normalizeDoll(raw.doll) : null
     })
   }
   return characters
@@ -2504,6 +2515,7 @@ export function normalizeProject(data: unknown): Project {
       lines: [],
       direction: 'down',
       sheetId: null,
+      doll: null,
       gives: null,
       battleSceneId: null,
       combatSheetId: null

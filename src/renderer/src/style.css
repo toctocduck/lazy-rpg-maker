@@ -1131,6 +1131,40 @@ button.wide {
   z-index: 30;
 }
 
+/* The doll: one naked body, then clothes, drawn here and not imported. */
+
+.doll-editor {
+  margin: 10px 0 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.doll-title {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.doll-preview {
+  display: block;
+  width: 144px;
+  height: 288px;
+  margin: 6px auto 10px;
+  image-rendering: pixelated;
+  background: repeating-conic-gradient(var(--panel-2) 0% 25%, var(--panel) 0% 50%) 50% / 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.doll-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+
 /* The rules window: tabs, so eight groups of settings fit without a long scroll. */
 
 .theme-swatch {

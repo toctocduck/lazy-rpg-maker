@@ -515,6 +515,30 @@ il pulsante che lo riporta, e allora sparisce finché non torni nelle Preferenze
 Mentre la modalità Gioco è in corso l'angolo è di chi gioca, e l'aiutante si fa da
 parte.
 
+## Persone fatte a strati, come nel 1998
+
+L'eroe, il contadino e il mago si possono **comporre invece che disegnare**: scegli
+un personaggio sulla mappa e sotto il suo sprite trovi *Come appare*. Passa da *Il
+disegno che dà il programma* a *Una persona che compongo qui* e l'intera camminata
+da 48 × 96 viene disegnata per te, strato per strato:
+
+- un **corpo** e una **testa** in una delle quattro carnagioni;
+- **capelli** — calvo, corti, lunghi, chignon, berretto — in uno dei sei colori;
+- cosa copre il **busto**: niente, una camicia, una tunica, una veste, un cappotto;
+- cosa copre le **gambe**: niente, pantaloni, pantaloncini, gonna;
+- il **colore del capo** e quello dei pantaloni, otto per ciascuno;
+- un **sesso** che cambia la silhouette: spalle, vita, dove pendono le braccia.
+
+È il trucco di tutti i giochi di ruolo di fine anni Novanta: un corpo nudo e i
+vestiti sopra, così venti abitanti escono da un disegno solo. Non costa niente —
+una persona è una **ricetta nel file del progetto**, non un'immagine, quindi un
+mondo con duecento persone non pesa un byte di più, e il gioco esportato se le
+disegna da solo. *Sorprendimi* ne inventa una; *Torna al disegno* restituisce il
+personaggio all'artista che viene col programma. Uno sprite importato, se c'è,
+vince sulla bambola: la nota lo dice invece di fingere il contrario. La bambola
+blocca il passaggio con i piedi, esattamente come l'eroe, e cammina con le sue
+gambe.
+
 ## Portare i propri sprite
 
 Due forme, una regola, nessun metadato:
@@ -545,7 +569,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 185 test automatici
+npm test             # 195 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -562,7 +586,7 @@ modalità Gioca, apre il menu del gioco e salva in uno slot, chiude e ricarica, 
 dalla porta in
 modalità Gioca per vedere la stanza e la cutscene, poi costruisce un file di gioco
 dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 238 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 250 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
@@ -582,8 +606,9 @@ salvataggio, i tredici tipi di portale e il ponte che una nave si costruisce, gl
 slot, il nome di un file di salvataggio, il menu che ferma il mondo e il titolo che
 offre solo quello che esiste, le scritte d'apertura e il menu,
 i glifi dei tre caratteri pixel e le accentate che portano, il modo in cui una nota
-si ritrova partendo dalla sua traduzione italiana, un salvataggio che torna con la
-sua borsa e i suoi bauli già svuotati, un salvataggio rifiutato dalla memoria del browser che ripiega sulla
+si ritrova partendo dalla sua traduzione italiana, ogni fotogramma di una bambola
+dentro i suoi sedici per ventiquattro pixel e i cinque colori che può usare, un
+salvataggio che torna con la sua borsa e i suoi bauli già svuotati, un salvataggio rifiutato dalla memoria del browser che ripiega sulla
 sessione, e la lettura di un progetto salvato con la versione 1.
 
 ## Licenza

@@ -41,6 +41,7 @@ import {
   type SceneStep,
   type TransitionId
 } from './doc'
+import { DOLL_FEET } from './doll'
 import {
   SAVE_SLOTS,
   applySave,
@@ -337,10 +338,14 @@ function characterById(project: Project, id: string): Character | null {
   return project.characters.find((c) => c.id === id) ?? null
 }
 
-/** The pixels a character blocks with: its own, or the sheet's. */
+/**
+ * The pixels a character blocks with: the sheet's, the doll's, or null for the
+ * drawing that comes with the app, which brings its own numbers.
+ */
 function feetOf(project: Project, character: Character) {
   const sheet = character.sheetId ? findSheet(project, character.sheetId) : null
-  return sheet ? sheet.feet : null
+  if (sheet) return sheet.feet
+  return character.doll ? DOLL_FEET : null
 }
 
 /**

@@ -53,6 +53,7 @@ import {
   tileImage,
   tileVariantAt
 } from './art'
+import { dollFrame } from './doll'
 import { directionRow, frameBox, shapeFor } from './assets'
 import { sheetImage } from './sheets'
 import { PALETTE } from './palette'
@@ -343,6 +344,11 @@ export function drawCharacterSprite(
     const step = shape.cols > 1 ? place.step % shape.cols : 0
     const box = frameBox(shape, row, step)
     ctx.drawImage(image, box.x, box.y, box.w, box.h, -box.w / 2, -box.h, box.w, box.h)
+  } else if (character.doll) {
+    // A person built from a recipe: same size as every other character, so the
+    // feet fall on the floor exactly where they always did.
+    const frame = dollFrame(character.doll, place.direction, place.step)
+    ctx.drawImage(frame, -ART_TILE / 2, -CHARACTER_HEIGHT)
   } else {
     const sprite = characterImage(character.kind, place.direction, place.step)
     ctx.drawImage(sprite, -ART_TILE / 2, -CHARACTER_HEIGHT)

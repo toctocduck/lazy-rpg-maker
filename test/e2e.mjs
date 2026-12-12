@@ -1318,6 +1318,79 @@ async function run(language, port, expected) {
         true
     )
 
+    // --- A person made of layers: one body, then the clothes on top of it
+    // The middle of the map: where the farmer of the first click stands, so this
+    // selects a person either way — the one already there, or a new mage.
+    await page.evaluate("document.querySelectorAll('#characters .character')[2].click()")
+    await mouse('mousePressed', box.x, box.y)
+    await mouse('mouseReleased', box.x, box.y)
+    await sleep(350)
+    const card = String(await page.evaluate('document.getElementById("card").textContent.slice(0, 40)'))
+    check(
+      `${expected.lang}: a person can be shaped instead of drawn`,
+      (await page.evaluate('document.querySelectorAll(".doll-editor select").length')) >= 1,
+      `card says ${card}`
+    )
+    await page.evaluate(
+      '(() => { const node = document.querySelector("[data-doll=\'looks\']"); if (!node) return false; node.value = "doll"; node.dispatchEvent(new Event("change")); return true })()'
+    )
+    await sleep(400)
+    check(
+      `${expected.lang}: the doll is a 48 by 96 walk, drawn at once`,
+      (await page.evaluate(
+        '(() => { const node = document.querySelector(".doll-preview"); return node ? node.width + "x" + node.height : "none" })()'
+      )) === '48x96'
+    )
+    const dollInk = async () =>
+      page.evaluate(`(() => {
+        const node = document.querySelector('.doll-preview')
+        if (!node) return 0
+        const data = node.getContext('2d').getImageData(0, 0, node.width, node.height).data
+        let painted = 0
+        for (let i = 3; i < data.length; i += 4) if (data[i] > 0) painted += 1
+        return painted
+      })()`)
+    const skull = await page.evaluate(
+      '(() => { const node = document.querySelector(".doll-preview"); return node ? node.toDataURL() : "" })()'
+    )
+    check(`${expected.lang}: the preview is a person, not an empty box`, (await dollInk()) > 300)
+    await page.evaluate(
+      '(() => { const node = document.querySelector("[data-doll=\'hair\']"); if (!node) return false; node.value = "long"; node.dispatchEvent(new Event("change")); return true })()'
+    )
+    await sleep(400)
+    check(
+      `${expected.lang}: changing the hair changes the person`,
+      (await page.evaluate(
+        '(() => { const node = document.querySelector(".doll-preview"); return node ? node.toDataURL() : "" })()'
+      )) !== skull
+    )
+    await sleep(700)
+    const withDoll = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    const shaped = withDoll.characters.find((one) => one.doll)
+    check(
+      `${expected.lang}: the recipe is saved with the world`,
+      shaped !== undefined && shaped.doll.hair === 'long',
+      `doll: ${JSON.stringify(shaped && shaped.doll)}`
+    )
+    await page.evaluate(
+      '(() => { const node = document.querySelector(".doll-drawing"); if (node) node.click() })()'
+    )
+    await sleep(700)
+    const plain = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: and it can go back to the drawing that comes with the app`,
+      plain.characters.every((one) => !one.doll)
+    )
+    // One last doll, so the exported game has a person of layers to draw.
+    await page.evaluate(
+      '(() => { const node = document.querySelector("[data-doll=\'looks\']"); if (!node) return false; node.value = "doll"; node.dispatchEvent(new Event("change")); return true })()'
+    )
+    await sleep(500)
+    await page.evaluate(
+      '(() => { const node = document.querySelector(".doll-surprise"); if (node) node.click() })()'
+    )
+    await sleep(700)
+
     check(
       `${expected.lang}: the editor ran without errors`,
       page.problems.length === 0,

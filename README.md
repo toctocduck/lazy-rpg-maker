@@ -499,6 +499,30 @@ button that brings it back, and then it is gone until you come back to
 Preferences. While Play mode is running the corner belongs to the player, so the
 helper steps out of the way.
 
+## People made of layers, like in 1998
+
+The hero, the farmer and the mage can be **shaped instead of drawn**: pick a
+character on the map, and under their sprite there is *How this one looks*. Turn
+it from *the drawing that comes with the app* to *a person I shape here* and the
+whole 48 × 96 walk is drawn for you, layer by layer:
+
+- a **body** and a **head** in one of four skin tones;
+- **hair** — bald, short, long, a bun, a cap — in one of six colours;
+- what covers the **body**: nothing, a shirt, a tunic, a robe, a coat;
+- what covers the **legs**: nothing, trousers, shorts, a skirt;
+- the **colour of the garment** and of the trousers, eight each;
+- a **sex** that changes the silhouette: shoulders, waist, where the arms hang.
+
+That is the trick of every role playing game of the late nineties: one naked
+body and the clothes on top of it, so twenty villagers come out of one drawing.
+It costs nothing — a person is a **recipe in the project file**, not an image, so
+a world with two hundred of them is not a byte heavier, and the exported game
+draws them itself. *Surprise me* invents one; *Back to the drawing* hands the
+character back to the artist who came with the app. An imported sprite, if there
+is one, wins over the doll: the note says so instead of pretending otherwise. A
+doll blocks the way with its feet, exactly like the hero does, and it walks with
+its own legs.
+
 ## Bringing your own sprites
 
 Two shapes, one rule, no metadata:
@@ -527,7 +551,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 185 unit tests
+npm test             # 195 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -541,7 +565,7 @@ opens the quests window and makes a quest with the wizard, checks the autosave f
 cover the screen in Play mode, walks into the front door in Play mode to see the
 room and the cutscene, then builds a game file from the export and plays
 *that* — so the promise "one file that works" is checked, not assumed. There are
-238 checks, in English and in Italian. Screenshots land in
+250 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
@@ -558,7 +582,8 @@ its key, the hour that travels in a save, the thirteen kinds of portal and the
 deck a ship builds for itself, the slots, the file name of a save, the menu that
 freezes the world and the title that only offers what exists, the opening cards
 and the menu, the glyphs of the three pixel fonts and the accents they carry, the way
-a note is found again from its Italian translation, a save that comes back
+a note is found again from its Italian translation, every frame of a doll inside
+its sixteen by twenty-four box and the five colours it is allowed, a save that comes back
 with its bag and its emptied chests, a save that is refused by the storage and
 falls back to memory, and the reading of a project saved by version 1.
 

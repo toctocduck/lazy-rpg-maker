@@ -28,7 +28,9 @@ import { ART_TILE, CHARACTER_HEIGHT, characterImage, portalImage, tileImage } fr
 import { shapeFor } from '../../shared/assets'
 import { sheetImage } from '../../shared/sheets'
 import { drawCharacterSprite } from '../../shared/render'
+import { canWearDoll, type Doll } from '../../shared/doll'
 import { t } from '../../shared/i18n'
+import { buildDollEditor } from './doll-editor'
 import type { Tool } from './editor'
 
 export interface PanelHandlers {
@@ -40,6 +42,8 @@ export interface PanelHandlers {
   setLines(id: string, text: string): void
   setFacing(id: string, direction: Direction): void
   setCharacterSheet(id: string, sheetId: string | null): void
+  /** The recipe of a person, or null for the drawing that comes with the app. */
+  setDoll(id: string, doll: Doll | null): void
   /** The sheet used when this character fights, when the mechanic wants art. */
   setCombatSheet(id: string, sheetId: string | null): void
   /** The battle scene a foe starts when the hero talks to it. */
@@ -223,7 +227,12 @@ export function markTools(container: HTMLElement, tool: Tool): void {
 
 // ----------------------------------- cards -----------------------------------
 
-function spriteFor(project: Project, kind: CharacterKind, sheetId: string | null): HTMLCanvasElement {
+function spriteFor(
+  project: Project,
+  kind: CharacterKind,
+  sheetId: string | null,
+  doll: Doll | null = null
+): HTMLCanvasElement {
   const canvas = smallCanvas(ART_TILE, CHARACTER_HEIGHT)
   const ctx = canvas.getContext('2d')
   if (!ctx) return canvas
@@ -237,7 +246,8 @@ function spriteFor(project: Project, kind: CharacterKind, sheetId: string | null
     sheetId,
     gives: null,
     battleSceneId: null,
-    combatSheetId: null
+    combatSheetId: null,
+    doll
   }
   drawCharacterSprite(ctx, project, fake, {
     direction: 'down',
@@ -321,7 +331,7 @@ function renderCharacterCard(
 
   heading(
     container,
-    spriteFor(project, selected.kind, selected.sheetId),
+    spriteFor(project, selected.kind, selected.sheetId, selected.doll),
     sheet ? sheet.name : t(CHARACTERS[selected.kind].name)
   )
 
@@ -330,6 +340,16 @@ function renderCharacterCard(
     handlers.setCharacterSheet(selected.id, ownSheet.value || null)
   )
   container.append(label(t('Sprite'), ownSheet))
+
+  // A person can be shaped instead of drawn: the layers of a doll, right here.
+  if (canWearDoll(selected.kind)) {
+    const looks = document.createElement('div')
+    looks.className = 'doll-editor'
+    buildDollEditor(looks, selected.id, selected.doll, Boolean(sheet), {
+      setDoll: (id, doll) => handlers.setDoll(id, doll)
+    })
+    container.append(looks)
+  }
 
   const facing = select(
     DIRECTIONS.map((direction) => ({ value: direction, label: directionName(direction) })),

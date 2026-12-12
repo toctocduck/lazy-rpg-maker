@@ -118,6 +118,26 @@ village.
 4. A character drawn by the app can also be given an imported sheet in its card,
    and an imported one can go back to the drawing included with the app.
 
+## The third source: a doll
+
+A sprite can also arrive as **a recipe** instead of a file. The hero, the farmer
+and the mage have a *How this one looks* corner in their card: sex, skin, hair,
+garment, trousers and their colours. That recipe is drawn into exactly the sheet
+above — **48 × 96, three steps by four directions** — and into single frames of
+16 × 24, so a doll is not a format of its own: it is another way of producing the
+`walker` sheet, and everything that works for a sheet works for it.
+
+Two consequences worth knowing:
+
+- a doll weighs nothing in the project file (the recipe is eight numbers), and the
+  game draws it itself, so the exported HTML does not grow;
+- an imported sheet still wins: if you picked one for that character, the doll is
+  kept but not shown, and the card says so.
+
+The layers, in the order they are drawn: hair that hangs behind the face, legs,
+boots, body, arms and sleeves, head and eyes, hair in front. A doll uses five
+colours — skin, hair, garment, trousers, and the ink of the eyes and the boots.
+
 ## Ground and other art
 
 Ground tiles are not imported: they are drawn by the program, one function per
