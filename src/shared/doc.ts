@@ -6,6 +6,7 @@
 // game all read the very same model.
 
 import { canWearDoll, DOLL_BODIES, normalizeDoll, type Doll, type DollBody } from './doll'
+import { FINISHES, type FinishId } from './look'
 import { t } from './i18n'
 
 /** Side of one tile, in pixels. 16 is the size the art was drawn for. */
@@ -160,6 +161,12 @@ export interface Rules {
    * form is a promise, not a surprise.
    */
   playerDoll: PlayerDollRule
+  /**
+   * The finish of the whole picture: the five inks, the four greens, the grid of
+   * an LCD, the scanlines of a television. It changes how the game looks, not
+   * how it plays, so it belongs to the world like its font does.
+   */
+  finish: FinishId
 }
 
 /** Whether the game has voices at all. */
@@ -174,7 +181,8 @@ export const DEFAULT_RULES: Rules = {
   hearts: 3,
   respawn: 'start',
   voice: 'off',
-  playerDoll: 'off'
+  playerDoll: 'off',
+  finish: 'none'
 }
 
 /** How the boxes and the words of the game look, everywhere. */
@@ -2530,7 +2538,10 @@ function normalizeRules(data: unknown): Rules {
     hearts: wholeNumber(raw.hearts, DEFAULT_RULES.hearts, 1, 9),
     respawn: raw.respawn === 'safe' ? 'safe' : 'start',
     voice: raw.voice === 'on' ? 'on' : 'off',
-    playerDoll: raw.playerDoll === 'on' ? 'on' : 'off'
+    playerDoll: raw.playerDoll === 'on' ? 'on' : 'off',
+    finish: (FINISHES as string[]).includes(raw.finish as string)
+      ? (raw.finish as FinishId)
+      : 'none'
   }
 }
 

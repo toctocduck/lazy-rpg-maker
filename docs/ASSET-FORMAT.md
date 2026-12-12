@@ -202,6 +202,28 @@ ground in `src/shared/art.ts`, and adding one means adding a definition to
 not just a picture, it is also a collision shape, and the two must come from the
 same numbers.
 
+## The finish does not touch your art
+
+The rules can put the whole game through a finish — eight colours like a Color
+screen, four greens like a Game Boy — and it is worth knowing where that happens,
+because it decides what you are allowed to draw.
+
+The pass runs on the **finished frame**, on its way to the window: the world is
+drawn at 320 × 224, each pixel is matched to the nearest ink, and the result is
+scaled up. Your PNG is never rewritten, never re-saved, never quantised on import.
+A sheet you think is too subtle for a palette still looks subtle when the finish
+is off, and when it is on you are seeing what a player with that finish would see —
+which makes it a check you can run on purpose, not a trap.
+
+Two practical consequences. Draw as you like while the finish is **Clean**: the
+maker does not punish a hundred shades. And if you intend to ship with a finish,
+look at your art with it on before you commit to it — a colour that sits between
+two inks dithers, and a colour that sits on one ink merges with whatever shares it.
+
+The finish is per project, not per sheet: there is no way for one sprite to opt
+out, so a graphic that only works unfiltered is a graphic that needs the finish
+turned off for the whole game.
+
 ## Checklist
 
 - [ ] PNG, RGBA, 8 bit, not interlaced.

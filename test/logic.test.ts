@@ -146,6 +146,7 @@ import {
   tileMask
 } from '../src/shared/collision'
 import { COLOURS_PER_DRAWING, PALETTE } from '../src/shared/palette'
+import { FINISHES, FINISH_SPECS, finishName, finishPixels } from '../src/shared/look'
 import {
   VOICE_PITCH,
   VOICE_RATE,
@@ -4029,5 +4030,89 @@ describe('the maker of heroes', () => {
     // And a new game goes straight into the world.
     startWorld(state, project)
     expect(state.heroDoll).toBeNull()
+  })
+})
+
+describe('the finish of the picture', () => {
+  const worldFinish = (rules: Record<string, unknown>): string =>
+    normalizeProject({ rules }).rules.finish
+
+  function frame(width: number, height: number, paint: (x: number, y: number) => number[]): Uint8ClampedArray {
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const at = (y * width + x) * 4
+        const [r, g, b, a] = paint(x, y)
+        data[at] = r
+        data[at + 1] = g
+        data[at + 2] = b
+        data[at + 3] = a
+      }
+    }
+    return data
+  }
+
+  const inkOf = (data: Uint8ClampedArray, at: number): string =>
+    '#' +
+    [data[at], data[at + 1], data[at + 2]]
+      .map((one) => one.toString(16).padStart(2, '0'))
+      .join('')
+
+  const inksIn = (data: Uint8ClampedArray): string[] => {
+    const seen = new Set<string>()
+    for (let at = 0; at < data.length; at += 4) seen.add(inkOf(data, at))
+    return [...seen]
+  }
+
+  it('changes nothing when the picture is clean', () => {
+    const data = frame(4, 4, (x, y) => [x * 40, y * 40, 90, 255])
+    const before = [...data]
+    finishPixels(data, 4, 4, 'none')
+    expect([...data]).toEqual(before)
+  })
+
+  it('dithers only the shades between two inks, never a flat colour', () => {
+    // A colour that is already an ink of the palette lands on it and stays
+    // solid: the meadow must stay a meadow, not become a checkerboard.
+    const flat = frame(16, 16, () => [95, 163, 75, 255])
+    finishPixels(flat, 16, 16, 'gbc')
+    expect(inksIn(flat)).toEqual(['#5fa34b'])
+  })
+
+  it('is steady: the same frame is treated the same way twice', () => {
+    const paint = (x: number, y: number): number[] => [(x * 53) % 256, (y * 71) % 256, (x * y) % 256, 255]
+    const one = frame(12, 12, paint)
+    const two = frame(12, 12, paint)
+    finishPixels(one, 12, 12, 'gbc')
+    finishPixels(two, 12, 12, 'gbc')
+    expect([...one]).toEqual([...two])
+  })
+
+  it('turns the colours into the four greens of a Game Boy', () => {
+    const data = frame(16, 16, (x, y) => [x * 16, 255 - y * 16, 90, 255])
+    finishPixels(data, 16, 16, 'gameboy')
+    const inks = inksIn(data)
+    expect(inks.length).toBeGreaterThan(2)
+    for (const ink of inks) expect(FINISH_SPECS.gameboy.colours).toContain(ink)
+  })
+
+  it('keeps a Game Boy Color screen to the eight inks of the house', () => {
+    const data = frame(16, 16, (x, y) => [(x * 17) % 256, (y * 29) % 256, (x * y) % 256, 255])
+    finishPixels(data, 16, 16, 'gbc')
+    const inks = inksIn(data)
+    expect(inks.length).toBeGreaterThan(1)
+    for (const ink of inks) expect(FINISH_SPECS.gbc.colours).toContain(ink)
+  })
+
+  it('is chosen in the rules, and rubbish means clean', () => {
+    expect(worldFinish({})).toBe('none')
+    expect(worldFinish({ finish: 'gameboy' })).toBe('gameboy')
+    expect(worldFinish({ finish: 'gbc' })).toBe('gbc')
+    // What was tried and thrown away reads as clean, not as a crash.
+    expect(worldFinish({ finish: 'five' })).toBe('none')
+    expect(worldFinish({ finish: 'lcd' })).toBe('none')
+    expect(worldFinish({ finish: 'crt' })).toBe('none')
+    expect(worldFinish({ finish: 'eagle' })).toBe('none')
+    for (const id of FINISHES) expect(finishName(id).length).toBeGreaterThan(2)
   })
 })

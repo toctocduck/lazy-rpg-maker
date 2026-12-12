@@ -89,6 +89,7 @@ import {
 import { AI_SITES, DEFAULT_AI } from '../../shared/ai'
 import { itemImage, tileImage } from '../../shared/art'
 import { DOLL_BODIES, type DollBody } from '../../shared/doll'
+import { FINISHES, finishName, type FinishId } from '../../shared/look'
 import { drawTextPreview } from '../../shared/render'
 import { englishOf, t } from '../../shared/i18n'
 import { aiLink, transitionOptions, transitionName } from './panels'
@@ -1563,6 +1564,23 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   // would be cut in the middle of a letter at the largest size.
   if (ink) drawTextPreview(ink, project, t('Hello! How are you?'), 320, 56)
   panel.append(strip, make('p', 'muted', t('The pixel faces are drawn by the maker itself: no files, nothing to license, nothing to credit.')))
+
+  // The finish of the picture: a post card over the whole frame, menus included,
+  // so it must be chosen looking at the game and not at a list.
+  const finish = selectOf(
+    FINISHES.map((id) => ({ value: id, label: finishName(id) })),
+    project.rules.finish
+  )
+  finish.dataset.field = 'Finish of the screen'
+  finish.addEventListener('change', () => handlers.setRule('finish', finish.value as FinishId))
+  panel.append(field(t('Finish of the screen'), finish))
+  panel.append(
+    make(
+      'p',
+      'muted',
+      t('A finish is a card laid over every frame the game draws: the eight colours keep the hues and dither the shades between them, the four greens turn it into a Game Boy. Clean, nothing is between you and the drawing.')
+    )
+  )
 
   // Voices: the system reads the box, shaped by one letter per character. It is
   // a switch, not a download, so it costs the game no memory.

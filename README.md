@@ -120,6 +120,10 @@ other on a sandwich.
 | In the menu: choose, back | — | `Enter`, `Esc` | `A`, `B` |
 | Back to the editor | — | `Esc` | — |
 
+A field owns the keyboard while you are in it: typing `wasd` in the box of the
+game name writes four letters instead of walking the camera away, and `Esc` puts
+the field down. Every shortcut above is asleep until the field is left.
+
 ## How it is built
 
 ```
@@ -486,6 +490,56 @@ with a line of dots instead of running off the edge. The pixel faces are drawn a
 whole scales, so the smallest size is one pixel per pixel: still readable, still
 inside the box.
 
+## The finish of the picture
+
+The *words* tab of the rules holds a single select that changes every frame of the
+game: **the finish of the screen**. Three answers, and the first one is the truth
+of the maker — what you drew is what you get.
+
+| Finish | What it does |
+| --- | --- |
+| **Clean, as drawn** | nothing at all |
+| **Eight colours, like a Color screen** | every pixel becomes one of eight inks — grass, water, sand, stone, roof, cream, ink — with an ordered dither over the shades in between |
+| **Four greens, like a Game Boy** | the same, down a ramp of brightness, in the four greens of the first Game Boy |
+
+It is done to the **picture**, not to the monitor. The world is drawn at its own
+size, 320 × 224, every pixel is asked which ink it belongs to, and only then is
+the result blown up to the window with hard edges. That is why the dithering is a
+pattern of the painting and not a veil over the glass — and why a meadow stays a
+meadow instead of turning into a moiré.
+
+The dither is **ordered** (a four by four Bayer table), not random: the same frame
+always comes out the same way, and a walking sprite does not crawl or sparkle. The
+spread is deliberately small — a flat colour must land on its ink, and only the
+shades *between* two inks may become a pattern. Widen it as far as half a band and
+the whole screen dithers, which is the difference between a Color game and a
+checkerboard.
+
+Honest about what was tried and thrown away, because a look is chosen by looking:
+
+- **five inks** — with so few, the hero's shirt and the meadow land on the same
+  ink, and the hero disappears into the grass in the middle of the screen;
+- **the grid of an LCD, the scanlines of a television, a vignette, the curved
+  corners of a tube** — these are effects of a *screen*, and at the size the game
+  is drawn they cover half the pixels. The meadow becomes a moiré and the dialogue
+  box becomes unreadable, which is exactly the kind of shader that looks wrong on
+  this kind of game;
+- **anything with a real shader program** — not needed, and it would not work in
+  the single exported file on a machine with nothing but a browser.
+
+Matching by brightness alone on a palette with hues turns a green meadow into
+confetti of cream and red, so the eight-colour finish looks for the nearest ink in
+three dimensions while the four-green one walks a ramp. Both are one small loop
+over seventy thousand pixels: no WebGL, no video memory, nothing that needs more
+than the eight gigabytes the maker promises to fit in.
+
+The finish never touches the source art. The sprites, the tiles and the palettes
+in the project are exactly what you saved; the pass happens on the finished frame,
+on its way to the window — so a project can be finished one way today and another
+way tomorrow, and turning it off gives back the drawing pixel for pixel. The
+exported game carries the same code, so the file you hand to somebody looks like
+the one you tested.
+
 ## The preferences of the workshop, and the helper in the corner
 
 The Preferences window (the gear in the corner) holds what belongs to **you** and
@@ -654,12 +708,13 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 219 unit tests
+npm test             # 225 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
 The end-to-end run opens the app, paints, fills, undoes, places a character,
-writes its lines, opens the AI picker and closes it, places a portal through the
+writes its lines, types `wasd` in the name of the game to watch the letters land
+instead of the camera moving, opens the AI picker and closes it, places a portal through the
 wizard and checks where it comes out, takes it away again, adds a step to the
 starter cutscene, opens the world window, changes a rule and reads the check it
 provokes, picks a combat mechanic and reads the battle scene the maker builds for
@@ -668,7 +723,7 @@ opens the quests window and makes a quest with the wizard, checks the autosave f
 cover the screen in Play mode, walks into the front door in Play mode to see the
 room and the cutscene, then builds a game file from the export and plays
 *that* — so the promise "one file that works" is checked, not assumed. There are
-280 checks, in English and in Italian. Screenshots land in
+290 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
@@ -688,7 +743,10 @@ and the menu, the glyphs of the three pixel fonts and the accents they carry, th
 a note is found again from its Italian translation, every frame of a doll inside
 its sixteen by twenty-four box and the five colours it is allowed, a save that comes back
 with its bag and its emptied chests, a save that is refused by the storage and
-falls back to memory, and the reading of a project saved by version 1.
+falls back to memory, the reading of a project saved by version 1, and the finish
+of the picture: that a flat colour lands on one ink, that the eight inks and the
+four greens are the only colours left, and that a project asking for a finish this
+version does not have falls back to the drawing instead of to a blank screen.
 
 ## Licence
 

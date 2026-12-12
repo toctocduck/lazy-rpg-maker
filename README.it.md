@@ -124,6 +124,11 @@ l'altra sul panino.
 | Nel menu: scegli, indietro | — | `Invio`, `Esc` | `A`, `B` |
 | Torna all'editor | — | `Esc` | — |
 
+Un campo tiene per sé la tastiera finché ci sei dentro: scrivere `wasd` nel
+riquadro del nome del gioco scrive quattro lettere invece di portare via la
+telecamera, e `Esc` posa il campo. Ogni scorciatoia qui sopra dorme finché il
+campo non viene lasciato.
+
 ## Com'è fatto
 
 ```
@@ -501,6 +506,58 @@ piccola basta finisce con dei puntini invece di uscire dal bordo. I caratteri pi
 si disegnano a scale intere, quindi la misura più piccola è un pixel per pixel:
 leggibile, e dentro il riquadro.
 
+## La finitura del quadro
+
+La scheda *Le parole* delle regole tiene una tendina sola che cambia ogni
+fotogramma del gioco: **la finitura dello schermo**. Tre risposte, e la prima è la verità del
+maker — quello che hai disegnato è quello che ottieni.
+
+| Finitura | Cosa fa |
+| --- | --- |
+| **Pulito, come disegnato** | niente |
+| **Otto colori, come uno schermo a colori** | ogni pixel diventa uno di otto inchiostri — erba, acqua, sabbia, pietra, tetto, crema, inchiostro — con un retino ordinato sulle tinte che stanno in mezzo |
+| **Quattro verdi, come un Game Boy** | lo stesso, lungo una scala di luminosità, nei quattro verdi del primo Game Boy |
+
+Si fa al **quadro**, non al monitor. Il mondo si disegna alla sua misura, 320 × 224,
+si chiede a ogni pixel a quale inchiostro appartiene, e solo dopo il risultato
+viene ingrandito alla finestra coi bordi netti. È per questo che il retino è un
+disegno della pittura e non un velo sul vetro — ed è per questo che un prato resta
+un prato invece di diventare una moiré.
+
+Il retino è **ordinato** (una tabella di Bayer quattro per quattro), non casuale: lo
+stesso fotogramma esce sempre allo stesso modo, e uno sprite che cammina non
+fruscia né sfavilla. La spinta è volutamente piccola — un colore piatto deve finire
+sul suo inchiostro, e solo le tinte *fra* due inchiostri possono diventare un
+disegno. Allargala fino a metà banda e tutto lo schermo diventa un retino: è la
+differenza fra un gioco a colori e una scacchiera.
+
+Sinceri su quello che è stato provato e buttato, perché un aspetto si sceglie
+guardandolo:
+
+- **cinque inchiostri** — con così pochi, la maglia dell'eroe e il prato finiscono
+  sullo stesso inchiostro, e l'eroe sparisce nell'erba al centro dello schermo;
+- **la griglia di un LCD, le righe di una televisione, una vignettatura, gli angoli
+  curvi di un tubo catodico** — sono effetti di uno *schermo*, e alla misura in cui
+  il gioco viene disegnato coprono metà dei pixel. Il prato diventa una moiré e il
+  riquadro del dialogo diventa illeggibile: esattamente il tipo di shader che su un
+  gioco così sta male;
+- **qualsiasi cosa con un vero programma di shader** — non serve, e non
+  funzionerebbe nel singolo file esportato su una macchina che ha solo un browser.
+
+Confrontare solo per luminosità su una tavolozza che ha tinte diverse trasforma un
+prato verde in coriandoli di crema e rosso, quindi la finitura a otto colori cerca
+l'inchiostro più vicino nelle tre dimensioni mentre quella a quattro verdi cammina
+su una scala. Sono entrambe un piccolo ciclo su settantamila pixel: niente WebGL,
+niente memoria video, niente che chieda più degli otto gigabyte in cui il maker
+promette di stare.
+
+La finitura non tocca mai l'arte di partenza. Gli sprite, le caselle e le tavolozze
+del progetto sono esattamente quelle che hai salvato; il passaggio avviene sul
+quadro finito, mentre va verso la finestra — così un progetto si può finire in un
+modo oggi e in un altro domani, e spegnendola si riprende il disegno pixel per
+pixel. Il gioco esportato porta lo stesso codice, quindi il file che dai a qualcuno
+somiglia a quello che hai provato.
+
 ## Le preferenze dell'officina, e l'aiutante nell'angolo
 
 La finestra Preferenze (l'ingranaggio nell'angolo) tiene quello che appartiene a
@@ -675,12 +732,13 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 219 test automatici
+npm test             # 225 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
 Il giro end-to-end apre l'app, dipinge, riempie, annulla, posa un personaggio,
-scrive cosa dice, apre l'elenco delle AI e lo chiude, posa un portale con la
+scrive cosa dice, scrive `wasd` nel nome del gioco per vedere arrivare le lettere
+invece della telecamera che si sposta, apre l'elenco delle AI e lo chiude, posa un portale con la
 procedura guidata e controlla dove esce, lo toglie, aggiunge un passo alla cutscene
 iniziale, apre la finestra Mondo, cambia una regola e legge il controllo che ne
 nasce, sceglie una meccanica di combattimento e legge la scena di battaglia che il
@@ -692,7 +750,7 @@ modalità Gioca, apre il menu del gioco e salva in uno slot, chiude e ricarica, 
 dalla porta in
 modalità Gioca per vedere la stanza e la cutscene, poi costruisce un file di gioco
 dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 280 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 290 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
@@ -715,7 +773,11 @@ i glifi dei tre caratteri pixel e le accentate che portano, il modo in cui una n
 si ritrova partendo dalla sua traduzione italiana, ogni fotogramma di una bambola
 dentro i suoi sedici per ventiquattro pixel e i cinque colori che può usare, un
 salvataggio che torna con la sua borsa e i suoi bauli già svuotati, un salvataggio rifiutato dalla memoria del browser che ripiega sulla
-sessione, e la lettura di un progetto salvato con la versione 1.
+sessione, la lettura di un progetto salvato con la versione 1, e la finitura del
+quadro: che un colore piatto finisca su un inchiostro solo, che gli otto inchiostri
+e i quattro verdi siano gli unici colori rimasti, e che un progetto che chiede una
+finitura che questa versione non ha ripieghi sul disegno invece che su uno schermo
+bianco.
 
 ## Licenza
 

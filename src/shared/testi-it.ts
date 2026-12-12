@@ -854,6 +854,12 @@ export const ITALIAN: Record<string, string> = {
     'Il titolo punta a un logo che non è più in questo mondo.',
   'That picture is {width}×{height}: the most a scene can hold is 4096 pixels a side.':
     "Quell'immagine è {width}×{height}: il massimo che una scena tiene è 4096 pixel per lato.",
+  'Finish of the screen': 'Finitura dello schermo',
+  'Eight colours, like a Color screen': 'Otto colori, come uno schermo Color',
+  'Four greens, like a Game Boy': 'Quattro verdi, come un Game Boy',
+  'Clean, as drawn': 'Pulita, come disegnata',
+  'A finish is a card laid over every frame the game draws: the eight colours keep the hues and dither the shades between them, the four greens turn it into a Game Boy. Clean, nothing is between you and the drawing.':
+    'La finitura è una carta appoggiata su ogni fotogramma del gioco: gli otto colori tengono le tinte e retinano le sfumature fra loro, i quattro verdi lo trasformano in un Game Boy. Pulita, fra te e il disegno non c\'è niente.',
   'This world already carries {count} pictures: that is the most a project holds.':
     'Questo mondo porta già {count} immagini: è il massimo che un progetto tiene.',
   'The hero the world drew': 'L\'eroe disegnato dal mondo',

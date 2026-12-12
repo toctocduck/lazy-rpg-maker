@@ -72,6 +72,7 @@ import {
 } from './doll'
 import { directionRow, frameBox, shapeFor } from './assets'
 import { pictureImage, sheetImage } from './sheets'
+import { finishPixels } from './look'
 import { PALETTE } from './palette'
 import {
   GLYPH_GAP,
@@ -1652,13 +1653,41 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number):
  * Draws one frame of the game. The canvas is sized by the caller with
  * sceneWidth/sceneHeight; this fills it completely.
  */
+/**
+ * The small canvas the frame is drawn on when a finish is on: the world's own
+ * size, so the dithering works on pixels and not on a screen. One canvas is
+ * enough for the whole program, because the frame is drawn in one place.
+ */
+let finishSurface: HTMLCanvasElement | null = null
+
+function finishCanvas(width: number, height: number): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null
+  if (!finishSurface) finishSurface = document.createElement('canvas')
+  if (finishSurface.width !== width || finishSurface.height !== height) {
+    finishSurface.width = width
+    finishSurface.height = height
+  }
+  return finishSurface
+}
+
 export function drawScene(
-  ctx: CanvasRenderingContext2D,
+  root: CanvasRenderingContext2D,
   project: Project,
   state: GameState,
   options: SceneOptions
 ): void {
+  const finish = project.rules.finish ?? 'none'
+  const worldWidth = options.cols * TILE_SIZE
+  const worldHeight = options.rows * TILE_SIZE
+  const small = finish === 'none' ? null : finishCanvas(worldWidth, worldHeight)
+  const smallInk = small?.getContext('2d') ?? null
+  // A finish is a post card: the whole frame is drawn at the world's size, and
+  // only then is it put through the inks and stretched to the window.
+  const finished = Boolean(smallInk)
+  const ctx = smallInk ?? root
   const canvas = ctx.canvas
+  const scale = finished ? 1 : options.scale
+
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.imageSmoothingEnabled = false
   ctx.fillStyle = BACKGROUND
@@ -1669,7 +1698,7 @@ export function drawScene(
   const offsetX = ((options.cols - view.cols) * TILE_SIZE) / 2
   const offsetY = ((options.rows - view.rows) * TILE_SIZE) / 2
 
-  ctx.setTransform(options.scale, 0, 0, options.scale, 0, 0)
+  ctx.setTransform(scale, 0, 0, scale, 0, 0)
   ctx.save()
   // A shake moves the world, never the window.
   ctx.translate(
@@ -1701,8 +1730,6 @@ export function drawScene(
   // After the world, everything is drawn in the world's own pixels: the
   // transform is still the scale one, so a box of 320 units wide is the width of
   // the picture on every screen.
-  const worldWidth = options.cols * TILE_SIZE
-  const worldHeight = options.rows * TILE_SIZE
   drawDialogue(ctx, project, state, worldWidth, worldHeight, options.now)
   drawHud(ctx, project, state)
   drawBag(ctx, project, state, worldWidth, worldHeight)
@@ -1716,4 +1743,13 @@ export function drawScene(
   // The slots are on top of the menu: they are what the menu just opened.
   drawPick(ctx, project, state, worldWidth, worldHeight)
   drawOverlay(ctx, project, state, canvas.width, canvas.height)
+
+  if (finished && smallInk) {
+    const frame = smallInk.getImageData(0, 0, worldWidth, worldHeight)
+    finishPixels(frame.data, worldWidth, worldHeight, finish)
+    smallInk.putImageData(frame, 0, 0)
+    root.setTransform(1, 0, 0, 1, 0, 0)
+    root.imageSmoothingEnabled = false
+    root.drawImage(smallInk.canvas, 0, 0, root.canvas.width, root.canvas.height)
+  }
 }

@@ -313,6 +313,17 @@ async function run(language, port, expected) {
         'document.querySelector(".rules-tabs .tab.active").classList.contains("tab-words")'
       )) === true
     )
+    // The finish of the picture: the Color screen, chosen in the same tab.
+    check(
+      `${expected.lang}: the screen can be finished three ways`,
+      (await page.evaluate(
+        '[...document.querySelectorAll("select")].find((node) => node.dataset.field === "Finish of the screen").options.length'
+      )) === 3
+    )
+    await page.evaluate(
+      '(() => { const node = [...document.querySelectorAll("select")].find((entry) => entry.dataset.field === "Finish of the screen"); node.value = "gbc"; node.dispatchEvent(new Event("change")) })()'
+    )
+    await sleep(400)
     // Choose the chunky pixel face at the large size, the way a maker would.
     await page.evaluate(
       '(() => { const pick = (name, value) => { const node = [...document.querySelectorAll("select")].find((entry) => entry.dataset.field === name); node.value = value; node.dispatchEvent(new Event("change")) }; pick("Font", "pocket-round"); pick("Text size", "large") })()'
@@ -351,6 +362,11 @@ async function run(language, port, expected) {
       `${expected.lang}: and with the voices the world was given`,
       styled.rules.voice === 'on',
       `saved ${styled.rules.voice}`
+    )
+    check(
+      `${expected.lang}: and with the inks it was finished in`,
+      styled.rules.finish === 'gbc',
+      `saved ${styled.rules.finish}`
     )
     // Back to silence: the rest of the walk through the menu is the one the
     // other checks know, and a row more would move every door a step down.
@@ -446,6 +462,50 @@ async function run(language, port, expected) {
       note.length > 40 && note.toLowerCase().includes(expected.titleWord),
       note.slice(0, 60)
     )
+    // The bug this field used to have: typing wasd in it walked the camera away
+    // and wrote nothing. A field owns the keyboard until it is left.
+    await page.evaluate(
+      '(() => { const node = document.getElementById("game-name"); node.focus(); node.setSelectionRange(node.value.length, node.value.length) })()'
+    )
+    for (const [code, key, vk] of [
+      ['KeyW', 'w', 87],
+      ['KeyA', 'a', 65],
+      ['KeyS', 's', 83],
+      ['KeyD', 'd', 68]
+    ]) {
+      await page.send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        code,
+        key,
+        text: key,
+        unmodifiedText: key,
+        windowsVirtualKeyCode: vk
+      })
+      await page.send('Input.dispatchKeyEvent', { type: 'keyUp', code, key, windowsVirtualKeyCode: vk })
+    }
+    await sleep(350)
+    const typedName = String(await page.evaluate('document.getElementById("game-name").value'))
+    check(
+      `${expected.lang}: wasd typed in a field writes letters`,
+      typedName === expected.starterName + 'wasd',
+      `typed "${typedName}"`
+    )
+    // The name goes back, so a test does not rename the thing it measures.
+    await page.evaluate(
+      `(() => {
+        const node = document.getElementById('game-name')
+        node.value = ${JSON.stringify(expected.starterName)}
+        node.dispatchEvent(new Event('input'))
+        node.blur()
+      })()`
+    )
+    await sleep(500)
+    check(
+      `${expected.lang}: and the project takes the name back`,
+      (await page.evaluate('document.getElementById("game-name").value')) === expected.starterName,
+      `now "${await page.evaluate('document.getElementById("game-name").value')}"`
+    )
+
     // The helper reads with the same engine the game uses: a stub records what
     // it asked the system for, pitch included.
     const patched = await page.evaluate(`(() => {
@@ -1364,6 +1424,23 @@ async function run(language, port, expected) {
       `${expected.lang}: choosing a new game opens the world`,
       afterChoosing < 0.2,
       `dark ${afterChoosing}`
+    )
+    // The whole frame went through the eight inks: the grass, the roofs and the
+    // skin are colours of the house palette now, not a hundred shades.
+    const inks = await page.evaluate(`(() => {
+      const canvas = document.getElementById('play-canvas')
+      const ink = canvas.getContext('2d')
+      const x = Math.round(canvas.width * 0.2)
+      const y = Math.round(canvas.height * 0.2)
+      const data = ink.getImageData(x, y, Math.round(canvas.width * 0.5), Math.round(canvas.height * 0.4)).data
+      const seen = new Set()
+      for (let i = 0; i < data.length; i += 4) seen.add(data[i] + ',' + data[i + 1] + ',' + data[i + 2])
+      return seen.size
+    })()`)
+    check(
+      `${expected.lang}: the whole picture is reduced to the eight inks`,
+      inks <= 9,
+      `inks ${inks}`
     )
     const litPixels = await page.evaluate(`(() => {
       const c = document.getElementById('play-canvas')

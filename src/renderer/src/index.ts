@@ -1264,6 +1264,22 @@ function ensureCursor(): { col: number; row: number } {
 function bindKeys(): void {
   window.addEventListener('keydown', (event) => {
     if (play.running) return
+    // A field with the cursor in it owns the keyboard: typing "wasd" in the name
+    // of the game must write four letters, not walk the camera round the map.
+    const target = event.target as HTMLElement | null
+    const typing =
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement ||
+      target?.isContentEditable === true
+    if (typing) {
+      // Escape is the way out of a field, since the arrows mean nothing there.
+      if (event.key === 'Escape') {
+        target.blur()
+        event.preventDefault()
+      }
+      return
+    }
     const control = event.ctrlKey || event.metaKey
 
     if (event.key === 'F5') {
