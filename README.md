@@ -38,6 +38,9 @@ want your own art, there is one format to respect and no metadata to fill in.
 - **An opening, a menu and saves**: title cards for logos, a *new game /
   continue* menu, an optional introduction, and one save written by itself
   whenever the hero lands somewhere new.
+- **Errands**: five kinds of quest, made in a three-step wizard, each with the
+  three speeches the giver needs and a reward; the game picks the right line for
+  the right moment.
 - **Sprite sheets you bring**: two accepted sizes, decided by the file itself.
   See [docs/ASSET-FORMAT.md](docs/ASSET-FORMAT.md).
 - **Play in the window** with F5, and come back with Escape.
@@ -114,7 +117,7 @@ src/shared/     the whole brain, no windows anywhere
                   scenes, forgiving loading
   assets.ts       the sprite sheet format, as code
   sheets.ts       importing and decoding a PNG
-  game.ts         movement, talking, camera, portals, cutscenes, the menu
+  game.ts         movement, talking, camera, portals, cutscenes, the menu, errands
   save.ts         what survives a closed window, and where it is kept
   collision.ts    which pixels block you
   palette.ts      the colours, and the four-per-drawing rule
@@ -207,6 +210,38 @@ a world where nothing can cause them, drowning that sends you back to the start
 of the map however far you had walked, a scene no portal can reach. Nothing is
 blocked: you are told, and you decide. The Rules button grows a red dot when
 there is an error.
+
+## Errands: somebody asks, the hero does, somebody says thank you
+
+Quests in this maker are one window and one wizard. The **Quests** window lists
+the errands of the world with their three speeches, editable in place; the
+wizard makes a new one in three steps: what kind of errand it is and who gives
+it, what everybody says, and what the hero walks away with.
+
+| Kind | What finishes it |
+| --- | --- |
+| Talk to somebody | a word with a chosen character |
+| Bring something to somebody | a number of an item in the bag, handed over at the end (they leave the bag) |
+| Find something | the thing is in the bag, no errand, no handing back |
+| Reach a place | walking onto a chosen cell of the map |
+| Beat somebody | their battle scene has played out to the end |
+
+Three lines are the whole dialogue, and the game picks the right one: **when they
+ask** (the offer, and the errand starts), **while you are at it** (the reminder),
+**when you bring it back** (the thanks, the reward, and the errand closes). A
+giver with a finished errand goes back to its ordinary lines, so nothing is ever
+locked.
+
+The reward is an item or a handful of coins, or a simple thank you. If the bag is
+full the reward waits and the errand stays on the table: nothing is lost by
+accident, and the notice says why.
+
+The starter village arrives with one errand already written, the farmer and the
+old key: it is there to be played once, to see the whole chain work without
+opening a window. The checks say when an errand cannot be finished (nothing in
+the world gives the thing it asks for), when it has nothing to say, when two
+errands start from the same person, and when a fight is asked of somebody who has
+no battle scene.
 
 ## The opening, the menu, and what survives a closed window
 
@@ -361,7 +396,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 133 unit tests
+npm test             # 142 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -371,10 +406,10 @@ wizard and checks where it comes out, takes it away again, adds a step to the
 starter cutscene, opens the world window, changes a rule and reads the check it
 provokes, picks a combat mechanic and reads the battle scene the maker builds for
 it, makes the opening scene and watches its cards end on the menu in Play mode,
-checks the autosave file, walks into the front door in Play mode to see the
+opens the quests window and makes a quest with the wizard, checks the autosave file, walks into the front door in Play mode to see the
 room and the cutscene, then builds a game file from the export and plays
 *that* — so the promise "one file that works" is checked, not assumed. There are
-152 checks, in English and in Italian. Screenshots land in
+158 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
@@ -385,7 +420,8 @@ themselves, the four box styles and fonts, the room camera and its walls, every
 kind of scene step, the transitions, the map resize, the bag and its two pockets,
 the gift a chest gives once, the purse and its currencies, the fifteen combat
 mechanics and the battle scene each family produces, the foe that starts a fight
-instead of a conversation, the opening cards and the menu, a save that comes back
+instead of a conversation, the five kinds of errand and the three speeches a
+giver plays, the opening cards and the menu, a save that comes back
 with its bag and its emptied chests, a save that is refused by the storage and
 falls back to memory, and the reading of a project saved by version 1.
 

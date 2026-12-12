@@ -9,7 +9,14 @@
 // so the same code runs in the exported page, in the editor's Play mode, and in
 // a test with a variable for storage.
 
-import { DIRECTIONS, roomAt, portalAt, type Direction, type Project } from './doc'
+import {
+  DIRECTIONS,
+  roomAt,
+  portalAt,
+  type Direction,
+  type Project,
+  type QuestState
+} from './doc'
 import type { BagEntry, GameState } from './game'
 
 /** Bumped when the shape of a save changes: an older one is read, not trusted. */
@@ -33,6 +40,8 @@ export interface SaveData {
   purse: Record<string, number>
   /** The props whose gift was already taken: a chest gives once, even later. */
   opened: string[]
+  /** How far each errand had got. */
+  quests: Record<string, QuestState>
 }
 
 /**
@@ -187,6 +196,15 @@ export function readSave(data: unknown): SaveData | null {
     }
   }
 
+  const quests: Record<string, QuestState> = {}
+  if (raw.quests && typeof raw.quests === 'object') {
+    for (const [id, value] of Object.entries(raw.quests)) {
+      if (value === 'active' || value === 'ready' || value === 'done' || value === 'offered') {
+        quests[id] = value
+      }
+    }
+  }
+
   const opened: string[] = []
   if (Array.isArray(raw.opened)) {
     for (const id of raw.opened) {
@@ -203,7 +221,8 @@ export function readSave(data: unknown): SaveData | null {
     hp: wholeNumber(raw.hp, 0, 99) ?? 0,
     bag,
     purse,
-    opened
+    opened,
+    quests
   }
 }
 
@@ -221,7 +240,8 @@ export function captureSave(state: GameState): SaveData {
     hp: state.hp,
     bag: state.bag.map((entry) => ({ ...entry })),
     purse: { ...state.purse },
-    opened: [...state.opened]
+    opened: [...state.opened],
+    quests: { ...state.quests }
   }
 }
 
@@ -289,6 +309,13 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
   state.opened = data.opened.filter((id) =>
     project.characters.some((character) => character.id === id && character.gives !== null)
   )
+
+  const quests: Record<string, QuestState> = {}
+  for (const quest of project.quests) {
+    const kept = data.quests[quest.id]
+    if (kept) quests[quest.id] = kept
+  }
+  state.quests = quests
 
   state.hp = project.rules.health === 'hearts' ? clamp(data.hp, 0, project.rules.hearts) : 0
   state.safe = { x, y, direction: state.hero.direction }

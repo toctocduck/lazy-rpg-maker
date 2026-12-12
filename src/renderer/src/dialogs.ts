@@ -20,8 +20,11 @@ import {
   CHARACTERS,
   DIRECTIONS,
   FONT_STYLES,
+  MAX_QUESTS,
   MAX_ROOMS,
   MAX_STEPS,
+  QUEST_KINDS,
+  QUEST_KIND_LIST,
   PORTALS,
   PORTAL_KINDS,
   SCENE_KINDS,
@@ -30,6 +33,7 @@ import {
   WATER_RULES,
   checkProject,
   edgeDestination,
+  nextQuestId,
   openingScene,
   isSolidTile,
   roomAt,
@@ -51,6 +55,9 @@ import {
   type PortalKind,
   type Project,
   type Pocket,
+  type Quest,
+  type QuestKind,
+  type QuestReward,
   type RespawnRule,
   type Room,
   type Rules,
@@ -1019,6 +1026,14 @@ export function issueText(issue: Issue): string {
       return t('{name} fights in {scene} and has no combat sprite.', issue.values)
     case 'title-twice':
       return t('{name} is a second opening scene, and only the first one is played.', issue.values)
+    case 'quest-no-lines':
+      return t('The quest {name} has nothing to say: write what the giver asks for.', issue.values)
+    case 'quest-same-giver':
+      return t('{name} hands out two quests: only {other} will be offered.', issue.values)
+    case 'quest-no-fight':
+      return t('The quest {name} asks to beat {target}, who has no battle scene.', issue.values)
+    case 'quest-nowhere':
+      return t('Nothing in this world gives {item}, so the quest {name} cannot be finished.', issue.values)
     default:
       return ''
   }
@@ -1518,4 +1533,437 @@ export function buildAiPicker(handlers: AiHandlers): void {
   open.addEventListener('click', () => handlers.open(chosenAi))
   actions.append(cancel, open)
   body.append(actions)
+}
+
+// ---------------------------------- Quests -----------------------------------
+
+export function questKindName(kind: QuestKind): string {
+  return t(QUEST_KINDS[kind].name)
+}
+
+/** The one line that says what an errand wants, for the list and the wizard. */
+export function questTargetName(project: Project, quest: Quest): string {
+  const who = (id: string): string => {
+    const found = project.characters.find((character) => character.id === id)
+    if (!found) return `${id} (?)`
+    return `${id} · ${t(CHARACTERS[found.kind].name)}`
+  }
+  if (quest.kind === 'talk' || quest.kind === 'fight') return who(quest.targetId)
+  if (quest.kind === 'fetch' || quest.kind === 'find') {
+    const item = project.items.find((one) => one.id === quest.itemId)
+    const name = item ? item.name : `${quest.itemId ?? '?'} (?)`
+    return quest.count > 1 ? `${quest.count} × ${name}` : name
+  }
+  return `${quest.col}, ${quest.row}`
+}
+
+export interface QuestHandlers {
+  create(quest: Quest): void
+  remove(id: string): void
+  change(id: string, patch: Partial<Quest>): void
+  openWizard(): void
+}
+
+/** What a giver hands over at the end, in words. */
+function rewardName(project: Project, reward: QuestReward | null): string {
+  if (!reward) return ''
+  if (reward.itemId) {
+    const item = project.items.find((one) => one.id === reward.itemId)
+    const name = item ? item.name : reward.itemId
+    return reward.count > 1 ? `${reward.count} × ${name}` : name
+  }
+  if (reward.currencyId) {
+    const currency = project.coins.currencies.find((one) => one.id === reward.currencyId)
+    const name = currency ? currency.name : reward.currencyId
+    return `${reward.count} ${name}`
+  }
+  return ''
+}
+
+/**
+ * The errands of the world, in one window: who gives them, what they want, the
+ * three things they say, and what they hand over at the end. The lines are
+ * editable here because they are the quest: everything else is a pointer.
+ */
+export function buildQuests(project: Project, handlers: QuestHandlers): void {
+  const body = el('quest-body')
+  body.replaceChildren()
+
+  body.append(make('h3', '', t('Who asks for what')))
+  body.append(
+    make(
+      'p',
+      'muted',
+      t(
+        'A quest is a giver, an errand and three lines: the offer, the reminder while it is open, and the thanks. The game picks the right line by itself.'
+      )
+    )
+  )
+
+  if (!project.quests.length) {
+    body.append(make('p', 'muted', t('No quests yet.')))
+  }
+
+  for (const quest of project.quests) {
+    const card = make('div', 'quest-card')
+    const head = make('div', 'quest-head')
+    const name = textInput(quest.name)
+    name.addEventListener('change', () =>
+      handlers.change(quest.id, { name: name.value.trim() || quest.id })
+    )
+    head.append(name)
+    const remove = button('danger small', t('Remove'))
+    remove.addEventListener('click', () => handlers.remove(quest.id))
+    head.append(remove)
+    card.append(head)
+
+    const giver = project.characters.find((character) => character.id === quest.giverId)
+    const giverLine = make(
+      'p',
+      'muted',
+      `${questKindName(quest.kind)} · ${t('Given by')} ${
+        giver ? `${giver.id} · ${t(CHARACTERS[giver.kind].name)}` : quest.giverId
+      } · ${questTargetName(project, quest)}`
+    )
+    card.append(giverLine)
+    if (quest.reward) {
+      card.append(make('p', 'muted', `${t('At the end:')} ${rewardName(project, quest.reward)}`))
+    }
+
+    const editLines = (key: 'offer' | 'remind' | 'done', title: string): HTMLElement => {
+      const area = make('textarea')
+      area.spellcheck = false
+      area.value = quest[key].join('\n')
+      area.placeholder = t('One sentence per line.')
+      area.addEventListener('change', () =>
+        handlers.change(quest.id, {
+          [key]: area.value
+            .split('\n')
+            .map((line) => line.trim())
+            .filter((line) => line.length > 0)
+        } as Partial<Quest>)
+      )
+      return field(title, area)
+    }
+    card.append(
+      editLines('offer', t('When they ask')),
+      editLines('remind', t('While you are at it')),
+      editLines('done', t('When you bring it back'))
+    )
+    body.append(card)
+  }
+
+  const add = button('ghost small', t('New quest'))
+  add.disabled = project.quests.length >= MAX_QUESTS || project.characters.length < 2
+  add.addEventListener('click', handlers.openWizard)
+  body.append(add)
+  if (project.characters.length < 2) {
+    body.append(make('p', 'muted', t('A quest needs somebody to give it: place a character first.')))
+  }
+}
+
+// ------------------------------- the quest wizard ----------------------------
+
+interface QuestDraft {
+  step: number
+  name: string
+  kind: QuestKind
+  giverId: string
+  targetId: string
+  itemId: string
+  count: number
+  col: number
+  row: number
+  offer: string
+  remind: string
+  done: string
+  reward: string
+  rewardCount: number
+}
+
+let questDraft: QuestDraft | null = null
+
+/**
+ * Characters that can hand out an errand: everybody but the hero. Somebody who
+ * already gives one says so, because only the first errand of a giver is played.
+ */
+function giversOf(project: Project): Array<{ value: string; label: string }> {
+  return project.characters
+    .filter((character) => character.kind !== 'hero')
+    .map((character) => {
+      const busy = project.quests.some((quest) => quest.giverId === character.id)
+      const name = `${character.id} · ${t(CHARACTERS[character.kind].name)}`
+      return {
+        value: character.id,
+        label: busy ? `${name} · ${t('already gives a quest')}` : name
+      }
+    })
+}
+
+export function closeQuestWizard(): void {
+  questDraft = null
+}
+
+/**
+ * The guided way to make an errand: what it is and who gives it, what everybody
+ * says, and what the hero gets. Three steps, because a form with twenty fields on
+ * one page is not a maker, it is a tax form.
+ */
+export function openQuestWizard(project: Project, handlers: QuestHandlers): void {
+  const givers = giversOf(project)
+  // Start from somebody who has no errand yet: the first giver of a quest is the
+  // only one who is heard.
+  const free = givers.find(
+    (one) => !project.quests.some((quest) => quest.giverId === one.value)
+  )
+  const giverId = free?.value ?? givers[0]?.value ?? ''
+  const targets = givers.filter((one) => one.value !== giverId)
+  questDraft = {
+    step: 0,
+    name: t('The errand'),
+    kind: 'talk',
+    giverId,
+    targetId: targets[0]?.value ?? '',
+    itemId: project.items[0]?.id ?? '',
+    count: 1,
+    col: 0,
+    row: 0,
+    offer: '',
+    remind: '',
+    done: '',
+    reward: '',
+    rewardCount: 1
+  }
+  drawQuestWizard(project, handlers)
+  openDialog('quest-wizard-overlay')
+}
+
+function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
+  const body = el('quest-wizard-body')
+  body.replaceChildren()
+  const draft = questDraft
+  if (!draft) return
+
+  body.append(
+    make('p', 'muted', t('Step {n} of 3', { n: draft.step + 1 }))
+  )
+
+  if (draft.step === 0) {
+    const name = textInput(draft.name)
+    name.addEventListener('input', () => {
+      if (questDraft) questDraft.name = name.value
+    })
+    const kind = selectOf(
+      QUEST_KIND_LIST.map((entry) => ({ value: entry, label: questKindName(entry) })),
+      draft.kind
+    )
+    body.append(field(t('What kind of errand'), kind), make('p', 'muted', t(QUEST_KINDS[draft.kind].pitch)))
+
+    const giver = selectOf(giversOf(project), draft.giverId)
+    body.append(field(t('Who gives it'), giver), field(t('Name'), name))
+
+    const target = make('div')
+    body.append(target)
+    const drawTarget = (): void => {
+      target.replaceChildren()
+      const info = QUEST_KINDS[draft.kind]
+      if (info.target === 'character') {
+        const options = giversOf(project).filter((one) => one.value !== draft.giverId)
+        if (!options.length) {
+          target.append(make('p', 'muted', t('This needs a second character in the world.')))
+          return
+        }
+        const select = selectOf(options, draft.targetId || options[0].value)
+        questDraft!.targetId = select.value
+        select.addEventListener('change', () => {
+          questDraft!.targetId = select.value
+        })
+        target.append(field(t('Who it is about'), select))
+        return
+      }
+      if (info.target === 'item') {
+        if (!project.items.length) {
+          target.append(make('p', 'muted', t('This needs an item in the bag window first.')))
+          return
+        }
+        const select = selectOf(
+          project.items.map((item) => ({ value: item.id, label: item.name })),
+          draft.itemId || project.items[0].id
+        )
+        questDraft!.itemId = select.value
+        select.addEventListener('change', () => {
+          questDraft!.itemId = select.value
+        })
+        const count = numberInput(draft.count, 1, 99)
+        count.addEventListener('change', () => {
+          questDraft!.count = Math.max(1, Math.round(Number(count.value)))
+        })
+        target.append(field(t('Which thing'), select), field(t('How many'), count))
+        return
+      }
+      const col = numberInput(draft.col, 0, project.map.cols - 1)
+      const row = numberInput(draft.row, 0, project.map.rows - 1)
+      col.addEventListener('change', () => {
+        questDraft!.col = Math.max(0, Math.round(Number(col.value)))
+      })
+      row.addEventListener('change', () => {
+        questDraft!.row = Math.max(0, Math.round(Number(row.value)))
+      })
+      target.append(
+        make('p', 'muted', t('The cell to reach: the map is {cols} × {rows} cells.', {
+          cols: project.map.cols,
+          rows: project.map.rows
+        })),
+        field(t('Column'), col),
+        field(t('Row'), row)
+      )
+    }
+    drawTarget()
+
+    kind.addEventListener('change', () => {
+      if (!questDraft) return
+      questDraft.kind = kind.value as QuestKind
+      drawQuestWizard(project, handlers)
+    })
+    giver.addEventListener('change', () => {
+      if (!questDraft) return
+      questDraft.giverId = giver.value
+      const others = giversOf(project).filter((one) => one.value !== giver.value)
+      questDraft.targetId = others[0]?.value ?? ''
+      drawQuestWizard(project, handlers)
+    })
+  } else if (draft.step === 1) {
+    const area = (title: string, value: string, set: (text: string) => void): HTMLElement => {
+      const box = make('textarea')
+      box.spellcheck = false
+      box.value = value
+      box.placeholder = t('One sentence per line.')
+      box.addEventListener('input', () => set(box.value))
+      return field(title, box)
+    }
+    body.append(
+      make('p', 'muted', t('Three moments, three little speeches. Empty is allowed.')),
+      area(t('When they ask'), draft.offer, (text) => {
+        if (questDraft) questDraft.offer = text
+      }),
+      area(t('While you are at it'), draft.remind, (text) => {
+        if (questDraft) questDraft.remind = text
+      }),
+      area(t('When you bring it back'), draft.done, (text) => {
+        if (questDraft) questDraft.done = text
+      })
+    )
+  } else {
+    const options = [{ value: '', label: t('Nothing: a thank you') }]
+    for (const item of project.items) {
+      options.push({ value: `item:${item.id}`, label: `${t('Item')}: ${item.name}` })
+    }
+    if (project.coins.enabled) {
+      for (const currency of project.coins.currencies) {
+        options.push({ value: `coin:${currency.id}`, label: `${t('Coins')}: ${currency.name}` })
+      }
+    }
+    const reward = selectOf(options, draft.reward)
+    const count = numberInput(draft.rewardCount, 1, 99)
+    reward.addEventListener('change', () => {
+      if (questDraft) questDraft.reward = reward.value
+    })
+    count.addEventListener('change', () => {
+      if (questDraft) questDraft.rewardCount = Math.max(1, Math.round(Number(count.value)))
+    })
+    body.append(
+      make('p', 'muted', `${questKindName(draft.kind)} · ${questTargetName(project, {
+        id: 'draft',
+        name: draft.name,
+        kind: draft.kind,
+        giverId: draft.giverId,
+        targetId: draft.targetId,
+        itemId: draft.itemId || null,
+        count: draft.count,
+        col: draft.col,
+        row: draft.row,
+        offer: [],
+        remind: [],
+        done: [],
+        reward: null
+      })}`),
+      field(t('What they give'), reward),
+      field(t('How many'), count)
+    )
+  }
+
+  const row = make('div', 'row end')
+  const cancel = button('ghost', t('Cancel'))
+  cancel.addEventListener('click', () => {
+    closeDialog('quest-wizard-overlay')
+    closeQuestWizard()
+  })
+  row.append(cancel)
+
+  if (draft.step > 0) {
+    const back = button('ghost', t('Back'))
+    back.addEventListener('click', () => {
+      if (!questDraft) return
+      questDraft.step -= 1
+      drawQuestWizard(project, handlers)
+    })
+    row.append(back)
+  }
+
+  if (draft.step < 2) {
+    const next = button('primary', t('Next'))
+    next.addEventListener('click', () => {
+      if (!questDraft) return
+      questDraft.step += 1
+      drawQuestWizard(project, handlers)
+    })
+    row.append(next)
+  } else {
+    const finish = button('primary', t('Make the quest'))
+    finish.addEventListener('click', () => {
+      const made = finishQuest(project)
+      if (!made) return
+      handlers.create(made)
+      closeDialog('quest-wizard-overlay')
+      closeQuestWizard()
+    })
+    row.append(finish)
+  }
+  body.append(row)
+}
+
+/** Turns the draft into a quest, or null when there is nothing to make. */
+function finishQuest(project: Project): Quest | null {
+  const draft = questDraft
+  if (!draft) return null
+  const info = QUEST_KINDS[draft.kind]
+  const clean = (text: string): string[] =>
+    text
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0)
+
+  let reward: QuestReward | null = null
+  const [type, id] = draft.reward.split(':')
+  if (id && type === 'item') {
+    reward = { itemId: id, currencyId: null, count: draft.rewardCount }
+  } else if (id && type === 'coin') {
+    reward = { itemId: null, currencyId: id, count: draft.rewardCount }
+  }
+
+  return {
+    id: nextQuestId(project),
+    name: draft.name.trim() || t('The errand'),
+    kind: draft.kind,
+    giverId: draft.giverId,
+    targetId: info.target === 'character' ? draft.targetId : '',
+    itemId: info.target === 'item' ? draft.itemId || null : null,
+    count: Math.max(1, draft.count),
+    col: draft.col,
+    row: draft.row,
+    offer: clean(draft.offer),
+    remind: clean(draft.remind),
+    done: clean(draft.done),
+    reward
+  }
 }

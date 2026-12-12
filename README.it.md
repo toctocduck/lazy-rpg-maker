@@ -40,6 +40,9 @@ metadati da riempire.
 - **Un'apertura, un menu e i salvataggi**: scritte per i loghi, un menu *nuova
   partita / continua*, un'introduzione facoltativa e un salvataggio scritto da solo
   ogni volta che l'eroe arriva in un posto nuovo.
+- **Incarichi**: cinque tipi di missione, creati con una procedura guidata in tre
+  passi, ognuno con le tre battute che servono a chi la dà e una ricompensa; il
+  gioco sceglie la battuta giusta al momento giusto.
 - **Fogli di sprite tuoi**: due misure accettate, decise dal file stesso. Vedi
   [docs/ASSET-FORMAT.md](docs/ASSET-FORMAT.md) (in inglese).
 - **Gioca nella finestra** con F5, e torni con Esc.
@@ -118,7 +121,7 @@ src/shared/     tutto il cervello, senza finestre
                   lettura tollerante
   assets.ts       il formato dei fogli di sprite, come codice
   sheets.ts       importare e decodificare un PNG
-  game.ts         movimento, dialoghi, telecamera, portali, cutscene, il menu
+  game.ts         movimento, dialoghi, telecamera, portali, cutscene, menu, incarichi
   save.ts         quello che sopravvive a una finestra chiusa, e dove sta
   collision.ts    quali pixel bloccano
   palette.ts      i colori, e la regola dei quattro per disegno
@@ -215,6 +218,38 @@ bordo, i cuori in un mondo dove niente può farli scendere, un annegamento che t
 rimanda all'inizio della mappa per quanta strada hai fatto, una scena che nessun
 portale può raggiungere. Non viene bloccato niente: ti viene detto, e decidi tu.
 Il pulsante Regole prende un pallino rosso quando c'è un errore.
+
+## Gli incarichi: qualcuno chiede, l'eroe fa, qualcuno ringrazia
+
+Le missioni qui sono una finestra e una procedura guidata. La finestra
+**Missioni** elenca gli incarichi del mondo con le loro tre battute, modificabili
+sul posto; la procedura ne crea una nuova in tre passi: che tipo di incarico è e
+chi lo dà, cosa dice ognuno, e cosa si porta a casa l'eroe.
+
+| Tipo | Cosa lo conclude |
+| --- | --- |
+| Parla con qualcuno | una parola con un personaggio scelto |
+| Porta qualcosa a qualcuno | un certo numero di un oggetto nella borsa, consegnato alla fine (escono dalla borsa) |
+| Trova qualcosa | la cosa è nella borsa: nessun incarico, niente da riconsegnare |
+| Raggiungi un posto | camminare su una casella scelta della mappa |
+| Batti qualcuno | la sua scena di battaglia è arrivata alla fine |
+
+Tre battute sono tutto il dialogo, e il gioco sceglie quella giusta: **quando la
+chiede** (la proposta, e l'incarico comincia), **mentre ci sei dietro** (il
+promemoria), **quando la riporti** (il ringraziamento, la ricompensa, e
+l'incarico si chiude). Chi ha già dato la sua missione torna alle sue battute
+normali, quindi non resta mai bloccato niente.
+
+La ricompensa è un oggetto o una manciata di monete, oppure un semplice grazie.
+Se la borsa è piena la ricompensa aspetta e la missione resta sul tavolo: non si
+perde niente per sbaglio, e l'avviso dice perché.
+
+Il villaggio iniziale arriva con una missione già scritta, il contadino e la
+vecchia chiave: è lì per essere giocata una volta, per vedere tutta la catena
+funzionare senza aprire una finestra. I controlli dicono quando una missione non
+si può finire (niente nel mondo dà quello che chiede), quando non ha niente da
+dire, quando due missioni partono dalla stessa persona, e quando si chiede di
+battere qualcuno che non ha una scena di battaglia.
 
 ## L'apertura, il menu, e quello che sopravvive a una finestra chiusa
 
@@ -374,7 +409,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 133 test automatici
+npm test             # 142 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -384,10 +419,11 @@ procedura guidata e controlla dove esce, lo toglie, aggiunge un passo alla cutsc
 iniziale, apre la finestra Mondo, cambia una regola e legge il controllo che ne
 nasce, sceglie una meccanica di combattimento e legge la scena di battaglia che il
 maker costruisce per lei, crea la scena d'apertura e guarda le sue scritte finire
-sul menu in modalità Gioca, controlla il file di salvataggio, entra dalla porta in
+sul menu in modalità Gioca, apre la finestra Missioni e crea una missione con la
+procedura guidata, controlla il file di salvataggio, entra dalla porta in
 modalità Gioca per vedere la stanza e la cutscene, poi costruisce un file di gioco
 dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 152 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 158 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
@@ -399,8 +435,9 @@ e i quattro caratteri, la telecamera della stanza e i suoi muri, ogni tipo di pa
 di una scena, le transizioni, il ridimensionamento della mappa, la borsa e le sue
 due tasche, il dono che un baule fa una volta sola, il portafoglio e le sue monete,
 le quindici meccaniche di combattimento e la scena di battaglia che ogni famiglia
-produce, il nemico che fa partire uno scontro invece di un discorso, le scritte
-d'apertura e il menu, un salvataggio che torna con la sua borsa e i suoi bauli già
+produce, il nemico che fa partire uno scontro invece di un discorso, i cinque tipi
+di incarico e le tre battute che chi la dà recita, le scritte d'apertura e il menu,
+un salvataggio che torna con la sua borsa e i suoi bauli già
 svuotati, un salvataggio rifiutato dalla memoria del browser che ripiega sulla
 sessione, e la lettura di un progetto salvato con la versione 1.
 

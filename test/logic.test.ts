@@ -45,6 +45,7 @@ import {
   tileAt,
   COMBAT_KINDS,
   COMBAT_SYSTEMS,
+  QUEST_KINDS,
   battleSceneSteps,
   type CharacterKind,
   type PortalKind,
@@ -68,6 +69,9 @@ import {
   actorViewOf,
   menuConfirm,
   menuEntries,
+  questHasItems,
+  questStateOf,
+  refreshQuests,
   menuMove,
   openMenu,
   startOpening,
@@ -804,6 +808,11 @@ function allPhrases(): Set<string> {
     phrases.add(CHARACTERS[kind].name)
     for (const line of CHARACTERS[kind].lines) phrases.add(line)
   }
+  // The quest catalogue is data too: names and pitches travel through t().
+  for (const errand of Object.values(QUEST_KINDS)) {
+    phrases.add(errand.name)
+    phrases.add(errand.pitch)
+  }
   // The combat catalogue is data as well: it ships in English and travels
   // through t() like every other phrase.
   for (const system of Object.values(COMBAT_SYSTEMS)) {
@@ -1299,7 +1308,7 @@ describe('old projects and new fields', () => {
       ]
     }
     const project = normalizeProject(old)
-    expect(project.version).toBe(4)
+    expect(project.version).toBe(5)
     expect(project.assets).toEqual([])
     expect(project.rooms).toEqual([])
     expect(project.portals).toEqual([])
@@ -1771,6 +1780,283 @@ describe('the kind of fight a world has', () => {
   })
 })
 
+describe('the errands of a world', () => {
+  /** A village with a giver, a neighbour, a chest and one item to ask for. */
+  function errandProject(quest: Record<string, unknown>): Project {
+    return normalizeProject({
+      name: 'Errands',
+      map: { cols: 12, rows: 12, ground: new Array(144).fill(0) },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 2, y: 2, lines: [], direction: 'right' },
+        { id: 'giver', kind: 'farmer', x: 3, y: 2, lines: ['A fine day.'] },
+        { id: 'neighbour', kind: 'mage', x: 6, y: 6, lines: ['Hello.'] },
+        {
+          id: 'box',
+          kind: 'chest',
+          x: 8,
+          y: 8,
+          lines: [],
+          gives: { itemId: 'i1', currencyId: null, count: 2 }
+        }
+      ],
+      items: [
+        { id: 'i1', name: 'Herb', icon: 'leaf', pocket: 'bag', effect: 'heal', lines: [], start: 0 },
+        { id: 'i2', name: 'Coin of thanks', icon: 'gem', pocket: 'bag', effect: 'none', lines: [], start: 0 }
+      ],
+      coins: { enabled: true, currencies: [{ id: 'c1', name: 'Gold', symbol: 'G', start: 0 }] },
+      quests: [{ id: 'q1', name: 'The herb', ...quest }]
+    })
+  }
+
+  /** What is on screen right now, read at the moment of asking. */
+  const linesOf = (state: GameState): string[] => state.dialogue?.lines ?? []
+
+  const base = {
+    kind: 'talk',
+    giverId: 'giver',
+    targetId: 'neighbour',
+    itemId: null,
+    count: 1,
+    col: 0,
+    row: 0,
+    offer: ['Go and see the mage.'],
+    remind: ['The mage is waiting.'],
+    done: ['You did it.'],
+    reward: { itemId: 'i2', currencyId: null, count: 1 }
+  }
+
+  it('offers, waits, and closes with the reward', () => {
+    const project = errandProject(base)
+    const quest = project.quests[0]
+    const state = createState(project)
+    expect(questStateOf(state, quest)).toBe('offered')
+
+    // The first conversation is the offer: one second later the errand exists.
+    expect(talk(state, project)).toBe(true)
+    expect(linesOf(state)).toEqual(['Go and see the mage.'])
+    expect(questStateOf(state, quest)).toBe('active')
+
+    // Talking again is the reminder, and it does not move anything.
+    state.dialogue = null
+    expect(talk(state, project)).toBe(true)
+    expect(linesOf(state)).toEqual(['The mage is waiting.'])
+    expect(questStateOf(state, quest)).toBe('active')
+
+    // The mage is two cells away: a word with them makes the errand ready.
+    state.dialogue = null
+    const mage = project.characters.find((one) => one.id === 'neighbour')
+    expect(mage).toBeDefined()
+    expect(state.quests['q1']).toBe('active')
+    state.hero.x = mage!.x + 0.5
+    state.hero.y = mage!.y + FEET_IN_CELL + 0.6
+    state.hero.direction = 'up'
+    expect(talk(state, project)).toBe(true)
+    expect(questStateOf(state, quest)).toBe('ready')
+
+    // Back to the giver: the thanks and the thing in the bag.
+    state.dialogue = null
+    state.hero.x = project.characters[1].x + 0.5
+    state.hero.y = project.characters[1].y + 1 + FEET_IN_CELL
+    state.hero.direction = 'up'
+    expect(talk(state, project)).toBe(true)
+    expect(linesOf(state)).toEqual(['You did it.'])
+    expect(questStateOf(state, quest)).toBe('done')
+    expect(state.bag).toEqual([{ id: 'i2', count: 1 }])
+    // A finished errand goes back to the character's own lines.
+    state.dialogue = null
+    expect(talk(state, project)).toBe(true)
+    expect(linesOf(state)).toEqual(['A fine day.'])
+  })
+
+  it('takes the things over, and pays for them', () => {
+    const project = errandProject({ ...base, kind: 'fetch', targetId: '', itemId: 'i1', count: 2 })
+    const quest = project.quests[0]
+    const state = createState(project)
+    expect(talk(state, project)).toBe(true)
+    expect(questStateOf(state, quest)).toBe('active')
+    expect(questHasItems(state, quest)).toBe(false)
+
+    // Empty handed: the reminder, and the errand stays where it is.
+    state.dialogue = null
+    addItem(state, project, 'i1', 1)
+    expect(talk(state, project)).toBe(true)
+    expect(linesOf(state)).toEqual(['The mage is waiting.'])
+    expect(questStateOf(state, quest)).toBe('active')
+
+    // One more herb, and the conversation is the end of it: the herbs go, the
+    // reward arrives.
+    addItem(state, project, 'i1', 1)
+    state.dialogue = null
+    expect(talk(state, project)).toBe(true)
+    expect(questStateOf(state, quest)).toBe('done')
+    expect(state.bag.some((entry) => entry.id === 'i1')).toBe(false)
+    expect(state.bag).toEqual([{ id: 'i2', count: 1 }])
+  })
+
+  it('asks only for the thing to be in the bag', () => {
+    const project = errandProject({ ...base, kind: 'find', targetId: '', itemId: 'i1', count: 1 })
+    const quest = project.quests[0]
+    const state = createState(project)
+    talk(state, project)
+    state.dialogue = null
+    expect(questStateOf(state, quest)).toBe('active')
+    addItem(state, project, 'i1', 1)
+    refreshQuests(state, project)
+    expect(questStateOf(state, quest)).toBe('ready')
+  })
+
+  it('counts a place reached, and a fight fought', () => {
+    const visit = errandProject({ ...base, kind: 'visit', targetId: '', col: 5, row: 5 })
+    const state = createState(visit)
+    talk(state, visit)
+    state.dialogue = null
+    refreshQuests(state, visit)
+    expect(questStateOf(state, visit.quests[0])).toBe('active')
+    state.hero.x = 5.5
+    state.hero.y = 5.5
+    refreshQuests(state, visit)
+    expect(questStateOf(state, visit.quests[0])).toBe('ready')
+
+    // A fight is done when the battle scene has played out.
+    const fight = normalizeProject({
+      name: 'Fight',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 2, y: 2, lines: [], direction: 'right' },
+        { id: 'giver', kind: 'farmer', x: 3, y: 2, lines: [] },
+        { id: 'foe', kind: 'cat', x: 6, y: 6, lines: [], battleSceneId: 'b1' }
+      ],
+      scenes: [
+        {
+          id: 'b1',
+          name: 'The fight',
+          kind: 'battle',
+          transition: null,
+          steps: [{ kind: 'wait', duration: 0.2 }]
+        }
+      ],
+      quests: [
+        {
+          id: 'q1',
+          name: 'The cat',
+          kind: 'fight',
+          giverId: 'giver',
+          targetId: 'foe',
+          offer: ['Deal with the cat.'],
+          remain: [],
+          done: ['Good.']
+        }
+      ]
+    })
+    const fightState = createState(fight)
+    talk(fightState, fight)
+    fightState.dialogue = null
+    expect(questStateOf(fightState, fight.quests[0])).toBe('active')
+    startScene(fightState, fight, 'b1')
+    const still = { up: false, down: false, left: false, right: false }
+    for (let i = 0; i < 10 && fightState.cutscene; i++) advance(fightState, fight, still, 0.1)
+    expect(fightState.cutscene).toBeNull()
+    expect(questStateOf(fightState, fight.quests[0])).toBe('ready')
+  })
+
+  it('waits when the bag is full, instead of losing the reward', () => {
+    const project = errandProject({
+      ...base,
+      kind: 'find',
+      targetId: '',
+      itemId: 'i1',
+      count: 1,
+      reward: { itemId: 'i2', currencyId: null, count: 1 }
+    })
+    project.bag.capacity = 1
+    const state = createState(project)
+    talk(state, project)
+    state.dialogue = null
+    addItem(state, project, 'i1', 1)
+    refreshQuests(state, project)
+    // The bag is full of herbs: the reward cannot come in, so the errand waits.
+    state.dialogue = null
+    expect(talk(state, project)).toBe(true)
+    expect(questStateOf(state, project.quests[0])).toBe('ready')
+    expect(state.notice?.text).toBe('Your bag is full.')
+  })
+
+  it('drops the errands that point at nothing', () => {
+    const project = normalizeProject({
+      map: { cols: 8, rows: 8, ground: new Array(64).fill(0) },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] },
+        { id: 'giver', kind: 'farmer', x: 3, y: 2, lines: [] }
+      ],
+      items: [{ id: 'i1', name: 'Herb', icon: 'leaf', pocket: 'bag', effect: 'heal', lines: [], start: 1 }],
+      quests: [
+        { id: 'ok', name: 'Fine', kind: 'find', giverId: 'giver', itemId: 'i1', offer: ['a'] },
+        { id: 'ghost', name: 'Ghost giver', kind: 'find', giverId: 'nobody', itemId: 'i1', offer: ['a'] },
+        { id: 'lost', name: 'Lost item', kind: 'find', giverId: 'giver', itemId: 'gone', offer: ['a'] },
+        { id: 'self', name: 'Self talk', kind: 'talk', giverId: 'giver', targetId: 'giver', offer: ['a'] },
+        { id: 'nofight', name: 'No place', kind: 'visit', giverId: 'giver', offer: ['a'] }
+      ]
+    })
+    expect(project.quests.map((quest) => quest.id)).toEqual(['ok'])
+  })
+
+  it('carries the errands in a save, and drops the deleted ones', () => {
+    const project = errandProject(base)
+    const store = memoryStore()
+    const state = createState(project, store)
+    talk(state, project)
+    state.dialogue = null
+    state.quests['q1'] = 'ready'
+    saveNow(state)
+
+    const again = createState(project, store)
+    expect(applySave(again, project, again.store?.read() ?? null)).toBe(true)
+    expect(again.quests['q1']).toBe('ready')
+
+    // A quest removed from the project is simply not there any more.
+    const without = { ...project, quests: [] }
+    expect(applySave(again, without as Project, again.store?.read() ?? null)).toBe(true)
+    expect(again.quests).toEqual({})
+  })
+
+  it('says what is wrong with an errand', () => {
+    const keys = (project: Project) => checkProject(project).map((issue) => issue.key)
+    expect(keys(errandProject(base))).not.toContain('quest-no-lines')
+
+    const silent = errandProject({ ...base, offer: [], done: [] })
+    expect(keys(silent)).toContain('quest-no-lines')
+
+    const twice = errandProject(base)
+    twice.quests.push({ ...twice.quests[0], id: 'q2', name: 'Another' })
+    expect(keys(twice)).toContain('quest-same-giver')
+
+    const nowhere = errandProject({ ...base, kind: 'find', targetId: '', itemId: 'i2', reward: null })
+    nowhere.quests.push({
+      ...nowhere.quests[0],
+      id: 'q2',
+      name: 'The payment',
+      giverId: 'neighbour',
+      kind: 'visit',
+      col: 1,
+      row: 1,
+      reward: { itemId: 'i2', currencyId: null, count: 1 }
+    })
+    expect(keys(nowhere)).not.toContain('quest-nowhere')
+    const lost = errandProject({ ...base, kind: 'find', targetId: '', itemId: 'i9' })
+    expect(lost.quests).toEqual([])
+  })
+
+  it('starts the starter village with one errand that can be finished', () => {
+    const project = createStarterProject()
+    expect(project.quests).toHaveLength(1)
+    expect(checkProject(project)).toEqual([])
+    const quest = project.quests[0]
+    expect(quest.kind).toBe('fetch')
+    expect(project.characters.some((c) => c.id === quest.giverId)).toBe(true)
+    expect(project.characters.some((c) => c.gives?.itemId === quest.itemId)).toBe(true)
+  })
+})
+
 describe('the opening, the menu and the saves', () => {
   /** A world with a card, a menu and a chest to come back for. */
   function openingProject(extra: Record<string, unknown> = {}): Project {
@@ -1998,7 +2284,8 @@ describe('the opening, the menu and the saves', () => {
         { id: 'gone', count: 4 }
       ],
       purse: { c1: 10, ghost: 4 },
-      opened: ['nowhere']
+      opened: ['nowhere'],
+      quests: {}
     }
     expect(applySave(state, project, kept)).toBe(true)
     // Pulled back into the map, and health no higher than the world allows.

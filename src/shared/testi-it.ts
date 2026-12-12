@@ -646,5 +646,76 @@ export const ITALIAN: Record<string, string> = {
     "Si apre con {name}: loghi e scritte, da modificare nella finestra Scene.",
   'No opening scene: the game begins without a card first.':
     'Nessuna scena di apertura: il gioco comincia senza una scritta prima.',
-  'Make the opening scene': "Crea la scena d'apertura"
+  'Make the opening scene': "Crea la scena d'apertura",
+
+  // Le missioni
+  'The quest {name} has nothing to say: write what the giver asks for.':
+    'La missione {name} non ha niente da dire: scrivi cosa chiede chi la offre.',
+  '{name} hands out two quests: only {other} will be offered.':
+    '{name} offre due missioni: verrà offerta solo {other}.',
+  'The quest {name} asks to beat {target}, who has no battle scene.':
+    'La missione {name} chiede di battere {target}, che non ha una scena di battaglia.',
+  'Nothing in this world gives {item}, so the quest {name} cannot be finished.':
+    'Niente in questo mondo dà {item}, quindi la missione {name} non si può finire.',
+  'Thank you.': 'Grazie.',
+  'Who asks for what': 'Chi chiede cosa',
+  'A quest is a giver, an errand and three lines: the offer, the reminder while it is open, and the thanks. The game picks the right line by itself.':
+    'Una missione è un incaricato, un compito e tre battute: la proposta, il promemoria mentre è aperta, e il ringraziamento. Il gioco sceglie la battuta giusta da solo.',
+  'No quests yet.': 'Nessuna missione, per ora.',
+  'Given by': 'La dà',
+  'At the end:': 'Alla fine:',
+  'When they ask': 'Quando la chiede',
+  'While you are at it': 'Mentre ci sei dietro',
+  'When you bring it back': 'Quando la riporti',
+  'New quest': 'Nuova missione',
+  'A quest needs somebody to give it: place a character first.':
+    'Una missione ha bisogno di qualcuno che la dia: prima posa un personaggio.',
+  'The errand': "L'incarico",
+  'Step {n} of 3': 'Passo {n} di 3',
+  'What kind of errand': 'Che tipo di incarico',
+  'Who gives it': 'Chi la dà',
+  'This needs a second character in the world.': 'Serve un secondo personaggio nel mondo.',
+  'Who it is about': 'Di chi si tratta',
+  'This needs an item in the bag window first.': 'Serve prima un oggetto nella finestra Borsa.',
+  'Which thing': 'Quale cosa',
+  'The cell to reach: the map is {cols} × {rows} cells.':
+    'La casella da raggiungere: la mappa è {cols} × {rows} caselle.',
+  'Three moments, three little speeches. Empty is allowed.':
+    'Tre momenti, tre battute. Vuoto va bene.',
+  'Nothing: a thank you': 'Niente: un grazie',
+  Item: 'Oggetto',
+  Coins: 'Monete',
+  'What they give': 'Cosa dà',
+  Back: 'Indietro',
+  Next: 'Avanti',
+  'Make the quest': 'Crea la missione',
+  '{name} is ready: it is in the Quests window.': '{name} è pronta: la trovi nella finestra Missioni.',
+  Quests: 'Missioni',
+
+  // La missione del villaggio iniziale
+  'The old key': 'La vecchia chiave',
+  'The old key is still in that chest, somewhere past the water.':
+    "La vecchia chiave è ancora in quel baule, da qualche parte oltre l'acqua.",
+  'Bring it to me and I will pay you.': 'Portamela e ti pago.',
+  'Past the bridge, in the meadow. The chest is there.':
+    'Oltre il ponte, nel prato. Il baule è lì.',
+  'That is the one. Here, for your trouble.': 'È proprio quella. Tieni, per il disturbo.',
+
+  // I cinque tipi di incarico
+  'Talk to somebody': 'Parla con qualcuno',
+  'Find a person and speak to them, then come back and say so.':
+    'Trova una persona e parlale, poi torna a dirlo.',
+  'Bring something to somebody': 'Porta qualcosa a qualcuno',
+  'Collect a number of things and hand them over, and they leave the bag.':
+    'Raccogli un certo numero di cose e consegnale: escono dalla borsa.',
+  'Find something': 'Trova qualcosa',
+  'The hero only has to have it: no errand, no handing back.':
+    "all'eroe basta averlo: nessun incarico, niente da riconsegnare.",
+  'Reach a place': 'Raggiungi un posto',
+  'Walk to a cell of the map, then come back and tell them.':
+    'Cammina fino a una casella della mappa, poi torna a dirlo.',
+  'already gives a quest': 'dà già una missione',
+  'Beat somebody': 'Batti qualcuno',
+  'A foe with a battle scene: play the scene, then report back.':
+    'Un nemico con una scena di battaglia: gioca la scena, poi torna a riferire.'
 }

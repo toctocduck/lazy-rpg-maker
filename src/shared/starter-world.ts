@@ -284,7 +284,8 @@ export function createStarterProject(): Project {
       currencies: [{ id: 'c1', name: t('Gold'), symbol: 'G', start: 30 }]
     },
     combat: { kind: 'none' },
-    title: { ...DEFAULT_TITLE }
+    title: { ...DEFAULT_TITLE },
+    quests: []
   }
 
   // If a cell is taken, the first free one nearby is used: the starter world
@@ -305,12 +306,36 @@ export function createStarterProject(): Project {
   }
 
   place('hero', 12, 13)
-  place('farmer', 15, 11)
+  const farmer = place('farmer', 15, 11)
   place('mage', 25, 11)
   place('cat', 11, 15)
   place('sign', 20, 14)
   const chest = place('chest', 50, 28)
   if (chest) chest.gives = { itemId: 'i2', currencyId: null, count: 1 }
+
+  // One errand, so the whole chain can be seen working: the farmer wants the key
+  // the chest holds, and pays for it. The player finds it without a line of
+  // instructions, because the offer is enough.
+  if (farmer && chest) {
+    project.quests.push({
+      id: 'q1',
+      name: t('The old key'),
+      kind: 'fetch',
+      giverId: farmer.id,
+      targetId: '',
+      itemId: 'i2',
+      count: 1,
+      col: 0,
+      row: 0,
+      offer: [
+        t('The old key is still in that chest, somewhere past the water.'),
+        t('Bring it to me and I will pay you.')
+      ],
+      remind: [t('Past the bridge, in the meadow. The chest is there.')],
+      done: [t('That is the one. Here, for your trouble.')],
+      reward: { itemId: null, currencyId: 'c1', count: 20 }
+    })
+  }
 
   // The front door of the west house takes you into the storeroom, and the door
   // of the storeroom takes you back out. Two portals, one room, one cutscene.
@@ -379,7 +404,8 @@ export function createEmptyProject(): Project {
     bag: { ...DEFAULT_BAG },
     coins: { enabled: false, currencies: [] },
     combat: { ...DEFAULT_COMBAT },
-    title: { ...DEFAULT_TITLE }
+    title: { ...DEFAULT_TITLE },
+    quests: []
   }
   placeCharacter(project, 'hero', Math.floor(project.map.cols / 2), Math.floor(project.map.rows / 2))
   return project

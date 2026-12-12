@@ -247,6 +247,97 @@ export interface Coins {
 export const MAX_CURRENCIES = 5
 
 // ------------------------------ How a world fights -----------------------------
+// ------------------------------ Quests ---------------------------------------
+// An errand is a small state machine: somebody offers it, the hero does the
+// thing, and coming back to the same somebody closes it. The dialogue is written
+// once, in three parts, and the maker plays the right part at the right time.
+
+export type QuestKind = 'talk' | 'fetch' | 'find' | 'visit' | 'fight'
+
+/** What the author has to point the quest at, beyond the giver. */
+export type QuestTarget = 'character' | 'item' | 'cell'
+
+export interface QuestKindInfo {
+  name: string
+  pitch: string
+  target: QuestTarget
+  /** True when the things are handed over at the end (fetch). */
+  handsOver: boolean
+}
+
+/**
+ * The five errands of the catalogue. Adding a sixth is one entry here and one
+ * case in the checks: the editor reads the rest.
+ */
+export const QUEST_KINDS: Record<QuestKind, QuestKindInfo> = {
+  talk: {
+    name: 'Talk to somebody',
+    pitch: 'Find a person and speak to them, then come back and say so.',
+    target: 'character',
+    handsOver: false
+  },
+  fetch: {
+    name: 'Bring something to somebody',
+    pitch: 'Collect a number of things and hand them over, and they leave the bag.',
+    target: 'item',
+    handsOver: true
+  },
+  find: {
+    name: 'Find something',
+    pitch: 'The hero only has to have it: no errand, no handing back.',
+    target: 'item',
+    handsOver: false
+  },
+  visit: {
+    name: 'Reach a place',
+    pitch: 'Walk to a cell of the map, then come back and tell them.',
+    target: 'cell',
+    handsOver: false
+  },
+  fight: {
+    name: 'Beat somebody',
+    pitch: 'A foe with a battle scene: play the scene, then report back.',
+    target: 'character',
+    handsOver: false
+  }
+}
+
+export const QUEST_KIND_LIST = Object.keys(QUEST_KINDS) as QuestKind[]
+
+/** The four moments of a quest, as the game sees them. */
+export type QuestState = 'offered' | 'active' | 'ready' | 'done'
+
+export const MAX_QUESTS = 20
+
+/** What the hero walks away with: one thing, or a handful of coins. */
+export interface QuestReward {
+  itemId: string | null
+  currencyId: string | null
+  count: number
+}
+
+export interface Quest {
+  id: string
+  name: string
+  kind: QuestKind
+  /** Who offers it, waits for it and closes it. */
+  giverId: string
+  /** The person the errand is about (talk, fight). */
+  targetId: string
+  /** The thing the errand is about (fetch, find). */
+  itemId: string | null
+  /** How many of it. */
+  count: number
+  /** The place the errand is about (visit), in cells. */
+  col: number
+  row: number
+  /** What the giver says: before, during, and when it is done. */
+  offer: string[]
+  remind: string[]
+  done: string[]
+  reward: QuestReward | null
+}
+
 // A maker cannot be every fighting game at once, and it should not pretend to be.
 // What it can do is let you say which kind of fight this world has, hand you the
 // scene that goes with it, and check that the pieces are there.
@@ -721,10 +812,12 @@ export interface Project {
   combat: CombatConfig
   /** How the game opens: the menu, and the introduction after new game. */
   title: TitleConfig
+  /** The errands of the world, in the order they are offered. */
+  quests: Quest[]
 }
 
 export const FORMAT = 'lazy-rpg-maker'
-export const FORMAT_VERSION = 4
+export const FORMAT_VERSION = 5
 
 /** An empty world: all grass, hero in the middle. */
 export function createMap(cols = DEFAULT_COLS, rows = DEFAULT_ROWS): GameMap {
@@ -934,6 +1027,13 @@ export function openingScene(project: Project): Scene | null {
   return project.scenes.find((scene) => scene.kind === 'title') ?? null
 }
 
+/** A name never used before, so two errands never share an id. */
+export function nextQuestId(project: Project): string {
+  let n = project.quests.length + 1
+  while (project.quests.some((quest) => quest.id === `q${n}`)) n += 1
+  return `q${n}`
+}
+
 export function findSheet(project: Project, id: string | null): Sheet | null {
   if (!id) return null
   return project.assets.find((s) => s.id === id) ?? null
@@ -1128,7 +1228,14 @@ export function cloneProject(project: Project): Project {
       currencies: project.coins.currencies.map((currency) => ({ ...currency }))
     },
     combat: { ...project.combat },
-    title: { ...project.title }
+    title: { ...project.title },
+    quests: project.quests.map((quest) => ({
+      ...quest,
+      offer: [...quest.offer],
+      remind: [...quest.remind],
+      done: [...quest.done],
+      reward: quest.reward ? { ...quest.reward } : null
+    }))
   }
 }
 
@@ -1184,7 +1291,8 @@ export function projectsEqual(a: Project, b: Project): boolean {
     canonical(a.bag) === canonical(b.bag) &&
     canonical(a.coins) === canonical(b.coins) &&
     canonical(a.combat) === canonical(b.combat) &&
-    canonical(a.title) === canonical(b.title)
+    canonical(a.title) === canonical(b.title) &&
+    canonical(a.quests) === canonical(b.quests)
   )
 }
 
@@ -1264,6 +1372,10 @@ export type IssueKey =
   | 'battle-without-fighters'
   | 'battle-sprite-missing'
   | 'title-twice'
+  | 'quest-no-lines'
+  | 'quest-same-giver'
+  | 'quest-no-fight'
+  | 'quest-nowhere'
 
 export interface Issue {
   level: 'error' | 'info'
@@ -1364,6 +1476,51 @@ export function checkProject(project: Project): Issue[] {
   const openings = project.scenes.filter((scene) => scene.kind === 'title')
   if (openings.length > 1) {
     issues.push({ level: 'error', key: 'title-twice', values: { name: openings[1].name } })
+  }
+
+  // Errands: the ones that cannot be finished, and the ones that talk over each
+  // other, are worth knowing about before a player finds out.
+  const givers = new Map<string, string>()
+  for (const quest of project.quests) {
+    if (!quest.offer.length && !quest.done.length) {
+      issues.push({ level: 'info', key: 'quest-no-lines', values: { name: quest.name } })
+    }
+    const first = givers.get(quest.giverId)
+    if (first) {
+      issues.push({
+        level: 'info',
+        key: 'quest-same-giver',
+        values: { name: quest.giverId, other: first }
+      })
+    } else {
+      givers.set(quest.giverId, quest.name)
+    }
+    if (quest.kind === 'fight') {
+      const target = project.characters.find((one) => one.id === quest.targetId)
+      if (!target || !target.battleSceneId) {
+        issues.push({
+          level: 'info',
+          key: 'quest-no-fight',
+          values: { name: quest.name, target: quest.targetId }
+        })
+      }
+    }
+    if (quest.itemId && (quest.kind === 'fetch' || quest.kind === 'find')) {
+      // Where could it come from? A container, the starting bag, or a reward.
+      const item = project.items.find((one) => one.id === quest.itemId)
+      const fromContainer = project.characters.some((c) => c.gives?.itemId === quest.itemId)
+      const fromStart = (item?.start ?? 0) >= quest.count
+      const fromReward = project.quests.some(
+        (other) => other.id !== quest.id && other.reward?.itemId === quest.itemId
+      )
+      if (!fromContainer && !fromStart && !fromReward) {
+        issues.push({
+          level: 'info',
+          key: 'quest-nowhere',
+          values: { name: quest.name, item: item?.name ?? quest.itemId }
+        })
+      }
+    }
   }
 
   const used = new Set(project.portals.map((portal) => portal.sceneId))
@@ -1724,6 +1881,95 @@ function normalizeScenes(data: unknown, map: GameMap): Scene[] {
   return scenes
 }
 
+/**
+ * Reads the errands, dropping the ones that point at something that is not
+ * there any more: a quest nobody can finish is worse than no quest at all.
+ */
+function normalizeQuests(
+  data: unknown,
+  characters: Character[],
+  items: Item[],
+  coins: Coins,
+  map: GameMap
+): Quest[] {
+  if (!Array.isArray(data)) return []
+  const quests: Quest[] = []
+  const seen = new Set<string>()
+  const hasCharacter = (id: unknown): id is string =>
+    typeof id === 'string' && characters.some((c) => c.id === id)
+
+  for (const entry of data) {
+    const raw = (entry ?? {}) as Partial<Quest>
+    if (typeof raw.kind !== 'string' || !(QUEST_KIND_LIST as string[]).includes(raw.kind)) {
+      continue
+    }
+    const kind = raw.kind as QuestKind
+    const info = QUEST_KINDS[kind]
+    if (!hasCharacter(raw.giverId)) continue
+
+    let targetId = ''
+    let itemId: string | null = null
+    if (info.target === 'character') {
+      if (!hasCharacter(raw.targetId) || raw.targetId === raw.giverId) continue
+      targetId = raw.targetId
+    } else if (info.target === 'item') {
+      const found = typeof raw.itemId === 'string' ? items.find((i) => i.id === raw.itemId) : null
+      if (!found) continue
+      itemId = found.id
+    }
+    if (info.target === 'cell' && (typeof raw.col !== 'number' || typeof raw.row !== 'number')) {
+      continue
+    }
+
+    let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : ''
+    if (!id || seen.has(id)) {
+      let n = quests.length + 1
+      while (seen.has(`q${n}`)) n += 1
+      id = `q${n}`
+    }
+    seen.add(id)
+
+    const rewardRaw = (raw.reward ?? null) as Partial<QuestReward> | null
+    let reward: QuestReward | null = null
+    if (rewardRaw) {
+      const rewardItem =
+        typeof rewardRaw.itemId === 'string' ? items.find((i) => i.id === rewardRaw.itemId) : null
+      const rewardCoin =
+        typeof rewardRaw.currencyId === 'string'
+          ? coins.currencies.find((c) => c.id === rewardRaw.currencyId)
+          : null
+      if (rewardItem || rewardCoin) {
+        reward = {
+          itemId: rewardItem ? rewardItem.id : null,
+          currencyId: rewardCoin ? rewardCoin.id : null,
+          count: wholeNumber(rewardRaw.count, 1, 1, 99)
+        }
+      }
+    }
+
+    quests.push({
+      id,
+      name:
+        typeof raw.name === 'string' && raw.name.trim()
+          ? raw.name.trim().slice(0, 40)
+          : id,
+      kind,
+      giverId: raw.giverId,
+      targetId,
+      itemId,
+      count: wholeNumber(raw.count, 1, 1, 99),
+      col: wholeNumber(raw.col, 0, 0, map.cols - 1),
+      row: wholeNumber(raw.row, 0, 0, map.rows - 1),
+      offer: normalizeLines(raw.offer),
+      remind: normalizeLines(raw.remind),
+      done: normalizeLines(raw.done),
+      reward
+    })
+    if (quests.length >= MAX_QUESTS) break
+  }
+  return quests
+}
+
 function normalizeTitle(data: unknown, scenes: Scene[]): TitleConfig {
   const raw = (data ?? {}) as Partial<TitleConfig>
   const wanted = typeof raw.introSceneId === 'string' ? raw.introSceneId : null
@@ -1870,6 +2116,8 @@ export function normalizeProject(data: unknown): Project {
     new Set(assets.map((s) => s.id)),
     new Set(scenes.map((s) => s.id))
   )
+  const items = normalizeItems(raw.items)
+  const coins = normalizeCoins(raw.coins)
   const portals = normalizePortals(
     raw.portals,
     map,
@@ -1910,10 +2158,11 @@ export function normalizeProject(data: unknown): Project {
     rooms,
     portals,
     scenes,
-    items: normalizeItems(raw.items),
+    items: items,
     bag: normalizeBag(raw.bag),
-    coins: normalizeCoins(raw.coins),
+    coins,
     combat: normalizeCombat(raw.combat),
-    title: normalizeTitle(raw.title, scenes)
+    title: normalizeTitle(raw.title, scenes),
+    quests: normalizeQuests(raw.quests, characters, items, coins, map)
   }
 }

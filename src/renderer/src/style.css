@@ -340,6 +340,50 @@ button.tool.active {
   background: #3b4350;
 }
 
+/* ------------------------------- the quests --------------------------------- */
+
+.dialog.quests {
+  width: min(760px, calc(100vw - 40px));
+  max-height: calc(100vh - 60px);
+  overflow: auto;
+}
+
+.dialog.quest-wizard {
+  width: min(620px, calc(100vw - 40px));
+  max-height: calc(100vh - 60px);
+  overflow: auto;
+}
+
+.quest-card {
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.quest-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.quest-head input {
+  flex: 1;
+  min-width: 0;
+}
+
+.quest-card p {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.quest-card textarea {
+  min-height: 60px;
+}
+
 /* -------------------------------- inspector --------------------------------- */
 
 #card h3 {

@@ -11,6 +11,7 @@ import {
   DEFAULT_TRANSITION,
   FEET_IN_CELL,
   PORTALS,
+  QUEST_KINDS,
   TILE_SIZE,
   characterAt,
   defaultLines,
@@ -32,6 +33,8 @@ import {
   type Room,
   type Item,
   type Pocket,
+  type Quest,
+  type QuestState,
   type Scene,
   type SceneStep,
   type TransitionId
@@ -184,6 +187,8 @@ export interface GameState {
   /** The bag screen: whether it is open, and which row the cursor is on. */
   bagOpen: boolean
   bagIndex: number
+  /** Where each errand is, by quest id. Missing means "not offered yet". */
+  quests: Record<string, QuestState>
   /** The opening menu, or null while the game itself is being played. */
   menu: MenuRun | null
   /** Where this game keeps its save, or null in a world that never saves. */
@@ -261,7 +266,8 @@ export function createState(project: Project, store: SaveStore | null = null): G
     bagIndex: 0,
     menu: null,
     store,
-    hasSave: store ? store.read() !== null : false
+    hasSave: store ? store.read() !== null : false,
+    quests: {}
   }
 }
 
@@ -432,6 +438,124 @@ function removeOne(state: GameState, id: string): void {
   if (entry.count <= 0) state.bag = state.bag.filter((one) => one.id !== id)
   const rows = state.bag.length
   if (state.bagIndex >= rows) state.bagIndex = Math.max(0, rows - 1)
+}
+
+// --------------------------------- Quests -----------------------------------
+
+/** Where an errand is, right now. A quest nobody has offered is "offered". */
+export function questStateOf(state: GameState, quest: Quest): QuestState {
+  return state.quests[quest.id] ?? 'offered'
+}
+
+/** The errand a character hands out. Only the first one counts. */
+export function questByGiver(project: Project, id: string): Quest | null {
+  return project.quests.find((quest) => quest.giverId === id) ?? null
+}
+
+/** True when the hero is carrying enough of what an errand asks for. */
+export function questHasItems(state: GameState, quest: Quest): boolean {
+  if (!quest.itemId) return false
+  const entry = state.bag.find((one) => one.id === quest.itemId)
+  return entry !== undefined && entry.count >= quest.count
+}
+
+/**
+ * Looks at the world and moves the errands that have been satisfied by walking
+ * or by carrying: the ones settled by a conversation are settled there.
+ */
+export function refreshQuests(state: GameState, project: Project): void {
+  for (const quest of project.quests) {
+    if (questStateOf(state, quest) !== 'active') continue
+    if (quest.kind === 'find' && questHasItems(state, quest)) {
+      state.quests[quest.id] = 'ready'
+    } else if (quest.kind === 'visit') {
+      if (Math.floor(state.hero.x) === quest.col && Math.floor(state.hero.y) === quest.row) {
+        state.quests[quest.id] = 'ready'
+      }
+    }
+  }
+}
+
+/** Takes a number of things out of the bag, and forgets the row. */
+function takeItems(state: GameState, id: string, count: number): void {
+  const entry = state.bag.find((one) => one.id === id)
+  if (!entry) return
+  entry.count -= Math.max(1, count)
+  if (entry.count <= 0) state.bag = state.bag.filter((one) => one.id !== id)
+  state.bagIndex = Math.min(state.bagIndex, Math.max(0, state.bag.length - 1))
+}
+
+/** Puts a line in the box, in the voice of one character. */
+function speak(state: GameState, who: Character, lines: string[]): boolean {
+  if (!lines.length) return false
+  state.dialogue = {
+    speaker: CHARACTERS[who.kind].name,
+    kind: who.kind,
+    lines: [...lines],
+    index: 0
+  }
+  return true
+}
+
+/**
+ * What a giver says, which depends on how far the errand has got: the offer, the
+ * reminder, or the thanks and the reward. Returns false when there is nothing to
+ * say, so the caller can fall back to the character's own lines.
+ */
+function talkQuest(state: GameState, project: Project, quest: Quest): boolean {
+  const who = characterById(project, quest.giverId)
+  if (!who) return false
+  const now = questStateOf(state, quest)
+
+  if (now === 'done') return false
+  if (now === 'offered') {
+    state.quests[quest.id] = 'active'
+    return speak(state, who, quest.offer)
+  }
+  if (now === 'ready') return closeQuest(state, project, quest)
+  // Active: a fetch is settled here, because the things change hands.
+  if (quest.kind === 'fetch' && questHasItems(state, quest)) {
+    return closeQuest(state, project, quest)
+  }
+  return speak(state, who, quest.remind)
+}
+
+/** The end: the things are handed over, the reward is given, the thanks said. */
+function closeQuest(state: GameState, project: Project, quest: Quest): boolean {
+  const who = characterById(project, quest.giverId)
+  if (!who) return false
+
+  const info = QUEST_KINDS[quest.kind]
+  if (info.handsOver && quest.itemId) takeItems(state, quest.itemId, quest.count)
+
+  if (quest.reward && quest.reward.itemId) {
+    const result = addItem(state, project, quest.reward.itemId, quest.reward.count)
+    // A full bag is not the end of an errand: the reward waits, and so does the
+    // quest, which stays "ready" for the next conversation.
+    if (result === 'full') {
+      tell(state, 'Your bag is full.')
+      return true
+    }
+    if (result === 'unknown') return false
+    const item = itemById(project, quest.reward.itemId)
+    if (item) {
+      tell(
+        state,
+        quest.reward.count > 1
+          ? t('You found {count} × {name}.', { count: quest.reward.count, name: item.name })
+          : t('You found {name}.', { name: item.name })
+      )
+    }
+  } else if (quest.reward && quest.reward.currencyId) {
+    const currency = project.coins.currencies.find((one) => one.id === quest.reward?.currencyId)
+    if (currency) {
+      state.purse[currency.id] = (state.purse[currency.id] ?? 0) + quest.reward.count
+      tell(state, t('You found {count} {name}.', { count: quest.reward.count, name: currency.name }))
+    }
+  }
+
+  state.quests[quest.id] = 'done'
+  return speak(state, who, quest.done.length ? quest.done : [t('Thank you.')])
 }
 
 /**
@@ -799,6 +923,16 @@ function closeScene(state: GameState, project: Project): void {
   if (scene && scene.kind === 'title') {
     if (project.title.menu) openMenu(state)
     else startWorld(state, project)
+    return
+  }
+  // A battle scene that has played out is a foe that has been dealt with. The
+  // maker cannot know who won, so the end of the scene is the end of the fight.
+  if (scene && scene.kind === 'battle') {
+    for (const quest of project.quests) {
+      if (quest.kind !== 'fight' || questStateOf(state, quest) !== 'active') continue
+      const target = characterById(project, quest.targetId)
+      if (target && target.battleSceneId === scene.id) state.quests[quest.id] = 'ready'
+    }
   }
 }
 
@@ -1047,6 +1181,7 @@ export function advance(
 
   // The menu is a door: the world behind it is not running yet.
   if (state.menu) return
+  refreshQuests(state, project)
   if (state.transition) {
     advanceTrip(state, project, dt)
     return
@@ -1221,8 +1356,19 @@ export function talk(state: GameState, project: Project): boolean {
   if (who) {
     // A chest, a crate, a gem: whatever is inside comes out once.
     if (takeGift(state, project, who)) return true
+    // Somebody with an errand to give speaks in three voices.
+    const errand = questByGiver(project, who.id)
+    if (errand && talkQuest(state, project, errand)) return true
     // A foe does not chat: it starts the fight.
     if (who.battleSceneId && startScene(state, project, who.battleSceneId)) return true
+  }
+  if (who) {
+    // Speaking to the person an errand is about is the errand itself: the
+    // thanks can come later, at the other end of the map.
+    for (const quest of project.quests) {
+      if (quest.kind !== 'talk' || questStateOf(state, quest) !== 'active') continue
+      if (quest.targetId === who.id) state.quests[quest.id] = 'ready'
+    }
   }
   if (!who) {
     // Nobody to talk to: the action key still answers when it is the water
@@ -1239,14 +1385,7 @@ export function talk(state: GameState, project: Project): boolean {
     return false
   }
   const lines = who.lines.length ? who.lines : defaultLines(who.kind)
-  if (!lines.length) return false
-  state.dialogue = {
-    speaker: CHARACTERS[who.kind].name,
-    kind: who.kind,
-    lines: [...lines],
-    index: 0
-  }
-  return true
+  return speak(state, who, lines)
 }
 
 /** Next line, or close when that was the last one. */

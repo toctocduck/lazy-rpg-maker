@@ -593,6 +593,47 @@ async function run(language, port, expected) {
     await page.evaluate('document.getElementById("bag-close").click()')
     await sleep(200)
 
+    // --- The quests: one in the starter world, and the wizard that makes more
+    await page.evaluate('document.getElementById("quests").click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: the quests window opens on the starter errand`,
+      (await page.evaluate(
+        'document.getElementById("quest-overlay").classList.contains("hidden")'
+      )) === false &&
+        (await page.evaluate('document.querySelectorAll("#quest-body .quest-card").length')) === 1
+    )
+    await page.evaluate(
+      '[...document.querySelectorAll("#quest-body button")].find((one) => /quest|missione/i.test(one.textContent)).click()'
+    )
+    await sleep(400)
+    check(
+      `${expected.lang}: the wizard starts at the first of three steps`,
+      (await page.evaluate(
+        'document.getElementById("quest-wizard-overlay").classList.contains("hidden")'
+      )) === false &&
+        (await page.evaluate('document.querySelectorAll("#quest-wizard-body .field").length')) >= 3
+    )
+    // Two taps on the last button: through the lines, then the reward, then made.
+    for (let step = 0; step < 3; step++) {
+      await page.evaluate(
+        '[...document.querySelectorAll("#quest-wizard-body .row.end button")].pop().click()'
+      )
+      await sleep(350)
+    }
+    await sleep(600)
+    const withQuest = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: the quest is in the project, with its three parts`,
+      withQuest.quests.length === 2 &&
+        withQuest.quests[1].offer !== undefined &&
+        withQuest.quests[1].remind !== undefined &&
+        withQuest.quests[1].done !== undefined,
+      `quests: ${withQuest.quests.length}`
+    )
+    await page.evaluate('document.getElementById("quest-close").click()')
+    await sleep(200)
+
     // --- The rules window: water, hearts, the look of the words, and checks
     await page.evaluate('document.getElementById("rules").click()')
     await sleep(400)

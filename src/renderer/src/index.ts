@@ -61,16 +61,20 @@ import { findAi } from '../../shared/ai'
 import {
   buildAiPicker,
   buildBag,
+  buildQuests,
   buildRules,
   buildScenes,
   buildWorld,
   closeDialog,
   closePortalWizard,
+  closeQuestWizard,
   isDialogOpen,
   openDialog,
   openPortalWizard,
+  openQuestWizard,
   showStep,
   type BagHandlers,
+  type QuestHandlers,
   type RulesHandlers,
   type SceneHandlers,
   type WorldHandlers
@@ -326,6 +330,40 @@ const bagHandlers: BagHandlers = {
 function openBagWindow(): void {
   buildBag(state.project, bagHandlers)
   openDialog('bag-overlay')
+}
+
+const questHandlers: QuestHandlers = {
+  create(quest) {
+    state.history.begin(state.project)
+    state.project.quests.push(quest)
+    state.history.commit(state.project)
+    buildQuests(state.project, questHandlers)
+    scheduleSave()
+    showToast(t('{name} is ready: it is in the Quests window.', { name: quest.name }))
+  },
+  remove(id) {
+    state.history.begin(state.project)
+    state.project.quests = state.project.quests.filter((quest) => quest.id !== id)
+    state.history.commit(state.project)
+    buildQuests(state.project, questHandlers)
+    scheduleSave()
+  },
+  change(id, patch) {
+    const quest = state.project.quests.find((entry) => entry.id === id)
+    if (!quest) return
+    state.history.begin(state.project)
+    Object.assign(quest, patch)
+    state.history.commit(state.project)
+    scheduleSave()
+  },
+  openWizard() {
+    openQuestWizard(state.project, questHandlers)
+  }
+}
+
+function openQuestsWindow(): void {
+  buildQuests(state.project, questHandlers)
+  openDialog('quest-overlay')
 }
 
 function openScenesWindow(): void {
@@ -935,6 +973,13 @@ function bindButtons(): void {
   element('ai-close').addEventListener('click', () => hideAiDock())
   element('rules').addEventListener('click', () => openRulesWindow())
   element('bag').addEventListener('click', () => openBagWindow())
+  element('quests').addEventListener('click', () => openQuestsWindow())
+  element('quest-close').addEventListener('click', () => closeDialog('quest-overlay'))
+  element('quest-wizard-overlay').addEventListener('click', (event) => {
+    if (event.target !== event.currentTarget) return
+    closeDialog('quest-wizard-overlay')
+    closeQuestWizard()
+  })
   element('bag-close').addEventListener('click', () => closeDialog('bag-overlay'))
   element('rules-close').addEventListener('click', () => closeDialog('rules-overlay'))
   element('world').addEventListener('click', () => openWorldWindow())
