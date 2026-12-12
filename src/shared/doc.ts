@@ -5,7 +5,7 @@
 // unit tests can check it, and why the editor, play mode and the exported HTML
 // game all read the very same model.
 
-import { canWearDoll, normalizeDoll, type Doll } from './doll'
+import { canWearDoll, DOLL_BODIES, normalizeDoll, type Doll, type DollBody } from './doll'
 import { t } from './i18n'
 
 /** Side of one tile, in pixels. 16 is the size the art was drawn for. */
@@ -148,13 +148,23 @@ export interface Rules {
   /** How many hearts, when there are hearts. */
   hearts: number
   respawn: RespawnRule
+  /**
+   * Voices in the game: the system reads a line of dialogue aloud, without
+   * downloading anything. Off unless the maker asks for it, because a game
+   * that starts talking on its own is a surprise, not a feature.
+   */
+  voice: VoiceRule
 }
+
+/** Whether the game has voices at all. */
+export type VoiceRule = 'off' | 'on'
 
 export const DEFAULT_RULES: Rules = {
   water: 'block',
   health: 'none',
   hearts: 3,
-  respawn: 'start'
+  respawn: 'start',
+  voice: 'off'
 }
 
 /** How the boxes and the words of the game look, everywhere. */
@@ -736,6 +746,34 @@ export interface Character {
    * it, because a file somebody imported is the last word on how they look.
    */
   doll: Doll | null
+  /**
+   * The letter of their voice, when the body they wear is not the whole story:
+   * a cat with a deep voice, a machine with a small one. Null follows the doll,
+   * and a character without a doll follows their kind.
+   */
+  voice: DollBody | null
+}
+
+/**
+ * The letter a kind of thing speaks with when nobody says otherwise: people
+ * have a person's voice, and signs, chests, crates and gems have no throat at
+ * all, so they get the neutral one.
+ */
+export function defaultVoiceFor(kind: CharacterKind): DollBody {
+  if (kind === 'hero' || kind === 'farmer' || kind === 'mage') return 'M'
+  return 'N'
+}
+
+/** The letter a character speaks with: their own, else the body they wear. */
+export function voiceOf(who: Character): DollBody {
+  return who.voice ?? who.doll?.body ?? defaultVoiceFor(who.kind)
+}
+
+/** How a voice says itself in a menu: the letter first, so the metadata shows. */
+export function voiceName(body: DollBody): string {
+  if (body === 'M') return t('M — deeper')
+  if (body === 'F') return t('F — lighter')
+  return t('N — neutral')
 }
 
 /** The two shapes a sprite sheet can have. See docs/ASSET-FORMAT.md. */
@@ -1200,6 +1238,7 @@ export function placeCharacter(
     direction: 'down',
     sheetId,
     doll: null,
+    voice: null,
     gives: null,
     battleSceneId: null,
     combatSheetId: null
@@ -1994,7 +2033,8 @@ function normalizeCharacters(
           : null,
       // Only a person can wear a doll: a chest with a face would be a bug that
       // outlives whoever wrote it.
-      doll: raw.doll && canWearDoll(kind) ? normalizeDoll(raw.doll) : null
+      doll: raw.doll && canWearDoll(kind) ? normalizeDoll(raw.doll) : null,
+      voice: DOLL_BODIES.includes(raw.voice as DollBody) ? (raw.voice as DollBody) : null
     })
   }
   return characters
@@ -2363,7 +2403,8 @@ function normalizeRules(data: unknown): Rules {
     water,
     health: raw.health === 'hearts' ? 'hearts' : 'none',
     hearts: wholeNumber(raw.hearts, DEFAULT_RULES.hearts, 1, 9),
-    respawn: raw.respawn === 'safe' ? 'safe' : 'start'
+    respawn: raw.respawn === 'safe' ? 'safe' : 'start',
+    voice: raw.voice === 'on' ? 'on' : 'off'
   }
 }
 
@@ -2516,6 +2557,7 @@ export function normalizeProject(data: unknown): Project {
       direction: 'down',
       sheetId: null,
       doll: null,
+      voice: null,
       gives: null,
       battleSceneId: null,
       combatSheetId: null

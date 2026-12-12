@@ -897,9 +897,11 @@ function drawHud(
 
 /** A short line in the middle of the top, for "you cannot swim" and friends. */
 /** How a row of the game menu reads. */
-function pauseLabel(choice: PauseChoice): string {
+function pauseLabel(choice: PauseChoice, state: GameState): string {
   if (choice === 'bag') return t('Bag')
   if (choice === 'journal') return t('Journal')
+  // The row says what it would do, so nobody has to press it to find out.
+  if (choice === 'voice') return state.voiceOn ? t('Voice: on') : t('Voice: off')
   if (choice === 'save') return t('Save game')
   if (choice === 'load') return t('Load a game')
   return t('Back to the game')
@@ -928,7 +930,7 @@ function drawPause(
   const run = state.pause
   if (!run) return
   const look = boxLook(project)
-  const labels = pauseEntries(state, project).map(pauseLabel)
+  const labels = pauseEntries(state, project).map((choice) => pauseLabel(choice, state))
   const sidebar = project.menu.style === 'sidebar'
   const rowHeight = 20
   const pad = 8

@@ -473,6 +473,15 @@ const handlers: PanelHandlers = {
     editor.requestDraw()
     scheduleSave()
   },
+  setVoice(id, voice) {
+    const character = state.project.characters.find((c) => c.id === id)
+    if (!character) return
+    state.history.begin(state.project)
+    character.voice = voice
+    state.history.commit(state.project)
+    renderCardNow()
+    scheduleSave()
+  },
   setCombatSheet(id, sheetId) {
     const character = state.project.characters.find((c) => c.id === id)
     if (!character) return

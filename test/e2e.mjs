@@ -137,6 +137,9 @@ async function launch(port, language) {
 /** Builds the same single file the app exports, using the autosave as source. */
 function writeGameFile(userData) {
   const project = JSON.parse(readFileSync(join(userData, 'draft.json'), 'utf8'))
+  // The exported game is built with voices on, so the export carries the code
+  // path that reads the box aloud and the run proves it does not throw.
+  project.rules.voice = 'on'
   const runtime = readFileSync(join(ROOT, 'out/runtime/gioco.js'), 'utf8')
   const data = JSON.stringify(project)
     .replace(/</g, '\\u003c')
@@ -230,6 +233,22 @@ async function run(language, port, expected) {
         '(() => { const node = document.querySelector(".text-preview"); if (!node) return false; const ink = node.getContext("2d").getImageData(0, 0, node.width, node.height).data; let dark = 0; for (let i = 0; i < ink.length; i += 4) { if (ink[i] + ink[i + 1] + ink[i + 2] < 300) dark += 1 } return dark > 40 })()'
       )) === true
     )
+    check(
+      `${expected.lang}: the voices are off until somebody asks for them`,
+      (await page.evaluate(
+        '[...document.querySelectorAll("select")].find((node) => node.dataset.field === "Voices in the game").value'
+      )) === 'off'
+    )
+    await page.evaluate(
+      '(() => { const node = [...document.querySelectorAll("select")].find((entry) => entry.dataset.field === "Voices in the game"); node.value = "on"; node.dispatchEvent(new Event("change")) })()'
+    )
+    await sleep(400)
+    check(
+      `${expected.lang}: a world with voices keeps the tab where it was`,
+      (await page.evaluate(
+        'document.querySelector(".rules-tabs .tab.active").classList.contains("tab-words")'
+      )) === true
+    )
     // Choose the chunky pixel face at the large size, the way a maker would.
     await page.evaluate(
       '(() => { const pick = (name, value) => { const node = [...document.querySelectorAll("select")].find((entry) => entry.dataset.field === name); node.value = value; node.dispatchEvent(new Event("change")) }; pick("Font", "pocket-round"); pick("Text size", "large") })()'
@@ -264,6 +283,27 @@ async function run(language, port, expected) {
       styled.style.font === 'pocket-round' && styled.style.size === 'large',
       `saved ${styled.style.font} / ${styled.style.size}`
     )
+    check(
+      `${expected.lang}: and with the voices the world was given`,
+      styled.rules.voice === 'on',
+      `saved ${styled.rules.voice}`
+    )
+    // Back to silence: the rest of the walk through the menu is the one the
+    // other checks know, and a row more would move every door a step down.
+    await page.evaluate('document.getElementById("rules").click()')
+    await sleep(250)
+    await page.evaluate('document.querySelector(".rules-tabs .tab-words").click()')
+    await sleep(200)
+    await page.evaluate(
+      '(() => { const node = [...document.querySelectorAll("select")].find((entry) => entry.dataset.field === "Voices in the game"); node.value = "off"; node.dispatchEvent(new Event("change")) })()'
+    )
+    await sleep(500)
+    await page.evaluate('document.getElementById("rules-close").click()')
+    await sleep(600)
+    check(
+      `${expected.lang}: a world can go back to a silent box`,
+      JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8')).rules.voice === 'off'
+    )
 
     // --- The preferences: they belong to the editor, and they are written down
     await page.evaluate('document.getElementById("prefs").click()')
@@ -283,8 +323,16 @@ async function run(language, port, expected) {
     check(
       `${expected.lang}: the helper has its own switches`,
       (await page.evaluate(
-        '[...document.querySelectorAll("#prefs-body select")].filter((node) => ["The helper in the corner", "Its button", "Its voice", "Speaking"].includes(node.dataset.field)).length'
-      )) === 4
+        '[...document.querySelectorAll("#prefs-body select")].filter((node) => ["The helper in the corner", "Its button", "Its voice", "Its tone", "Speaking"].includes(node.dataset.field)).length'
+      )) === 5
+    )
+    await page.evaluate(
+      '(() => { const node = [...document.querySelectorAll("#prefs-body select")].find((entry) => entry.dataset.field === "Its tone"); node.value = "F"; node.dispatchEvent(new Event("change")) })()'
+    )
+    await sleep(400)
+    check(
+      `${expected.lang}: the helper is given a letter of its own`,
+      JSON.parse(readFileSync(join(app.userData, 'prefs.json'), 'utf8')).voiceBody === 'F'
     )
     await page.evaluate(
       '(() => { const node = [...document.querySelectorAll("#prefs-body select")].find((entry) => entry.dataset.field === "Theme"); node.value = "gruvbox"; node.dispatchEvent(new Event("change")) })()'
@@ -318,6 +366,27 @@ async function run(language, port, expected) {
       `${expected.lang}: it explains the field you touched`,
       note.length > 40 && note.toLowerCase().includes(expected.titleWord),
       note.slice(0, 60)
+    )
+    // The helper reads with the same engine the game uses: a stub records what
+    // it asked the system for, pitch included.
+    const patched = await page.evaluate(`(() => {
+      try {
+        window.__said = []
+        window.speechSynthesis.speak = (utterance) => {
+          window.__said.push({ text: utterance.text, pitch: utterance.pitch, rate: utterance.rate })
+        }
+        return true
+      } catch (problem) {
+        return String(problem)
+      }
+    })()`)
+    await page.evaluate('document.getElementById("mascot-say").click()')
+    await sleep(400)
+    const said = await page.evaluate('window.__said')
+    check(
+      `${expected.lang}: the helper reads the note with the voice letter it was given`,
+      patched === true && said.length === 1 && Math.abs(said[0].pitch - 1.25) < 0.001,
+      `stub ${patched} / ${JSON.stringify(said).slice(0, 80)}`
     )
     await page.evaluate(
       '(() => { const node = document.getElementById("mascot-ask"); node.value = "water"; node.dispatchEvent(new Event("input")) })()'
@@ -1363,6 +1432,22 @@ async function run(language, port, expected) {
       (await page.evaluate(
         '(() => { const node = document.querySelector(".doll-preview"); return node ? node.toDataURL() : "" })()'
       )) !== skull
+    )
+    check(
+      `${expected.lang}: the voice is a letter, not a file`,
+      (await page.evaluate(
+        '(() => { const node = [...document.querySelectorAll("#card select")].find((entry) => entry.dataset.field === "Voice"); return node ? node.options.length : 0 })()'
+      )) === 4
+    )
+    await page.evaluate(
+      '(() => { const node = [...document.querySelectorAll("#card select")].find((entry) => entry.dataset.field === "Voice"); node.value = "F"; node.dispatchEvent(new Event("change")) })()'
+    )
+    await sleep(600)
+    const voiced = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: the chosen letter is saved with the person`,
+      voiced.characters.some((one) => one.voice === 'F'),
+      `voices ${voiced.characters.map((one) => one.voice).join(",")}`
     )
     await sleep(700)
     const withDoll = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))

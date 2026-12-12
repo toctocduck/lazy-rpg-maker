@@ -17,6 +17,7 @@
 
 import { COMBAT_SYSTEMS, type CombatKind } from '../../shared/doc'
 import { englishOf, t } from '../../shared/i18n'
+import { speakLine } from '../../shared/voice'
 import type { AppPrefs } from '../../shared/prefs'
 
 /** What the search hands back: a control it found, or a field it knows by name. */
@@ -74,6 +75,18 @@ const FIELD_HELP: Record<string, () => string> = {
     ),
   'Text colour': () =>
     t('The colour of the words inside the box. Read your own dialogue on the box before you paint twelve scenes with it.'),
+  Voice: () =>
+    t(
+      'Which of the three letters reads this character aloud: M deeper, F lighter, N neutral. Empty means the body they wear decides, and a character without a doll follows their kind.'
+    ),
+  'Voices in the game': () =>
+    t(
+      'Whether the game reads the box aloud with the voices the system already has. Nothing is downloaded and nothing is exported with the game; the player can turn them off from the menu of the game.'
+    ),
+  'Its tone': () =>
+    t(
+      'The letter the helper speaks with: the same three the characters use. M deeper, F lighter, N in the middle, like a small machine.'
+    ),
   Language: () =>
     t(
       'The language of the editor only. Each project has its own language for its texts, and a game can be in English while the workshop is in Italian.'
@@ -226,23 +239,8 @@ export function mascotVoices(): SpeechSynthesisVoice[] {
 }
 
 function speak(text: string): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
-  const line = text.trim()
-  if (!line) return
-  const synth = window.speechSynthesis
-  synth.cancel()
-  const utterance = new SpeechSynthesisUtterance(line)
-  const wanted = prefs?.voice ?? null
-  const voices = mascotVoices()
-  const language = document.documentElement.lang || 'en'
-  const pick =
-    (wanted ? voices.find((voice) => voice.name === wanted) : undefined) ??
-    voices.find((voice) => voice.lang.toLowerCase().startsWith(language)) ??
-    voices.find((voice) => voice.lang.toLowerCase().startsWith('en'))
-  if (pick) utterance.voice = pick
-  utterance.lang = pick?.lang ?? (language === 'it' ? 'it-IT' : 'en-US')
-  utterance.rate = 1
-  synth.speak(utterance)
+  // The same engine the game uses, with the letter the maker chose for it.
+  speakLine(text, { body: prefs?.voiceBody ?? 'N', voiceName: prefs?.voice ?? null })
 }
 
 // --------------------------------- the search --------------------------------

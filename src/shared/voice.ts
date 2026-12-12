@@ -1,0 +1,141 @@
+// The voices: the system reads a line aloud, shaped by one letter.
+//
+// No model is downloaded and none is packed into the exported game. A machine
+// with eight gigabytes of memory and a browser already has a speech engine, and
+// a single letter (M, F or N) is enough to give a character, a creature or the
+// helper a voice of its own: the same voice spoken higher or lower, faster or
+// slower. A vintage model such as klattsch would sound more like a 1990 console,
+// but it is a file of hundreds of megabytes and a second engine to keep alive
+// inside a page that must open with a double click. This file takes the other
+// road on purpose, and the README says so.
+
+import type { DollBody } from './doll'
+import type { GameState } from './game'
+
+/**
+ * How high each letter speaks. The browser reads a line at the chosen pitch,
+ * from 0 to 2: below one is a deeper voice, above is a lighter one.
+ */
+export const VOICE_PITCH: Record<DollBody, number> = {
+  M: 0.75,
+  F: 1.25,
+  N: 1
+}
+
+/** How fast each letter speaks. Neutral is a touch slower: a narrator waits. */
+export const VOICE_RATE: Record<DollBody, number> = {
+  M: 0.95,
+  F: 1.05,
+  N: 1.1
+}
+
+export function voicePitch(body: DollBody): number {
+  return VOICE_PITCH[body] ?? 1
+}
+
+export function voiceRate(body: DollBody): number {
+  return VOICE_RATE[body] ?? 1
+}
+
+/** The little a speech engine is asked for: a name and a language. */
+export interface SystemVoice {
+  name: string
+  lang: string
+}
+
+/**
+ * The voice to read with: the one the maker named, else the first voice that
+ * speaks the language of the window, else one in English, else whatever there
+ * is. A machine with no voice at all returns null, and the page stays silent.
+ */
+export function pickSystemVoice<T extends SystemVoice>(
+  voices: T[],
+  language: string,
+  wanted?: string | null
+): T | null {
+  if (!voices.length) return null
+  if (wanted) {
+    const named = voices.find((voice) => voice.name === wanted)
+    if (named) return named
+  }
+  const tag = language.toLowerCase().slice(0, 2)
+  const same = voices.find((voice) => voice.lang.toLowerCase().startsWith(tag))
+  if (same) return same
+  const english = voices.find((voice) => voice.lang.toLowerCase().startsWith('en'))
+  return english ?? voices[0]
+}
+
+/** The language of the window, in the short form a voice tag uses. */
+export function voiceLanguage(): string {
+  if (typeof document === 'undefined') return 'en'
+  return document.documentElement.lang || 'en'
+}
+
+function hasSpeech(): boolean {
+  return typeof window !== 'undefined' && 'speechSynthesis' in window
+}
+
+/** Stops whatever is being read, so a new line is not read over an old one. */
+export function stopVoice(): void {
+  if (!hasSpeech()) return
+  window.speechSynthesis.cancel()
+}
+
+export interface SpeakRequest {
+  body: DollBody
+  /** The language of the window; the voice comes from the system. */
+  language?: string
+  /** A voice the maker chose by name, for the helper of the editor. */
+  voiceName?: string | null
+}
+
+/** Reads a line aloud. Returns false when there is no speech engine at all. */
+export function speakLine(text: string, request: SpeakRequest): boolean {
+  const line = text.replace(/\s+/g, ' ').trim()
+  if (!line || !hasSpeech()) return false
+  const synth = window.speechSynthesis
+  synth.cancel()
+  const utterance = new SpeechSynthesisUtterance(line)
+  const language = request.language ?? voiceLanguage()
+  const pick = pickSystemVoice(synth.getVoices(), language, request.voiceName)
+  if (pick) utterance.voice = pick
+  utterance.lang = pick?.lang ?? (language.toLowerCase().startsWith('it') ? 'it-IT' : 'en-US')
+  utterance.pitch = voicePitch(request.body)
+  utterance.rate = voiceRate(request.body)
+  synth.speak(utterance)
+  return true
+}
+
+// ---------------------------------- the game ---------------------------------
+
+/** The line that was last read, so a frame loop does not repeat it sixty times. */
+let spoken = ''
+
+/**
+ * Reads the dialogue of the game, one line at a time, when the world has voices
+ * and the player left them on. Called once per frame by play mode and by the
+ * exported game, after the drawing has had its say on the dialogue.
+ */
+export function voiceTick(state: GameState): void {
+  const line = state.dialogue
+  if (!state.voiceOn || !line) {
+    // Closing the box is the end of the sentence: stop reading it.
+    if (spoken) {
+      spoken = ''
+      stopVoice()
+    }
+    return
+  }
+  const text = line.lines[line.index] ?? ''
+  const key = `${line.speaker}|${line.index}|${text}`
+  if (key === spoken) return
+  spoken = key
+  if (!text.trim()) return
+  speakLine(text, { body: line.voice ?? 'N' })
+}
+
+/** Forgets which line was read: a new game starts with a silent box. */
+export function forgetVoice(): void {
+  spoken = ''
+  stopVoice()
+}

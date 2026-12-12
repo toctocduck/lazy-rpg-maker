@@ -835,7 +835,28 @@ export const ITALIAN: Record<string, string> = {
   'The first voice of the system': 'La prima voce del sistema',
   'Its button': 'Il suo pulsante',
   'Its voice': 'La sua voce',
+  'Its tone': 'Il suo tono',
   Speaking: 'La voce',
+  Voice: 'Voce',
+  'As the body says': 'Come dice il corpo',
+  'M — deeper': 'M — più profonda',
+  'F — lighter': 'F — più acuta',
+  'N — neutral': 'N — neutra',
+  'Voice: on': 'Voce: sì',
+  'Voice: off': 'Voce: no',
+  'Voices in the game': 'Voci nel gioco',
+  'Silent: the box is read, not spoken': 'Muta: il riquadro si legge, non si ascolta',
+  'Voices: the game reads its lines aloud': 'Voci: il gioco legge le sue battute ad alta voce',
+  'Every character speaks with the voice their letter gives them: M deeper, F lighter, N neutral. The player can turn them off in the menu of the game.':
+    'Ogni personaggio parla con la voce che gli dà la sua lettera: M più profonda, F più acuta, N neutra. Chi gioca può spegnerle dal menu di gioco.',
+  'The voices are the ones the system already has: nothing is downloaded, and nothing is packed into the game.':
+    'Le voci sono quelle che il sistema ha già: non si scarica nulla e nulla viene impacchettato nel gioco.',
+  'Which of the three letters reads this character aloud: M deeper, F lighter, N neutral. Empty means the body they wear decides, and a character without a doll follows their kind.':
+    'Quale delle tre lettere legge ad alta voce questo personaggio: M più profonda, F più acuta, N neutra. Vuoto significa che decide il corpo che indossa, e un personaggio senza bambola segue il suo tipo.',
+  'Whether the game reads the box aloud with the voices the system already has. Nothing is downloaded and nothing is exported with the game; the player can turn them off from the menu of the game.':
+    "Se il gioco legge il riquadro ad alta voce con le voci che il sistema ha già. Non si scarica nulla e nulla viene esportato col gioco; chi gioca può spegnerle dal menu di gioco.",
+  'The letter the helper speaks with: the same three the characters use. M deeper, F lighter, N in the middle, like a small machine.':
+    "La lettera con cui parla l'aiutante: le stesse tre dei personaggi. M più profonda, F più acuta, N in mezzo, come una piccola macchina.",
   'The voices are the ones your system already has: nothing is downloaded and nothing leaves the machine.':
     'Le voci sono quelle che il sistema ha già: non si scarica nulla e nulla esce dalla macchina.',
   'The title of the game: it is the first thing a player reads, the name of the screen and the name of the file you export.':

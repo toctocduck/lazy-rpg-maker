@@ -530,6 +530,43 @@ il pulsante che lo riporta, e allora sparisce finché non torni nelle Preferenze
 Mentre la modalità Gioco è in corso l'angolo è di chi gioca, e l'aiutante si fa da
 parte.
 
+## Le voci, da tre lettere
+
+Il gioco può leggere i dialoghi ad alta voce, e tutto il sistema sta in una lettera
+per personaggio. Si accende nelle Regole, sotto *le parole*: **Voci nel gioco**. Da
+quel momento ogni battuta viene letta quando compare, e una battuta che passa alla
+seconda pagina non viene ripetuta.
+
+La lettera è la stessa del corpo — **M**, **F**, **N** — e la scheda del personaggio
+la mostra come *Voce*: vuoto significa *come dice il corpo*, cioè il corpo di una
+bambola quando c'è, e il tipo di cosa quando non c'è (le persone parlano da persone,
+un cartello e una cassa con la voce neutra). Sceglierne una delle tre serve a dare a
+un gatto una voce profonda o a un piccolo robot una voce acuta.
+
+| lettera | tono | ritmo |
+| --- | --- | --- |
+| M | 0.75 | 0.95 |
+| F | 1.25 | 1.05 |
+| N | 1.00 | 1.10 |
+
+**Non si scarica nulla e nulla viene impacchettato nel gioco.** Il motore è quello
+che la macchina ha già — la stessa voce di sistema che usa l'aiutante — quindi un
+mondo con le voci non costa un megabyte in più, gira su un PC da 8 GB di memoria
+senza singhiozzi, e si apre ancora con un doppio clic come un unico file HTML. Un
+modello d'epoca come klattsch o vintage-voice suonerebbe più da console del 1992, ma
+è un modello da spedire e un motore da avviare per ogni battuta; il maker prende di
+proposito l'altra strada, e la tabella qui sopra è il punto in cui quella scelta
+vive. Se il sistema non ha una voce per la lingua del gioco, il riquadro resta
+zitto invece di leggere l'inglese con la bocca italiana.
+
+Nel gioco chi gioca può spegnere le voci senza uscire: il menu ha una riga che dice
+**Voce: sì** o **Voce: no**, e c'è solo nei mondi in cui la regola è accesa. La
+scelta vale per la sessione, come il volume di una console.
+
+Anche l'aiutante nell'angolo parla con una lettera, scelta nelle Preferenze come
+*il suo tono*: le stesse tre, così può essere una donna, un uomo o una piccola
+macchina.
+
 ## Persone fatte a strati, come nel 1998
 
 L'eroe, il contadino e il mago si possono **comporre invece che disegnare**: scegli
@@ -589,7 +626,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 201 test automatici
+npm test             # 207 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -606,7 +643,7 @@ modalità Gioca, apre il menu del gioco e salva in uno slot, chiude e ricarica, 
 dalla porta in
 modalità Gioca per vedere la stanza e la cutscene, poi costruisce un file di gioco
 dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 250 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 266 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli

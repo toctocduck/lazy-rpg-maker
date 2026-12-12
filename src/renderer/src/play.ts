@@ -34,6 +34,7 @@ import {
 import { askForSaveFile, downloadSave } from '../../shared/save-file'
 import { Controller } from '../../shared/gamepad'
 import { chooseViewport, drawScene, sceneHeight, sceneWidth } from '../../shared/render'
+import { forgetVoice, voiceTick } from '../../shared/voice'
 
 const TALK_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyE'])
 const BAG_KEYS = new Set(['KeyI'])
@@ -80,6 +81,8 @@ export class PlayMode {
     const store = localStore(saveKey(this.project), browserStorage())
     const slots = localSlots(saveKey(this.project), browserStorage())
     this.state = createState(this.project, store, slots)
+    // A new session starts with a silent room, whatever was read before.
+    forgetVoice()
     startOpening(this.state, this.project)
     this.previous = 0
     this.talkQueued = false
@@ -94,6 +97,8 @@ export class PlayMode {
   stop(): void {
     if (this.animation) cancelAnimationFrame(this.animation)
     this.animation = 0
+    // Leaving the game closes its mouth too.
+    forgetVoice()
     this.state = null
     this.project = null
     this.overlay.classList.add('hidden')
@@ -162,6 +167,8 @@ export class PlayMode {
       scale: this.scale,
       now
     })
+    // After the drawing, because the drawing is what paginates a long line.
+    voiceTick(state)
 
     this.animation = requestAnimationFrame(this.frame)
   }

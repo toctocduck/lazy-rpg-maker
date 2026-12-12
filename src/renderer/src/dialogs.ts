@@ -78,10 +78,13 @@ import {
   type TitleConfig,
   type TransitionId,
   type UseEffect,
+  voiceName,
+  type VoiceRule,
   type WaterRule
 } from '../../shared/doc'
 import { AI_SITES, DEFAULT_AI } from '../../shared/ai'
 import { itemImage, tileImage } from '../../shared/art'
+import { DOLL_BODIES, type DollBody } from '../../shared/doll'
 import { drawTextPreview } from '../../shared/render'
 import { englishOf, t } from '../../shared/i18n'
 import { aiLink, transitionOptions, transitionName } from './panels'
@@ -1447,6 +1450,35 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   if (ink) drawTextPreview(ink, project, t('Hello! How are you?'), 320, 56)
   panel.append(strip, make('p', 'muted', t('The pixel faces are drawn by the maker itself: no files, nothing to license, nothing to credit.')))
 
+  // Voices: the system reads the box, shaped by one letter per character. It is
+  // a switch, not a download, so it costs the game no memory.
+  const voice = selectOf(
+    [
+      { value: 'off', label: t('Silent: the box is read, not spoken') },
+      { value: 'on', label: t('Voices: the game reads its lines aloud') }
+    ],
+    project.rules.voice
+  )
+  voice.addEventListener('change', () => handlers.setRule('voice', voice.value as VoiceRule))
+  panel.append(field(t('Voices in the game'), voice))
+  if (project.rules.voice === 'on') {
+    panel.append(
+      make(
+        'p',
+        'muted',
+        t('Every character speaks with the voice their letter gives them: M deeper, F lighter, N neutral. The player can turn them off in the menu of the game.')
+      )
+    )
+  } else {
+    panel.append(
+      make(
+        'p',
+        'muted',
+        t('The voices are the ones the system already has: nothing is downloaded, and nothing is packed into the game.')
+      )
+    )
+  }
+
   const issues = checkProject(project)
   panel = panels.checks
   panel.append(make('h3', '', t('Checks')))
@@ -1562,6 +1594,15 @@ export function buildPrefs(
   )
   voice.addEventListener('change', () => handlers.set('voice', voice.value || null))
 
+  // The same three letters the characters use, so the helper can be a woman, a
+  // man, or a machine, without a file being downloaded for it.
+  const tone = selectOf(
+    DOLL_BODIES.map((body) => ({ value: body, label: voiceName(body) })),
+    prefs.voiceBody
+  )
+  tone.dataset.field = 'Its tone'
+  tone.addEventListener('change', () => handlers.set('voiceBody', tone.value as DollBody))
+
   body.append(
     field(t('Language'), language),
     make('p', 'muted', t('A language change reopens the window, so every corner speaks it.')),
@@ -1570,6 +1611,7 @@ export function buildPrefs(
     field(t('The helper in the corner'), mascot),
     field(t('Its button'), mascotButton),
     field(t('Its voice'), voice),
+    field(t('Its tone'), tone),
     field(t('Speaking'), speak),
     make(
       'p',

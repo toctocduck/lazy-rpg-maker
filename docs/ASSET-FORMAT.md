@@ -121,7 +121,7 @@ village.
 ## The third source: a doll
 
 A sprite can also arrive as **a recipe** instead of a file. The hero, the farmer
-and the mage have a *How this one looks* corner in their card: sex, skin, hair,
+and the mage have a *How this one looks* corner in their card: body, skin, hair,
 garment, trousers and their colours. That recipe is drawn into exactly the sheet
 above — **48 × 96, three steps by four directions** — and into single frames of
 16 × 24, so a doll is not a format of its own: it is another way of producing the
@@ -137,6 +137,33 @@ Two consequences worth knowing:
 The layers, in the order they are drawn: hair that hangs behind the face, legs,
 boots, body, arms and sleeves, head and eyes, hair in front. A doll uses five
 colours — skin, hair, garment, trousers, and the ink of the eyes and the boots.
+
+### The letter, and the voice it gives
+
+Every character carries one letter, and it is the same three the bodies use:
+`voice` is `"M"`, `"F"`, `"N"`, or absent. Absent means *follow the body*: the body
+of the doll when there is one, and the kind of thing when there is not — people
+speak as people, a sign, a chest, a crate and a gem have no throat and get the
+neutral letter. A cat can be given `"M"` and a small robot `"F"` without touching
+their sprites.
+
+That letter is all a voice needs, because the speech engine is the one the player's
+machine already has. The maker asks for a pitch and a pace and nothing else:
+
+| `voice` | pitch | pace |
+| --- | --- | --- |
+| `"M"` | 0.75 | 0.95 |
+| `"F"` | 1.25 | 1.05 |
+| `"N"` | 1.00 | 1.10 |
+
+So a project file that says `"voice": "F"` and no other word about sound is a
+complete description of how that character sounds. Nothing is downloaded, no file
+travels with the game, and the exported HTML stays one file.
+
+```json
+{ "id": "p2", "kind": "farmer", "x": 6, "y": 4, "lines": ["Good day."],
+  "doll": { "body": "F", "hair": "long" }, "voice": "F" }
+```
 
 ## Ground and other art
 

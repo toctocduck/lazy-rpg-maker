@@ -5,6 +5,7 @@
 // small file in the user folder, beside the automatic save, because a
 // preference belongs to the person, not to the game they are making.
 
+import { DOLL_BODIES, type DollBody } from './doll'
 import type { Language } from './i18n'
 
 /** A palette for the editor. The values are colours, not code: the names are
@@ -159,6 +160,11 @@ export interface AppPrefs {
   speak: boolean
   /** What it says when it speaks. Null means "the system default voice". */
   voice: string | null
+  /**
+   * The letter the helper speaks with, the same three the characters use:
+   * M deeper, F lighter, N in the middle. It is a pitch, not a second model.
+   */
+  voiceBody: DollBody
 }
 
 export const DEFAULT_PREFS: AppPrefs = {
@@ -168,7 +174,8 @@ export const DEFAULT_PREFS: AppPrefs = {
   mascotButton: true,
   mascotAt: null,
   speak: false,
-  voice: null
+  voice: null,
+  voiceBody: 'N'
 }
 
 export function findTheme(id: string): ThemeDefinition | null {
@@ -195,7 +202,10 @@ export function normalizePrefs(raw: unknown): AppPrefs {
     mascotButton: data.mascotButton !== false,
     mascotAt,
     speak: data.speak === true,
-    voice: typeof data.voice === 'string' && data.voice ? data.voice : null
+    voice: typeof data.voice === 'string' && data.voice ? data.voice : null,
+    voiceBody: DOLL_BODIES.includes(data.voiceBody as DollBody)
+      ? (data.voiceBody as DollBody)
+      : DEFAULT_PREFS.voiceBody
   }
 }
 

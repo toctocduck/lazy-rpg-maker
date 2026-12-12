@@ -514,6 +514,42 @@ button that brings it back, and then it is gone until you come back to
 Preferences. While Play mode is running the corner belongs to the player, so the
 helper steps out of the way.
 
+## Voices, from three letters
+
+The game can read its dialogue aloud, and the whole system is one letter per
+character. Turn it on in the Rules window, under *the words*: **Voices in the
+game**. From then on each line of dialogue is read when it appears, and a line
+that is turned to a second page is not read twice.
+
+The letter is the same one the body uses — **M**, **F**, **N** — and the character
+card has it as *Voice*: empty means *as the body says*, which is the body of a doll
+when there is one and the kind of thing when there is not (people speak as people,
+a sign and a chest with the neutral voice). Pick one of the three to give a cat a
+deep voice or a small robot a light one.
+
+| letter | pitch | pace |
+| --- | --- | --- |
+| M | 0.75 | 0.95 |
+| F | 1.25 | 1.05 |
+| N | 1.00 | 1.10 |
+
+**Nothing is downloaded, and nothing is packed into the game.** The engine is the
+one the machine already has — the same system voice the helper uses — so a world
+with voices costs no extra megabyte, runs on a PC with 8 GB of memory without a
+stutter, and still opens with a double click as a single HTML file. A vintage model
+such as klattsch or vintage-voice would sound closer to a 1992 console, but it is a
+model to ship and an engine to start for every line; the maker takes the other road
+on purpose, and the pitch table above is where that choice lives. If the system has
+no voice for the language of the game, the box stays quiet instead of reading
+English with an Italian mouth.
+
+In the game the player can turn the voices off without leaving it: the menu has a
+row that says **Voice: on** or **Voice: off**, and it is there only in worlds where
+the rule is on. The choice belongs to the session, like the volume of a console.
+
+The helper in the corner speaks with a letter as well, chosen in Preferences as
+*its tone* — the same three, so it can be a woman, a man, or a small machine.
+
 ## People made of layers, like in 1998
 
 The hero, the farmer and the mage can be **shaped instead of drawn**: pick a
@@ -571,7 +607,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 201 unit tests
+npm test             # 207 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -585,7 +621,7 @@ opens the quests window and makes a quest with the wizard, checks the autosave f
 cover the screen in Play mode, walks into the front door in Play mode to see the
 room and the cutscene, then builds a game file from the export and plays
 *that* — so the promise "one file that works" is checked, not assumed. There are
-250 checks, in English and in Italian. Screenshots land in
+266 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and

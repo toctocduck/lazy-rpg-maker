@@ -16,6 +16,7 @@ import {
   TRANSITIONS,
   findSheet,
   roomAt,
+  voiceName,
   type CharacterKind,
   type Direction,
   type Gift,
@@ -28,7 +29,7 @@ import { ART_TILE, CHARACTER_HEIGHT, characterImage, portalImage, tileImage } fr
 import { shapeFor } from '../../shared/assets'
 import { sheetImage } from '../../shared/sheets'
 import { drawCharacterSprite } from '../../shared/render'
-import { canWearDoll, type Doll } from '../../shared/doll'
+import { canWearDoll, DOLL_BODIES, type Doll, type DollBody } from '../../shared/doll'
 import { t } from '../../shared/i18n'
 import { buildDollEditor } from './doll-editor'
 import type { Tool } from './editor'
@@ -44,6 +45,7 @@ export interface PanelHandlers {
   setCharacterSheet(id: string, sheetId: string | null): void
   /** The recipe of a person, or null for the drawing that comes with the app. */
   setDoll(id: string, doll: Doll | null): void
+  setVoice(id: string, voice: DollBody | null): void
   /** The sheet used when this character fights, when the mechanic wants art. */
   setCombatSheet(id: string, sheetId: string | null): void
   /** The battle scene a foe starts when the hero talks to it. */
@@ -247,7 +249,8 @@ function spriteFor(
     gives: null,
     battleSceneId: null,
     combatSheetId: null,
-    doll
+    doll,
+    voice: null
   }
   drawCharacterSprite(ctx, project, fake, {
     direction: 'down',
@@ -350,6 +353,21 @@ function renderCharacterCard(
     })
     container.append(looks)
   }
+
+  // The voice is a letter too, and it is the only thing a silent world needs:
+  // three choices, no file, no download.
+  const voice = select(
+    [
+      { value: '', label: t('As the body says') },
+      ...DOLL_BODIES.map((body) => ({ value: body, label: voiceName(body) }))
+    ],
+    selected.voice ?? ''
+  )
+  voice.dataset.field = 'Voice'
+  voice.addEventListener('change', () =>
+    handlers.setVoice(selected.id, (voice.value || null) as DollBody | null)
+  )
+  container.append(label(t('Voice'), voice))
 
   const facing = select(
     DIRECTIONS.map((direction) => ({ value: direction, label: directionName(direction) })),

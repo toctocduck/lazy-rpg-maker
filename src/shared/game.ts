@@ -37,11 +37,12 @@ import {
   type Pocket,
   type Quest,
   type QuestState,
+  voiceOf,
   type Scene,
   type SceneStep,
   type TransitionId
 } from './doc'
-import { DOLL_FEET } from './doll'
+import { DOLL_FEET, type DollBody } from './doll'
 import {
   SAVE_SLOTS,
   applySave,
@@ -53,6 +54,7 @@ import {
 } from './save'
 import { t } from './i18n'
 import { characterMask, maskBlocksBox, tileMask } from './collision'
+import { stopVoice } from './voice'
 
 export type { Direction }
 
@@ -105,6 +107,8 @@ export interface Dialogue {
    * it out every frame and writes it here; the engine only reads it.
    */
   pages?: number
+  /** The letter of the voice that reads it, when the world has voices. */
+  voice?: DollBody | null
 }
 
 /**
@@ -226,6 +230,12 @@ export interface GameState {
   journalIndex: number
   /** The menu of the game, the one Start opens, or null. */
   pause: { index: number } | null
+  /**
+   * Whether the game speaks. It begins as the rules say, and the menu of the
+   * game can turn it off for the session: a player reading in the dark is not
+   * a bug report waiting to happen.
+   */
+  voiceOn: boolean
   /** The screen where a save slot is chosen, or null. */
   pick: PickRun | null
   /** The slots a player writes by hand, beside the automatic save. */
@@ -323,6 +333,7 @@ export function createState(
     journalOpen: false,
     journalIndex: 0,
     pause: null,
+    voiceOn: project.rules.voice === 'on',
     pick: null,
     slots,
     fileTask: null
@@ -554,7 +565,8 @@ function speak(state: GameState, who: Character, lines: string[]): boolean {
     speaker: CHARACTERS[who.kind].name,
     kind: who.kind,
     lines: [...lines],
-    index: 0
+    index: 0,
+    voice: voiceOf(who)
   }
   return true
 }
@@ -777,11 +789,13 @@ export function dropBagItem(state: GameState, project: Project): boolean {
 // the way a handheld asked before it wrote to the cartridge — but the automatic
 // save keeps doing its job, so "continue" always works.
 
-export type PauseChoice = 'bag' | 'journal' | 'save' | 'load' | 'close'
+export type PauseChoice = 'bag' | 'journal' | 'voice' | 'save' | 'load' | 'close'
 
 export function pauseEntries(state: GameState, project: Project): PauseChoice[] {
   const entries: PauseChoice[] = ['bag']
   if (project.journal.enabled) entries.push('journal')
+  // Only a world with voices asks the question.
+  if (project.rules.voice === 'on') entries.push('voice')
   entries.push('save')
   if (hasAnySave(state)) entries.push('load')
   entries.push('close')
@@ -868,6 +882,13 @@ export function pauseChoose(state: GameState, project: Project): boolean {
   if (choice === 'journal') {
     closePause(state)
     openJournal(state, project)
+    return true
+  }
+  if (choice === 'voice') {
+    // The row stays where it is: the player can turn the voice back on without
+    // closing the menu, which is the whole point of having it there.
+    state.voiceOn = !state.voiceOn
+    if (!state.voiceOn) stopVoice()
     return true
   }
   if (choice === 'save') return openPick(state, 'save')
@@ -1260,11 +1281,16 @@ function beginStep(state: GameState, project: Project, scene: Scene, index: numb
     return
   }
   if (step.kind === 'say') {
+    // A name written by hand is a name on the map often enough: a line said by
+    // the farmer is read in the farmer's voice, and a narrator keeps the neutral
+    // one.
+    const who = project.characters.find((one) => CHARACTERS[one.kind].name === step.speaker.trim())
     state.dialogue = {
       speaker: step.speaker.trim(),
       kind: 'scene',
       lines: step.lines.length ? [...step.lines] : [''],
-      index: 0
+      index: 0,
+      voice: who ? voiceOf(who) : null
     }
     run.waiting = true
   } else if (step.kind === 'face') {
