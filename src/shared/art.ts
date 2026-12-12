@@ -1,0 +1,448 @@
+// The art: tiles and characters drawn by code, at 16 pixels a tile.
+//
+// Two rules, both borrowed from the games this is trying to look like:
+// - every drawing uses at most four colours from the palette (see palette.ts);
+// - nothing is downloaded: the game draws its own graphics, so a fresh install
+//   already has a full palette.
+//
+// The shapes that block movement are imported from collision.ts, so what you
+// see and what you bump into are the same numbers.
+
+import { CHARACTER_HEIGHT, TILE_SIZE, type CharacterKind } from './doc'
+import { PALETTE as P } from './palette'
+import { BUSH_BLOB, CHARACTER_FEET, ROCK_BLOB, TREE_CANOPY, TREE_TRUNK } from './collision'
+import type { Direction } from './game'
+
+/** Side of a drawn tile. It has to match TILE_SIZE from doc.ts. */
+export const ART_TILE = TILE_SIZE
+export { CHARACTER_HEIGHT }
+
+type Ctx = CanvasRenderingContext2D
+
+/** A repeatable random: same seed, same drawing, every time. */
+function seeded(seed: number): () => number {
+  let state = (seed * 2654435761) >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let t = state
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function canvasOf(width: number, height: number): { canvas: HTMLCanvasElement; ctx: Ctx } {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas not available')
+  ctx.imageSmoothingEnabled = false
+  return { canvas, ctx }
+}
+
+function rect(ctx: Ctx, x: number, y: number, w: number, h: number, colour: string): void {
+  ctx.fillStyle = colour
+  ctx.fillRect(x, y, w, h)
+}
+
+function px(ctx: Ctx, x: number, y: number, colour: string): void {
+  ctx.fillStyle = colour
+  ctx.fillRect(x, y, 1, 1)
+}
+
+/** A filled circle of whole pixels: no soft edges anywhere. */
+function disc(ctx: Ctx, cx: number, cy: number, radius: number, colour: string): void {
+  ctx.fillStyle = colour
+  for (let y = -radius; y <= radius; y++) {
+    const half = Math.floor(Math.sqrt(radius * radius - y * y))
+    if (half < 0) continue
+    ctx.fillRect(cx - half, cy + y, half * 2 + 1, 1)
+  }
+}
+
+// ----------------------------------- Grounds -----------------------------------
+
+function drawGrass(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.grass)
+  const random = seeded(seed)
+  for (let i = 0; i < 6; i++) {
+    px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.grassDark)
+  }
+  rect(ctx, 4, 6, 1, 2, P.grassLit)
+  px(ctx, 5, 8, P.grassDark)
+  rect(ctx, 11, 3, 1, 2, P.grassLit)
+  px(ctx, 10, 5, P.grassDark)
+}
+
+function drawTallGrass(ctx: Ctx, seed: number): void {
+  // The same green as the lawn: a clump has to blend in, not sit on top.
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.grass)
+  const random = seeded(seed)
+  const tufts: Array<[number, number]> = [
+    [2, 9],
+    [5, 6],
+    [8, 10],
+    [11, 5],
+    [13, 11],
+    [7, 13]
+  ]
+  for (const [x, y] of tufts) {
+    const tall = 3 + Math.floor(random() * 3)
+    rect(ctx, x, y - tall, 1, tall, P.grassDark)
+    rect(ctx, x + 1, y - tall + 1, 1, tall - 1, P.grassLit)
+  }
+}
+
+function drawPath(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.sand)
+  const random = seeded(seed)
+  for (let i = 0; i < 8; i++) {
+    px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.sandDark)
+  }
+  rect(ctx, 3, 5, 2, 1, P.sandDark)
+  px(ctx, 3, 5, P.sandLit)
+  rect(ctx, 10, 11, 3, 1, P.sandDark)
+  px(ctx, 10, 11, P.sandLit)
+}
+
+function drawSand(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.sandLit)
+  const random = seeded(seed)
+  for (let i = 0; i < 5; i++) {
+    const y = 2 + Math.floor(random() * 12)
+    const x = 1 + Math.floor(random() * 10)
+    rect(ctx, x, y, 3, 1, P.sand)
+  }
+  for (let i = 0; i < 4; i++) {
+    px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.sandDark)
+  }
+}
+
+function drawWater(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.water)
+  const random = seeded(seed)
+  const shift = Math.floor(random() * 3)
+  rect(ctx, 1 + shift, 3, 4, 1, P.waterLit)
+  rect(ctx, 8 + shift, 6, 4, 1, P.waterLit)
+  rect(ctx, 3 + shift, 10, 5, 1, P.waterDark)
+  rect(ctx, 10 - shift, 13, 3, 1, P.waterDark)
+}
+
+function drawStone(ctx: Ctx): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.stone)
+  // Cobbles: two staggered rows of bricks with dark mortar.
+  rect(ctx, 0, 5, ART_TILE, 1, P.stoneDark)
+  rect(ctx, 0, 11, ART_TILE, 1, P.stoneDark)
+  rect(ctx, 6, 0, 1, 5, P.stoneDark)
+  rect(ctx, 11, 6, 1, 5, P.stoneDark)
+  rect(ctx, 3, 12, 1, 4, P.stoneDark)
+  rect(ctx, 0, 0, 6, 1, P.stoneLit)
+  rect(ctx, 7, 6, 4, 1, P.stoneLit)
+  rect(ctx, 0, 12, 3, 1, P.stoneLit)
+}
+
+function drawWall(ctx: Ctx): void {
+  // Plaster above, a wooden baseboard below: the front of a house.
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.plaster)
+  rect(ctx, 8, 0, 1, 12, P.plasterDark)
+  rect(ctx, 0, 12, ART_TILE, 1, P.woodDark)
+  rect(ctx, 0, 13, ART_TILE, 2, P.wood)
+  rect(ctx, 0, 15, ART_TILE, 1, P.woodDark)
+}
+
+function drawTree(ctx: Ctx, seed: number): void {
+  // The lawn underneath, so the tree does not float on nothing.
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.grass)
+  rect(ctx, TREE_TRUNK.x, TREE_TRUNK.y, TREE_TRUNK.w, TREE_TRUNK.h, P.wood)
+  disc(ctx, TREE_CANOPY.cx, TREE_CANOPY.cy, TREE_CANOPY.r, P.leafDark)
+  disc(ctx, TREE_CANOPY.cx, TREE_CANOPY.cy, TREE_CANOPY.r - 1, P.leaf)
+  const random = seeded(seed + 3)
+  for (let i = 0; i < 4; i++) {
+    const x = TREE_CANOPY.cx - 3 + Math.floor(random() * 6)
+    const y = TREE_CANOPY.cy - 3 + Math.floor(random() * 6)
+    px(ctx, x, y, P.leafDark)
+  }
+}
+
+function drawFlowers(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.grass)
+  const random = seeded(seed)
+  const spots: Array<[number, number, string]> = [
+    [3, 5, P.petalPink],
+    [10, 3, P.petalYellow],
+    [6, 10, P.petalPink],
+    [12, 11, P.petalYellow]
+  ]
+  for (const [x, y, colour] of spots) {
+    const dx = Math.floor(random() * 2)
+    rect(ctx, x + dx, y + 3, 1, 2, P.grassDark)
+    rect(ctx, x + dx, y + 1, 2, 2, colour)
+    px(ctx, x + dx, y, colour)
+    px(ctx, x + dx + 1, y + 3, colour)
+  }
+}
+
+function drawRoof(ctx: Ctx): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.roof)
+  for (let row = 0; row < 4; row++) {
+    const y = row * 4
+    rect(ctx, 0, y, ART_TILE, 1, P.roofDark)
+    const offset = row % 2 === 0 ? 0 : 2
+    for (let x = offset; x < ART_TILE; x += 4) {
+      rect(ctx, x, y + 1, 1, 3, P.roofDark)
+      rect(ctx, x + 1, y + 1, 3, 1, P.roofLit)
+    }
+  }
+}
+
+function drawBridge(ctx: Ctx): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.wood)
+  rect(ctx, 0, 0, ART_TILE, 1, P.woodDark)
+  rect(ctx, 0, 8, ART_TILE, 1, P.woodDark)
+  rect(ctx, 0, 1, ART_TILE, 1, P.woodLit)
+  rect(ctx, 0, 9, ART_TILE, 1, P.woodLit)
+  for (let x = 2; x < ART_TILE; x += 5) {
+    rect(ctx, x, 1, 1, 7, P.woodDark)
+    rect(ctx, x + 3, 9, 1, 7, P.woodDark)
+  }
+}
+
+function drawBush(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.grass)
+  disc(ctx, BUSH_BLOB.cx, BUSH_BLOB.cy, BUSH_BLOB.r, P.leafDark)
+  disc(ctx, BUSH_BLOB.cx, BUSH_BLOB.cy, BUSH_BLOB.r - 1, P.leaf)
+  const random = seeded(seed + 5)
+  for (let i = 0; i < 3; i++) {
+    const x = BUSH_BLOB.cx - 3 + Math.floor(random() * 4)
+    const y = BUSH_BLOB.cy - 3 + Math.floor(random() * 4)
+    px(ctx, x, y, P.grassLit)
+  }
+}
+
+function drawRock(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.grass)
+  disc(ctx, ROCK_BLOB.cx, ROCK_BLOB.cy, ROCK_BLOB.r, P.stoneDark)
+  disc(ctx, ROCK_BLOB.cx, ROCK_BLOB.cy, ROCK_BLOB.r - 1, P.stone)
+  const random = seeded(seed + 7)
+  for (let i = 0; i < 3; i++) {
+    const x = ROCK_BLOB.cx - 2 + Math.floor(random() * 3)
+    const y = ROCK_BLOB.cy - 2 + Math.floor(random() * 2)
+    px(ctx, x, y, P.stoneLit)
+  }
+}
+
+/** The drawing of every ground. The index is the position in TILES. */
+const TILE_DRAWINGS: Array<(ctx: Ctx, seed: number) => void> = [
+  drawGrass,
+  drawTallGrass,
+  drawPath,
+  drawSand,
+  drawWater,
+  drawStone,
+  drawWall,
+  drawTree,
+  drawFlowers,
+  drawRoof,
+  drawBridge,
+  drawBush,
+  drawRock
+]
+
+/** How many different drawings each ground has. */
+export const TILE_VARIANTS = 3
+
+const tileCache = new Map<string, HTMLCanvasElement>()
+
+/**
+ * The drawing of a ground. `variant` picks one of a few versions of the same
+ * ground: without it a lawn of forty tiles is the same tile forty times.
+ */
+export function tileImage(value: number, variant = 0): HTMLCanvasElement {
+  const key = `${value}:${variant}`
+  const cached = tileCache.get(key)
+  if (cached) return cached
+  const draw = TILE_DRAWINGS[value] ?? drawGrass
+  const { canvas, ctx } = canvasOf(ART_TILE, ART_TILE)
+  draw(ctx, value * 31 + variant * 7 + 1)
+  tileCache.set(key, canvas)
+  return canvas
+}
+
+/**
+ * Which variant belongs to a cell. A small hash, not a random number: the map
+ * has to look the same every time it is drawn, and after a reload.
+ */
+export function tileVariantAt(col: number, row: number): number {
+  let hash = (col * 374761393 + row * 668265263) | 0
+  hash = Math.imul(hash ^ (hash >>> 13), 1274126177) | 0
+  return Math.abs(hash) % TILE_VARIANTS
+}
+
+// --------------------------------- Characters ---------------------------------
+
+function drawHero(ctx: Ctx, direction: Direction, step: number): void {
+  const feet = CHARACTER_FEET.hero
+  const shiftLeft = step === 1 ? -1 : 0
+  const shiftRight = step === 2 ? 1 : 0
+
+  rect(ctx, feet.x + shiftLeft, 18, 2, 5, P.tunicDark)
+  rect(ctx, feet.x + 4 + shiftRight, 18, 2, 5, P.tunicDark)
+  rect(ctx, feet.x + shiftLeft, 22, 2, 2, P.ink)
+  rect(ctx, feet.x + 4 + shiftRight, 22, 2, 2, P.ink)
+
+  rect(ctx, 4, 10, 8, 7, P.tunic)
+  rect(ctx, 4, 15, 8, 1, P.tunicDark)
+  rect(ctx, 2, 11, 2, 4, P.skin)
+  rect(ctx, 12, 11, 2, 4, P.skin)
+
+  rect(ctx, 5, 4, 6, 6, P.skin)
+  rect(ctx, 4, 1, 8, 3, P.ink)
+  rect(ctx, 4, 4, 1, 2, P.ink)
+  rect(ctx, 11, 4, 1, 2, P.ink)
+
+  if (direction === 'up') {
+    // From behind: hair, no face.
+    rect(ctx, 5, 4, 6, 6, P.ink)
+  } else if (direction === 'left') {
+    px(ctx, 6, 7, P.ink)
+  } else {
+    px(ctx, 6, 7, P.ink)
+    px(ctx, 9, 7, P.ink)
+  }
+}
+
+function drawFarmer(ctx: Ctx, direction: Direction, step: number): void {
+  const feet = CHARACTER_FEET.farmer
+  const shiftLeft = step === 1 ? -1 : 0
+  const shiftRight = step === 2 ? 1 : 0
+
+  rect(ctx, feet.x + shiftLeft, 18, 2, 5, P.shirt)
+  rect(ctx, feet.x + 4 + shiftRight, 18, 2, 5, P.shirt)
+  rect(ctx, feet.x + shiftLeft, 22, 2, 2, P.ink)
+  rect(ctx, feet.x + 4 + shiftRight, 22, 2, 2, P.ink)
+
+  rect(ctx, 4, 10, 8, 7, P.shirt)
+  rect(ctx, 2, 11, 2, 4, P.skin)
+  rect(ctx, 12, 11, 2, 4, P.skin)
+
+  rect(ctx, 5, 5, 6, 5, P.skin)
+  rect(ctx, 3, 3, 10, 2, P.sand)
+  rect(ctx, 5, 1, 6, 2, P.sand)
+
+  if (direction !== 'up') {
+    if (direction === 'left') px(ctx, 6, 7, P.ink)
+    else {
+      px(ctx, 6, 7, P.ink)
+      px(ctx, 9, 7, P.ink)
+    }
+  }
+}
+
+function drawMage(ctx: Ctx, direction: Direction, step: number): void {
+  const feet = CHARACTER_FEET.mage
+  const hem = step === 0 ? 0 : 1
+
+  rect(ctx, 4, 10, 8, 8, P.robe)
+  rect(ctx, 3, 17, 10, 6 - hem, P.robe)
+  rect(ctx, 3, 22 - hem, 10, 2, P.robeLit)
+  rect(ctx, feet.x + 1, 21, 2, 2, P.ink)
+  rect(ctx, feet.x + 5, 21, 2, 2, P.ink)
+
+  rect(ctx, 2, 11, 2, 5, P.skin)
+  rect(ctx, 12, 11, 2, 5, P.skin)
+
+  rect(ctx, 5, 5, 6, 5, P.skin)
+  rect(ctx, 3, 3, 10, 2, P.robe)
+  rect(ctx, 5, 1, 6, 2, P.robe)
+  rect(ctx, 3, 3, 10, 1, P.robeLit)
+
+  if (direction !== 'up') {
+    if (direction === 'left') px(ctx, 6, 7, P.ink)
+    else {
+      px(ctx, 6, 7, P.ink)
+      px(ctx, 9, 7, P.ink)
+    }
+  }
+}
+
+function drawCat(ctx: Ctx, _direction: Direction, step: number): void {
+  const tail = step === 0 ? 0 : 1
+
+  rect(ctx, 4, 17, 8, 6, P.orange)
+  rect(ctx, 4, 17, 8, 1, P.orangeDark)
+  rect(ctx, 4, 20, 8, 1, P.orangeDark)
+  rect(ctx, 6, 18, 4, 2, P.white)
+  rect(ctx, 12, 14 + tail, 2, 7, P.orange)
+
+  rect(ctx, 4, 11, 8, 6, P.orange)
+  rect(ctx, 4, 9, 2, 2, P.orange)
+  rect(ctx, 10, 9, 2, 2, P.orange)
+  rect(ctx, 4, 11, 8, 1, P.orangeDark)
+  px(ctx, 6, 13, P.ink)
+  px(ctx, 9, 13, P.ink)
+  px(ctx, 7, 15, P.orangeDark)
+}
+
+function drawSign(ctx: Ctx): void {
+  const feet = CHARACTER_FEET.sign
+  rect(ctx, feet.x, feet.y, feet.w, 10, P.woodDark)
+  rect(ctx, 2, 5, 12, 9, P.wood)
+  rect(ctx, 3, 6, 10, 7, P.cream)
+  rect(ctx, 4, 8, 6, 1, P.ink)
+  rect(ctx, 4, 10, 8, 1, P.ink)
+}
+
+function drawChest(ctx: Ctx): void {
+  rect(ctx, 2, 12, 12, 11, P.wood)
+  rect(ctx, 2, 12, 12, 4, P.woodDark)
+  rect(ctx, 2, 12, 12, 1, P.ink)
+  rect(ctx, 7, 12, 2, 11, P.gold)
+  rect(ctx, 6, 16, 4, 3, P.gold)
+  rect(ctx, 2, 22, 12, 1, P.ink)
+}
+
+type CharacterDrawing = (ctx: Ctx, direction: Direction, step: number) => void
+
+const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
+  hero: drawHero,
+  farmer: drawFarmer,
+  mage: drawMage,
+  cat: drawCat,
+  sign: (ctx) => drawSign(ctx),
+  chest: (ctx) => drawChest(ctx)
+}
+
+const characterCache = new Map<string, HTMLCanvasElement>()
+
+/**
+ * The drawing of a character facing somewhere, mid-step (0 still, 1 and 2 with
+ * one leg forward).
+ */
+export function characterImage(
+  kind: CharacterKind,
+  direction: Direction = 'down',
+  step = 0
+): HTMLCanvasElement {
+  const key = `${kind}-${direction}-${step}`
+  const cached = characterCache.get(key)
+  if (cached) return cached
+
+  const draw = CHARACTER_DRAWINGS[kind] ?? drawFarmer
+  const { canvas, ctx } = canvasOf(ART_TILE, CHARACTER_HEIGHT)
+  if (direction === 'right') {
+    // Drawn facing left, then mirrored: one direction less to look after.
+    ctx.translate(ART_TILE, 0)
+    ctx.scale(-1, 1)
+    draw(ctx, 'left', step)
+  } else {
+    draw(ctx, direction, step)
+  }
+  characterCache.set(key, canvas)
+  return canvas
+}
+
+/** How many drawings have been prepared so far: only the about box uses it. */
+export function cachedDrawings(): number {
+  return tileCache.size + characterCache.size
+}

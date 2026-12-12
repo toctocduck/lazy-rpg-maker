@@ -1,0 +1,221 @@
+// The world you find when you open the app.
+//
+// This is why Lazy RPG Maker has no "new project" screen: you open it and there
+// is already a village with a hero, two villagers, a cat and a treasure. Press
+// Play and it works. Then delete everything and make your own, if you feel like
+// it.
+
+import { t } from './i18n'
+import {
+  FORMAT,
+  FORMAT_VERSION,
+  TILES,
+  createMap,
+  isSolidAt,
+  placeCharacter,
+  type CharacterKind,
+  type GameMap,
+  type Project
+} from './doc'
+
+/** Grounds are looked up by name: adding a tile never shifts this world. */
+function indexOf(name: string): number {
+  const index = TILES.findIndex((tile) => tile.name === name)
+  return index < 0 ? 0 : index
+}
+
+const GRASS = indexOf('Grass')
+const TALL_GRASS = indexOf('Tall grass')
+const PATH = indexOf('Path')
+const SAND = indexOf('Sand')
+const WATER = indexOf('Water')
+const STONE = indexOf('Stone')
+const WALL = indexOf('Wall')
+const TREE = indexOf('Tree')
+const FLOWERS = indexOf('Flowers')
+const ROOF = indexOf('Roof')
+const BRIDGE = indexOf('Bridge')
+const BUSH = indexOf('Bush')
+const ROCK = indexOf('Rock')
+
+/** A repeatable random: the same world every time, so the tests never wobble. */
+function seeded(seed: number): () => number {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let t = state
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function put(map: GameMap, col: number, row: number, value: number): void {
+  if (col < 0 || row < 0 || col >= map.cols || row >= map.rows) return
+  map.ground[row * map.cols + col] = value
+}
+
+function fill(
+  map: GameMap,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  value: number
+): void {
+  for (let row = y0; row <= y1; row++) {
+    for (let col = x0; col <= x1; col++) put(map, col, row, value)
+  }
+}
+
+function ellipse(
+  map: GameMap,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  value: number
+): void {
+  for (let row = cy - ry; row <= cy + ry; row++) {
+    for (let col = cx - rx; col <= cx + rx; col++) {
+      const dx = (col - cx) / (rx + 0.5)
+      const dy = (row - cy) / (ry + 0.5)
+      if (dx * dx + dy * dy <= 1) put(map, col, row, value)
+    }
+  }
+}
+
+/**
+ * A little house seen from above: a deep roof and one row of wall underneath,
+ * where the door would be. One row, because wall tiles carry their baseboard
+ * and stacking two of them turns the front of the house into stripes.
+ */
+function house(map: GameMap, x: number, y: number, width: number): void {
+  fill(map, x, y, x + width - 1, y + 3, ROOF)
+  fill(map, x, y + 4, x + width - 1, y + 4, WALL)
+}
+
+export function createStarterMap(): GameMap {
+  const map = createMap(40, 25)
+  const random = seeded(20261212)
+
+  // The starting lawn, with loose clumps of taller grass. A plain ellipse would
+  // look stamped on, so every clump is thinned out at random.
+  fill(map, 0, 0, 39, 24, GRASS)
+  for (let i = 0; i < 34; i++) {
+    const cx = 2 + Math.floor(random() * 36)
+    const cy = 2 + Math.floor(random() * 21)
+    const rx = 1 + Math.floor(random() * 2)
+    for (let y = cy - 1; y <= cy + 1; y++) {
+      for (let x = cx - rx; x <= cx + rx; x++) {
+        if (random() < 0.45) continue
+        if (x < 1 || y < 1 || x >= 39 || y >= 24) continue
+        if (map.ground[y * map.cols + x] === GRASS) put(map, x, y, TALL_GRASS)
+      }
+    }
+  }
+
+  // The main road and the climb up north.
+  fill(map, 1, 12, 38, 13, PATH)
+  fill(map, 19, 4, 20, 13, PATH)
+
+  // Two houses facing the road.
+  house(map, 4, 5, 7)
+  house(map, 28, 5, 6)
+
+  // The pond to the south west, its beach, and the bridge across it.
+  ellipse(map, 9, 19, 6, 3, SAND)
+  ellipse(map, 9, 19, 5, 2, WATER)
+  fill(map, 3, 19, 15, 19, BRIDGE)
+  fill(map, 9, 13, 9, 15, PATH)
+  // From the shore down to the bridge it is a wooden pier, not a path on water.
+  fill(map, 9, 16, 9, 19, BRIDGE)
+
+  // A stone doorstep in front of each house, where a door would be.
+  fill(map, 7, 10, 9, 10, STONE)
+  fill(map, 30, 10, 32, 10, STONE)
+
+  // Scattered flowers: they do not block anything, they just stop the lawn from
+  // looking like a carpet.
+  for (let i = 0; i < 30; i++) {
+    const x = 1 + Math.floor(random() * 38)
+    const y = 1 + Math.floor(random() * 23)
+    if (map.ground[y * map.cols + x] === GRASS) put(map, x, y, FLOWERS)
+  }
+
+  // Bushes here and there.
+  for (let i = 0; i < 14; i++) {
+    const x = 1 + Math.floor(random() * 38)
+    const y = 1 + Math.floor(random() * 23)
+    if (map.ground[y * map.cols + x] === GRASS) put(map, x, y, BUSH)
+  }
+
+  // A few boulders: they block only where the stone actually is, so you can
+  // squeeze past one on the grass.
+  for (let i = 0; i < 7; i++) {
+    const x = 2 + Math.floor(random() * 36)
+    const y = 2 + Math.floor(random() * 21)
+    if (map.ground[y * map.cols + x] === GRASS) put(map, x, y, ROCK)
+  }
+
+  // The woods around the edge: they close the world without drawing a fence.
+  for (let col = 0; col < 40; col++) {
+    put(map, col, 0, TREE)
+    put(map, col, 24, TREE)
+  }
+  for (let row = 0; row < 25; row++) {
+    put(map, 0, row, TREE)
+    put(map, 39, row, TREE)
+  }
+
+  return map
+}
+
+/** The project you find on launch, already playable. */
+export function createStarterProject(): Project {  const project: Project = {
+    format: FORMAT,
+    version: FORMAT_VERSION,
+    name: t('The lazy village'),
+    map: createStarterMap(),
+    characters: []
+  }
+
+  // If a cell is taken, the first free one nearby is used: the starter world
+  // must never be born with two characters stacked on top of each other.
+  function place(kind: CharacterKind, col: number, row: number): void {
+    for (let radius = 0; radius < 6; radius++) {
+      for (let dy = -radius; dy <= radius; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+          const x = col + dx
+          const y = row + dy
+          if (!isSolidAt(project, x, y)) {
+            placeCharacter(project, kind, x, y)
+            return
+          }
+        }
+      }
+    }
+  }
+
+  place('hero', 12, 13)
+  place('farmer', 15, 11)
+  place('mage', 25, 11)
+  place('cat', 11, 15)
+  place('sign', 20, 14)
+  place('chest', 35, 21)
+
+  return project
+}
+
+/** An empty world: all grass, one hero in the middle, nothing else to decide. */
+export function createEmptyProject(): Project {
+  const project: Project = {
+    format: FORMAT,
+    version: FORMAT_VERSION,
+    name: t('My game'),
+    map: createMap(),
+    characters: []
+  }
+  placeCharacter(project, 'hero', Math.floor(project.map.cols / 2), Math.floor(project.map.rows / 2))
+  return project
+}

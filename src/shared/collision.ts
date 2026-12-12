@@ -1,0 +1,180 @@
+// Collision, worked out pixel by pixel.
+//
+// The old way, and the boring way, is a yes/no flag per tile: walk into a tree
+// and you stop at the edge of its cell, even though the cell is mostly air. The
+// way that feels right is a mask: every ground says exactly which of its
+// pixels block you, and the hero's feet are tested against those pixels.
+//
+// The shapes live here, and art.ts draws from these very numbers, so a tree
+// cannot end up looking like one thing and blocking like another.
+
+import { CHARACTER_HEIGHT, FEET_IN_CELL, TILE_SIZE, TILES, type CharacterKind } from './doc'
+
+const SIDE = TILE_SIZE
+
+/**
+ * How to turn a sprite row into a cell row: the sprite is taller than a cell
+ * and its feet stand at FEET_IN_CELL of the cell, so everything is shifted.
+ */
+const SPRITE_OFFSET = CHARACTER_HEIGHT - Math.round(FEET_IN_CELL * TILE_SIZE)
+
+/** Pixels in one mask. */
+export const MASK_AREA = SIDE * SIDE
+
+export interface Blob {
+  /** Centre, in pixels inside the tile. */
+  cx: number
+  cy: number
+  /** Radius, in pixels. */
+  r: number
+}
+
+export interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+// The shapes that block the way. Shared with the drawings.
+export const TREE_CANOPY: Blob = { cx: 8, cy: 6, r: 6 }
+export const TREE_TRUNK: Box = { x: 7, y: 10, w: 2, h: 6 }
+export const BUSH_BLOB: Blob = { cx: 8, cy: 9, r: 4 }
+export const ROCK_BLOB: Blob = { cx: 8, cy: 10, r: 4 }
+
+/**
+ * The bit of a character that actually stands on the ground.
+ *
+ * Not the whole sprite: a hat is not an obstacle. Only the feet, which is also
+ * why you can stand with your head over the tile in front of you, like in the
+ * games this one is trying to look like.
+ */
+export const CHARACTER_FEET: Record<CharacterKind, Box> = {
+  // In sprite pixels: the same numbers art.ts draws with.
+  hero: { x: 5, y: 18, w: 6, h: 6 },
+  farmer: { x: 5, y: 18, w: 6, h: 6 },
+  mage: { x: 4, y: 17, w: 8, h: 7 },
+  cat: { x: 4, y: 18, w: 8, h: 6 },
+  sign: { x: 7, y: 13, w: 2, h: 11 },
+  chest: { x: 2, y: 12, w: 12, h: 12 }
+}
+
+function emptyMask(): Uint8Array {
+  return new Uint8Array(MASK_AREA)
+}
+
+function fillAll(mask: Uint8Array): Uint8Array {
+  mask.fill(1)
+  return mask
+}
+
+function fillRect(mask: Uint8Array, box: Box): void {
+  for (let y = box.y; y < box.y + box.h; y++) {
+    if (y < 0 || y >= SIDE) continue
+    for (let x = box.x; x < box.x + box.w; x++) {
+      if (x < 0 || x >= SIDE) continue
+      mask[y * SIDE + x] = 1
+    }
+  }
+}
+
+function fillBlob(mask: Uint8Array, blob: Blob): void {
+  for (let y = -blob.r; y <= blob.r; y++) {
+    const half = Math.floor(Math.sqrt(blob.r * blob.r - y * y))
+    for (let x = -half; x <= half; x++) {
+      const px = blob.cx + x
+      const py = blob.cy + y
+      if (px < 0 || py < 0 || px >= SIDE || py >= SIDE) continue
+      mask[py * SIDE + px] = 1
+    }
+  }
+}
+
+const tileMaskCache = new Map<number, Uint8Array>()
+
+/**
+ * Which pixels of a ground block the way.
+ *
+ * Names, not numbers: the list of grounds can grow without quietly turning a
+ * lake into a meadow.
+ */
+export function tileMask(value: number): Uint8Array {
+  const cached = tileMaskCache.get(value)
+  if (cached) return cached
+
+  const mask = emptyMask()
+  const name = TILES[value]?.name
+
+  switch (name) {
+    case 'Water':
+    case 'Wall':
+    case 'Roof':
+      // These fill the cell: nothing to be clever about.
+      fillAll(mask)
+      break
+    case 'Tree':
+      fillBlob(mask, TREE_CANOPY)
+      fillRect(mask, TREE_TRUNK)
+      break
+    case 'Bush':
+      fillBlob(mask, BUSH_BLOB)
+      break
+    case 'Rock':
+      fillBlob(mask, ROCK_BLOB)
+      break
+    default:
+      // Grass, path, sand, stone, flowers, bridge: you walk on them.
+      break
+  }
+
+  tileMaskCache.set(value, mask)
+  return mask
+}
+
+const characterMaskCache = new Map<CharacterKind, Uint8Array>()
+
+/** Which pixels of a character block the way: the feet box, nothing else. */
+export function characterMask(kind: CharacterKind): Uint8Array {
+  const cached = characterMaskCache.get(kind)
+  if (cached) return cached
+  const mask = emptyMask()
+  const feet = CHARACTER_FEET[kind]
+  if (feet) {
+    // The feet are given in sprite pixels; the mask lives in cell pixels.
+    fillRect(mask, { x: feet.x, y: feet.y - SPRITE_OFFSET, w: feet.w, h: feet.h })
+  }
+  characterMaskCache.set(kind, mask)
+  return mask
+}
+
+/**
+ * True when any blocked pixel of the mask falls inside this rectangle.
+ * Coordinates are in pixels, relative to the top left of the cell, and the
+ * edges are exclusive on the right and bottom.
+ */
+export function maskBlocksBox(
+  mask: Uint8Array,
+  left: number,
+  top: number,
+  right: number,
+  bottom: number
+): boolean {
+  const x0 = Math.max(0, Math.floor(left))
+  const y0 = Math.max(0, Math.floor(top))
+  const x1 = Math.min(SIDE, Math.ceil(right))
+  const y1 = Math.min(SIDE, Math.ceil(bottom))
+  for (let y = y0; y < y1; y++) {
+    const row = y * SIDE
+    for (let x = x0; x < x1; x++) {
+      if (mask[row + x]) return true
+    }
+  }
+  return false
+}
+
+/** How many pixels of a mask block: handy for tests and for the about box. */
+export function blockedPixels(mask: Uint8Array): number {
+  let total = 0
+  for (const bit of mask) total += bit
+  return total
+}

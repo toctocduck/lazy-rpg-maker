@@ -1,0 +1,488 @@
+// End to end check: launches the real app, drives it like a person would
+// (clicks, keys, a drag), and checks the results. Screenshots land in
+// /tmp/lazy-rpg-maker-shots.
+//
+// It also builds a game file from the autosave and opens it in a second window:
+// if the exported page does not run, this fails.
+//
+//   node test/e2e.mjs
+//
+// Your own drafts are not touched: everything happens in a temporary folder.
+
+import { spawn } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+const ROOT = new URL('..', import.meta.url).pathname
+const SHOTS = '/tmp/lazy-rpg-maker-shots'
+const ELECTRON = join(ROOT, 'node_modules/electron/dist/electron')
+
+mkdirSync(SHOTS, { recursive: true })
+
+// -------------------------------- CDP plumbing --------------------------------
+
+class Cdp {
+  static async connect(url) {
+    const socket = new WebSocket(url)
+    await new Promise((resolve, reject) => {
+      socket.addEventListener('open', resolve, { once: true })
+      socket.addEventListener('error', reject, { once: true })
+    })
+    const client = new Cdp(socket)
+    socket.addEventListener('message', (event) => client.receive(JSON.parse(event.data)))
+    return client
+  }
+
+  constructor(socket) {
+    this.socket = socket
+    this.counter = 0
+    this.pending = new Map()
+    this.problems = []
+  }
+
+  receive(message) {
+    if (message.id && this.pending.has(message.id)) {
+      const { resolve, reject } = this.pending.get(message.id)
+      this.pending.delete(message.id)
+      if (message.error) reject(new Error(JSON.stringify(message.error)))
+      else resolve(message.result)
+      return
+    }
+    if (message.method === 'Runtime.exceptionThrown') {
+      const details = message.params?.exceptionDetails
+      this.problems.push(details?.exception?.description ?? details?.text ?? 'exception')
+    }
+    if (message.method === 'Log.entryAdded' && message.params?.entry?.level === 'error') {
+      this.problems.push(message.params.entry.text)
+    }
+    if (message.method === 'Runtime.consoleAPICalled' && message.params?.type === 'error') {
+      this.problems.push(message.params.args.map((arg) => arg.value ?? arg.description).join(' '))
+    }
+  }
+
+  send(method, params = {}) {
+    const id = ++this.counter
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject })
+      this.socket.send(JSON.stringify({ id, method, params }))
+    })
+  }
+
+  async evaluate(expression) {
+    const result = await this.send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true
+    })
+    if (result.exceptionDetails) {
+      throw new Error(result.exceptionDetails.text ?? 'evaluation failed')
+    }
+    return result.result?.value
+  }
+
+  async screenshot(name) {
+    const shot = await this.send('Page.captureScreenshot', { format: 'png' })
+    const file = join(SHOTS, name)
+    writeFileSync(file, Buffer.from(shot.data, 'base64'))
+    return file
+  }
+
+  close() {
+    this.socket.close()
+  }
+}
+
+// ----------------------------------- checks -----------------------------------
+
+let failures = 0
+function check(label, condition, extra = '') {
+  if (condition) {
+    console.log(`  ok   ${label}`)
+  } else {
+    failures += 1
+    console.log(`  FAIL ${label}${extra ? ` — ${extra}` : ''}`)
+  }
+}
+
+async function waitForPage(port, matches) {
+  for (let attempt = 0; attempt < 80; attempt++) {
+    await sleep(250)
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/json/list`)
+      const pages = await response.json()
+      const page = pages.find((entry) => entry.type === 'page' && matches(entry.url))
+      if (page) return page
+    } catch {
+      // still starting
+    }
+  }
+  throw new Error('The window never appeared')
+}
+
+async function launch(port, language) {
+  const userData = mkdtempSync(join(tmpdir(), 'lazy-rpg-'))
+  const process = spawn(
+    ELECTRON,
+    [ROOT, `--remote-debugging-port=${port}`, `--user-data-dir=${userData}`, `--lang=${language}`],
+    { stdio: ['ignore', 'pipe', 'pipe'] }
+  )
+  const log = []
+  process.stdout.on('data', (chunk) => log.push(String(chunk)))
+  process.stderr.on('data', (chunk) => log.push(String(chunk)))
+  return { process, userData, log }
+}
+
+/** Builds the same single file the app exports, using the autosave as source. */
+function writeGameFile(userData) {
+  const project = JSON.parse(readFileSync(join(userData, 'draft.json'), 'utf8'))
+  const runtime = readFileSync(join(ROOT, 'out/runtime/gioco.js'), 'utf8')
+  const data = JSON.stringify(project)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>${project.name}</title>
+<style>html,body{margin:0;height:100%;background:#0f1116;}body{display:flex;align-items:center;justify-content:center;overflow:hidden}canvas{image-rendering:pixelated}</style>
+</head><body><canvas id="game"></canvas>
+<script type="application/json" id="project">${data}</script>
+<script>${runtime}</script></body></html>`
+  const file = join(SHOTS, 'game.html')
+  writeFileSync(file, html)
+  return file
+}
+
+async function run(language, port, expected) {
+  console.log(`\n== ${language} ==`)
+  const app = await launch(port, language)
+  let page = null
+  try {
+    const target = await waitForPage(port, (url) => !url.startsWith('file:///tmp'))
+    page = await Cdp.connect(target.webSocketDebuggerUrl)
+    await page.send('Runtime.enable')
+    await page.send('Log.enable')
+    await page.send('Page.enable')
+    await sleep(1400)
+
+    // --- What you see when the app opens
+    check(
+      `${expected.lang}: the app says hello`,
+      (await page.evaluate('document.querySelector(".brand .name").textContent')).trim() ===
+        expected.appName
+    )
+    check(
+      `${expected.lang}: the interface is in ${expected.lang}`,
+      (await page.evaluate('document.querySelector(".palette .group h2").textContent')).trim() ===
+        expected.paint
+    )
+    check(
+      `${expected.lang}: 13 grounds in the palette`,
+      (await page.evaluate('document.querySelectorAll("#tiles .tile").length')) === 13
+    )
+    check(
+      `${expected.lang}: 6 characters to place`,
+      (await page.evaluate('document.querySelectorAll("#characters .character").length')) === 6
+    )
+    check(
+      `${expected.lang}: the starter world is already there`,
+      (await page.evaluate('document.getElementById("game-name").value')).length > 0
+    )
+    check(
+      `${expected.lang}: it says how big the world is`,
+      String(await page.evaluate('document.getElementById("counts").textContent')).includes('40×25')
+    )
+    check(
+      `${expected.lang}: the API is exposed`,
+      (await page.evaluate('Object.keys(window.lazy).sort().join(",")')) ===
+        'autosave,game,project,system'
+    )
+
+    // --- Painting: pick water, drag on the map
+    const paintedCount = async () => {
+      const text = String(await page.evaluate('document.getElementById("counts").textContent'))
+      const match = text.match(new RegExp(`(\\d+) ${expected.painted}`))
+      return match ? Number(match[1]) : -1
+    }
+    const before = await paintedCount()
+    // Grass over the road: the counter goes down, and that can be measured.
+    await page.evaluate('document.querySelector(\'[data-index="0"]\').click()')
+    const box = await page.evaluate(`(() => {
+      const r = document.getElementById('map').getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    })()`)
+    const mouse = (type, x, y) =>
+      page.send('Input.dispatchMouseEvent', {
+        type,
+        x,
+        y,
+        button: 'left',
+        buttons: type === 'mouseReleased' ? 0 : 1,
+        clickCount: 1
+      })
+    await mouse('mousePressed', box.x, box.y)
+    await mouse('mouseMoved', box.x + 40, box.y)
+    await mouse('mouseReleased', box.x + 40, box.y)
+    await sleep(200)
+    const afterBrush = await paintedCount()
+    const brushRemoved = before - afterBrush
+    check(
+      `${expected.lang}: painting changes the world`,
+      brushRemoved > 0,
+      `${before} → ${afterBrush}`
+    )
+    check(
+      `${expected.lang}: the brush only touches the cells it crosses`,
+      brushRemoved <= 12,
+      `${before} -> ${afterBrush}, removed ${brushRemoved}`
+    )
+
+    // --- Undo puts it back
+    check(
+      `${expected.lang}: undo becomes available after a stroke`,
+      (await page.evaluate('document.getElementById("undo").disabled')) === false
+    )
+    await page.evaluate('document.getElementById("undo").click()')
+    await sleep(200)
+    check(
+      `${expected.lang}: undo works`,
+      (await paintedCount()) === before,
+      `expected ${before}`
+    )
+
+    // --- Filling a whole area at once: one click, the whole road
+    await page.evaluate('document.getElementById("tool-fill").click()')
+    await mouse('mousePressed', box.x, box.y)
+    await mouse('mouseReleased', box.x, box.y)
+    await sleep(300)
+    const afterFill = await paintedCount()
+    const fillRemoved = before - afterFill
+    check(
+      `${expected.lang}: fill paints a whole area in one click`,
+      fillRemoved > brushRemoved * 2,
+      `removed ${fillRemoved} against ${brushRemoved} from the brush`
+    )
+    await page.evaluate('document.getElementById("undo").click()')
+    await sleep(300)
+    check(
+      `${expected.lang}: undo takes the fill back`,
+      (await paintedCount()) === before,
+      `expected ${before}`
+    )
+    await page.evaluate('document.getElementById("tool-brush").click()')
+
+    // --- Painting from the keyboard
+    const beforeKeyboard = await paintedCount()
+    const press = async (code, key, vk) => {
+      await page.send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        code,
+        key,
+        windowsVirtualKeyCode: vk
+      })
+      await page.send('Input.dispatchKeyEvent', {
+        type: 'keyUp',
+        code,
+        key,
+        windowsVirtualKeyCode: vk
+      })
+    }
+    await press('ArrowRight', 'ArrowRight', 39)
+    await sleep(150)
+    await press('Space', ' ', 32)
+    await sleep(250)
+    const afterKeyboard = await paintedCount()
+    check(
+      `${expected.lang}: space paints where the keyboard cursor is`,
+      afterKeyboard === beforeKeyboard - 1,
+      `${beforeKeyboard} -> ${afterKeyboard}`
+    )
+
+    await press('Tab', 'Tab', 9)
+    await sleep(150)
+    check(
+      `${expected.lang}: Tab picks the next ground`,
+      (await page.evaluate('document.querySelector(".tile.active").dataset.index')) === '1'
+    )
+
+    await page.evaluate('document.getElementById("undo").click()')
+    await sleep(200)
+    check(
+      `${expected.lang}: a keyboard stroke can be undone`,
+      (await paintedCount()) === beforeKeyboard
+    )
+
+    // --- Placing a character and giving it words
+    await page.evaluate("document.querySelectorAll('#characters .character')[1].click()")
+    await mouse('mousePressed', box.x, box.y)
+    await mouse('mouseReleased', box.x, box.y)
+    await sleep(250)
+    const cardName = String(
+      await page.evaluate('document.querySelector("#card h3 span").textContent')
+    ).trim()
+    check(
+      `${expected.lang}: a click places the picked character`,
+      cardName === expected.farmer,
+      `card says ${cardName}`
+    )
+
+    await page.evaluate(`(() => {
+      const area = document.getElementById('lines')
+      area.value = 'A line I wrote\\nAnd a second one'
+      area.dispatchEvent(new Event('input', { bubbles: true }))
+    })()`)
+    await sleep(700)
+    const withWords = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    const placed = withWords.characters.find(
+      (character) => character.lines && character.lines[1] === 'And a second one'
+    )
+    check(
+      `${expected.lang}: what you type is saved`,
+      placed !== undefined && placed.lines[0] === 'A line I wrote'
+    )
+
+    await page.evaluate('document.querySelector("#card button.danger").click()')
+    await sleep(250)
+    check(
+      `${expected.lang}: removing a character brings the tips back`,
+      String(await page.evaluate('document.querySelector("#card .big").textContent')).trim() ===
+        expected.nothing
+    )
+
+    // --- The about box
+    await page.evaluate('document.getElementById("about").click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: the about box opens`,
+      (await page.evaluate('document.getElementById("about-overlay").classList.contains("hidden")')) ===
+        false &&
+        (await page.evaluate('document.querySelectorAll("#about-info dt").length')) >= 5
+    )
+    await page.screenshot(`${language}-about.png`)
+    await page.evaluate('document.getElementById("about-close").click()')
+
+
+
+    // --- The autosave exists and has the project in it
+    await sleep(700)
+    const draft = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(`${expected.lang}: the work saved itself`, draft.format === 'lazy-rpg-maker')
+    check(`${expected.lang}: the draft has the characters`, draft.characters.length === 6)
+
+    // --- Picking a character arms the placement tool
+    await page.evaluate("document.querySelectorAll('#characters .character')[1].click()")
+    check(
+      `${expected.lang}: picking a character arms the placement tool`,
+      (await page.evaluate(
+        'document.querySelector("#characters .character.active") !== null'
+      )) === true
+    )
+
+    await page.screenshot(`${language}-editor.png`)
+
+    // --- Play mode
+    await page.evaluate('window.dispatchEvent(new KeyboardEvent("keydown", { key: "F5" }))')
+    await sleep(500)
+    check(
+      `${expected.lang}: Play opens the game`,
+      (await page.evaluate('document.getElementById("play-overlay").classList.contains("hidden")')) ===
+        false
+    )
+    check(
+      `${expected.lang}: the game canvas has a size`,
+      (await page.evaluate('document.getElementById("play-canvas").width')) > 100
+    )
+    const litPixels = await page.evaluate(`(() => {
+      const c = document.getElementById('play-canvas')
+      const ctx = c.getContext('2d')
+      const data = ctx.getImageData(0, 0, c.width, c.height).data
+      let lit = 0
+      for (let i = 0; i < data.length; i += 4 * 97) if (data[i] + data[i + 1] + data[i + 2] > 60) lit++
+      return lit
+    })()`)
+    check(`${expected.lang}: something is drawn in it`, litPixels > 200, `lit=${litPixels}`)
+    await page.screenshot(`${language}-play.png`)
+
+    await page.evaluate('window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }))')
+    await sleep(300)
+    check(
+      `${expected.lang}: Escape comes back to the editor`,
+      (await page.evaluate('document.getElementById("play-overlay").classList.contains("hidden")')) ===
+        true
+    )
+
+    check(
+      `${expected.lang}: the editor ran without errors`,
+      page.problems.length === 0,
+      page.problems.join(' | ')
+    )
+
+    // --- The exported game, opened in the same window (Electron has no new targets)
+    const gameFile = writeGameFile(app.userData)
+    const problemsBefore = page.problems.length
+    await page.send('Page.navigate', { url: `file://${gameFile}` })
+    await sleep(1600)
+    check(
+      `${expected.lang}: the exported game sizes its canvas`,
+      (await page.evaluate('document.getElementById("game").width')) > 100
+    )
+    check(
+      `${expected.lang}: the exported game draws the world`,
+      (await page.evaluate('document.getElementById("game").toDataURL().length')) > 8000
+    )
+    // Walk right for a moment: no exception may come out of it.
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: 'ArrowRight',
+      code: 'ArrowRight',
+      windowsVirtualKeyCode: 39
+    })
+    await sleep(500)
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: 'ArrowRight',
+      code: 'ArrowRight',
+      windowsVirtualKeyCode: 39
+    })
+    await sleep(200)
+    await page.screenshot(`${language}-export.png`)
+    check(
+      `${expected.lang}: the exported game runs without errors`,
+      page.problems.length === problemsBefore,
+      page.problems.slice(problemsBefore).join(' | ')
+    )
+  } finally {
+    page?.close()
+    app.process.kill('SIGTERM')
+    await sleep(400)
+    if (!app.process.killed) app.process.kill('SIGKILL')
+    if (failures > 0) {
+      console.log('\n--- app log ---')
+      console.log(app.log.join('').slice(-2000))
+    }
+  }
+}
+
+await run('en-US', 9341, {
+  lang: 'english',
+  appName: 'Lazy RPG Maker',
+  paint: 'Paint',
+  painted: 'painted',
+  farmer: 'Farmer',
+  nothing: 'Nothing selected.'
+})
+await run('it-IT', 9342, {
+  lang: 'italiano',
+  appName: 'Lazy RPG Maker',
+  paint: 'Dipingi',
+  painted: 'dipinti',
+  farmer: 'Contadino',
+  nothing: 'Niente selezionato.'
+})
+
+console.log(`\nScreenshots in ${SHOTS}`)
+if (failures > 0) {
+  console.log(`${failures} checks failed`)
+  process.exit(1)
+}
+console.log('All checks passed')

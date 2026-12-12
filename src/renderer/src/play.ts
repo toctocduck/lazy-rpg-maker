@@ -1,0 +1,120 @@
+// Play mode: the game, in the window, without leaving the editor.
+//
+// Press Escape (or the button) and you are back where you were. The drawing
+// lives in shared/render.ts and the input in shared/gamepad.ts, so this file is
+// only the loop around them.
+
+import type { Project } from '../../shared/doc'
+import { advance, createState, talk, type GameState } from '../../shared/game'
+import { Controller } from '../../shared/gamepad'
+import { chooseViewport, drawScene, sceneHeight, sceneWidth } from '../../shared/render'
+
+const TALK_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyE'])
+
+export class PlayMode {
+  private state: GameState | null = null
+  private project: Project | null = null
+  private readonly controller = new Controller()
+  private talkQueued = false
+  private previous = 0
+  private animation = 0
+  private scale = 1
+  private cols = 20
+  private rows = 14
+
+  constructor(
+    private readonly overlay: HTMLElement,
+    private readonly canvas: HTMLCanvasElement,
+    private readonly onExit: () => void
+  ) {
+    window.addEventListener('keydown', this.onKeyDown)
+    window.addEventListener('keyup', this.onKeyUp)
+    window.addEventListener('resize', () => {
+      if (this.state) this.resize()
+    })
+  }
+
+  get running(): boolean {
+    return this.state !== null
+  }
+
+  start(project: Project): void {
+    this.project = project
+    this.state = createState(project)
+    this.previous = 0
+    this.talkQueued = false
+    this.controller.reset()
+    this.overlay.classList.remove('hidden')
+    this.resize()
+    this.animation = requestAnimationFrame(this.frame)
+  }
+
+  stop(): void {
+    if (this.animation) cancelAnimationFrame(this.animation)
+    this.animation = 0
+    this.state = null
+    this.project = null
+    this.overlay.classList.add('hidden')
+    this.onExit()
+  }
+
+  /** The overlay fills the window: work out how many tiles fit, at what scale. */
+  private resize(): void {
+    const viewport = chooseViewport(window.innerWidth, window.innerHeight)
+    this.scale = viewport.scale
+    this.cols = viewport.cols
+    this.rows = viewport.rows
+
+    const options = { cols: this.cols, rows: this.rows, scale: this.scale, now: 0 }
+    this.canvas.width = sceneWidth(options)
+    this.canvas.height = sceneHeight(options)
+    this.canvas.style.width = `${this.canvas.width}px`
+    this.canvas.style.height = `${this.canvas.height}px`
+  }
+
+  private frame = (now: number): void => {
+    const state = this.state
+    const project = this.project
+    const context = this.canvas.getContext('2d')
+    if (!state || !project || !context) return
+
+    const seconds = this.previous ? (now - this.previous) / 1000 : 0
+    this.previous = now
+
+    const sample = this.controller.sample()
+    if (this.talkQueued || sample.talk) {
+      this.talkQueued = false
+      talk(state, project)
+    }
+    advance(state, project, sample.input, seconds)
+
+    drawScene(context, project, state, {
+      cols: this.cols,
+      rows: this.rows,
+      scale: this.scale,
+      now
+    })
+
+    this.animation = requestAnimationFrame(this.frame)
+  }
+
+  private onKeyDown = (event: KeyboardEvent): void => {
+    if (!this.state) return
+    if (event.code === 'Escape') {
+      event.preventDefault()
+      this.stop()
+      return
+    }
+    if (TALK_KEYS.has(event.code)) {
+      event.preventDefault()
+      if (!event.repeat) this.talkQueued = true
+      return
+    }
+    if (this.controller.key(event.code, true)) event.preventDefault()
+  }
+
+  private onKeyUp = (event: KeyboardEvent): void => {
+    if (!this.state) return
+    this.controller.key(event.code, false)
+  }
+}

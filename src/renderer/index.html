@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:* http://localhost:*"
+    />
+    <title data-i18n>Lazy RPG Maker</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="2" width="9" height="9" rx="2" />
+          <rect x="13" y="2" width="9" height="9" rx="2" />
+          <rect x="2" y="13" width="9" height="9" rx="2" />
+          <path d="M13 17.5a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0z" />
+        </svg>
+        <span class="name" data-i18n>Lazy RPG Maker</span>
+      </div>
+
+      <label class="game-name">
+        <span class="label" data-i18n>Game name</span>
+        <input id="game-name" type="text" maxlength="60" spellcheck="false" autocomplete="off" />
+      </label>
+
+      <div class="top-actions">
+        <button id="undo" class="icon" data-i18n-title title="Undo (Ctrl+Z)" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 7H15a5 5 0 0 1 0 10H8" />
+            <path d="M9 7l4-4M9 7l4 4" />
+          </svg>
+        </button>
+        <button id="redo" class="icon" data-i18n-title title="Redo (Ctrl+Shift+Z)" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 7H9a5 5 0 0 0 0 10h7" />
+            <path d="M15 7l-4-4M15 7l-4 4" />
+          </svg>
+        </button>
+        <button id="export" class="ghost" data-i18n>Export game</button>
+        <button id="play" class="primary" data-i18n-title title="Play (F5)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
+          <span data-i18n>Play</span>
+        </button>
+        <button id="about" class="icon" data-i18n-title title="About" aria-label="About">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 11v5M12 8v.5" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="body">
+      <aside class="palette">
+        <div class="group">
+          <h2 data-i18n>Paint</h2>
+          <div id="tiles" class="tiles"></div>
+        </div>
+
+        <div class="group">
+          <h2 data-i18n>Tools</h2>
+          <div class="tools">
+            <button id="tool-brush" class="tool active" data-tool="brush" data-i18n-title title="Brush (B)" data-i18n>
+              Brush
+            </button>
+            <button id="tool-fill" class="tool" data-tool="fill" data-i18n-title title="Fill an area (G)" data-i18n>
+              Fill
+            </button>
+          </div>
+        </div>
+
+        <div class="group">
+          <h2 data-i18n>Place</h2>
+          <div id="characters" class="characters"></div>
+        </div>
+      </aside>
+
+      <main class="stage">
+        <canvas id="map" aria-label="The map: click and drag to paint"></canvas>
+        <div class="hint">
+          <span data-i18n>Drag to paint</span>
+          <span class="dot"></span>
+          <span data-i18n>Right click to erase</span>
+          <span class="dot"></span>
+          <span data-i18n>Wheel to zoom</span>
+          <span class="dot"></span>
+          <span data-i18n>Drag a character to move it</span>
+        </div>
+      </main>
+
+      <aside class="inspector">
+        <div id="card"></div>
+      </aside>
+    </div>
+
+    <footer class="status">
+      <span id="saved" class="saved"></span>
+      <span id="cursor" class="muted"></span>
+      <span class="grow"></span>
+      <span id="counts" class="muted"></span>
+    </footer>
+
+    <div id="play-overlay" class="overlay hidden">
+      <canvas id="play-canvas"></canvas>
+      <div class="play-hint">
+        <span data-i18n>Arrows, WASD or a controller</span>
+        <span class="dot"></span>
+        <span data-i18n>Enter or A to talk</span>
+        <span class="dot"></span>
+        <button id="play-exit" class="ghost small" data-i18n>Back to the editor</button>
+      </div>
+    </div>
+
+    <div id="about-overlay" class="overlay hidden">
+      <div class="about dialog">
+        <h2 data-i18n>Lazy RPG Maker</h2>
+        <p class="muted" data-i18n>A tiny role playing game maker for people who cannot be bothered.</p>
+        <dl id="about-info"></dl>
+        <button id="about-close" class="primary" data-i18n>Close</button>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden">
+      <span id="toast-text"></span>
+      <button id="toast-action" class="link hidden"></button>
+    </div>
+
+    <script type="module" src="./src/index.ts"></script>
+  </body>
+</html>

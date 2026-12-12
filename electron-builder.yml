@@ -1,0 +1,36 @@
+# Come si impacchetta l'app per Linux (AppImage e .deb)
+appId: it.lazyrpgmaker.app
+productName: Lazy RPG Maker
+copyright: toctocduck
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - out/**/*
+  - package.json
+
+appImage:
+  # Senza spazi: GitHub li trasforma in punti quando alleghi il file.
+  artifactName: Lazy-RPG-Maker-${version}-${arch}.${ext}
+
+linux:
+  maintainer: toctocduck <toctocduck@users.noreply.github.com>
+  target:
+    - AppImage
+    - deb
+  category: Development
+  syncDesktopName: true
+  icon: build/icon.png
+  synopsis: Top-down role playing games with nothing to set up
+  description: >
+    Lazy RPG Maker opens on a world that is already playable: paint the map with
+    one click, place the characters, write what they say and press Play. No
+    setup screen, no save button to remember, and the game exports as a single
+    HTML file you can send to anyone.
+  desktop:
+    entry:
+      Name: Lazy RPG Maker
+      Comment: Make a tiny role playing game in a few minutes
+      Keywords: rpg;game;map;tile;editor;adventure;

@@ -1,0 +1,531 @@
+// The map canvas: painting grounds, placing characters, zooming around.
+//
+// The editor only shows and edits what is already in the project; the model
+// stays in doc.ts and knows nothing about mice.
+
+import {
+  FEET_IN_CELL,
+  GRASS,
+  TILE_SIZE,
+  characterAt,
+  inMap,
+  moveCharacter,
+  placeCharacter,
+  setTile,
+  tileAt,
+  type CharacterKind,
+  type Project
+} from '../../shared/doc'
+import {
+  ART_TILE,
+  CHARACTER_HEIGHT,
+  characterImage,
+  tileImage,
+  tileVariantAt
+} from '../../shared/art'
+
+export type Tool = 'brush' | 'fill' | 'character'
+
+/** Everything the canvas needs to ask the rest of the app. */
+export interface EditorHost {
+  project(): Project
+  tool(): Tool
+  /** The ground currently picked in the palette. */
+  pickedTile(): number
+  /** The character currently picked in the palette. */
+  pickedKind(): CharacterKind
+  selectedId(): string | null
+  select(id: string | null): void
+  /** A change is about to happen: the history takes a snapshot. */
+  begin(): void
+  /** The change is done. */
+  end(): void
+  /** Something changed: repaint the panels and save. */
+  changed(): void
+  cursor(col: number, row: number): void
+}
+
+interface Cell {
+  col: number
+  row: number
+}
+
+const MIN_ZOOM = 0.35
+const MAX_ZOOM = 4
+
+export class MapEditor {
+  private zoom = 1
+  private offsetX = 0
+  private offsetY = 0
+  private hover: Cell | null = null
+  private dragging: 'paint' | 'pan' | 'character' | null = null
+  private draggingId: string | null = null
+  private paintValue = 0
+  private lastPainted: Cell | null = null
+  private panStart = { x: 0, y: 0, offsetX: 0, offsetY: 0 }
+  private keyboardCell: Cell | null = null
+  private frame = 0
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly host: EditorHost
+  ) {
+    this.canvas.addEventListener('pointerdown', this.onPointerDown)
+    this.canvas.addEventListener('pointermove', this.onPointerMove)
+    this.canvas.addEventListener('pointerup', this.onPointerUp)
+    this.canvas.addEventListener('pointercancel', this.onPointerUp)
+    this.canvas.addEventListener('pointerleave', this.onPointerLeave)
+    this.canvas.addEventListener('wheel', this.onWheel, { passive: false })
+    this.canvas.addEventListener('contextmenu', (event) => event.preventDefault())
+    window.addEventListener('resize', () => this.requestDraw())
+  }
+
+  /** Fits the whole world in the window: what you want right after opening. */
+  fit(): void {
+    const project = this.host.project()
+    const width = this.canvas.clientWidth || 800
+    const height = this.canvas.clientHeight || 600
+    const worldWidth = project.map.cols * TILE_SIZE
+    const worldHeight = project.map.rows * TILE_SIZE
+    const margin = 28
+    const zoom = Math.min(
+      (width - margin) / worldWidth,
+      (height - margin) / worldHeight
+    )
+    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom))
+    this.offsetX = (worldWidth - width / this.zoom) / 2
+    this.offsetY = (worldHeight - height / this.zoom) / 2
+    this.requestDraw()
+  }
+
+  /** Zooms in or out keeping the centre of the window steady. */
+  zoomBy(factor: number): void {
+    const width = this.canvas.clientWidth || 800
+    const height = this.canvas.clientHeight || 600
+    const centreX = this.offsetX + width / (2 * this.zoom)
+    const centreY = this.offsetY + height / (2 * this.zoom)
+    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoom * factor))
+    this.offsetX = centreX - width / (2 * this.zoom)
+    this.offsetY = centreY - height / (2 * this.zoom)
+    this.requestDraw()
+  }
+
+  /** Asks for a repaint on the next frame, so dragging stays smooth. */
+  requestDraw(): void {
+    if (this.frame) return
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0
+      this.draw()
+    })
+  }
+
+  // ---------------------------------- drawing ----------------------------------
+
+  draw(): void {
+    const project = this.host.project()
+    const ctx = this.canvas.getContext('2d')
+    if (!ctx) return
+
+    const dpr = window.devicePixelRatio || 1
+    const width = this.canvas.clientWidth
+    const height = this.canvas.clientHeight
+    if (width === 0 || height === 0) return
+    if (this.canvas.width !== Math.round(width * dpr)) {
+      this.canvas.width = Math.round(width * dpr)
+      this.canvas.height = Math.round(height * dpr)
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.imageSmoothingEnabled = false
+    ctx.fillStyle = '#0b0d11'
+    ctx.fillRect(0, 0, width, height)
+
+    const worldWidth = project.map.cols * TILE_SIZE
+    const worldHeight = project.map.rows * TILE_SIZE
+
+    ctx.save()
+    ctx.scale(this.zoom, this.zoom)
+    ctx.translate(-this.offsetX, -this.offsetY)
+
+    // The world sits on a slightly lighter board, with a soft edge.
+    ctx.fillStyle = '#0f1218'
+    ctx.fillRect(0, 0, worldWidth, worldHeight)
+
+    const firstCol = Math.max(0, Math.floor(this.offsetX / TILE_SIZE))
+    const firstRow = Math.max(0, Math.floor(this.offsetY / TILE_SIZE))
+    const lastCol = Math.min(
+      project.map.cols - 1,
+      Math.ceil((this.offsetX + width / this.zoom) / TILE_SIZE)
+    )
+    const lastRow = Math.min(
+      project.map.rows - 1,
+      Math.ceil((this.offsetY + height / this.zoom) / TILE_SIZE)
+    )
+
+    for (let row = firstRow; row <= lastRow; row++) {
+      for (let col = firstCol; col <= lastCol; col++) {
+        const image = tileImage(tileAt(project.map, col, row), tileVariantAt(col, row))
+        ctx.drawImage(image, col * TILE_SIZE, row * TILE_SIZE)
+      }
+    }
+
+    if (this.zoom >= 0.85) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.055)'
+      ctx.lineWidth = 1 / this.zoom
+      ctx.beginPath()
+      for (let col = firstCol; col <= lastCol + 1; col++) {
+        const x = Math.round(col * TILE_SIZE) + 0.5 / this.zoom
+        ctx.moveTo(x, firstRow * TILE_SIZE)
+        ctx.lineTo(x, (lastRow + 1) * TILE_SIZE)
+      }
+      for (let row = firstRow; row <= lastRow + 1; row++) {
+        const y = Math.round(row * TILE_SIZE) + 0.5 / this.zoom
+        ctx.moveTo(firstCol * TILE_SIZE, y)
+        ctx.lineTo((lastCol + 1) * TILE_SIZE, y)
+      }
+      ctx.stroke()
+    }
+
+    const ordered = [...project.characters].sort((a, b) => a.y - b.y)
+    for (const character of ordered) {
+      const x = Math.round((character.x + 0.5) * TILE_SIZE)
+      const y = Math.round((character.y + FEET_IN_CELL) * TILE_SIZE)
+      ctx.drawImage(
+        characterImage(character.kind, 'down', 0),
+        x - ART_TILE / 2,
+        y - CHARACTER_HEIGHT
+      )
+    }
+
+    // The selected character gets a ring around its feet.
+    const selectedId = this.host.selectedId()
+    const selected = selectedId
+      ? project.characters.find((c) => c.id === selectedId)
+      : undefined
+    if (selected) {
+      ctx.strokeStyle = '#7ec8a0'
+      ctx.lineWidth = 2 / this.zoom
+      ctx.beginPath()
+      ctx.ellipse(
+        (selected.x + 0.5) * TILE_SIZE,
+        (selected.y + FEET_IN_CELL) * TILE_SIZE - 3,
+        13,
+        8,
+        0,
+        0,
+        Math.PI * 2
+      )
+      ctx.stroke()
+    }
+
+    // The keyboard cursor, mint and a touch larger than the mouse one.
+    if (this.keyboardCell) {
+      const x = this.keyboardCell.col * TILE_SIZE
+      const y = this.keyboardCell.row * TILE_SIZE
+      ctx.fillStyle = 'rgba(126, 200, 160, 0.12)'
+      ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE)
+      ctx.strokeStyle = '#7ec8a0'
+      ctx.lineWidth = 2 / this.zoom
+      ctx.strokeRect(x + 1 / this.zoom, y + 1 / this.zoom, TILE_SIZE - 2 / this.zoom, TILE_SIZE - 2 / this.zoom)
+    }
+
+    // The cell under the mouse.
+    if (this.hover && inMap(project.map, this.hover.col, this.hover.row)) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)'
+      ctx.lineWidth = 1.5 / this.zoom
+      ctx.strokeRect(
+        this.hover.col * TILE_SIZE + 0.5 / this.zoom,
+        this.hover.row * TILE_SIZE + 0.5 / this.zoom,
+        TILE_SIZE - 1 / this.zoom,
+        TILE_SIZE - 1 / this.zoom
+      )
+    }
+
+    ctx.restore()
+
+    // Frame around the world, so the edge is obvious.
+    const left = (0 - this.offsetX) * this.zoom
+    const top = (0 - this.offsetY) * this.zoom
+    ctx.strokeStyle = '#262c37'
+    ctx.lineWidth = 1
+    ctx.strokeRect(left, top, worldWidth * this.zoom, worldHeight * this.zoom)
+  }
+
+  // ---------------------------------- mouse ----------------------------------
+
+  private cellFromEvent(event: PointerEvent | WheelEvent): Cell {
+    const rect = this.canvas.getBoundingClientRect()
+    const worldX = this.offsetX + (event.clientX - rect.left) / this.zoom
+    const worldY = this.offsetY + (event.clientY - rect.top) / this.zoom
+    return { col: Math.floor(worldX / TILE_SIZE), row: Math.floor(worldY / TILE_SIZE) }
+  }
+
+  private onPointerDown = (event: PointerEvent): void => {
+    this.canvas.setPointerCapture(event.pointerId)
+    const cell = this.cellFromEvent(event)
+    const project = this.host.project()
+    const inside = inMap(project.map, cell.col, cell.row)
+
+    // Middle button: move the view around.
+    if (event.button === 1) {
+      this.dragging = 'pan'
+      this.panStart = {
+        x: event.clientX,
+        y: event.clientY,
+        offsetX: this.offsetX,
+        offsetY: this.offsetY
+      }
+      return
+    }
+
+    if (!inside) return
+
+    // Right button: back to grass, the lazy eraser.
+    if (event.button === 2) {
+      this.paintValue = GRASS
+      this.host.begin()
+      this.dragging = 'paint'
+      this.lastPainted = null
+      this.paintTo(cell)
+      this.host.changed()
+      return
+    }
+
+    if (event.button !== 0) return
+
+    // Clicking a character picks it up: dragging moves it.
+    const hit = characterAt(project, cell.col, cell.row)
+    if (hit) {
+      this.host.select(hit.id)
+      this.dragging = 'character'
+      this.draggingId = hit.id
+      this.host.begin()
+      this.host.changed()
+      return
+    }
+
+    if (this.host.tool() === 'character') {
+      this.host.begin()
+      const created = placeCharacter(project, this.host.pickedKind(), cell.col, cell.row)
+      this.host.select(created.id)
+      this.host.end()
+      this.host.changed()
+      return
+    }
+
+    if (this.host.tool() === 'fill') {
+      this.host.begin()
+      this.floodFill(cell, this.host.pickedTile())
+      this.host.end()
+      this.host.changed()
+      return
+    }
+
+    this.paintValue = this.host.pickedTile()
+    this.host.begin()
+    this.dragging = 'paint'
+    this.lastPainted = null
+    this.paintTo(cell)
+    this.host.changed()
+  }
+
+  private onPointerMove = (event: PointerEvent): void => {
+    this.hover = this.cellFromEvent(event)
+    this.host.cursor(this.hover.col, this.hover.row)
+
+    if (this.dragging === 'pan') {
+      this.offsetX =
+        this.panStart.offsetX - (event.clientX - this.panStart.x) / this.zoom
+      this.offsetY =
+        this.panStart.offsetY - (event.clientY - this.panStart.y) / this.zoom
+      this.requestDraw()
+      return
+    }
+
+    const project = this.host.project()
+    if (this.dragging === 'paint') {
+      this.paintTo(this.hover)
+      this.host.changed()
+      return
+    }
+
+    if (this.dragging === 'character' && this.draggingId) {
+      if (inMap(project.map, this.hover.col, this.hover.row)) {
+        if (moveCharacter(project, this.draggingId, this.hover.col, this.hover.row)) {
+          this.host.changed()
+        }
+      }
+      return
+    }
+
+    this.requestDraw()
+  }
+
+  private onPointerUp = (): void => {
+    if (this.dragging === 'paint' || this.dragging === 'character') {
+      this.host.end()
+    }
+    this.dragging = null
+    this.draggingId = null
+    this.lastPainted = null
+    this.requestDraw()
+  }
+
+  private onPointerLeave = (): void => {
+    this.hover = null
+    this.requestDraw()
+  }
+
+  private onWheel = (event: WheelEvent): void => {
+    event.preventDefault()
+    const rect = this.canvas.getBoundingClientRect()
+    const screenX = event.clientX - rect.left
+    const screenY = event.clientY - rect.top
+    const worldX = this.offsetX + screenX / this.zoom
+    const worldY = this.offsetY + screenY / this.zoom
+
+    const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12
+    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoom * factor))
+
+    // Keep the point under the mouse where it is.
+    this.offsetX = worldX - screenX / this.zoom
+    this.offsetY = worldY - screenY / this.zoom
+    this.requestDraw()
+  }
+
+  // ------------------------------ keyboard cursor ------------------------------
+
+  get cursor(): Cell | null {
+    return this.keyboardCell
+  }
+
+  /** Puts the keyboard cursor somewhere and keeps it on screen. */
+  setCursor(col: number, row: number): void {
+    const project = this.host.project()
+    this.keyboardCell = {
+      col: Math.min(Math.max(col, 0), project.map.cols - 1),
+      row: Math.min(Math.max(row, 0), project.map.rows - 1)
+    }
+    this.ensureVisible(this.keyboardCell)
+    this.requestDraw()
+  }
+
+  moveCursor(dx: number, dy: number): void {
+    const current = this.keyboardCell ?? { col: 0, row: 0 }
+    this.setCursor(current.col + dx, current.row + dy)
+  }
+
+  clearCursor(): void {
+    this.keyboardCell = null
+    this.requestDraw()
+  }
+
+  /** Scrolls just enough to bring a cell into view, with a little air around it. */
+  private ensureVisible(cell: Cell): void {
+    const width = this.canvas.clientWidth || 800
+    const height = this.canvas.clientHeight || 600
+    const margin = 2 * TILE_SIZE
+    const left = cell.col * TILE_SIZE
+    const right = left + TILE_SIZE
+    const top = cell.row * TILE_SIZE
+    const bottom = top + TILE_SIZE
+    const viewWidth = width / this.zoom
+    const viewHeight = height / this.zoom
+
+    if (left - margin < this.offsetX) this.offsetX = left - margin
+    else if (right + margin > this.offsetX + viewWidth) {
+      this.offsetX = right + margin - viewWidth
+    }
+
+    if (top - margin < this.offsetY) this.offsetY = top - margin
+    else if (bottom + margin > this.offsetY + viewHeight) {
+      this.offsetY = bottom + margin - viewHeight
+    }
+  }
+
+  // --------------------------------- painting ---------------------------------
+
+  /**
+   * One shot of the brush on a cell, keyboard style: a whole undo step on its
+   * own, so pressing space five times gives five steps to undo.
+   */
+  paintCell(col: number, row: number, value: number): void {
+    this.host.begin()
+    const project = this.host.project()
+    setTile(project.map, col, row, value)
+    this.host.end()
+    this.host.changed()
+    this.requestDraw()
+  }
+
+  fillCell(col: number, row: number, value: number): void {
+    this.host.begin()
+    this.floodFill({ col, row }, value)
+    this.host.end()
+    this.host.changed()
+  }
+
+  /** Places the picked character, or picks the one already standing there. */
+  placeOrSelect(col: number, row: number): void {
+    const project = this.host.project()
+    const hit = characterAt(project, col, row)
+    if (hit) {
+      this.host.select(hit.id)
+      this.host.changed()
+      return
+    }
+    if (this.host.tool() !== 'character') {
+      this.host.select(null)
+      this.host.changed()
+      return
+    }
+    this.host.begin()
+    const created = placeCharacter(project, this.host.pickedKind(), col, row)
+    this.host.select(created.id)
+    this.host.end()
+    this.host.changed()
+  }
+
+
+  /** Paints from the last cell to this one, so fast drags leave no gaps. */
+  private paintTo(cell: Cell): void {
+    const project = this.host.project()
+    const from = this.lastPainted ?? cell
+    const steps = Math.max(Math.abs(cell.col - from.col), Math.abs(cell.row - from.row))
+    for (let i = 0; i <= steps; i++) {
+      const ratio = steps === 0 ? 0 : i / steps
+      const col = Math.round(from.col + (cell.col - from.col) * ratio)
+      const row = Math.round(from.row + (cell.row - from.row) * ratio)
+      setTile(project.map, col, row, this.paintValue)
+    }
+    this.lastPainted = cell
+    this.requestDraw()
+  }
+
+  /** Fills the connected area that has the same ground. */
+  private floodFill(start: Cell, value: number): void {
+    const project = this.host.project()
+    const target = tileAt(project.map, start.col, start.row)
+    if (target === value) return
+
+    const queue: Cell[] = [start]
+    const seen = new Set<number>()
+    const limit = project.map.cols * project.map.rows
+
+    while (queue.length && seen.size <= limit) {
+      const cell = queue.pop() as Cell
+      const key = cell.row * project.map.cols + cell.col
+      if (seen.has(key)) continue
+      if (!inMap(project.map, cell.col, cell.row)) continue
+      if (tileAt(project.map, cell.col, cell.row) !== target) continue
+
+      seen.add(key)
+      setTile(project.map, cell.col, cell.row, value)
+      queue.push({ col: cell.col + 1, row: cell.row })
+      queue.push({ col: cell.col - 1, row: cell.row })
+      queue.push({ col: cell.col, row: cell.row + 1 })
+      queue.push({ col: cell.col, row: cell.row - 1 })
+    }
+    this.requestDraw()
+  }
+}
