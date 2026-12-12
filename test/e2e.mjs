@@ -185,8 +185,9 @@ async function run(language, port, expected) {
       (await page.evaluate('document.querySelectorAll("#characters .character").length')) === 6
     )
     check(
-      `${expected.lang}: the starter world is already there`,
-      (await page.evaluate('document.getElementById("game-name").value')).length > 0
+      `${expected.lang}: the starter world is already there, named in ${expected.lang}`,
+      (await page.evaluate('document.getElementById("game-name").value')) === expected.starterName,
+      `name is ${await page.evaluate('document.getElementById("game-name").value')}`
     )
     check(
       `${expected.lang}: it says how big the world is`,
@@ -468,6 +469,7 @@ await run('en-US', 9341, {
   appName: 'Lazy RPG Maker',
   paint: 'Paint',
   painted: 'painted',
+  starterName: 'The lazy village',
   farmer: 'Farmer',
   nothing: 'Nothing selected.'
 })
@@ -476,6 +478,7 @@ await run('it-IT', 9342, {
   appName: 'Lazy RPG Maker',
   paint: 'Dipingi',
   painted: 'dipinti',
+  starterName: 'Il villaggio dei pigri',
   farmer: 'Contadino',
   nothing: 'Niente selezionato.'
 })

@@ -41,14 +41,21 @@ const element = <T extends HTMLElement>(id: string): T => {
   return found as T
 }
 
-const state = {
-  project: createStarterProject(),
-  tool: 'brush' as Tool,
-  tile: 0,
-  kind: 'farmer' as CharacterKind,
-  selectedId: null as string | null,
-  history: new History()
+interface AppState {
+  project: Project
+  tool: Tool
+  tile: number
+  kind: CharacterKind
+  selectedId: string | null
+  history: History
 }
+
+/**
+ * Built in boot(), after the language is known: the starter world's name and
+ * the characters' first lines are translated when they are created, so making
+ * it earlier would leave an Italian user with an English village.
+ */
+let state: AppState
 
 let editor: MapEditor
 let play: PlayMode
@@ -498,6 +505,16 @@ async function boot(): Promise<void> {
   }
 
   translatePage()
+
+  state = {
+    project: createStarterProject(),
+    tool: 'brush',
+    tile: 0,
+    kind: 'farmer',
+    selectedId: null,
+    history: new History()
+  }
+
   await loadStarterOrDraft()
 
   const canvas = element<HTMLCanvasElement>('map')

@@ -672,6 +672,22 @@ describe('languages', () => {
     expect(languageFromSystem(undefined)).toBe('en')
   })
 
+  it('builds the starter world in the language that is set', () => {
+    // The world is created after the language is known; if that order ever
+    // flips, an Italian user gets an English village and this fails.
+    setLanguage('it')
+    const italian = createStarterProject()
+    expect(italian.name).toBe('Il villaggio dei pigri')
+    expect(italian.characters.find((c) => c.kind === 'farmer')?.lines[0]).toBe('Bel tempo, oggi.')
+
+    setLanguage('en')
+    const english = createStarterProject()
+    expect(english.name).toBe('The lazy village')
+    expect(english.characters.find((c) => c.kind === 'farmer')?.lines[0]).toBe(
+      'Nice weather today.'
+    )
+  })
+
   it('falls back to English, and translates when asked', () => {
     setLanguage('en')
     expect(t('Saved')).toBe('Saved')
