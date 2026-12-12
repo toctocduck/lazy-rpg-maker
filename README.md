@@ -76,6 +76,9 @@ want your own art, there is one format to respect and no metadata to fill in.
   never leave. Use, drop, "you cannot use it now".
 - **Things that hold things**: chests, crates and gems give an item or a handful
   of coins, once. The card of a character says what is inside it.
+- **Things that are not there yet**: any character can wait for a flag or an
+  errand. Until the gate opens it is not drawn, does not block the way and cannot
+  be talked to — a rock that hides a coin, a door that appears with the key.
 - **Bilingual** interface, English and Italian, chosen from the system language.
 
 ![Playing the starter village](screenshots/play.png)
@@ -358,6 +361,41 @@ not a mistake.
 
 The shape of all of this inside the project file is written down in
 [docs/STORY-FORMAT.md](docs/STORY-FORMAT.md).
+
+## Things that are not there yet
+
+A prop is a character that the story can keep out of sight. The chest, the crate,
+the gem, the sign, the boat — everything you can put on a map already gives what
+it gives, once. What was missing was the moment: a rock that is only there after
+the errand starts, a crack in the wall that appears once you have the hammer, a
+pile of leaves with something inside it.
+
+Every character card now ends with **Appears when**, and it is the same gate a
+conversation answer has:
+
+| The gate | What it asks |
+| --- | --- |
+| nothing | the thing is always on the map, which is the default |
+| a flag | *is*, *is not*, *at least*, *at most* — the flag kinds and their tests |
+| an errand | not offered yet, started, ready to be closed, done |
+
+Up to three tests, all of them or any one. While the gate is shut, the thing is
+not drawn, does not block the way, and there is nothing in front of the hero to
+talk to: the four questions — is it drawn, does it stop me, can I use it, does it
+give — are all answered by the same gate, so a hidden chest is not a chest you
+walk through.
+
+A scene is the one exception, and on purpose: while a cutscene plays, the scene
+decides what is on screen, so a dream can show a door before it exists. The scene
+ends and the door goes back to waiting.
+
+The editor draws a thing that is waiting **faint, with a dotted cell**, so a prop
+nobody can see yet is still a prop you can find and edit. And the button that
+gives it an item says the rest: what it holds comes out once, and after that it is
+only something to talk to.
+
+Two checks joined the list for this: two things standing in the same cell, and a
+condition put on the hero — who is always on the map and always in your hands.
 
 ## The map of the story
 
@@ -914,7 +952,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 325 unit tests
+npm test             # 340 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -937,7 +975,7 @@ rules and on again, picks the tune of a new game from a list, gives a scene a st
 that changes the music and the scene a song of its own, then builds a game file from
 the export
 and plays *that* — so the promise "one file that works" is checked, not assumed.
-There are 402 checks, in English and in Italian. Screenshots land in
+There are 412 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and

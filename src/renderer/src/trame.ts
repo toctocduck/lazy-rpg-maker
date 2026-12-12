@@ -12,9 +12,12 @@ import {
   MAX_CHAINS,
   MAX_CHAIN_NAME,
   type FlagValue,
-  type Project
+  type Project,
+  type Quest,
+  type QuestState
 } from '../../shared/doc'
 import {
+  QUEST,
   buildStoryGraph,
   chainColour,
   consequences,
@@ -27,6 +30,7 @@ import {
 } from '../../shared/trame'
 import { layoutGraph } from '../../shared/graph'
 import { t } from '../../shared/i18n'
+import { QUEST_STATES, conditionWords, questStateName } from './conditions'
 
 /** What the window cannot do alone: the history, the file, and the other windows. */
 export interface TrameHandlers {
@@ -50,10 +54,11 @@ let zoom = 1
 let pendingFit = false
 /** The chains that are shown, the kinds that are shown, and what is hidden. */
 let chainsOn = new Set<string>()
-let kindsOn = new Set<StoryKind>(['talk', 'node', 'flag', 'quest', 'scene'])
+let kindsOn = new Set<StoryKind>(['talk', 'node', 'flag', 'quest', 'scene', 'prop'])
 let onlyChanges = false
 let whatIf = false
 const assumed: Record<string, FlagValue> = {}
+const assumedQuests: Record<string, QuestState> = {}
 
 function el(id: string): HTMLElement {
   const found = document.getElementById(id)
@@ -83,7 +88,8 @@ const KIND_LABEL: Record<StoryKind, string> = {
   node: 'What is said',
   flag: 'Flags',
   quest: 'Errands',
-  scene: 'Scenes'
+  scene: 'Scenes',
+  prop: 'Props'
 }
 
 function change(mutate: () => void): void {
@@ -102,6 +108,7 @@ export function openTrame(next: Project, nextHandlers: TrameHandlers): void {
   selected = null
   chainsOn = new Set(next.chains.map((chain) => chain.id))
   for (const flag of next.flags) assumed[flag.id] = flag.start
+  for (const quest of next.quests) assumedQuests[quest.id] = 'offered'
   zoom = 1
   pendingFit = true
   draw()
@@ -222,7 +229,7 @@ function drawMap(): void {
     nodes.map((node) => node.id),
     edges.map((edge) => ({ from: edge.from, to: edge.to }))
   )
-  const reach = whatIf ? walkStory(graph, assumed) : null
+  const reach = whatIf ? walkStory(graph, { flags: assumed, quests: assumedQuests }) : null
 
   const width = layout.cols * (CARD_WIDTH + GAP_X) + GAP_X
   const height = layout.rows * (CARD_HEIGHT + GAP_Y) + GAP_Y
@@ -390,6 +397,18 @@ function drawSide(): void {
 
   side.append(make('h3', '', node.title || t('Untitled')))
   side.append(make('p', 'muted', `${t(KIND_LABEL[node.kind])} · ${node.detail}`))
+  if (node.when && node.when.tests.length) {
+    const world = project
+    side.append(
+      make(
+        'p',
+        'trame-when',
+        t('Only when: {words}', {
+          words: conditionWords(node.when, { flags: world.flags, quests: world.quests })
+        })
+      )
+    )
+  }
   if (node.words.length) {
     const list = make('ul', 'trame-words')
     for (const line of node.words) list.append(make('li', '', `“${line}”`))
@@ -486,10 +505,11 @@ function drawSide(): void {
 
 function whatIfPanel(): HTMLElement {
   const box = make('div', 'trame-whatif')
+  const errands = askedQuests()
   box.append(make('h4', '', t('What if the flags were')))
-  if (!project?.flags.length) {
+  if (!project) return box
+  if (!project.flags.length) {
     box.append(make('p', 'muted small-text', t('There are no flags to try.')))
-    return box
   }
   for (const flag of project.flags) {
     const row = make('div', 'trame-whatif-row')
@@ -529,7 +549,39 @@ function whatIfPanel(): HTMLElement {
     row.append(name, control)
     box.append(row)
   }
+  if (errands.length) {
+    box.append(make('h4', '', t('What if the errands were')))
+    for (const quest of errands) {
+      const row = make('div', 'trame-whatif-row')
+      const select = make('select')
+      select.dataset.field = 'What if'
+      for (const state of QUEST_STATES) {
+        const option = make('option', '', questStateName(state))
+        option.value = state
+        select.append(option)
+      }
+      select.value = assumedQuests[quest.id] ?? 'offered'
+      select.addEventListener('change', () => {
+        assumedQuests[quest.id] = select.value as QuestState
+        draw()
+      })
+      row.append(make('span', '', quest.name), select)
+      box.append(row)
+    }
+  }
   return box
+}
+
+/** The errands somebody asks about, so the panel lists what the picture reads. */
+function askedQuests(): Quest[] {
+  if (!project) return []
+  const ids = new Set<string>()
+  for (const edge of graph.edges) {
+    if (edge.kind === 'read' && edge.to.startsWith(QUEST)) {
+      ids.add(edge.to.slice(QUEST.length))
+    }
+  }
+  return project.quests.filter((quest) => ids.has(quest.id))
 }
 
 /** The chains of the world: the only thing this window writes by itself. */

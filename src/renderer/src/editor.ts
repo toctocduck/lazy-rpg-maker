@@ -19,6 +19,7 @@ import {
   type Project
 } from '../../shared/doc'
 import { portalImage, tileImage, tileVariantAt } from '../../shared/art'
+import { gateHolds, type Gate } from '../../shared/game'
 import { drawCharacterSprite } from '../../shared/render'
 
 export type Tool = 'brush' | 'fill' | 'character' | 'portal'
@@ -198,13 +199,34 @@ export class MapEditor {
     }
 
     const ordered = [...project.characters].sort((a, b) => a.y - b.y)
+    // The world as it is before anybody plays: a prop that waits for the story
+    // is drawn faint, with a dotted cell, so it is not mistaken for a thing the
+    // player will see at once.
+    const opening: Gate = { flags: {}, quests: {} }
+    for (const flag of project.flags) opening.flags[flag.id] = flag.start
     for (const character of ordered) {
+      const here = gateHolds(opening, character.visibleIf)
+      ctx.save()
+      if (!here) ctx.globalAlpha = 0.35
       drawCharacterSprite(ctx, project, character, {
         direction: character.direction,
         step: 0,
         x: (character.x + 0.5) * TILE_SIZE,
         y: (character.y + FEET_IN_CELL) * TILE_SIZE
       })
+      ctx.restore()
+      if (here) continue
+      ctx.save()
+      ctx.strokeStyle = 'rgba(178, 148, 232, 0.85)'
+      ctx.lineWidth = 1 / this.zoom
+      ctx.setLineDash([3 / this.zoom, 2 / this.zoom])
+      ctx.strokeRect(
+        character.x * TILE_SIZE + 2,
+        character.y * TILE_SIZE + 2,
+        TILE_SIZE - 4,
+        TILE_SIZE - 4
+      )
+      ctx.restore()
     }
 
     // Portals are triggers, not decoration: a ring says "you can step here".

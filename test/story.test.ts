@@ -13,10 +13,14 @@ import {
 import {
   advanceDialogue,
   applyEffect,
+  canStand,
   checkCondition,
   checkTest,
   chooseDialogue,
   createState,
+  gateHolds,
+  inFrontOf,
+  isVisible,
   offeredChoices,
   startConversation,
   startingFlags,
@@ -75,29 +79,29 @@ describe('what the story remembers', () => {
     state.flags.f2 = 3
     state.flags.f3 = 'Ada'
 
-    expect(checkTest(state, { flagId: 'f1', op: 'is', value: true })).toBe(true)
-    expect(checkTest(state, { flagId: 'f1', op: 'not', value: true })).toBe(false)
-    expect(checkTest(state, { flagId: 'f2', op: 'atLeast', value: 3 })).toBe(true)
-    expect(checkTest(state, { flagId: 'f2', op: 'atMost', value: 2 })).toBe(false)
-    expect(checkTest(state, { flagId: 'f3', op: 'is', value: 'Ada' })).toBe(true)
-    expect(checkTest(state, { flagId: 'f3', op: 'is', value: 'ada' })).toBe(false)
+    expect(checkTest(state, { kind: 'flag' as const, flagId: 'f1', op: 'is', value: true })).toBe(true)
+    expect(checkTest(state, { kind: 'flag' as const, flagId: 'f1', op: 'not', value: true })).toBe(false)
+    expect(checkTest(state, { kind: 'flag' as const, flagId: 'f2', op: 'atLeast', value: 3 })).toBe(true)
+    expect(checkTest(state, { kind: 'flag' as const, flagId: 'f2', op: 'atMost', value: 2 })).toBe(false)
+    expect(checkTest(state, { kind: 'flag' as const, flagId: 'f3', op: 'is', value: 'Ada' })).toBe(true)
+    expect(checkTest(state, { kind: 'flag' as const, flagId: 'f3', op: 'is', value: 'ada' })).toBe(false)
     // A flag nobody has written yet is not true, whatever is asked of it.
-    expect(checkTest(state, { flagId: 'nope', op: 'is', value: true })).toBe(false)
+    expect(checkTest(state, { kind: 'flag' as const, flagId: 'nope', op: 'is', value: true })).toBe(false)
   })
 
   it('counts a yes as one, so a number can be compared with a switch', () => {
     const { state } = storyWorld([{ id: 'n1', lines: ['Hello.'], choices: [], next: null }])
     state.flags.f1 = true
-    expect(checkTest(state, { flagId: 'f1', op: 'atLeast', value: 1 })).toBe(true)
+    expect(checkTest(state, { kind: 'flag' as const, flagId: 'f1', op: 'atLeast', value: 1 })).toBe(true)
     state.flags.f1 = false
-    expect(checkTest(state, { flagId: 'f1', op: 'atLeast', value: 1 })).toBe(false)
+    expect(checkTest(state, { kind: 'flag' as const, flagId: 'f1', op: 'atLeast', value: 1 })).toBe(false)
   })
 
   it('opens a gate with nothing to check, and holds the rest to its mode', () => {
     const { state } = storyWorld([{ id: 'n1', lines: ['Hello.'], choices: [], next: null }])
     state.flags.f1 = true
-    const yes = { flagId: 'f1', op: 'is' as const, value: true }
-    const no = { flagId: 'f1', op: 'is' as const, value: false }
+    const yes = { kind: 'flag' as const, flagId: 'f1', op: 'is' as const, value: true }
+    const no = { kind: 'flag' as const, flagId: 'f1', op: 'is' as const, value: false }
 
     expect(checkCondition(state, { mode: 'all', tests: [] })).toBe(true)
     expect(checkCondition(state, { mode: 'all', tests: [yes, yes] })).toBe(true)
@@ -197,7 +201,7 @@ describe('a conversation', () => {
           answer({
             id: 'c2',
             text: 'Thank you again.',
-            when: { mode: 'all', tests: [{ flagId: 'f1', op: 'is', value: true }] },
+            when: { mode: 'all', tests: [{ kind: 'flag' as const, flagId: 'f1', op: 'is', value: true }] },
             to: 'n2'
           }),
           answer({ id: 'c3', text: 'Once.', to: 'n2', once: true })
@@ -514,5 +518,161 @@ describe('the conversation of the starter village', () => {
 
     expect(state.bag.some((one) => one.id === 'i1')).toBe(true)
     expect(state.flags.f1).toBe(true)
+  })
+})
+
+// A prop is a thing of the map that the story can keep out of sight until the
+// moment it belongs. Its gate is the gate of a door and of an answer: one kind
+// of question, asked in three places.
+describe('things that are not there yet', () => {
+  function hiddenWorld(): { project: Project; state: GameState; chest: Character } {
+    const project = normalizeProject({
+      name: 'Hidden',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] },
+        {
+          id: 'chest',
+          kind: 'chest',
+          x: 5,
+          y: 5,
+          lines: [],
+          gives: { itemId: 'i1', currencyId: null, count: 1 },
+          visibleIf: {
+            mode: 'all',
+            tests: [{ kind: 'flag', flagId: 'f1', op: 'is', value: true }]
+          }
+        },
+        {
+          id: 'crate',
+          kind: 'crate',
+          x: 7,
+          y: 7,
+          lines: [],
+          visibleIf: {
+            mode: 'all',
+            tests: [{ kind: 'quest', questId: 'q1', state: 'ready' }]
+          }
+        }
+      ],
+      items: [{ id: 'i1', name: 'Potion' }],
+      quests: [{ id: 'q1', name: 'An errand', kind: 'talk', giverId: 'hero', targetId: 'chest' }],
+      flags: [{ id: 'f1', name: 'The chest is open', kind: 'on', start: false }]
+    })
+    const state = createState(project)
+    const chest = project.characters.find((one) => one.id === 'chest') as Character
+    return { project, state, chest }
+  }
+
+  it('asks about an errand, in the state it has', () => {
+    const { state } = hiddenWorld()
+    const ready = { kind: 'quest' as const, questId: 'q1', state: 'ready' as const }
+    expect(checkTest(state, ready)).toBe(false)
+    state.quests.q1 = 'ready'
+    expect(checkTest(state, ready)).toBe(true)
+
+    // An errand nobody has offered is not offered: the gate stays shut.
+    expect(checkTest(state, { kind: 'quest', questId: 'ghost', state: 'offered' })).toBe(true)
+    expect(checkTest(state, { kind: 'quest', questId: 'ghost', state: 'done' })).toBe(false)
+  })
+
+  it('keeps a gate about an errand through a file, and drops one that names nothing', () => {
+    const { project } = hiddenWorld()
+    const again = normalizeProject(JSON.parse(JSON.stringify(project)))
+    const crate = again.characters.find((one) => one.id === 'crate') as Character
+    expect(crate.visibleIf.tests).toEqual([{ kind: 'quest', questId: 'q1', state: 'ready' }])
+
+    const broken = normalizeProject({
+      name: 'Broken',
+      map: { cols: 4, rows: 4, ground: new Array(16).fill(0) },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] },
+        {
+          id: 'sign',
+          kind: 'sign',
+          x: 2,
+          y: 2,
+          lines: [],
+          visibleIf: {
+            mode: 'all',
+            tests: [
+              { kind: 'quest', questId: 'nowhere', state: 'done' },
+              { kind: 'flag', flagId: 'nobody', op: 'is', value: true }
+            ]
+          }
+        }
+      ]
+    })
+    const sign = broken.characters.find((one) => one.id === 'sign') as Character
+    expect(sign.visibleIf.tests).toEqual([])
+  })
+
+  it('opens a file written before errands could be asked about', () => {
+    const project = normalizeProject({
+      name: 'Older',
+      map: { cols: 4, rows: 4, ground: new Array(16).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] }],
+      flags: [{ id: 'f1', name: 'Asked', kind: 'on', start: false }],
+      conversations: [
+        {
+          id: 't1',
+          ownerId: 'hero',
+          nodes: [
+            {
+              id: 'n1',
+              lines: ['Hello.'],
+              next: null,
+              choices: [
+                // No `kind`: written before a test could be about an errand.
+                { id: 'c1', text: 'Yes.', when: { mode: 'all', tests: [{ flagId: 'f1', op: 'is', value: true }] }, effects: [], to: null }
+              ]
+            }
+          ]
+        }
+      ]
+    })
+    expect(project.conversations[0].nodes[0].choices[0].when.tests).toEqual([
+      { kind: 'flag', flagId: 'f1', op: 'is', value: true }
+    ])
+  })
+
+  it('hides a prop until its gate opens, and lets a scene show it anyway', () => {
+    const { state, chest } = hiddenWorld()
+    expect(isVisible(state, chest)).toBe(false)
+    state.flags.f1 = true
+    expect(isVisible(state, chest)).toBe(true)
+
+    state.flags.f1 = false
+    state.cutscene = { sceneId: 's1', step: 0, elapsed: 0, waiting: false } as GameState['cutscene']
+    expect(isVisible(state, chest)).toBe(true)
+  })
+
+  it('leaves out of the way a prop that is not there', () => {
+    const { project, state } = hiddenWorld()
+    expect(canStand(project, 5, 5, 'hero', null, false, state)).toBe(true)
+    state.flags.f1 = true
+    expect(canStand(project, 5, 5, 'hero', null, false, state)).toBe(false)
+    // The editor asks without a game in hand, and the prop counts again.
+    expect(canStand(project, 5, 5, 'hero')).toBe(false)
+  })
+
+  it('cannot be talked to while it is hidden', () => {
+    const { project, state } = hiddenWorld()
+    state.hero.x = 5.5
+    state.hero.y = 6.5
+    state.hero.direction = 'up'
+    expect(inFrontOf(project, state.hero, state)).toBeNull()
+    state.flags.f1 = true
+    expect(inFrontOf(project, state.hero, state)?.id).toBe('chest')
+  })
+
+  it('holds a gate of two questions both ways', () => {
+    const gate = { flags: { f1: true }, quests: { q1: 'ready' as const } }
+    const yes = { kind: 'flag' as const, flagId: 'f1', op: 'is' as const, value: true }
+    const done = { kind: 'quest' as const, questId: 'q1', state: 'ready' as const }
+    expect(gateHolds(gate, { mode: 'all', tests: [yes, done] })).toBe(true)
+    expect(gateHolds(gate, { mode: 'any', tests: [yes, { ...done, state: 'done' }] })).toBe(true)
+    expect(gateHolds(gate, { mode: 'all', tests: [yes, { ...done, state: 'done' }] })).toBe(false)
+    expect(gateHolds(gate, { mode: 'all', tests: [] })).toBe(true)
   })
 })

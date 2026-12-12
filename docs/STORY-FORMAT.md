@@ -14,7 +14,7 @@ document and those files ever disagree, the files are right.
 
 ```json
 {
-  "version": 11,
+  "version": 12,
   "flags": [
     { "id": "f1", "name": "A favour from the mage", "kind": "on", "start": false },
     { "id": "f2", "name": "Coins counted", "kind": "number", "start": 0 },
@@ -114,9 +114,21 @@ the answer itself changes in a later version of the project.
 
 ## The gate
 
+A gate is a question, and there are two things it can ask about: a flag and an
+errand. They sit in the same list, told apart by `kind`, so a door, an answer and
+a thing that is not on the map yet are all gated by the same three fields.
+
 ```json
-{ "mode": "any", "tests": [{ "flagId": "f2", "op": "atLeast", "value": 3 }] }
+{
+  "mode": "any",
+  "tests": [
+    { "kind": "flag", "flagId": "f2", "op": "atLeast", "value": 3 },
+    { "kind": "quest", "questId": "q1", "state": "ready" }
+  ]
+}
 ```
+
+A test about a flag:
 
 | `op` | Ask |
 | --- | --- |
@@ -125,9 +137,20 @@ the answer itself changes in a later version of the project.
 | `atLeast` | the number is this or more |
 | `atMost` | the number is this or less |
 
+A test about an errand has a `state`, one of `offered`, `active`, `ready`, `done`,
+and holds when the errand is exactly there. `offered` is where every errand starts
+— nobody has handed it out yet — so a gate that asks for it is a gate for the
+beginning of the game.
+
 `mode` is `all` (every test has to pass) or `any` (one is enough). A gate with no
 tests is open, always: that is how a conversation written before the flags existed
-keeps working, and why most answers carry no gate at all.
+keeps working, and why most answers carry no gate at all. Three tests at most: past
+that it is a rule of the world, not a condition on one thing.
+
+A test written before errands could be asked about has no `kind`; it is read as a
+test about a flag, so every file of every earlier version keeps opening. A test
+that names a flag or an errand that is not in the file is dropped when the file is
+read, together with the rest of its gate.
 
 Values are compared as a person would: a `number` flag against a number, an `on`
 flag against `true` or `false`, a `text` flag against a word, exactly, capitals
@@ -154,6 +177,37 @@ dropped when the file is read, rather than kept broken.
 An answer that starts a scene hands the screen over: the rest of the answer waits
 for the scene to finish.
 
+## Things that are not there yet
+
+A character carries a gate of its own, `visibleIf`, with the same shape as the one
+above. An empty gate means the thing is always on the map, which is what almost
+every character in a file has.
+
+```json
+{
+  "id": "p7",
+  "kind": "chest",
+  "x": 12,
+  "y": 4,
+  "gives": { "itemId": "i1", "currencyId": null, "count": 1 },
+  "visibleIf": {
+    "mode": "all",
+    "tests": [{ "kind": "quest", "questId": "q1", "state": "active" }]
+  }
+}
+```
+
+While that gate is shut the character is not drawn, does not block the way
+(`canStand` skips it), cannot be talked to (`inFrontOf` skips it) and gives
+nothing, because everything a thing of the map does starts from the same question.
+One exception, on purpose: while a cutscene plays, `isVisible` answers yes — the
+scene is in charge of the screen, and a dream may show a door before it exists.
+
+Two things come with it. The editor draws a waiting character faint with a dotted
+cell, so it stays editable; and the story map gives it a card of kind `prop`, with
+the gate it waits for drawn as a `read` arrow and the card closed by the walk when
+the gate is shut.
+
 ## What the save remembers
 
 ```json
@@ -178,8 +232,9 @@ it, and both are pure functions with tests of their own.
 
 The cards are the people who speak or give an errand (`c:<characterId>`), the nodes
 of their conversations (`n:<conversationId>:<nodeId>`), the flags (`f:<flagId>`),
-the errands (`q:<questId>`) and the scenes a person can watch (`s:<sceneId>`;
-battle scenes stay out). The arrows are the answers that lead somewhere (`flow`),
+the errands (`q:<questId>`), the scenes a person can watch (`s:<sceneId>`; battle
+scenes stay out) and the props — characters that hold something or wait for a gate
+(`prop`, same `c:` key). The arrows are the answers that lead somewhere (`flow`),
 the effects that write something (`effect`) and the gates that ask about something
 (`read`). No new field is needed to draw it, which is why the map cannot disagree
 with the game.
@@ -199,10 +254,15 @@ Two questions are asked of that graph:
 
 | Key | Says |
 | --- | --- |
-| `flag-unread` | a flag is never read by a choice, so nothing depends on it |
+| `flag-unread` | a flag is never read by a gate, so nothing depends on it |
 | `flag-unwritten` | a flag is never set, so it keeps the value it was born with |
 | `flag-not-number` | a number is asked of a flag that holds yes or no |
 | `node-unreachable` | a node nobody jumps to |
+| `two-in-a-cell` | two characters stand in the same cell |
+| `hero-hidden` | a condition on the hero, who is always on the map |
+
+A gate is a gate wherever it is written, so the flag checks read the gates of the
+conversations and the gates of the characters in one pass.
 
 None of them stops the game. A flag written for a chapter not built yet is a
 promise, not a mistake, and the checks are there to be read, not obeyed.

@@ -1888,7 +1888,8 @@ button.wide {
 }
 
 .talk-when,
-.talk-effects {
+.talk-effects,
+.gate {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1897,8 +1898,33 @@ button.wide {
 /* The buttons that add a row are buttons, not bars across the card. */
 .talk-when > button,
 .talk-effects > button,
-.talk-form > button {
+.talk-form > button,
+.gate > button {
   align-self: flex-start;
+}
+
+/* A gate also lives in the narrow column of the inspector, where three
+   controls on one line is asking too much: they wrap, and none of them
+   stretches the panel. */
+#card h4 {
+  margin: 18px 0 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+#card .gate select,
+#card .gate input[type='text'],
+#card .gate input[type='number'] {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 84px;
+}
+
+#card .gate .field {
+  margin: 0;
 }
 
 .talk-foot {

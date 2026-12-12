@@ -403,7 +403,7 @@ export function createStarterProject(): Project {
             {
               id: 'c3',
               text: t('Thank you again.'),
-              when: { mode: 'all', tests: [{ flagId: 'f1', op: 'is', value: true }] },
+              when: { mode: 'all', tests: [{ kind: 'flag', flagId: 'f1', op: 'is', value: true }] },
               effects: [],
               to: 'n3',
               once: false
@@ -424,6 +424,18 @@ export function createStarterProject(): Project {
         }
       ]
     })
+  }
+
+  // A thing that is not there yet, so the first world shows the rule: the crate
+  // by the mage's door is only on the map after the favour was done.
+  const crate = place('crate', 26, 11)
+  if (crate) {
+    crate.lines = [t('Somebody left this here for you.'), t('Ten coins, and no note.')]
+    crate.gives = { itemId: null, currencyId: 'c1', count: 10 }
+    crate.visibleIf = {
+      mode: 'all',
+      tests: [{ kind: 'flag', flagId: 'f1', op: 'is', value: true }]
+    }
   }
 
   // The front door of the west house takes you into the storeroom, and the door

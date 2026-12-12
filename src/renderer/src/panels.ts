@@ -6,6 +6,7 @@ import {
   COMBAT_SYSTEMS,
   DIRECTIONS,
   type Character,
+  type Condition,
   MAX_LINES,
   PORTALS,
   PORTAL_KINDS,
@@ -29,6 +30,7 @@ import { ART_TILE, CHARACTER_HEIGHT, characterImage, portalImage, tileImage } fr
 import { shapeFor } from '../../shared/assets'
 import { sheetImage } from '../../shared/sheets'
 import { drawCharacterSprite } from '../../shared/render'
+import { gateEditor } from './conditions'
 import { canWearDoll, DOLL_BODIES, type Doll, type DollBody } from '../../shared/doll'
 import { t } from '../../shared/i18n'
 import { buildDollEditor } from './doll-editor'
@@ -55,6 +57,8 @@ export interface PanelHandlers {
   setGives(id: string, gives: Gift | null): void
   /** What the hero can climb on, or null for a character that carries nothing. */
   setRide(id: string, ride: Ride | null): void
+  /** When this one is on the map at all: an empty gate is always. */
+  setVisibleIf(id: string, condition: Condition): void
   removePortal(id: string): void
   changePortal(id: string, patch: Partial<Portal>): void
   openScenes(): void
@@ -256,7 +260,8 @@ function spriteFor(
     combatSheetId: null,
     doll,
     voice: null,
-    ride: null
+    ride: null,
+    visibleIf: { mode: 'all' as const, tests: [] }
   }
   drawCharacterSprite(ctx, project, fake, {
     direction: 'down',
@@ -422,6 +427,7 @@ function renderCharacterCard(
     container.append(aiLink(handlers))
     container.append(giftField(project, selected, handlers))
     container.append(rideField(selected, handlers))
+    container.append(appearsField(project, selected, handlers))
 
     // A foe is a walker that starts a fight instead of a sentence.
     const battles = project.scenes.filter((scene) => scene.kind === 'battle')
@@ -580,6 +586,35 @@ function rideField(character: Character, handlers: PanelHandlers): HTMLElement {
     character.ride.floats
       ? t('While riding, the water rules do not apply.')
       : t('It moves faster. The water rules still apply.')
+  )
+  return box
+}
+
+/**
+ * When this one is on the map. It is the same gate a door or an answer has: a
+ * flag, an errand, or nothing at all, which means always.
+ */
+function appearsField(
+  project: Project,
+  character: Character,
+  handlers: PanelHandlers
+): HTMLElement {
+  const box = document.createElement('div')
+  box.className = 'appears'
+  const title = document.createElement('h4')
+  title.textContent = t('Appears when')
+  box.append(title)
+  box.append(
+    gateEditor(character.visibleIf, {
+      world: { flags: project.flags, quests: project.quests },
+      onChange: (next) => handlers.setVisibleIf(character.id, next)
+    })
+  )
+  note(
+    box,
+    character.visibleIf.tests.length
+      ? t('Until then it is not on the map: it cannot be seen, walked into or talked to.')
+      : t('Always on the map. Give it a condition to hide it until the story says so.')
   )
   return box
 }

@@ -726,6 +726,34 @@ async function run(language, port, expected) {
       `card says ${cardName}`
     )
 
+    // --- A thing that waits for the story: the gate of its appearance
+    check(
+      `${expected.lang}: the card asks when this one appears`,
+      (await page.evaluate('document.querySelectorAll("#card .appears .gate").length')) === 1
+    )
+    check(
+      `${expected.lang}: and it begins with nothing to wait for`,
+      (await page.evaluate('document.querySelectorAll("#card .appears .talk-test").length')) === 0
+    )
+    await page.evaluate('document.querySelector("#card .appears [data-act=add-test]").click()')
+    await sleep(300)
+    check(
+      `${expected.lang}: a condition puts a question in the gate`,
+      (await page.evaluate('document.querySelectorAll("#card .appears .talk-test").length')) === 1
+    )
+    check(
+      `${expected.lang}: the question can name a flag or an errand`,
+      (await page.evaluate(
+        '[...document.querySelectorAll("#card .appears .talk-test select")][0].options.length'
+      )) >= 1
+    )
+    await page.evaluate('document.querySelector("#card .appears .talk-test button").click()')
+    await sleep(300)
+    check(
+      `${expected.lang}: taking the condition away leaves it always there`,
+      (await page.evaluate('document.querySelectorAll("#card .appears .talk-test").length')) === 0
+    )
+
     await page.evaluate(`(() => {
       const area = document.getElementById('lines')
       area.value = 'A line I wrote\\nAnd a second one'
@@ -1202,7 +1230,7 @@ async function run(language, port, expected) {
     await sleep(700)
     const draft = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(`${expected.lang}: the work saved itself`, draft.format === 'lazy-rpg-maker')
-    check(`${expected.lang}: the draft has the characters`, draft.characters.length === 6)
+    check(`${expected.lang}: the draft has the characters`, draft.characters.length === 7)
 
     // --- Picking a character arms the placement tool
     await page.evaluate("document.querySelectorAll('#characters .character')[1].click()")

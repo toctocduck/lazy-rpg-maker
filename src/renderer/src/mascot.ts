@@ -197,7 +197,11 @@ const FIELD_HELP: Record<string, () => string> = {
     ),
   'The flag': () =>
     t(
-      'The flag this answer reads or writes. Both lists are made of the flags of the project: make them in the Rules window, under The story.'
+      'What the condition asks about: a flag the story remembers, or an errand in one of its states. Both lists are the ones the project has, made in the Rules window.'
+    ),
+  'The state': () =>
+    t(
+      'Where the errand has to be for the condition to hold. Not offered yet is the state before anybody hands it out, so a door that asks for it is shut at the start of a game.'
     ),
   'How it compares': () =>
     t(

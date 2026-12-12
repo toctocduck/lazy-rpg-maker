@@ -75,7 +75,7 @@ function storyProject(): Project {
               {
                 id: 'c2',
                 text: 'Ask me later.',
-                when: { mode: 'all', tests: [{ flagId: 'f1', op: 'is', value: true }] },
+                when: { mode: 'all', tests: [{ kind: 'flag', flagId: 'f1', op: 'is', value: true }] },
                 effects: [],
                 to: 'n3',
                 once: false
@@ -192,7 +192,7 @@ describe('the walk that says who never sees an answer', () => {
           to: 'n:3',
           kind: 'flow',
           label: 'Only with the key.',
-          when: { mode: 'all', tests: [{ flagId: 'f1', op: 'is', value: true }] },
+          when: { mode: 'all', tests: [{ kind: 'flag', flagId: 'f1', op: 'is', value: true }] },
           choiceId: 'c2'
         }
       ]
@@ -201,20 +201,20 @@ describe('the walk that says who never sees an answer', () => {
 
   it('closes a gated answer while the flag is off, and opens it when it is on', () => {
     const graph = fork()
-    const off = walkStory(graph, { f1: false })
+    const off = walkStory(graph, { flags: { f1: false }, quests: {} })
     const gated = graph.edges.find((edge) => edge.choiceId === 'c2')
     expect(off.closed.has(edgeKey(gated!))).toBe(true)
     expect(off.reached.has('n:3')).toBe(false)
     expect(off.reached.has('n:2')).toBe(true)
 
-    const on = walkStory(graph, { f1: true })
+    const on = walkStory(graph, { flags: { f1: true }, quests: {} })
     expect(on.closed.size).toBe(0)
     expect(on.reached.has('n:3')).toBe(true)
   })
 
   it('walks from the people, so a world with no arrows still shows its roots', () => {
     const graph = buildStoryGraph(storyProject())
-    const all = walkStory(graph, {})
+    const all = walkStory(graph, { flags: {}, quests: {} })
     // Nobody points at the farmer before the map is walked: he is where a
     // player starts, and the mage is reached through the errand about her. The
     // scene is a root of its own, because a portal can start one.
@@ -375,5 +375,77 @@ describe('the story is part of the project', () => {
     expect(two.chains).not.toBe(one.chains)
     expect(two.conversations[0].chainId).toBe('k1')
     expect(two.flags[0].chainId).toBe('k1')
+  })
+})
+
+// A thing that is not there yet is still part of the story: the map draws it,
+// says what it holds, and closes it until the gate opens.
+describe('props on the map of the story', () => {
+  function propProject(): Project {
+    return normalizeProject({
+      name: 'Props',
+      map: { cols: 8, rows: 8, ground: new Array(64).fill(0) },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] },
+        {
+          id: 'chest',
+          kind: 'chest',
+          x: 4,
+          y: 4,
+          lines: [],
+          gives: { itemId: 'i1', currencyId: null, count: 1 },
+          visibleIf: { mode: 'all', tests: [{ kind: 'flag', flagId: 'f1', op: 'is', value: true }] }
+        },
+        {
+          id: 'crate',
+          kind: 'crate',
+          x: 5,
+          y: 5,
+          lines: [],
+          visibleIf: { mode: 'all', tests: [{ kind: 'quest', questId: 'q1', state: 'done' }] }
+        }
+      ],
+      items: [{ id: 'i1', name: 'Potion' }],
+      quests: [{ id: 'q1', name: 'An errand', kind: 'talk', giverId: 'hero', targetId: 'chest' }],
+      flags: [{ id: 'f1', name: 'Asked', kind: 'on', start: false }]
+    })
+  }
+
+  it('gives a prop a card that says what it holds, and what it reads', () => {
+    const graph = buildStoryGraph(propProject())
+    const chest = graph.nodes.find((node) => node.id === `${TALK}chest`)
+    expect(chest?.kind).toBe('prop')
+    expect(chest?.detail).toBe('Holds Potion')
+    const reads = graph.edges.filter((edge) => edge.from === chest?.id && edge.kind === 'read')
+    expect(reads.map((edge) => edge.to)).toEqual([`${FLAG}f1`])
+  })
+
+  it('closes a prop while its flag is off, and opens it when it is on', () => {
+    const graph = buildStoryGraph(propProject())
+    const off = walkStory(graph, { flags: { f1: false }, quests: {} })
+    expect(off.reached.has(`${TALK}chest`)).toBe(false)
+    expect(off.closed.has(`node:${TALK}chest`)).toBe(true)
+
+    const on = walkStory(graph, { flags: { f1: true }, quests: {} })
+    expect(on.reached.has(`${TALK}chest`)).toBe(true)
+    expect(on.closed.has(`node:${TALK}chest`)).toBe(false)
+  })
+
+  it('reads the state of an errand, so a crate waits for the end of it', () => {
+    const graph = buildStoryGraph(propProject())
+    const crate = graph.nodes.find((node) => node.id === `${TALK}crate`)
+    expect(crate?.detail).toBe('A prop of the scene')
+    expect(crate?.when?.tests).toEqual([{ kind: 'quest', questId: 'q1', state: 'done' }])
+
+    const early = walkStory(graph, { flags: {}, quests: { q1: 'active' } })
+    expect(early.reached.has(`${TALK}crate`)).toBe(false)
+    const late = walkStory(graph, { flags: {}, quests: { q1: 'done' } })
+    expect(late.reached.has(`${TALK}crate`)).toBe(true)
+  })
+
+  it('still puts a prop among the roots, because a player can reach it first', () => {
+    const graph = buildStoryGraph(propProject())
+    const walked = walkStory(graph, { flags: { f1: true }, quests: {} })
+    expect(walked.roots).toContain(`${TALK}chest`)
   })
 })

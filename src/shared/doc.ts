@@ -894,11 +894,26 @@ export type FlagValue = boolean | number | string
 export type FlagOp = 'is' | 'not' | 'atLeast' | 'atMost'
 
 export interface FlagTest {
+  /** Written by the reader when it is missing, so an old file still opens. */
+  kind: 'flag'
   flagId: string
   op: FlagOp
   /** A number for a counted flag, a word for a written one, on/off for the rest. */
   value: FlagValue
 }
+
+/**
+ * The other thing worth asking about: an errand. "Show this door when the errand
+ * has started" is the question a maker actually asks, and a flag that copies the
+ * state of a quest is a copy that gets forgotten.
+ */
+export interface QuestTest {
+  kind: 'quest'
+  questId: string
+  state: QuestState
+}
+
+export type Test = FlagTest | QuestTest
 
 /**
  * A gate: what has to be true for a line, a choice or a prop to exist. An empty
@@ -907,7 +922,7 @@ export interface FlagTest {
 export interface Condition {
   /** Every test has to pass, or only one of them. */
   mode: 'all' | 'any'
-  tests: FlagTest[]
+  tests: Test[]
 }
 
 /** What a choice changes in the world. One list, used by every gate in the app. */
@@ -1001,6 +1016,14 @@ export interface Character {
    * can be given one, because a maker may well import a cart.
    */
   ride: Ride | null
+  /**
+   * When this one is there at all: a door that appears once the key is found, a
+   * rock that hides a coin, a boat that waits at the shore after the letter is
+   * read. An empty gate means always, which is every character written before
+   * this existed. A hidden character is not drawn, does not block, and cannot be
+   * talked to: it is not there.
+   */
+  visibleIf: Condition
 }
 
 /**
@@ -1374,7 +1397,7 @@ export interface Project {
 }
 
 export const FORMAT = 'lazy-rpg-maker'
-export const FORMAT_VERSION = 11
+export const FORMAT_VERSION = 12
 
 /** An empty world: all grass, hero in the middle. */
 export function createMap(cols = DEFAULT_COLS, rows = DEFAULT_ROWS): GameMap {
@@ -1531,6 +1554,7 @@ export function placeCharacter(
     y: row,
     lines: defaultLines(kind),
     conversationId: null,
+    visibleIf: { mode: 'all', tests: [] },
     direction: 'down',
     sheetId,
     doll: null,
@@ -1880,7 +1904,8 @@ export function cloneProject(project: Project): Project {
     characters: project.characters.map((c) => ({
       ...c,
       lines: [...c.lines],
-      gives: c.gives ? { ...c.gives } : null
+      gives: c.gives ? { ...c.gives } : null,
+      visibleIf: cloneCondition(c.visibleIf)
     })),
     assets: project.assets.map((s) => ({ ...s, feet: { ...s.feet } })),
     pictures: project.pictures.map((picture) => ({ ...picture })),
@@ -1919,12 +1944,17 @@ export function cloneProject(project: Project): Project {
         lines: [...node.lines],
         choices: node.choices.map((choice) => ({
           ...choice,
-          when: { mode: choice.when.mode, tests: choice.when.tests.map((test) => ({ ...test })) },
+          when: cloneCondition(choice.when),
           effects: choice.effects.map((effect) => ({ ...effect }))
         }))
       }))
     }))
   }
+}
+
+/** An independent copy of a gate: a test carries a value, and values are shared. */
+export function cloneCondition(condition: Condition): Condition {
+  return { mode: condition.mode, tests: condition.tests.map((test) => ({ ...test })) }
 }
 
 export function cloneStep(step: SceneStep): SceneStep {
@@ -1968,6 +1998,7 @@ export function projectsEqual(a: Project, b: Project): boolean {
       if (x.lines[j] !== y.lines[j]) return false
     }
     if (canonical(x.gives) !== canonical(y.gives)) return false
+    if (canonical(x.visibleIf) !== canonical(y.visibleIf)) return false
     if (x.battleSceneId !== y.battleSceneId || x.combatSheetId !== y.combatSheetId) return false
   }
   return (
@@ -2085,6 +2116,8 @@ export type IssueKey =
   | 'flag-unwritten'
   | 'flag-not-number'
   | 'node-unreachable'
+  | 'two-in-a-cell'
+  | 'hero-hidden'
 
 export interface Issue {
   level: 'error' | 'info'
@@ -2280,15 +2313,57 @@ export function checkProject(project: Project): Issue[] {
     }
   }
 
+  // Where a thing stands, and whether it can be there at all: a prop on a cell
+  // that is already taken, or one waiting for a condition the hero itself would
+  // have to open.
+  const occupied = new Map<string, Character>()
+  for (const character of project.characters) {
+    const cell = `${character.x},${character.y}`
+    const first = occupied.get(cell)
+    if (first) {
+      issues.push({
+        level: 'error',
+        key: 'two-in-a-cell',
+        values: {
+          cell: `${character.x},${character.y}`,
+          first: nameOf(project, first),
+          second: nameOf(project, character)
+        }
+      })
+    } else {
+      occupied.set(cell, character)
+    }
+    // The hero is the camera as much as a character: they are drawn and moved
+    // by the game itself, so a condition on them would only read as a bug.
+    if (character.kind === 'hero' && character.visibleIf.tests.length) {
+      issues.push({ level: 'info', key: 'hero-hidden', values: {} })
+    }
+  }
+
   // The story. A flag nobody reads is a switch that does nothing, a gate that
   // asks a number of something that is not a number can never open, and a node
   // nobody jumps to is a page of the script that no player will ever see.
+  //
+  // A gate is a gate wherever it is written: the appearance of a prop asks the
+  // same question an answer does, so both have to count here.
+  const gates: Condition[] = []
+  for (const talk of project.conversations) {
+    for (const node of talk.nodes) {
+      for (const choice of node.choices) gates.push(choice.when)
+    }
+  }
+  for (const character of project.characters) gates.push(character.visibleIf)
+
   const readFlags = new Set<string>()
   const writtenFlags = new Set<string>()
+  for (const gate of gates) {
+    for (const test of gate.tests) {
+      if (test.kind === 'flag') readFlags.add(test.flagId)
+    }
+  }
   for (const talk of project.conversations) {
     for (const node of talk.nodes) {
       for (const choice of node.choices) {
-        for (const test of choice.when.tests) readFlags.add(test.flagId)
         for (const effect of choice.effects) {
           if (effect.kind === 'flag') writtenFlags.add(effect.flagId)
         }
@@ -2303,18 +2378,19 @@ export function checkProject(project: Project): Issue[] {
       issues.push({ level: 'info', key: 'flag-unwritten', values: { name: flag.name } })
     }
   }
-  for (const talk of project.conversations) {
-    for (const node of talk.nodes) {
-      for (const choice of node.choices) {
-        for (const test of choice.when.tests) {
-          const flag = project.flags.find((one) => one.id === test.flagId)
-          if (!flag || flag.kind === 'number') continue
-          if (test.op === 'atLeast' || test.op === 'atMost') {
-            issues.push({ level: 'error', key: 'flag-not-number', values: { name: flag.name } })
-          }
-        }
-      }
+  const said = new Set<string>()
+  for (const gate of gates) {
+    for (const test of gate.tests) {
+      if (test.kind !== 'flag') continue
+      const flag = project.flags.find((one) => one.id === test.flagId)
+      if (!flag || flag.kind === 'number') continue
+      if (test.op !== 'atLeast' && test.op !== 'atMost') continue
+      if (said.has(flag.id)) continue
+      said.add(flag.id)
+      issues.push({ level: 'error', key: 'flag-not-number', values: { name: flag.name } })
     }
+  }
+  for (const talk of project.conversations) {
     // Every node but the first has to be reachable: a fork nobody takes is a
     // fork that was written for a scene that was cut.
     if (!talk.nodes.length) continue
@@ -2431,7 +2507,8 @@ function normalizeCharacters(
   data: unknown,
   map: GameMap,
   sheetIds: Set<string>,
-  sceneIds: Set<string>
+  sceneIds: Set<string>,
+  gateIds: GateIds
 ): Character[] {
   if (!Array.isArray(data)) return []
   const seen = new Set<string>()
@@ -2477,6 +2554,9 @@ function normalizeCharacters(
       // Anything can be ridden if the maker says so, and the ones that are born
       // rideable keep it when the field is missing.
       ride: 'ride' in raw ? normalizeRide(raw.ride) : defaultRide(kind),
+      // Who is there at all: empty means always, which is everybody written
+      // before this field existed.
+      visibleIf: normalizeCondition(raw.visibleIf, gateIds),
       // Only a person can wear a doll: a chest with a face would be a bug that
       // outlives whoever wrote it.
       doll: raw.doll && canWearDoll(kind) ? normalizeDoll(raw.doll) : null,
@@ -2499,6 +2579,17 @@ function plainValue(value: unknown): FlagValue {
   if (typeof value === 'number' && Number.isFinite(value)) return Math.round(value)
   if (typeof value === 'string') return value.trim().slice(0, 40)
   return false
+}
+
+/** The ids in a raw list, believed before the list itself is normalized. */
+function rawIds(data: unknown): Set<string> {
+  const ids = new Set<string>()
+  if (!Array.isArray(data)) return ids
+  for (const entry of data) {
+    const id = (entry as { id?: unknown } | null)?.id
+    if (typeof id === 'string' && id.trim()) ids.add(id.trim())
+  }
+  return ids
 }
 
 function normalizeChains(data: unknown): Chain[] {
@@ -2592,7 +2683,7 @@ export function retuneFlag(project: Project, flagId: string): void {
     for (const node of talk.nodes) {
       for (const choice of node.choices) {
         for (const test of choice.when.tests) {
-          if (test.flagId === flagId) test.value = retune(test.value)
+          if (test.kind === 'flag' && test.flagId === flagId) test.value = retune(test.value)
         }
         for (const effect of choice.effects) {
           if (effect.kind === 'flag' && effect.flagId === flagId) {
@@ -2604,26 +2695,65 @@ export function retuneFlag(project: Project, flagId: string): void {
   }
 }
 
-function normalizeTest(data: unknown, flagIds: Set<string>): FlagTest | null {
-  const raw = (data ?? {}) as Partial<FlagTest>
-  if (typeof raw.flagId !== 'string' || !flagIds.has(raw.flagId)) return null
-  const op: FlagOp =
-    raw.op === 'not' || raw.op === 'atLeast' || raw.op === 'atMost' ? raw.op : 'is'
-  return { flagId: raw.flagId, op, value: plainValue(raw.value) }
+/**
+ * A test is a promise about something: this drops the ones that promise a flag
+ * or an errand the file does not have. It runs after the whole world is read,
+ * because a character can only be checked against lists that now exist.
+ */
+function pruneGates(project: Project): void {
+  const flags = new Set(project.flags.map((one) => one.id))
+  const quests = new Set(project.quests.map((one) => one.id))
+  const keep = (test: Test): boolean =>
+    test.kind === 'quest' ? quests.has(test.questId) : flags.has(test.flagId)
+  for (const who of project.characters) who.visibleIf.tests = who.visibleIf.tests.filter(keep)
+  for (const talk of project.conversations) {
+    for (const node of talk.nodes) {
+      for (const choice of node.choices) choice.when.tests = choice.when.tests.filter(keep)
+    }
+  }
 }
 
+function normalizeTest(data: unknown, ids: GateIds): Test | null {
+  const raw = (data ?? {}) as Record<string, unknown>
+  // A test written before errands could be asked about has no `kind`: it is a
+  // flag, and every file written before this version keeps opening.
+  if (raw.kind === 'quest') {
+    const questId = typeof raw.questId === 'string' ? raw.questId : ''
+    if (!ids.quests.has(questId)) return null
+    const state: QuestState =
+      raw.state === 'active' || raw.state === 'ready' || raw.state === 'done'
+        ? raw.state
+        : 'offered'
+    return { kind: 'quest', questId, state }
+  }
+  const flagId = typeof raw.flagId === 'string' ? raw.flagId : ''
+  if (!ids.flags.has(flagId)) return null
+  const op: FlagOp =
+    raw.op === 'not' || raw.op === 'atLeast' || raw.op === 'atMost' ? raw.op : 'is'
+  return { kind: 'flag', flagId, op, value: plainValue(raw.value) }
+}
+
+/** A gate asks three things at most: past that it is a rule, not a condition. */
+export const MAX_TESTS_PER_GATE = 3
+
 /** An empty gate is an open gate: a condition with no test is always true. */
-export function normalizeCondition(data: unknown, flagIds: Set<string>): Condition {
+export function normalizeCondition(data: unknown, ids: GateIds): Condition {
   const raw = (data ?? {}) as Partial<Condition>
-  const tests: FlagTest[] = []
+  const tests: Test[] = []
   if (Array.isArray(raw.tests)) {
     for (const entry of raw.tests) {
-      const test = normalizeTest(entry, flagIds)
+      const test = normalizeTest(entry, ids)
       if (test) tests.push(test)
-      if (tests.length >= 3) break
+      if (tests.length >= MAX_TESTS_PER_GATE) break
     }
   }
   return { mode: raw.mode === 'any' ? 'any' : 'all', tests }
+}
+
+/** The ids a gate can name: a flag or an errand, and nothing else. */
+export interface GateIds {
+  flags: Set<string>
+  quests: Set<string>
 }
 
 /** An effect that names something that is not there is dropped, not kept broken. */
@@ -2689,7 +2819,7 @@ function normalizeChoice(data: unknown, ids: EffectIds, nodeIds: Set<string>): C
   return {
     id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim().slice(0, 12) : text.slice(0, 12),
     text,
-    when: normalizeCondition(raw.when, ids.flags),
+    when: normalizeCondition(raw.when, { flags: ids.flags, quests: ids.quests }),
     effects,
     to,
     once: raw.once === true
@@ -3342,6 +3472,10 @@ export function normalizeProject(data: unknown): Project {
   // The chains come first: a scene, a quest and a talk all name one, and a name
   // that is not there has to be dropped rather than kept as a promise.
   const chains = normalizeChains(raw.chains)
+  // The gates of a character are read before the flags and the errands they name
+  // exist (those need the characters). The ids are taken from the raw lists here
+  // and checked against the real ones at the end.
+  const gateIds: GateIds = { flags: rawIds(raw.flags), quests: rawIds(raw.quests) }
   const assets = normalizeAssets(raw.assets)
   const pictures = normalizePictures(raw.pictures)
   const pictureIds = new Set(pictures.map((picture) => picture.id))
@@ -3358,7 +3492,8 @@ export function normalizeProject(data: unknown): Project {
     raw.characters,
     map,
     new Set(assets.map((s) => s.id)),
-    new Set(scenes.map((s) => s.id))
+    new Set(scenes.map((s) => s.id)),
+    gateIds
   )
   const items = normalizeItems(raw.items)
   const coins = normalizeCoins(raw.coins)
@@ -3389,7 +3524,8 @@ export function normalizeProject(data: unknown): Project {
       gives: null,
       battleSceneId: null,
       combatSheetId: null,
-      ride: null
+      ride: null,
+      visibleIf: { mode: 'all', tests: [] }
     })
   }
 
@@ -3405,7 +3541,7 @@ export function normalizeProject(data: unknown): Project {
     currencies: new Set(coins.currencies.map((coin) => coin.id))
   })
 
-  return {
+  const project: Project = {
     format: FORMAT,
     version: FORMAT_VERSION,
     name,
@@ -3433,4 +3569,8 @@ export function normalizeProject(data: unknown): Project {
     menu: normalizeMenu(raw.menu),
     music
   }
+  // The whole world is in hand now: a gate that names something that is not
+  // here is dropped, rather than kept as a promise nobody can keep.
+  pruneGates(project)
+  return project
 }

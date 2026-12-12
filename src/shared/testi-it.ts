@@ -1030,6 +1030,8 @@ export const ITALIAN: Record<string, string> = {
   'Boat': 'Barca',
   'A patient horse, saddled and waiting.': 'Un cavallo paziente, sellato e fermo.',
   'A little boat, tied to the bank.': 'Una barchetta legata alla riva.',
+  'Somebody left this here for you.': 'Qualcuno ha lasciato questo qui per te.',
+  'Ten coins, and no note.': 'Dieci monete, e nessun biglietto.',
   'The hero can ride this': 'L\'eroe può cavalcare questo',
   'Off: this one only talks.': 'Spento: questo parla e basta.',
   'Speed while riding': 'Velocità in groppa',
@@ -1045,6 +1047,13 @@ export const ITALIAN: Record<string, string> = {
   '{name} can be ridden and also holds an item. The action key mounts, so the item never comes out.':
     '{name} si può cavalcare e tiene anche un oggetto. Il tasto azione fa salire, quindi l\'oggetto non esce mai.',
   '{name} floats, but this world has no water.': '{name} galleggia, ma in questo mondo non c\'è acqua.',
+
+  // Quando una cosa è sulla mappa, e quando non c'è ancora
+  'Appears when': 'Compare quando',
+  'Until then it is not on the map: it cannot be seen, walked into or talked to.':
+    'Fino ad allora non è sulla mappa: non si vede, non blocca il passo e non ci si parla.',
+  'Always on the map. Give it a condition to hide it until the story says so.':
+    'Sempre sulla mappa. Dagli una condizione per nasconderlo finché la storia non lo tira fuori.',
 
   // La musica: brani, tracce, e il tempo di ognuna
   'Music': 'Musica',
@@ -1201,8 +1210,12 @@ export const ITALIAN: Record<string, string> = {
     "Non c'è ancora nessun brano: il primo lo fa la finestra Musica.",
 
   // La storia: bandiere, scelte e conversazioni
-  'The flag {name} is never read by a choice, so nothing depends on it.':
-    'La bandiera {name} non viene letta da nessuna scelta, quindi non dipende niente da lei.',
+  'The flag {name} is never read, so nothing depends on it.':
+    'La bandiera {name} non viene letta da nessuno, quindi non dipende niente da lei.',
+  '{first} and {second} stand in the same cell, {cell}.':
+    '{first} e {second} stanno nella stessa cella, {cell}.',
+  'The hero is always on the map: a condition on the hero does nothing.':
+    "L'eroe è sempre sulla mappa: una condizione sull'eroe non fa niente.",
   'The flag {name} is never set, so it keeps the value it was born with.':
     'La bandiera {name} non viene mai impostata, quindi resta al valore con cui è nata.',
   'The flag {name} is asked for a number, and it holds yes or no.':
@@ -1252,8 +1265,8 @@ export const ITALIAN: Record<string, string> = {
   'Offered when': 'Si offre quando',
   'Nothing to check means always offered.': 'Niente da controllare vuol dire sempre offerta.',
   'What it changes': 'Cosa cambia',
-  'No flags yet: they are made in the Rules window, under The story.':
-    'Ancora nessuna bandiera: si creano nelle Regole, sotto La storia.',
+  'Nothing to ask yet: a flag or an errand is made in the Rules window.':
+    "Non c'è ancora niente da chiedere: una bandiera o una missione si creano nelle Regole.",
   'One more condition': "Un'altra condizione",
   'All of them': 'Tutte quante',
   'Any of them': 'Almeno una',
@@ -1263,6 +1276,23 @@ export const ITALIAN: Record<string, string> = {
   'at least': 'almeno',
   'at most': 'al massimo',
   'Remove this condition': 'Togli questa condizione',
+
+  // Come sta una missione, e come una condizione la dice a parole
+  started: 'avviata',
+  'ready to be closed': 'pronta da chiudere',
+  done: 'conclusa',
+  'not offered yet': 'non ancora offerta',
+  '{name} is {state}': '{name} è {state}',
+  '{name} is {value}': '{name} è {value}',
+  '{name} is not {value}': '{name} non è {value}',
+  '{name} is at least {value}': '{name} è almeno {value}',
+  '{name} is at most {value}': '{name} è al massimo {value}',
+  or: 'oppure',
+  and: 'e',
+  'Only when: {words}': 'Solo quando: {words}',
+  'What if the errands were': 'E se le missioni fossero',
+  'Holds {name}': 'Tiene {name}',
+  'A prop of the scene': 'Un oggetto della scena',
   'Sets a flag': 'Imposta una bandiera',
   'Gives an item': 'Dà un oggetto',
   'Takes an item': 'Toglie un oggetto',
@@ -1374,8 +1404,10 @@ export const ITALIAN: Record<string, string> = {
     "Cosa tiene la bandiera: sì o no, un numero, una parola. Cambiandolo i valori già scritti passano al nuovo tipo, così non resta niente a fare una domanda senza risposta.",
   'The value a new game begins with. A flag born true means something happened before the first screen, which is a promise the introduction has to keep.':
     "Il valore con cui comincia una partita nuova. Una bandiera che nasce vera vuol dire che qualcosa è successo prima della prima schermata, ed è una promessa che l'introduzione deve mantenere.",
-  'The flag this answer reads or writes. Both lists are made of the flags of the project: make them in the Rules window, under The story.':
-    'La bandiera che questa risposta legge o scrive. Entrambi gli elenchi sono fatti delle bandiere del progetto: si creano nelle Regole, sotto La storia.',
+  'What the condition asks about: a flag the story remembers, or an errand in one of its states. Both lists are the ones the project has, made in the Rules window.':
+    'Cosa chiede la condizione: una bandiera che la storia ricorda, oppure una missione in uno dei suoi stati. Entrambi gli elenchi sono quelli del progetto, e si creano nelle Regole.',
+  'Where the errand has to be for the condition to hold. Not offered yet is the state before anybody hands it out, so a door that asks for it is shut at the start of a game.':
+    'Dove deve stare la missione perché la condizione regga. Non ancora offerta è lo stato di prima che qualcuno la affidi, quindi una porta che la chiede resta chiusa a inizio partita.',
   'Equal, different, at least, at most. The last two only make sense on a counted flag, and the checks say so when they do not.':
     'Uguale, diverso, almeno, al massimo. Gli ultimi due hanno senso solo su una bandiera contata, e i controlli lo dicono quando non lo è.',
   'Set writes over whatever was there, add counts up (a negative number counts down), clear wipes it. An answer that only adds is safer: it cannot undo another scene.':

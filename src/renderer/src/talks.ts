@@ -13,17 +13,14 @@ import {
   MAX_NODES,
   type Character,
   type Choice,
-  type Condition,
   type Conversation,
   type DialogueNode,
   type Effect,
   type Flag,
-  type FlagOp,
-  type FlagTest,
-  type FlagValue,
   type Project
 } from '../../shared/doc'
 import { englishOf, t } from '../../shared/i18n'
+import { gateEditor, valueControl } from './conditions'
 
 /** What the window cannot do by itself: the history, and the file on disk. */
 export interface TalkHandlers {
@@ -439,7 +436,18 @@ function choiceCard(
 
   // When it is offered.
   card.append(make('h4', '', t('Offered when')))
-  card.append(conditionEditor(choice.when))
+  const project = current()
+  if (project) {
+    card.append(
+      gateEditor(choice.when, {
+        world: { flags: project.flags, quests: project.quests },
+        onChange: (next) =>
+          change(() => {
+            choice.when = next
+          })
+      })
+    )
+  }
   card.append(make('p', 'muted small-text', t('Nothing to check means always offered.')))
 
   // What it changes.
@@ -448,136 +456,10 @@ function choiceCard(
   return card
 }
 
-/** One value, typed as the flag it belongs to: yes/no, a number, a word. */
-function valueControl(
-  flag: Flag | undefined,
-  value: FlagValue,
-  onChange: (next: FlagValue) => void
-): HTMLElement {
-  if (flag?.kind === 'number') {
-    const input = numberInput(typeof value === 'number' ? value : 0, -999, 999)
-    input.addEventListener('change', () => onChange(Math.round(Number(input.value) || 0)))
-    return input
-  }
-  if (flag?.kind === 'text') {
-    const input = textInput(typeof value === 'string' ? value : '')
-    input.addEventListener('change', () => onChange(input.value.trim().slice(0, 40)))
-    return input
-  }
-  const select = selectOf(
-    [
-      { value: 'yes', label: t('Yes') },
-      { value: 'no', label: t('No') }
-    ],
-    value === true || value === 'yes' ? 'yes' : 'no'
-  )
-  select.addEventListener('change', () => onChange(select.value === 'yes'))
-  return select
-}
-
 function flagOf(project: Project, id: string): Flag | undefined {
   return project.flags.find((one) => one.id === id)
 }
 
-function conditionEditor(condition: Condition): HTMLElement {
-  const project = current()
-  const box = make('div', 'talk-when')
-  if (!project) return box
-  if (!project.flags.length) {
-    box.append(
-      make('p', 'muted small-text', t('No flags yet: they are made in the Rules window, under The story.'))
-    )
-    return box
-  }
-  condition.tests.forEach((test, index) => box.append(testRow(condition, test, index)))
-  if (condition.tests.length < 3 && project.flags.length) {
-    const more = button('ghost small', t('One more condition'))
-    more.dataset.act = 'add-test'
-    more.addEventListener('click', () =>
-      change(() => {
-        const first = project.flags[0]
-        condition.tests.push({
-          flagId: first.id,
-          op: 'is',
-          value: first.kind === 'on' ? true : first.kind === 'number' ? 1 : ''
-        })
-      })
-    )
-    box.append(more)
-  }
-  if (condition.tests.length > 1) {
-    const mode = selectOf(
-      [
-        { value: 'all', label: t('All of them') },
-        { value: 'any', label: t('Any of them') }
-      ],
-      condition.mode
-    )
-    mode.dataset.field = 'All or any'
-    mode.addEventListener('change', () =>
-      change(() => {
-        condition.mode = mode.value === 'any' ? 'any' : 'all'
-      })
-    )
-    box.append(field(t('All or any'), mode))
-  }
-  return box
-}
-
-function testRow(condition: Condition, test: FlagTest, index: number): HTMLElement {
-  const project = current()
-  const row = make('div', 'talk-test')
-  if (!project) return row
-  const flag = selectOf(
-    project.flags.map((one) => ({ value: one.id, label: one.name })),
-    test.flagId
-  )
-  flag.dataset.field = 'The flag'
-  flag.addEventListener('change', () =>
-    change(() => {
-      test.flagId = flag.value
-      const chosen = flagOf(project, flag.value)
-      test.value = chosen?.kind === 'on' ? true : chosen?.kind === 'number' ? 1 : ''
-    })
-  )
-  const flagNow = flagOf(project, test.flagId)
-  const numeric = flagNow?.kind === 'number'
-  const op = selectOf(
-    numeric
-      ? [
-          { value: 'is', label: t('is') },
-          { value: 'not', label: t('is not') },
-          { value: 'atLeast', label: t('at least') },
-          { value: 'atMost', label: t('at most') }
-        ]
-      : [
-          { value: 'is', label: t('is') },
-          { value: 'not', label: t('is not') }
-        ],
-    test.op
-  )
-  op.dataset.field = 'How it compares'
-  op.addEventListener('change', () =>
-    change(() => {
-      test.op = op.value as FlagOp
-    })
-  )
-  const value = valueControl(flagNow, test.value, (next) =>
-    change(() => {
-      test.value = next
-    })
-  )
-  value.dataset.field = 'The value'
-  const cut = button('tiny danger', '×')
-  cut.title = t('Remove this condition')
-  cut.addEventListener('click', () =>
-    change(() => {
-      condition.tests = condition.tests.filter((_, at) => at !== index)
-    })
-  )
-  row.append(flag, op, value, cut)
-  return row
-}
 
 const EFFECT_KINDS = ['flag', 'give', 'take', 'quest', 'scene', 'money'] as const
 

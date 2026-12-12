@@ -1238,8 +1238,12 @@ export function issueText(issue: Issue): string {
       return t('{name} can be ridden and also holds an item. The action key mounts, so the item never comes out.', issue.values)
     case 'float-without-water':
       return t('{name} floats, but this world has no water.', issue.values)
+    case 'two-in-a-cell':
+      return t('{first} and {second} stand in the same cell, {cell}.', issue.values)
+    case 'hero-hidden':
+      return t('The hero is always on the map: a condition on the hero does nothing.')
     case 'flag-unread':
-      return t('The flag {name} is never read by a choice, so nothing depends on it.', issue.values)
+      return t('The flag {name} is never read, so nothing depends on it.', issue.values)
     case 'flag-unwritten':
       return t('The flag {name} is never set, so it keeps the value it was born with.', issue.values)
     case 'flag-not-number':

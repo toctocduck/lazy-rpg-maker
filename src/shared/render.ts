@@ -29,6 +29,7 @@ import {
   camera,
   clockText,
   currentPhase,
+  isVisible,
   itemById,
   journalEntries,
   menuEntries,
@@ -472,7 +473,8 @@ function drawCharacters(
   for (const character of project.characters) {
     const isHero = character.id === state.heroId
     const actor = actorViewOf(state, character.id)
-    const visible = isHero ? true : actor.visible
+    // Two ways of not being there: the scene hid it, or its gate is still shut.
+    const visible = isHero ? true : actor.visible && isVisible(state, character)
     if (!visible) continue
     // A horse does not stand in the field while somebody is sitting on it.
     if (!isHero && mount && character.id === mount.id) continue

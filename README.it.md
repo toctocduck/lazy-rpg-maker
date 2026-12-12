@@ -40,6 +40,10 @@ metadati da riempire.
 - **Un'apertura, un menu e i salvataggi**: scritte per i loghi, un menu *nuova
   partita / continua*, un'introduzione facoltativa e un salvataggio scritto da solo
   ogni volta che l'eroe arriva in un posto nuovo.
+- **Cose che non ci sono ancora**: a qualunque personaggio si può dare una
+  condizione — una bandiera o un incarico — e finché non si apre non viene
+  disegnato, non blocca il passo e non ci si parla: un sasso che nasconde una
+  moneta, una porta che compare con la chiave.
 - **Conversazioni che si ramificano**: un personaggio dice un nodo, chi gioca
   sceglie una di tre risposte, e ogni risposta può impostare una bandiera, dare un
   oggetto, muovere un incarico, far partire una scena o pagare monete — una volta
@@ -369,6 +373,41 @@ non hai ancora costruito non è un errore.
 
 La forma di tutto questo dentro il file del progetto è scritta in
 [docs/STORY-FORMAT.md](docs/STORY-FORMAT.md).
+
+## Le cose che non ci sono ancora
+
+Un oggetto di scena è un personaggio che la storia può tenere fuori dalla vista.
+Il tesoro, la cassa, la gemma, il cartello, la barca — tutto quello che si posa su
+una mappa dà già quello che dà, una volta sola. Quello che mancava era il momento:
+un sasso che c'è solo dopo che l'incarico è partito, una crepa nel muro che compare
+quando hai il martello, un mucchio di foglie con qualcosa dentro.
+
+Ogni scheda di personaggio finisce con **Compare quando**, ed è la stessa
+condizione di una risposta di conversazione:
+
+| La condizione | Cosa chiede |
+| --- | --- |
+| niente | la cosa è sempre sulla mappa, che è il caso normale |
+| una bandiera | *è*, *non è*, *almeno*, *al massimo* — i tipi di bandiera e le loro prove |
+| un incarico | non ancora offerto, avviato, pronto da chiudere, concluso |
+
+Fino a tre prove, tutte quante o almeno una. Finché la condizione non regge, la
+cosa non si disegna, non blocca il passo e davanti all'eroe non c'è niente con cui
+parlare: le quattro domande — si vede, mi ferma, posso usarlo, mi dà qualcosa —
+hanno tutte la stessa risposta, quindi un tesoro nascosto non è un tesoro che
+attraversi camminando.
+
+Le scene sono l'unica eccezione, e apposta: mentre una cutscene va avanti è la
+scena a decidere cosa si vede, così un sogno può mostrare una porta prima che
+esista. La scena finisce e la porta torna ad aspettare.
+
+Nell'editor una cosa che aspetta si disegna **sbiadita, con la cella tratteggiata**,
+così un oggetto che nessuno vede ancora resta un oggetto che trovi e modifichi. E
+il campo che gli dà un oggetto dice il resto: quello che tiene esce una volta sola,
+dopo è solo qualcosa con cui parlare.
+
+Ai controlli se ne sono aggiunti due per questo: due cose ferme nella stessa cella,
+e una condizione messa sull'eroe — che è sempre sulla mappa e sempre nelle tue mani.
 
 ## La mappa della storia
 
@@ -943,7 +982,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 325 test automatici
+npm test             # 340 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -967,7 +1006,7 @@ una nota per ogni campo di quella finestra, fa suonare il brano e lo ferma, speg
 riaccende la musica
 nelle regole, dà a una scena un passo che cambia il motivo, poi costruisce un file
 di gioco dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 402 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 412 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli

@@ -41,7 +41,7 @@ import {
   type Conversation,
   type DialogueNode,
   type Effect,
-  type FlagTest,
+  type Test,
   type FlagValue,
   MAX_NODES,
   voiceOf,
@@ -443,7 +443,11 @@ export function canStand(
   ignore?: string | string[],
   area?: Room | null,
   /** True when the hero is on something that floats: water carries it too. */
-  floats = false
+  floats = false,
+  /** The game as it is, when the question is asked about now: a hidden prop is
+   *  not in the way. Left out, everything in the world counts, which is what the
+   *  editor wants. */
+  state?: GameState | null
 ): boolean {
   const left = (x - BODY_HALF_WIDTH) * TILE_SIZE
   const right = (x + BODY_HALF_WIDTH) * TILE_SIZE
@@ -489,7 +493,7 @@ export function canStand(
       }
 
       const character = characterAt(project, col, row, ignore)
-      if (character && CHARACTERS[character.kind].solid) {
+      if (character && CHARACTERS[character.kind].solid && (!state || isVisible(state, character))) {
         if (
           maskBlocksBox(
             characterMask(character.kind, feetOf(project, character)),
@@ -1860,7 +1864,7 @@ export function advance(
   const nextX = state.hero.x + dx * step
   const nextY = state.hero.y + dy * step
   const skip = skipIds(state.heroId, state.riding)
-  if (canStand(project, nextX, nextY, skip, state.room, ride?.floats === true)) {
+  if (canStand(project, nextX, nextY, skip, state.room, ride?.floats === true, state)) {
     state.hero.x = nextX
     state.hero.y = nextY
     state.hero.steps += step
@@ -2043,7 +2047,8 @@ function dismount(state: GameState, project: Project): boolean {
   for (const [nextCol, nextRow] of order) {
     if (nextCol === col && nextRow === row) continue
     // The hero steps off on their own feet: what floats stays behind.
-    if (!canStand(project, nextCol + 0.5, nextRow + FEET_IN_CELL, skip, state.room)) continue
+    if (!canStand(project, nextCol + 0.5, nextRow + FEET_IN_CELL, skip, state.room, false, state))
+      continue
     mount.x = col
     mount.y = row
     state.hero.x = nextCol + 0.5
@@ -2060,9 +2065,15 @@ function dismount(state: GameState, project: Project): boolean {
 }
 
 /** Who is in front of the hero, if anyone. */
-export function inFrontOf(project: Project, hero: Hero): Character | null {
+export function inFrontOf(project: Project, hero: Hero, state?: GameState | null): Character | null {
   const [col, row] = cellInFront(hero)
-  return characterAt(project, col, row)
+  // Two things can stand in one cell in a broken file: the first one that is
+  // really there is the one in front.
+  for (const who of project.characters) {
+    if (Math.floor(who.x) !== col || Math.floor(who.y) !== row) continue
+    if (!state || isVisible(state, who)) return who
+  }
+  return null
 }
 
 /** Every flag at the value it was born with: where a new game starts. */
@@ -2081,9 +2092,24 @@ function sameValue(a: FlagValue | undefined, b: FlagValue): boolean {
   return String(a ?? '') === String(b)
 }
 
+/**
+ * What a gate is read against: the flags of the world and the state of its
+ * errands. A game holds both, and so does the map of the story when it pretends,
+ * which is why both go through the same question.
+ */
+export interface Gate {
+  flags: Record<string, FlagValue>
+  quests: Record<string, QuestState>
+}
+
 /** One test of a gate, read against what the story remembers now. */
-export function checkTest(state: GameState, test: FlagTest): boolean {
-  const current = state.flags[test.flagId]
+export function checkTest(state: GameState, test: Test): boolean {
+  return gateTest(state, test)
+}
+
+function gateTest(gate: Gate, test: Test): boolean {
+  if (test.kind === 'quest') return (gate.quests[test.questId] ?? 'offered') === test.state
+  const current = gate.flags[test.flagId]
   if (test.op === 'atLeast' || test.op === 'atMost') {
     const left = typeof current === 'number' ? current : current === true ? 1 : 0
     const right = typeof test.value === 'number' ? test.value : Number(test.value) || 0
@@ -2098,30 +2124,28 @@ export function checkTest(state: GameState, test: FlagTest): boolean {
  * possible to write a choice that is always offered without saying so.
  */
 export function checkCondition(state: GameState, condition: Condition): boolean {
-  return flagsCondition(state.flags, condition)
+  return gateHolds(state, condition)
 }
 
 /**
  * The same question asked of a bag of values instead of a game: the map of the
- * story asks it of the flags a person is pretending to hold, and both have to
- * answer the same way or the map would lie.
+ * story asks it of the flags and the errands a person is pretending to hold, and
+ * both have to answer the same way or the map would lie.
  */
-export function flagsCondition(
-  flags: Record<string, FlagValue>,
-  condition: Condition
-): boolean {
+export function gateHolds(gate: Gate, condition: Condition): boolean {
   if (!condition.tests.length) return true
-  const results = condition.tests.map((test) => {
-    const current = flags[test.flagId]
-    if (test.op === 'atLeast' || test.op === 'atMost') {
-      const left = typeof current === 'number' ? current : current === true ? 1 : 0
-      const right = typeof test.value === 'number' ? test.value : Number(test.value) || 0
-      return test.op === 'atLeast' ? left >= right : left <= right
-    }
-    const same = sameValue(current, test.value)
-    return test.op === 'not' ? !same : same
-  })
+  const results = condition.tests.map((test) => gateTest(gate, test))
   return condition.mode === 'any' ? results.some(Boolean) : results.every(Boolean)
+}
+
+/**
+ * Is this one on the map at all? A prop appears when its gate opens: until then
+ * it is not drawn, does not block the way and cannot be talked to. While a scene
+ * plays the scene decides, because a dream may show a door before it exists.
+ */
+export function isVisible(state: GameState, who: Character): boolean {
+  if (state.cutscene) return true
+  return gateHolds(state, who.visibleIf)
 }
 
 /** What one choice changes in the world, applied on the spot. */
@@ -2292,7 +2316,7 @@ export function talk(state: GameState, project: Project): boolean {
   if (state.menu) return false
   // During a scene the hero does not chat with the neighbours.
   if (state.cutscene || state.transition) return false
-  const who = inFrontOf(project, state.hero)
+  const who = inFrontOf(project, state.hero, state)
   // A thing you can ride answers the action key before anything else: that is
   // how you get on it.
   if (who && who.ride && !state.riding) return mount(state, project, who)

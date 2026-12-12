@@ -18,13 +18,14 @@ import {
   type Character,
   type Condition,
   type Conversation,
+  type Test,
   type FlagValue,
   type Project
 } from './doc'
 import { t } from './i18n'
-import { flagsCondition } from './game'
+import { gateHolds, type Gate } from './game'
 
-export type StoryKind = 'talk' | 'node' | 'flag' | 'quest' | 'scene'
+export type StoryKind = 'talk' | 'node' | 'flag' | 'quest' | 'scene' | 'prop'
 
 /** Where the editor has to go to open this piece of the story. */
 export interface StoryPlace {
@@ -48,6 +49,8 @@ export interface StoryNode {
   changes: boolean
   /** The words a person reads first, for the panel on the right. */
   words: string[]
+  /** A gate of its own: a prop that is only there when something is true. */
+  when?: Condition
 }
 
 export interface StoryEdge {
@@ -73,6 +76,11 @@ export const SCENE = 's:'
 
 function nodeId(conversationId: string, id: string): string {
   return `${NODE}${conversationId}:${id}`
+}
+
+/** What a test looks at: a flag or an errand, each with its own card. */
+function testTarget(test: Test): string {
+  return test.kind === 'quest' ? `${QUEST}${test.questId}` : `${FLAG}${test.flagId}`
 }
 
 /** The name a person goes by: their sheet, or what kind of person they are. */
@@ -121,25 +129,51 @@ export function buildStoryGraph(project: Project): StoryGraph {
     nodes.push(node)
   }
 
-  // Who speaks, and who hands out an errand without a conversation.
+  // Who speaks, who hands out an errand, who holds something, and who is only
+  // there when a gate opens: a card for each one that does anything at all.
   const speakers = project.characters.filter(
-    (who) => who.conversationId || project.quests.some((quest) => quest.giverId === who.id)
+    (who) =>
+      who.conversationId ||
+      project.quests.some((quest) => quest.giverId === who.id) ||
+      who.gives !== null ||
+      who.visibleIf.tests.length > 0
   )
   for (const who of speakers) {
     const talk = who.conversationId
       ? project.conversations.find((one) => one.id === who.conversationId)
       : null
+    const speaks = who.conversationId !== null || project.quests.some((q) => q.giverId === who.id)
     talkers.add(who.id)
+    const gift = who.gives
+      ? project.items.find((one) => one.id === who.gives?.itemId) ??
+        project.coins.currencies.find((one) => one.id === who.gives?.currencyId)
+      : null
     add({
       id: `${TALK}${who.id}`,
-      kind: 'talk',
+      kind: speaks || talk ? 'talk' : 'prop',
       title: personName(project, who),
-      detail: talk ? t('{n} nodes', { n: talk.nodes.length }) : t('Talks without a conversation'),
+      detail: talk
+        ? t('{n} nodes', { n: talk.nodes.length })
+        : speaks
+          ? t('Talks without a conversation')
+          : gift
+            ? t('Holds {name}', { name: gift.name })
+            : t('A prop of the scene'),
       chainId: talk?.chainId ?? null,
       place: { characterId: who.id, conversationId: talk?.id },
-      changes: false,
-      words: who.lines.slice(0, 2)
+      changes: who.gives !== null,
+      words: who.lines.slice(0, 2),
+      when: who.visibleIf.tests.length ? who.visibleIf : undefined
     })
+    // A gate of its own reads what it asks about, the same way a choice does.
+    for (const test of who.visibleIf.tests) {
+      edges.push({
+        from: `${TALK}${who.id}`,
+        to: testTarget(test),
+        kind: 'read',
+        label: ''
+      })
+    }
   }
 
   // The nodes of every conversation, and their arrows.
@@ -190,7 +224,7 @@ export function buildStoryGraph(project: Project): StoryGraph {
         for (const test of choice.when.tests) {
           edges.push({
             from: id,
-            to: `${FLAG}${test.flagId}`,
+            to: testTarget(test),
             kind: 'read',
             label: ''
           })
@@ -328,10 +362,7 @@ export function edgeKey(edge: StoryEdge): string {
  * answer the question a person actually asks: "if I write this, who never sees
  * it?"
  */
-export function walkStory(
-  graph: StoryGraph,
-  assumed: Record<string, FlagValue>
-): StoryReach {
+export function walkStory(graph: StoryGraph, gate: Gate): StoryReach {
   const outgoing = new Map<string, StoryEdge[]>()
   for (const edge of graph.edges) {
     const list = outgoing.get(edge.from) ?? []
@@ -345,6 +376,9 @@ export function walkStory(
     .filter(
       (node) =>
         node.kind === 'scene' ||
+        // A prop stands in the field, not on the path: the player can walk to
+        // it whichever arrow brought the story there, so it starts the walk.
+        node.kind === 'prop' ||
         (!pointed.has(node.id) && (node.kind === 'talk' || node.kind === 'quest'))
     )
     .map((node) => node.id)
@@ -354,15 +388,23 @@ export function walkStory(
     roots.push(...graph.nodes.filter((node) => !pointed.has(node.id)).map((node) => node.id))
   }
 
+  const byId = new Map(graph.nodes.map((node) => [node.id, node]))
   const reached = new Set<string>()
   const closed = new Set<string>()
   const queue = [...roots]
   while (queue.length) {
     const id = queue.shift() as string
     if (reached.has(id)) continue
+    // A card with a gate of its own is only there when the gate opens: a rock
+    // that hides a coin is not a rock until somebody finds it.
+    const itself = byId.get(id)?.when
+    if (itself && !gateHolds(gate, itself)) {
+      closed.add(`node:${id}`)
+      continue
+    }
     reached.add(id)
     for (const edge of outgoing.get(id) ?? []) {
-      if (edge.when && !flagsCondition(assumed, edge.when)) {
+      if (edge.when && !gateHolds(gate, edge.when)) {
         closed.add(edgeKey(edge))
         continue
       }

@@ -633,6 +633,96 @@ describe('what the hero rides', () => {
   })
 })
 
+// A prop is a character the story can keep out of sight: where it stands and
+// what it waits for are the two things a maker gets wrong first.
+describe('props and hidden things', () => {
+  function propWorld(): Project {
+    return normalizeProject({
+      name: 'Props',
+      map: { cols: 8, rows: 8, ground: new Array(64).fill(0) },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] },
+        {
+          id: 'chest',
+          kind: 'chest',
+          x: 4,
+          y: 4,
+          lines: [],
+          visibleIf: {
+            mode: 'all',
+            tests: [{ kind: 'flag', flagId: 'f1', op: 'is', value: true }]
+          }
+        }
+      ],
+      flags: [{ id: 'f1', name: 'Asked', kind: 'on', start: false }],
+      conversations: [
+        {
+          id: 't1',
+          ownerId: 'hero',
+          nodes: [
+            {
+              id: 'n1',
+              lines: ['Hello.'],
+              next: null,
+              choices: [
+                {
+                  id: 'c1',
+                  text: 'Yes.',
+                  when: { mode: 'all', tests: [] },
+                  effects: [{ kind: 'flag', flagId: 'f1', op: 'set', value: true }],
+                  to: null
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    })
+  }
+
+  it('says nothing about a flag that only a prop reads', () => {
+    const project = propWorld()
+    const unread = checkProject(project)
+      .filter((issue) => issue.key === 'flag-unread')
+      .map((issue) => issue.values.name)
+    expect(unread).not.toContain('Asked')
+  })
+
+  it('tells two things in one cell apart, because only one of them is seen', () => {
+    const project = propWorld()
+    placeCharacter(project, 'crate', 4, 4)
+    const issue = checkProject(project).find((entry) => entry.key === 'two-in-a-cell')
+    expect(issue?.level).toBe('error')
+    expect(issue?.values.cell).toBe('4,4')
+    expect(issue?.values.first).toBe('Chest')
+    expect(issue?.values.second).toBe('Crate')
+  })
+
+  it('says a condition on the hero does nothing, since the hero is always there', () => {
+    const project = propWorld()
+    const hero = project.characters[0]
+    hero.visibleIf = {
+      mode: 'all',
+      tests: [{ kind: 'flag', flagId: 'f1', op: 'is', value: true }]
+    }
+    expect(checkProject(project).some((entry) => entry.key === 'hero-hidden')).toBe(true)
+    hero.visibleIf = { mode: 'all', tests: [] }
+    expect(checkProject(project).some((entry) => entry.key === 'hero-hidden')).toBe(false)
+  })
+
+  it('still catches a number asked of a yes-or-no flag behind a prop', () => {
+    const project = propWorld()
+    const chest = project.characters[1]
+    chest.visibleIf = {
+      mode: 'all',
+      tests: [{ kind: 'flag', flagId: 'f1', op: 'atLeast', value: 2 }]
+    }
+    const issue = checkProject(project).find((entry) => entry.key === 'flag-not-number')
+    expect(issue?.level).toBe('error')
+    expect(issue?.values.name).toBe('Asked')
+  })
+})
+
 describe('collision, pixel by pixel', () => {
   it('a tree blocks its canopy and trunk, not the corners of its cell', () => {
     const tree = TILES.findIndex((tile) => tile.name === 'Tree')
@@ -1081,6 +1171,7 @@ describe('the helper in the corner', () => {
       'Holds',
       'Starts as',
       'The flag',
+      'The state',
       'How it compares',
       'How it changes',
       'The value',
@@ -1678,7 +1769,7 @@ describe('old projects and new fields', () => {
       ]
     }
     const project = normalizeProject(old)
-    expect(project.version).toBe(11)
+    expect(project.version).toBe(12)
     expect(project.assets).toEqual([])
     expect(project.rooms).toEqual([])
     expect(project.portals).toEqual([])

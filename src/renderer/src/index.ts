@@ -413,9 +413,28 @@ const questHandlers: QuestHandlers = {
     showToast(t('{name} is saved in the Quests window.', { name: quest.name }))
   },
   remove(id) {
-    state.history.begin(state.project)
-    state.project.quests = state.project.quests.filter((quest) => quest.id !== id)
-    state.history.commit(state.project)
+    const project = state.project
+    state.history.begin(project)
+    project.quests = project.quests.filter((quest) => quest.id !== id)
+    // An errand that is gone takes its gates and its effects with it.
+    for (const who of project.characters) {
+      who.visibleIf.tests = who.visibleIf.tests.filter(
+        (test) => !(test.kind === 'quest' && test.questId === id)
+      )
+    }
+    for (const talk of project.conversations) {
+      for (const node of talk.nodes) {
+        for (const choice of node.choices) {
+          choice.when.tests = choice.when.tests.filter(
+            (test) => !(test.kind === 'quest' && test.questId === id)
+          )
+          choice.effects = choice.effects.filter(
+            (effect) => !(effect.kind === 'quest' && effect.questId === id)
+          )
+        }
+      }
+    }
+    state.history.commit(project)
     buildQuests(state.project, questHandlers)
     scheduleSave()
   },
@@ -573,6 +592,15 @@ const handlers: PanelHandlers = {
     if (!character) return
     state.history.begin(state.project)
     character.ride = ride
+    state.history.commit(state.project)
+    renderCardNow()
+    scheduleSave()
+  },
+  setVisibleIf(id, condition) {
+    const character = state.project.characters.find((entry) => entry.id === id)
+    if (!character) return
+    state.history.begin(state.project)
+    character.visibleIf = condition
     state.history.commit(state.project)
     renderCardNow()
     scheduleSave()
@@ -1027,10 +1055,17 @@ const rulesHandlers: RulesHandlers = {
     project.flags = project.flags.filter((flag) => flag.id !== id)
     // Every gate and every effect that named it goes with it, rather than
     // keeping a name that answers nothing.
+    for (const who of project.characters) {
+      who.visibleIf.tests = who.visibleIf.tests.filter(
+        (test) => !(test.kind === 'flag' && test.flagId === id)
+      )
+    }
     for (const talk of project.conversations) {
       for (const node of talk.nodes) {
         for (const choice of node.choices) {
-          choice.when.tests = choice.when.tests.filter((test) => test.flagId !== id)
+          choice.when.tests = choice.when.tests.filter(
+            (test) => !(test.kind === 'flag' && test.flagId === id)
+          )
           choice.effects = choice.effects.filter(
             (effect) => !(effect.kind === 'flag' && effect.flagId === id)
           )
