@@ -431,9 +431,24 @@ export interface CombatConfig {
 
 export const DEFAULT_COMBAT: CombatConfig = { kind: 'none' }
 
-export type SceneKind = 'story' | 'battle'
+export type SceneKind = 'story' | 'battle' | 'title'
 
-export const SCENE_KINDS: SceneKind[] = ['story', 'battle']
+export const SCENE_KINDS: SceneKind[] = ['story', 'battle', 'title']
+
+/**
+ * How a game opens: the scene with the logos, the menu with "new game" and
+ * "continue", and the introduction played when a new game begins. It is a
+ * setting and not a scene, because the menu belongs to the game, not to the
+ * story: it is the same menu in every world that has one.
+ */
+export interface TitleConfig {
+  /** Show the menu: new game, and continue when there is something to resume. */
+  menu: boolean
+  /** A story scene played after "new game", before the world, or null. */
+  introSceneId: string | null
+}
+
+export const DEFAULT_TITLE: TitleConfig = { menu: false, introSceneId: null }
 
 /** What a container in the world gives you, once. */
 export interface Gift {
@@ -640,6 +655,7 @@ export const ACTOR_EFFECTS: ActorEffect[] = [
 
 export type SceneStep =
   | { kind: 'say'; speaker: string; lines: string[] }
+  | { kind: 'logo'; text: string; duration: number }
   | { kind: 'appear'; characterId: string; effect: ActorEffect; duration: number }
   | { kind: 'disappear'; characterId: string; effect: ActorEffect; duration: number }
   | { kind: 'move'; characterId: string; col: number; row: number; duration: number }
@@ -653,6 +669,7 @@ export type SceneStepKind = SceneStep['kind']
 
 export const STEP_KINDS: SceneStepKind[] = [
   'say',
+  'logo',
   'appear',
   'disappear',
   'move',
@@ -702,10 +719,12 @@ export interface Project {
   coins: Coins
   /** Which kind of fight this world has, if any. */
   combat: CombatConfig
+  /** How the game opens: the menu, and the introduction after new game. */
+  title: TitleConfig
 }
 
 export const FORMAT = 'lazy-rpg-maker'
-export const FORMAT_VERSION = 3
+export const FORMAT_VERSION = 4
 
 /** An empty world: all grass, hero in the middle. */
 export function createMap(cols = DEFAULT_COLS, rows = DEFAULT_ROWS): GameMap {
@@ -907,6 +926,14 @@ export function findScene(project: Project, id: string | null): Scene | null {
   return project.scenes.find((s) => s.id === id) ?? null
 }
 
+/**
+ * The scene a game opens with. Only the first one counts: two openings are an
+ * accident, not a feature, and the check says so.
+ */
+export function openingScene(project: Project): Scene | null {
+  return project.scenes.find((scene) => scene.kind === 'title') ?? null
+}
+
 export function findSheet(project: Project, id: string | null): Sheet | null {
   if (!id) return null
   return project.assets.find((s) => s.id === id) ?? null
@@ -1100,7 +1127,8 @@ export function cloneProject(project: Project): Project {
       enabled: project.coins.enabled,
       currencies: project.coins.currencies.map((currency) => ({ ...currency }))
     },
-    combat: { ...project.combat }
+    combat: { ...project.combat },
+    title: { ...project.title }
   }
 }
 
@@ -1155,7 +1183,8 @@ export function projectsEqual(a: Project, b: Project): boolean {
     canonical(a.items) === canonical(b.items) &&
     canonical(a.bag) === canonical(b.bag) &&
     canonical(a.coins) === canonical(b.coins) &&
-    canonical(a.combat) === canonical(b.combat)
+    canonical(a.combat) === canonical(b.combat) &&
+    canonical(a.title) === canonical(b.title)
   )
 }
 
@@ -1208,6 +1237,18 @@ export function battleSceneSteps(project: Project, kind: CombatKind): SceneStep[
   return steps
 }
 
+/**
+ * The steps a game opens with: the name of the game as a card, then a credit.
+ * Two cards and nothing else, because an opening that takes a minute is a
+ * minute spent before the game has started.
+ */
+export function openingSteps(project: Project): SceneStep[] {
+  return [
+    { kind: 'logo', text: project.name, duration: 1.6 },
+    { kind: 'logo', text: t('Made with Lazy RPG Maker'), duration: 1.2 }
+  ]
+}
+
 export type IssueKey =
   | 'portal-in-wall'
   | 'portal-same-cell'
@@ -1222,6 +1263,7 @@ export type IssueKey =
   | 'combat-without-hearts'
   | 'battle-without-fighters'
   | 'battle-sprite-missing'
+  | 'title-twice'
 
 export interface Issue {
   level: 'error' | 'info'
@@ -1315,6 +1357,13 @@ export function checkProject(project: Project): Issue[] {
         })
       }
     }
+  }
+
+  // Two opening scenes: the second one can never be seen, and the author
+  // probably made it by accident.
+  const openings = project.scenes.filter((scene) => scene.kind === 'title')
+  if (openings.length > 1) {
+    issues.push({ level: 'error', key: 'title-twice', values: { name: openings[1].name } })
   }
 
   const used = new Set(project.portals.map((portal) => portal.sceneId))
@@ -1607,6 +1656,13 @@ function normalizeSteps(data: unknown, cols: number, rows: number): SceneStep[] 
           direction: isDirection(raw.direction) ? raw.direction : 'down'
         })
         break
+      case 'logo': {
+        // A card with no words on it is not a card: drop it.
+        const text = typeof raw.text === 'string' ? raw.text.trim().slice(0, 120) : ''
+        if (!text) continue
+        steps.push({ kind: 'logo', text, duration })
+        break
+      }
       case 'wait':
         steps.push({ kind: 'wait', duration })
         break
@@ -1660,11 +1716,23 @@ function normalizeScenes(data: unknown, map: GameMap): Scene[] {
       name: name.slice(0, 40),
       steps: normalizeSteps(raw.steps, map.cols, map.rows),
       transition: isTransition(raw.transition) ? raw.transition : null,
-      kind: raw.kind === 'battle' ? 'battle' : 'story'
+      kind:
+        raw.kind === 'battle' ? 'battle' : raw.kind === 'title' ? 'title' : 'story'
     })
     if (scenes.length >= MAX_SCENES) break
   }
   return scenes
+}
+
+function normalizeTitle(data: unknown, scenes: Scene[]): TitleConfig {
+  const raw = (data ?? {}) as Partial<TitleConfig>
+  const wanted = typeof raw.introSceneId === 'string' ? raw.introSceneId : null
+  // An introduction is a story scene: a fight is not how a game begins.
+  const intro = wanted ? scenes.find((scene) => scene.id === wanted && scene.kind === 'story') : null
+  return {
+    menu: raw.menu === true,
+    introSceneId: intro ? intro.id : null
+  }
 }
 
 function normalizeRules(data: unknown): Rules {
@@ -1845,6 +1913,7 @@ export function normalizeProject(data: unknown): Project {
     items: normalizeItems(raw.items),
     bag: normalizeBag(raw.bag),
     coins: normalizeCoins(raw.coins),
-    combat: normalizeCombat(raw.combat)
+    combat: normalizeCombat(raw.combat),
+    title: normalizeTitle(raw.title, scenes)
   }
 }

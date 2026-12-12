@@ -66,6 +66,11 @@ import {
   useBagItem,
   advanceScene,
   actorViewOf,
+  menuConfirm,
+  menuEntries,
+  menuMove,
+  openMenu,
+  startOpening,
   camera,
   canStand,
   cellInFront,
@@ -73,11 +78,13 @@ import {
   endScene,
   startScene,
   startTrip,
+  takeGift,
   talk,
   transitionPaint,
   walkFrame,
   BODY,
   BODY_BELOW,
+  type GameState,
   type TransitionRun
 } from '../src/shared/game'
 import {
@@ -100,6 +107,15 @@ import {
 import { COLOURS_PER_DRAWING, PALETTE } from '../src/shared/palette'
 import { Controller, DEAD_ZONE, readPad, type PadLike } from '../src/shared/gamepad'
 import { MIN_VIEW_COLS, MIN_VIEW_ROWS, chooseViewport } from '../src/shared/render'
+import {
+  applySave,
+  captureSave,
+  localStore,
+  memoryStore,
+  readSave,
+  saveKey,
+  saveNow
+} from '../src/shared/save'
 import { History } from '../src/shared/history'
 import { buildGameHtml, safeFileName } from '../src/shared/export-html'
 import { createEmptyProject, createStarterProject } from '../src/shared/starter-world'
@@ -1283,7 +1299,7 @@ describe('old projects and new fields', () => {
       ]
     }
     const project = normalizeProject(old)
-    expect(project.version).toBe(3)
+    expect(project.version).toBe(4)
     expect(project.assets).toEqual([])
     expect(project.rooms).toEqual([])
     expect(project.portals).toEqual([])
@@ -1293,6 +1309,8 @@ describe('old projects and new fields', () => {
     expect(findHero(project)?.direction).toBe('down')
     expect(findHero(project)?.sheetId).toBeNull()
     expect(project.characters[1].direction).toBe('down')
+    // A world written before openings existed opens with nothing before it.
+    expect(project.title).toEqual({ menu: false, introSceneId: null })
   })
 
   it('drops a portal that points at a scene that no longer exists', () => {
@@ -1750,6 +1768,356 @@ describe('the kind of fight a world has', () => {
     project.characters[1].battleSceneId = 's1'
     expect(removeScene(project, 's1')).toBe(true)
     expect(project.characters[1].battleSceneId).toBeNull()
+  })
+})
+
+describe('the opening, the menu and the saves', () => {
+  /** A world with a card, a menu and a chest to come back for. */
+  function openingProject(extra: Record<string, unknown> = {}): Project {
+    return normalizeProject({
+      name: 'Opening',
+      map: { cols: 12, rows: 12, ground: new Array(144).fill(0) },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] },
+        { id: 'box', kind: 'chest', x: 6, y: 6, lines: [], gives: { itemId: null, currencyId: null, count: 0 } }
+      ],
+      scenes: [
+        {
+          id: 's1',
+          name: 'The opening',
+          kind: 'title',
+          transition: null,
+          steps: [
+            { kind: 'logo', text: 'Studio', duration: 0.2 },
+            { kind: 'logo', text: 'A game', duration: 0.2 }
+          ]
+        }
+      ],
+      title: { menu: true, introSceneId: null },
+      ...extra
+    })
+  }
+
+  const still = { up: false, down: false, left: false, right: false }
+
+  /** Lets the opening play to its end, a tenth of a second at a time. */
+  function playOut(state: GameState, project: Project): void {
+    for (let i = 0; i < 40 && state.cutscene; i++) advance(state, project, still, 0.1)
+  }
+
+  it('starts in the world when a world has nothing before it', () => {
+    const project = normalizeProject({
+      name: 'Plain',
+      map: { cols: 8, rows: 8, ground: new Array(64).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 3, y: 3, lines: [] }]
+    })
+    const state = createState(project)
+    startOpening(state, project)
+    expect(state.cutscene).toBeNull()
+    expect(state.menu).toBeNull()
+    expect(Math.floor(state.hero.x)).toBe(3)
+  })
+
+  it('plays the cards, then asks what to do', () => {
+    const project = openingProject()
+    const state = createState(project)
+    startOpening(state, project)
+    expect(state.cutscene?.sceneId).toBe('s1')
+    // A card is not a scene step you skip: it lasts its seconds and goes.
+    advance(state, project, still, 0.1)
+    expect(state.cutscene?.step).toBe(0)
+    playOut(state, project)
+    expect(state.cutscene).toBeNull()
+    expect(state.menu).toEqual({ index: 0 })
+  })
+
+  it('offers continue only when there is something to continue', () => {
+    const project = openingProject()
+    const store = memoryStore()
+    const fresh = createState(project, store)
+    startOpening(fresh, project)
+    playOut(fresh, project)
+    expect(menuEntries(fresh)).toEqual(['new'])
+
+    // Somebody played: the menu of the next game has two doors.
+    store.write(captureSave(fresh))
+    const again = createState(project, store)
+    startOpening(again, project)
+    playOut(again, project)
+    expect(menuEntries(again)).toEqual(['new', 'continue'])
+  })
+
+  it('walks the cursor round and round', () => {
+    const project = openingProject()
+    const store = memoryStore()
+    const state = createState(project, store)
+    store.write(captureSave(state))
+    startOpening(state, project)
+    playOut(state, project)
+    expect(menuEntries(state)).toHaveLength(2)
+    menuMove(state, 1)
+    expect(state.menu?.index).toBe(1)
+    menuMove(state, 1)
+    expect(state.menu?.index).toBe(0)
+    menuMove(state, -1)
+    expect(state.menu?.index).toBe(1)
+  })
+
+  it('begins from the top, or from where the last game was left', () => {
+    const project = openingProject()
+    const store = memoryStore()
+
+    // A game that got somewhere: the hero moved, the purse had something in it.
+    const played = createState(project, store)
+    played.hero.x = 8.5
+    played.hero.y = 7.5
+    played.bag = [{ id: 'i1', count: 2 }]
+    saveNow(played)
+
+    const state = createState(project, store)
+    startOpening(state, project)
+    playOut(state, project)
+    menuMove(state, 1)
+    expect(menuConfirm(state, project)).toBe(true)
+    expect(state.menu).toBeNull()
+    expect(state.hero.x).toBe(8.5)
+    expect(state.hero.y).toBe(7.5)
+
+    // And a new game forgets all of it.
+    openMenu(state)
+    expect(menuConfirm(state, project)).toBe(true)
+    expect(state.hero.x).toBe(2.5)
+    expect(state.bag).toEqual([])
+  })
+
+  it('plays the introduction after a new game, and not after continue', () => {
+    const project = normalizeProject({
+      ...JSON.parse(JSON.stringify(openingProject())),
+      scenes: [
+        {
+          id: 's1',
+          name: 'The opening',
+          kind: 'title',
+          transition: null,
+          steps: [{ kind: 'logo', text: 'Studio', duration: 0.2 }]
+        },
+        {
+          id: 's2',
+          name: 'The story so far',
+          kind: 'story',
+          transition: null,
+          steps: [{ kind: 'say', speaker: '', lines: ['Long ago.'] }]
+        }
+      ],
+      title: { menu: true, introSceneId: 's2' }
+    })
+    const store = memoryStore()
+    const saved = createState(project, store)
+    saved.hero.x = 9.5
+    saveNow(saved)
+
+    const fresh = createState(project, store)
+    startOpening(fresh, project)
+    playOut(fresh, project)
+    menuConfirm(fresh, project)
+    expect(fresh.cutscene?.sceneId).toBe('s2')
+
+    const resumed = createState(project, store)
+    startOpening(resumed, project)
+    playOut(resumed, project)
+    menuMove(resumed, 1)
+    menuConfirm(resumed, project)
+    expect(resumed.cutscene).toBeNull()
+    expect(resumed.hero.x).toBe(9.5)
+  })
+
+  it('keeps a save in a store, and reads it back', () => {
+    const project = openingProject()
+    const kept = new Map<string, string>()
+    const storage = {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        kept.set(key, value)
+      },
+      removeItem: (key: string) => {
+        kept.delete(key)
+      }
+    }
+    const store = localStore(saveKey(project), storage)
+    expect(store.read()).toBeNull()
+
+    const state = createState(project, store)
+    state.hero.x = 5.5
+    state.opened = ['box']
+    expect(saveNow(state)).toBe(true)
+    expect(kept.has(saveKey(project))).toBe(true)
+
+    const back = createState(project, localStore(saveKey(project), storage))
+    expect(back.hasSave).toBe(true)
+    expect(back.store?.read()?.hero.x).toBe(5.5)
+    expect(back.store?.read()?.opened).toEqual(['box'])
+  })
+
+  it('forgets quietly when the storage refuses to keep anything', () => {
+    const project = openingProject()
+    const broken = {
+      getItem: () => {
+        throw new Error('no')
+      },
+      setItem: () => {
+        throw new Error('no')
+      },
+      removeItem: () => {
+        throw new Error('no')
+      }
+    }
+    const store = localStore(saveKey(project), broken)
+    const state = createState(project, store)
+    expect(saveNow(state)).toBe(true)
+    // The save lives in the memory of this page, and nowhere else.
+    expect(store.read()?.hero.x).toBe(state.hero.x)
+  })
+
+  it('drops what no longer exists when a save comes back', () => {
+    const project = normalizeProject({
+      name: 'Narrow',
+      map: { cols: 8, rows: 8, ground: new Array(64).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      rules: { water: 'block', health: 'hearts', hearts: 3, respawn: 'safe' },
+      items: [{ id: 'i1', name: 'Bread', icon: 'potion', pocket: 'bag', effect: 'heal', lines: [], start: 0 }]
+    })
+    const state = createState(project)
+    const kept = {
+      version: 1,
+      at: 0,
+      hero: { x: 400, y: -12, direction: 'left' as const },
+      start: { x: 1.5, y: 1.5, direction: 'down' as const },
+      hp: 90,
+      bag: [
+        { id: 'i1', count: 3 },
+        { id: 'gone', count: 4 }
+      ],
+      purse: { c1: 10, ghost: 4 },
+      opened: ['nowhere']
+    }
+    expect(applySave(state, project, kept)).toBe(true)
+    // Pulled back into the map, and health no higher than the world allows.
+    expect(Math.floor(state.hero.x)).toBe(7)
+    expect(Math.floor(state.hero.y)).toBe(0)
+    expect(state.hp).toBe(3)
+    expect(state.bag).toEqual([{ id: 'i1', count: 3 }])
+    expect(state.opened).toEqual([])
+    expect(state.purse).toEqual({})
+  })
+
+  it('reads a hand written save, and refuses rubbish', () => {
+    expect(readSave(null)).toBeNull()
+    expect(readSave({ hero: { x: 'nope', y: 1 } })).toBeNull()
+    const read = readSave({
+      hero: { x: 3, y: 4, direction: 'up' },
+      bag: [{ id: 'a', count: 2 }, { id: '', count: 1 }, { id: 'b', count: -3 }],
+      purse: { gold: 12 },
+      opened: ['box', 7]
+    })
+    expect(read).not.toBeNull()
+    expect(read?.hero).toEqual({ x: 3, y: 4, direction: 'up' })
+    expect(read?.bag).toEqual([{ id: 'a', count: 2 }])
+    expect(read?.purse).toEqual({ gold: 12 })
+    expect(read?.opened).toEqual(['box'])
+    expect(read?.version).toBe(1)
+  })
+
+  it('writes a save when the hero lands somewhere', () => {
+    const project = normalizeProject({
+      name: 'Saver',
+      map: { cols: 12, rows: 12, ground: new Array(144).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      portals: [
+        {
+          id: 'g1',
+          kind: 'door',
+          col: 3,
+          row: 2,
+          toCol: 8,
+          toRow: 8,
+          toDirection: 'down',
+          transition: 'none',
+          sceneId: null,
+          roomId: null
+        }
+      ]
+    })
+    const store = memoryStore()
+    const state = createState(project, store)
+    const right = { up: false, down: false, left: false, right: true }
+    let landed = false
+    for (let i = 0; i < 40 && !landed; i++) {
+      advance(state, project, right, 0.02)
+      landed = Math.floor(state.hero.y) === 8
+    }
+    expect(landed).toBe(true)
+    const saved = store.read()
+    expect(saved).not.toBeNull()
+    expect(Math.floor(saved?.hero.y ?? 0)).toBe(8)
+  })
+
+  it('remembers the chests already opened', () => {
+    const project = normalizeProject({
+      name: 'Loot',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] },
+        {
+          id: 'box',
+          kind: 'chest',
+          x: 2,
+          y: 3,
+          lines: [],
+          gives: { itemId: 'i1', currencyId: null, count: 1 }
+        }
+      ],
+      items: [
+        { id: 'i1', name: 'Bread', icon: 'potion', pocket: 'bag', effect: 'heal', lines: [], start: 0 }
+      ]
+    })
+    const store = memoryStore()
+    const state = createState(project, store)
+    expect(talk(state, project)).toBe(true)
+    expect(state.opened).toContain('box')
+    saveNow(state)
+
+    const again = createState(project, store)
+    const resumed = again.store?.read() ?? null
+    expect(applySave(again, project, resumed)).toBe(true)
+    // The chest is empty in this game too: the gift was already taken.
+    expect(again.opened).toContain('box')
+    const box = project.characters.find((character) => character.id === 'box')
+    expect(box).toBeDefined()
+    expect(takeGift(again, project, box!)).toBe(false)
+    expect(again.bag).toEqual([{ id: 'i1', count: 1 }])
+  })
+
+  it('says when a world has two openings', () => {
+    const project = openingProject()
+    project.scenes.push({
+      id: 's9',
+      name: 'Second opening',
+      kind: 'title',
+      transition: null,
+      steps: []
+    })
+    expect(checkProject(project).map((issue) => issue.key)).toContain('title-twice')
+  })
+
+  it('carries the opening through a clone, and tells two worlds apart', () => {
+    const project = openingProject()
+    const copy = cloneProject(project)
+    expect(projectsEqual(project, copy)).toBe(true)
+    copy.title.introSceneId = 's1'
+    expect(projectsEqual(project, copy)).toBe(false)
+    // An introduction that is not a story scene is not an introduction.
+    const odd = normalizeProject({ ...project, title: { menu: true, introSceneId: 's1' } })
+    expect(odd.title.introSceneId).toBeNull()
   })
 })
 

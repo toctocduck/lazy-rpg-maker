@@ -37,6 +37,9 @@ metadati da riempire.
   avviene sulla mappa mentre cammini. Ne scegli uno nella finestra Regole e lei
   elenca cosa serve, dice quali sprite di battaglia disegnare e ti costruisce la
   scena di battaglia; scegli "nessun combattimento" e sparisce tutto.
+- **Un'apertura, un menu e i salvataggi**: scritte per i loghi, un menu *nuova
+  partita / continua*, un'introduzione facoltativa e un salvataggio scritto da solo
+  ogni volta che l'eroe arriva in un posto nuovo.
 - **Fogli di sprite tuoi**: due misure accettate, decise dal file stesso. Vedi
   [docs/ASSET-FORMAT.md](docs/ASSET-FORMAT.md) (in inglese).
 - **Gioca nella finestra** con F5, e torni con Esc.
@@ -115,7 +118,8 @@ src/shared/     tutto il cervello, senza finestre
                   lettura tollerante
   assets.ts       il formato dei fogli di sprite, come codice
   sheets.ts       importare e decodificare un PNG
-  game.ts         movimento, dialoghi, telecamera, portali, cutscene
+  game.ts         movimento, dialoghi, telecamera, portali, cutscene, il menu
+  save.ts         quello che sopravvive a una finestra chiusa, e dove sta
   collision.ts    quali pixel bloccano
   palette.ts      i colori, e la regola dei quattro per disegno
   art.ts          i disegni, fatti di rettangoli e cerchi, portali compresi
@@ -211,6 +215,37 @@ bordo, i cuori in un mondo dove niente può farli scendere, un annegamento che t
 rimanda all'inizio della mappa per quanta strada hai fatto, una scena che nessun
 portale può raggiungere. Non viene bloccato niente: ti viene detto, e decidi tu.
 Il pulsante Regole prende un pallino rosso quando c'è un errore.
+
+## L'apertura, il menu, e quello che sopravvive a una finestra chiusa
+
+Un gioco può cominciare prima del mondo. La finestra Regole ha la sua sezione: un
+**menu** con *nuova partita* e *continua*, un'**introduzione** facoltativa che si
+gioca quando comincia una nuova partita, e un pulsante — *Crea la scena d'apertura* —
+che scrive una scena di tipo **Apertura**. Quella scena è una cutscene come le
+altre, si gioca prima che compaia il menu, ed è lì che vanno i loghi.
+
+**Una scritta a tutto schermo** è il passo nuovo: una riga di testo, grande,
+centrata, su nero, che entra ed esce nel tempo che le dai. Due fanno il nome dello
+studio e il titolo, e una sequenza d'apertura classica è tutta qui. La scena
+d'apertura è una scena, quindi può anche fare dissolvenze, scosse o dire qualcosa.
+
+**I salvataggi** sono volutamente noiosi. Non c'è una schermata di salvataggio né
+degli slot: il gioco scrive da solo un salvataggio ogni volta che l'eroe **arriva in
+un posto nuovo** (dopo un portale, una porta, una scala) e ogni volta che la pagina
+viene lasciata o nascosta — che sul telefono è il momento che conta. *Continua*
+rimette l'eroe lì, con i suoi cuori, la sua borsa, le sue monete e i bauli che ha
+già svuotato. *Nuova partita* dimentica tutto e gioca l'introduzione.
+
+Il salvataggio vive nella memoria del browser, sotto il nome del gioco, così il file
+esportato funziona anche domani, sulla stessa macchina e nello stesso browser.
+Quando il browser si rifiuta di tenere qualcosa — una finestra privata, un telefono
+bloccato — il gioco tiene il salvataggio in memoria per la sessione invece di
+mostrare un errore. Non si carica niente e non si condivide niente: un salvataggio
+non lascia mai il dispositivo.
+
+Anche un telefono può usare il menu: un tocco su *nuova partita* o *continua* lo
+sceglie. Per camminare servono ancora tastiera o controller, che è il limite onesto
+di un file di gioco che deve girare ovunque.
 
 ## Come si combatte in un mondo
 
@@ -339,7 +374,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 119 test automatici
+npm test             # 133 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -348,10 +383,11 @@ scrive cosa dice, apre l'elenco delle AI e lo chiude, posa un portale con la
 procedura guidata e controlla dove esce, lo toglie, aggiunge un passo alla cutscene
 iniziale, apre la finestra Mondo, cambia una regola e legge il controllo che ne
 nasce, sceglie una meccanica di combattimento e legge la scena di battaglia che il
-maker costruisce per lei, controlla il file di salvataggio, entra dalla porta in
+maker costruisce per lei, crea la scena d'apertura e guarda le sue scritte finire
+sul menu in modalità Gioca, controlla il file di salvataggio, entra dalla porta in
 modalità Gioca per vedere la stanza e la cutscene, poi costruisce un file di gioco
 dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 138 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 152 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
@@ -363,8 +399,10 @@ e i quattro caratteri, la telecamera della stanza e i suoi muri, ogni tipo di pa
 di una scena, le transizioni, il ridimensionamento della mappa, la borsa e le sue
 due tasche, il dono che un baule fa una volta sola, il portafoglio e le sue monete,
 le quindici meccaniche di combattimento e la scena di battaglia che ogni famiglia
-produce, il nemico che fa partire uno scontro invece di un discorso, e la lettura
-di un progetto salvato con la versione 1.
+produce, il nemico che fa partire uno scontro invece di un discorso, le scritte
+d'apertura e il menu, un salvataggio che torna con la sua borsa e i suoi bauli già
+svuotati, un salvataggio rifiutato dalla memoria del browser che ripiega sulla
+sessione, e la lettura di un progetto salvato con la versione 1.
 
 ## Licenza
 

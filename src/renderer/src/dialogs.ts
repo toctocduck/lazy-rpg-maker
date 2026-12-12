@@ -30,6 +30,7 @@ import {
   WATER_RULES,
   checkProject,
   edgeDestination,
+  openingScene,
   isSolidTile,
   roomAt,
   tileAt,
@@ -59,6 +60,7 @@ import {
   type SceneStepKind,
   type Style,
   type TextTone,
+  type TitleConfig,
   type TransitionId,
   type UseEffect,
   type WaterRule
@@ -160,6 +162,8 @@ export function stepName(kind: SceneStepKind): string {
   switch (kind) {
     case 'say':
       return t('Say')
+    case 'logo':
+      return t('A card of words')
     case 'appear':
       return t('Appear')
     case 'disappear':
@@ -296,6 +300,8 @@ function summary(project: Project, step: SceneStep): string {
   switch (step.kind) {
     case 'say':
       return `${t('Say')}: ${step.lines[0] ?? ''}`
+    case 'logo':
+      return `${t('A card of words')}: ${step.text} · ${step.duration}s`
     case 'appear':
       return `${t('Appear')}: ${who(step.characterId)} · ${effectName(step.effect)} · ${step.duration}s`
     case 'disappear':
@@ -335,6 +341,8 @@ function stepEditor(
     const chosen = kind.value as SceneStepKind
     const fallback: SceneStep = chosen === 'say'
       ? { kind: 'say', speaker: '', lines: [''] }
+      : chosen === 'logo'
+        ? { kind: 'logo', text: project.name, duration: 1.4 }
       : chosen === 'face'
         ? { kind: 'face', characterId: project.characters[0]?.id ?? '', direction: 'down' }
         : chosen === 'move'
@@ -371,6 +379,17 @@ function stepEditor(
     )
     box.append(field(t('Name on the box'), speaker), field(t('What is said'), lines))
     box.append(aiLink(handlers))
+    return box
+  }
+
+  if (step.kind === 'logo') {
+    const text = textInput(step.text)
+    text.placeholder = t('The words on the card')
+    text.addEventListener('change', () => change({ ...step, text: text.value.trim() }))
+    const duration = numberInput(step.duration, 0.1, 20)
+    duration.step = '0.1'
+    duration.addEventListener('change', () => change({ ...step, duration: Number(duration.value) }))
+    box.append(field(t('The words on the card'), text), field(t('Seconds'), duration))
     return box
   }
 
@@ -481,6 +500,7 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
   for (const scene of project.scenes) {
     const node = button(`scene${scene.id === openSceneId ? ' active' : ''}`, scene.name)
     if (scene.kind === 'battle') node.append(make('span', 'tag', t('Battle')))
+    if (scene.kind === 'title') node.append(make('span', 'tag', t('Opening')))
     node.addEventListener('click', () => {
       openSceneId = scene.id
       openStep = 0
@@ -528,6 +548,15 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
         'p',
         'muted',
         t('A battle scene is played by talking to a foe. Pick it in the character card, under Fight scene.')
+      )
+    )
+  }
+  if (scene.kind === 'title') {
+    detail.append(
+      make(
+        'p',
+        'muted',
+        t('The opening is played before the menu: logos, title cards, a thank you. Only the first one counts.')
       )
     )
   }
@@ -939,6 +968,9 @@ export interface RulesHandlers {
   /** The combat mechanic of the world, and the scene that comes with it. */
   setCombat(kind: CombatKind): void
   makeBattleScene(kind: CombatKind): void
+  /** How the game opens: the menu, and the introduction after a new game. */
+  setTitle<K extends keyof TitleConfig>(key: K, value: TitleConfig[K]): void
+  makeOpeningScene(): void
 }
 
 export function waterName(rule: WaterRule): string {
@@ -985,13 +1017,17 @@ export function issueText(issue: Issue): string {
       return t('The battle scene {name} has nobody in it.', issue.values)
     case 'battle-sprite-missing':
       return t('{name} fights in {scene} and has no combat sprite.', issue.values)
+    case 'title-twice':
+      return t('{name} is a second opening scene, and only the first one is played.', issue.values)
     default:
       return ''
   }
 }
 
 export function sceneKindName(kind: SceneKind): string {
-  return kind === 'battle' ? t('A fight') : t('A story beat')
+  if (kind === 'battle') return t('A fight')
+  if (kind === 'title') return t('The opening')
+  return t('A story beat')
 }
 
 /**
@@ -1099,6 +1135,52 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     body.append(hint)
   } else if (system.family !== 'none') {
     body.append(make('p', 'muted', t('No battle scene: this fight happens on the map itself.')))
+  }
+
+  body.append(make('h3', '', t('How the game opens')))
+  const menu = selectOf(
+    [
+      { value: 'off', label: t('Straight into the world') },
+      { value: 'on', label: t('The menu: new game or continue') }
+    ],
+    project.title.menu ? 'on' : 'off'
+  )
+  menu.addEventListener('change', () =>
+    handlers.setTitle('menu', menu.value === 'on')
+  )
+  const intro = selectOf(
+    [
+      { value: '', label: t('Nothing: the game begins') },
+      ...project.scenes
+        .filter((scene) => scene.kind === 'story')
+        .map((scene) => ({ value: scene.id, label: scene.name }))
+    ],
+    project.title.introSceneId ?? ''
+  )
+  intro.addEventListener('change', () =>
+    handlers.setTitle('introSceneId', intro.value || null)
+  )
+  body.append(field(t('At the start'), menu))
+  body.append(field(t('After a new game'), intro))
+
+  const opening = openingScene(project)
+  if (opening) {
+    body.append(
+      make(
+        'p',
+        'muted',
+        t('It opens with {name}: logos and cards, edited in the Scenes window.', {
+          name: opening.name
+        })
+      )
+    )
+  } else {
+    body.append(
+      make('p', 'muted', t('No opening scene: the game begins without a card first.'))
+    )
+    const makeOpening = button('ghost small', t('Make the opening scene'))
+    makeOpening.addEventListener('click', () => handlers.makeOpeningScene())
+    body.append(makeOpening)
   }
 
   body.append(make('h3', '', t('How the words look')))

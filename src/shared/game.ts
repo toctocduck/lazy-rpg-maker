@@ -20,6 +20,7 @@ import {
   findRoom,
   inMap,
   isWaterAt,
+  openingScene,
   portalAt,
   roomAt,
   tileAt,
@@ -35,6 +36,7 @@ import {
   type SceneStep,
   type TransitionId
 } from './doc'
+import { applySave, saveNow, type SaveStore } from './save'
 import { t } from './i18n'
 import { characterMask, maskBlocksBox, tileMask } from './collision'
 
@@ -182,7 +184,24 @@ export interface GameState {
   /** The bag screen: whether it is open, and which row the cursor is on. */
   bagOpen: boolean
   bagIndex: number
+  /** The opening menu, or null while the game itself is being played. */
+  menu: MenuRun | null
+  /** Where this game keeps its save, or null in a world that never saves. */
+  store: SaveStore | null
+  /** True when there is something to continue from. */
+  hasSave: boolean
 }
+
+/**
+ * The menu at the start of a game: two doors and a cursor. It belongs to the
+ * game and not to the story, so it is a state of its own and not a scene step.
+ */
+export interface MenuRun {
+  /** Which door the cursor is on, as an index into menuEntries. */
+  index: number
+}
+
+export type MenuChoice = 'new' | 'continue'
 
 /** One row of the bag: a kind of thing, and how many of it. */
 export interface BagEntry {
@@ -202,8 +221,12 @@ function freshScreen(): ScreenState {
   return { fadeColour: 'black', fadeAlpha: 0, shakeX: 0, shakeY: 0 }
 }
 
-/** A world ready to play: the hero starts where you placed it. */
-export function createState(project: Project): GameState {
+/**
+ * A world ready to play: the hero starts where you placed it. The store is
+ * where saves go: the same code runs in a world with one (the exported game,
+ * Play mode) and in a test with none at all.
+ */
+export function createState(project: Project, store: SaveStore | null = null): GameState {
   const hero = findHero(project)
   const x = hero ? hero.x + 0.5 : project.map.cols / 2
   const y = hero ? hero.y + FEET_IN_CELL : project.map.rows / 2
@@ -235,7 +258,10 @@ export function createState(project: Project): GameState {
     purse: startingPurse(project),
     opened: [],
     bagOpen: false,
-    bagIndex: 0
+    bagIndex: 0,
+    menu: null,
+    store,
+    hasSave: store ? store.read() !== null : false
   }
 }
 
@@ -610,6 +636,9 @@ function land(
   state.screen.fadeAlpha = 0
   state.screen.shakeX = 0
   state.screen.shakeY = 0
+  // A landing is the moment worth remembering: the room the player just walked
+  // into, with everything they are carrying.
+  saveNow(state)
 }
 
 function advanceTrip(state: GameState, project: Project, dt: number): void {
@@ -708,6 +737,7 @@ function stepDuration(step: SceneStep): number {
     case 'appear':
     case 'disappear':
     case 'move':
+    case 'logo':
     case 'wait':
     case 'fade':
     case 'shake':
@@ -730,7 +760,7 @@ function beginStep(state: GameState, project: Project, scene: Scene, index: numb
   run.fromFocus = state.focus ? { ...state.focus } : null
   const step = scene.steps[index]
   if (!step) {
-    endScene(state)
+    closeScene(state, project)
     return
   }
   if (step.kind === 'say') {
@@ -756,6 +786,97 @@ export function endScene(state: GameState): void {
   state.screen.fadeAlpha = 0
   state.screen.shakeX = 0
   state.screen.shakeY = 0
+}
+
+/**
+ * Ends a scene, and sees to it that the opening hands over to the menu: a title
+ * card that ends is a game asking whether to begin or to carry on.
+ */
+function closeScene(state: GameState, project: Project): void {
+  const run = state.cutscene
+  const scene = run ? findScene(project, run.sceneId) : null
+  endScene(state)
+  if (scene && scene.kind === 'title') {
+    if (project.title.menu) openMenu(state)
+    else startWorld(state, project)
+  }
+}
+
+/** The doors of the opening menu, in the order they are shown. */
+export function menuEntries(state: GameState): MenuChoice[] {
+  return state.hasSave ? ['new', 'continue'] : ['new']
+}
+
+/** Opens the menu, asking the store first whether there is anything to resume. */
+export function openMenu(state: GameState): void {
+  state.hasSave = state.store ? state.store.read() !== null : false
+  state.menu = { index: 0 }
+  state.dialogue = null
+  state.cutscene = null
+  state.actors = {}
+  state.focus = null
+  state.transition = null
+  state.bagOpen = false
+  state.screen.fadeAlpha = 0
+  state.screen.shakeX = 0
+  state.screen.shakeY = 0
+}
+
+/** Moves the cursor of the menu, and wraps around like a list of two. */
+export function menuMove(state: GameState, delta: number): void {
+  const run = state.menu
+  if (!run || delta === 0) return
+  const count = menuEntries(state).length
+  run.index = (((run.index + delta) % count) + count) % count
+}
+
+/**
+ * Presses enter on the menu: a new game starts from the top and plays the
+ * introduction, and a saved game picks up where it was left.
+ */
+export function menuConfirm(state: GameState, project: Project): boolean {
+  const run = state.menu
+  if (!run) return false
+  const choice = menuEntries(state)[run.index] ?? 'new'
+  state.menu = null
+  if (choice === 'continue') {
+    const data = state.store ? state.store.read() : null
+    if (applySave(state, project, data)) return true
+    // The save vanished between the menu and the key: beginning is better than
+    // a black screen.
+  }
+  startWorld(state, project)
+  return true
+}
+
+/**
+ * A new game: the world as it was made, then the introduction, if the author
+ * wrote one. Everything the last game changed is forgotten, which is the whole
+ * meaning of "new".
+ */
+export function startWorld(state: GameState, project: Project): void {
+  const store = state.store
+  Object.assign(state, createState(project, store))
+  const intro = findScene(project, project.title.introSceneId)
+  if (intro) startScene(state, project, intro.id)
+}
+
+/**
+ * The game as the player meets it: the opening scene with the logos, then the
+ * menu, then the world. A world with neither an opening nor a menu starts in
+ * the world, exactly as before.
+ */
+export function startOpening(state: GameState, project: Project): void {
+  const scene = openingScene(project)
+  if (scene) {
+    startScene(state, project, scene.id)
+    return
+  }
+  if (project.title.menu) {
+    openMenu(state)
+    return
+  }
+  startWorld(state, project)
 }
 
 /** Plays a scene from the top. The hero keeps standing where it was. */
@@ -924,6 +1045,8 @@ export function advance(
   const dt = Math.min(Math.max(seconds, 0), 0.1)
   state.clock += dt
 
+  // The menu is a door: the world behind it is not running yet.
+  if (state.menu) return
   if (state.transition) {
     advanceTrip(state, project, dt)
     return
@@ -1091,6 +1214,7 @@ export function talk(state: GameState, project: Project): boolean {
   }
   // A menu is a menu: the action key belongs to the bag while it is open.
   if (state.bagOpen) return false
+  if (state.menu) return false
   // During a scene the hero does not chat with the neighbours.
   if (state.cutscene || state.transition) return false
   const who = inFrontOf(project, state.hero)

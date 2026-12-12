@@ -11,15 +11,28 @@ import {
   bagKey,
   closeBag,
   createState,
+  menuConfirm,
+  menuEntries,
+  menuMove,
   openBag,
+  startOpening,
   talk,
   type GameState
 } from '../shared/game'
+import { browserStorage, localStore, saveKey, saveNow } from '../shared/save'
 import { Controller } from '../shared/gamepad'
-import { chooseViewport, drawScene, sceneHeight, sceneWidth } from '../shared/render'
+import {
+  chooseViewport,
+  drawScene,
+  menuHitTest,
+  sceneHeight,
+  sceneWidth
+} from '../shared/render'
 
 const TALK_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyE'])
 const BAG_KEYS = new Set(['KeyI'])
+const UP_KEYS = new Set(['ArrowUp', 'KeyW'])
+const DOWN_KEYS = new Set(['ArrowDown', 'KeyS'])
 
 /** The project travels in a JSON block, so the game is one self-contained file. */
 function readProject(): Project | null {
@@ -52,7 +65,13 @@ function start(): void {
   if (!foundContext) return
   const context: CanvasRenderingContext2D = foundContext
 
-  const state: GameState = createState(project)
+  // The save lives in this browser, under the name of this game: open the file
+  // twice and the menu offers to carry on where the last game was left.
+  const state: GameState = createState(
+    project,
+    localStore(saveKey(project), browserStorage())
+  )
+  startOpening(state, project)
   const controller = new Controller()
   let talkQueued = false
   let bagQueued = false
@@ -94,7 +113,35 @@ function start(): void {
   }
 
   window.addEventListener('resize', resize)
+  // A phone has no arrow keys: the menu is the one screen it can use, so a tap
+  // on a door chooses it.
+  canvas.addEventListener('pointerdown', (event) => {
+    const run = state.menu
+    if (!run) return
+    const box = canvas.getBoundingClientRect()
+    // A tap arrives in the page's pixels: back to the world's own.
+    const x = ((event.clientX - box.left) / box.width) * (canvas.width / scale)
+    const y = ((event.clientY - box.top) / box.height) * (canvas.height / scale)
+    const choice = menuHitTest(state, { cols, rows }, x, y)
+    if (!choice) return
+    menuMove(state, menuEntries(state).indexOf(choice) - run.index)
+    menuConfirm(state, project)
+  })
+  // Leaving the page is the last moment a save can be written, and on a phone
+  // it is often the only one worth having.
+  window.addEventListener('pagehide', () => saveNow(state))
+  window.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveNow(state)
+  })
   window.addEventListener('keydown', (event) => {
+    if (state.menu) {
+      event.preventDefault()
+      if (event.repeat) return
+      if (UP_KEYS.has(event.code)) menuMove(state, -1)
+      else if (DOWN_KEYS.has(event.code)) menuMove(state, 1)
+      else if (TALK_KEYS.has(event.code)) menuConfirm(state, project)
+      return
+    }
     if (state.bagOpen) {
       event.preventDefault()
       if (!event.repeat) bagKey(state, project, event.code)

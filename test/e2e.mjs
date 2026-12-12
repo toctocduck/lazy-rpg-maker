@@ -675,6 +675,36 @@ async function run(language, port, expected) {
         (await page.evaluate('document.querySelectorAll("#rules-body .note p").length')) >= 1
     )
 
+    // --- The opening: two cards, then a menu
+    check(
+      `${expected.lang}: the rules window makes an opening scene`,
+      await page.evaluate(`(() => {
+        const button = [...document.querySelectorAll('#rules-body button')]
+          .find((one) => one.textContent === 'Make the opening scene' || one.textContent === "Crea la scena d'apertura")
+        if (!button) return false
+        button.click()
+        return true
+      })()`)
+    )
+    await sleep(700)
+    const withOpening = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: the opening scene is in the project`,
+      withOpening.scenes.some((scene) => scene.kind === 'title') &&
+        withOpening.title &&
+        withOpening.title.menu === true,
+      `title: ${JSON.stringify(withOpening.title)}`
+    )
+    check(
+      `${expected.lang}: it arrives with cards to read`,
+      (withOpening.scenes.find((scene) => scene.kind === 'title')?.steps.length ?? 0) >= 2
+    )
+    check(
+      `${expected.lang}: the window now says what the game opens with`,
+      (await page.evaluate(`[...document.querySelectorAll('#rules-body button')]
+        .filter((one) => one.textContent === 'Make the opening scene' || one.textContent === "Crea la scena d'apertura").length`)) === 0
+    )
+
     // Back to the safe rule for the rest of the run.
     await page.evaluate(`(() => {
       const select = document.querySelector('#rules-body select')
@@ -684,6 +714,22 @@ async function run(language, port, expected) {
     await sleep(400)
     await page.evaluate('document.getElementById("rules-close").click()')
     await sleep(200)
+
+    // How much of the left edge of the picture is black: the world fills the
+    // window, a menu does not.
+    const darkEdge = async () =>
+      page.evaluate(`(() => {
+        const c = document.getElementById('play-canvas')
+        const ctx = c.getContext('2d')
+        const data = ctx.getImageData(0, 0, 8, c.height).data
+        let dark = 0
+        let total = 0
+        for (let i = 0; i < data.length; i += 4) {
+          total += 1
+          if (data[i] < 40 && data[i + 1] < 40 && data[i + 2] < 40) dark += 1
+        }
+        return dark / total
+      })()`)
 
     // --- Play mode
     await page.evaluate('window.dispatchEvent(new KeyboardEvent("keydown", { key: "F5" }))')
@@ -696,6 +742,25 @@ async function run(language, port, expected) {
     check(
       `${expected.lang}: the game canvas has a size`,
       (await page.evaluate('document.getElementById("play-canvas").width')) > 100
+    )
+    await page.screenshot(`${language}-opening.png`)
+    // Two cards of about a second and a half, then the menu: the world is
+    // behind a black screen until somebody chooses.
+    await sleep(3600)
+    const behindTheMenu = await darkEdge()
+    check(
+      `${expected.lang}: after the cards the game asks, on a black screen`,
+      behindTheMenu > 0.5,
+      `dark ${behindTheMenu}`
+    )
+    await page.screenshot(`${language}-menu.png`)
+    await press('Enter', 'Enter', 13)
+    await sleep(700)
+    const afterChoosing = await darkEdge()
+    check(
+      `${expected.lang}: choosing a new game opens the world`,
+      afterChoosing < 0.2,
+      `dark ${afterChoosing}`
     )
     const litPixels = await page.evaluate(`(() => {
       const c = document.getElementById('play-canvas')
@@ -753,19 +818,6 @@ async function run(language, port, expected) {
     )
 
     // --- Walking into the front door: a portal, a fade, and a room
-    const darkEdge = async () =>
-      page.evaluate(`(() => {
-        const c = document.getElementById('play-canvas')
-        const ctx = c.getContext('2d')
-        const data = ctx.getImageData(0, 0, 8, c.height).data
-        let dark = 0
-        let total = 0
-        for (let i = 0; i < data.length; i += 4) {
-          total += 1
-          if (data[i] < 40 && data[i + 1] < 40 && data[i + 2] < 40) dark += 1
-        }
-        return dark / total
-      })()`)
     const outInTheMeadow = await darkEdge()
     check(
       `${expected.lang}: the village fills the window`,
@@ -823,8 +875,27 @@ async function run(language, port, expected) {
       (await page.evaluate('document.getElementById("game").width')) > 100
     )
     check(
-      `${expected.lang}: the exported game draws the world`,
+      `${expected.lang}: the exported game draws something`,
       (await page.evaluate('document.getElementById("game").toDataURL().length')) > 8000
+    )
+    // The opening plays in the export too, and its menu waits for a key.
+    await sleep(3200)
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: 'Enter',
+      code: 'Enter',
+      windowsVirtualKeyCode: 13
+    })
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: 'Enter',
+      code: 'Enter',
+      windowsVirtualKeyCode: 13
+    })
+    await sleep(600)
+    check(
+      `${expected.lang}: the exported game opens the world when you choose`,
+      (await page.evaluate('document.getElementById("game").toDataURL().length')) > 20000
     )
     // Walk right for a moment: no exception may come out of it.
     await page.send('Input.dispatchKeyEvent', {

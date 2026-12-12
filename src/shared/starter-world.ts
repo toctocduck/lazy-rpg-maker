@@ -10,6 +10,7 @@ import {
   DEFAULT_BAG,
   DEFAULT_COMBAT,
   DEFAULT_RULES,
+  DEFAULT_TITLE,
   DEFAULT_STYLE,
   DEFAULT_TRANSITION,
   FORMAT,
@@ -282,7 +283,8 @@ export function createStarterProject(): Project {
       enabled: true,
       currencies: [{ id: 'c1', name: t('Gold'), symbol: 'G', start: 30 }]
     },
-    combat: { kind: 'none' }
+    combat: { kind: 'none' },
+    title: { ...DEFAULT_TITLE }
   }
 
   // If a cell is taken, the first free one nearby is used: the starter world
@@ -376,7 +378,8 @@ export function createEmptyProject(): Project {
     items: [],
     bag: { ...DEFAULT_BAG },
     coins: { enabled: false, currencies: [] },
-    combat: { ...DEFAULT_COMBAT }
+    combat: { ...DEFAULT_COMBAT },
+    title: { ...DEFAULT_TITLE }
   }
   placeCharacter(project, 'hero', Math.floor(project.map.cols / 2), Math.floor(project.map.rows / 2))
   return project

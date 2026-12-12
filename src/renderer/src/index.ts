@@ -9,6 +9,7 @@ import {
   TILES,
   battleSceneSteps,
   checkProject,
+  openingSteps,
   clampRoom,
   nextPortalId,
   nextRoomId,
@@ -650,6 +651,33 @@ const rulesHandlers: RulesHandlers = {
     buildRules(state.project, rulesHandlers)
     renderCardNow()
     scheduleSave()
+  },
+  setTitle(key, value) {
+    state.history.begin(state.project)
+    state.project.title[key] = value
+    state.history.commit(state.project)
+    buildRules(state.project, rulesHandlers)
+    scheduleSave()
+  },
+  makeOpeningScene() {
+    const project = state.project
+    state.history.begin(project)
+    const scene: Scene = {
+      id: nextSceneId(project),
+      name: t('The opening'),
+      steps: openingSteps(project),
+      transition: null,
+      kind: 'title'
+    }
+    project.scenes.push(scene)
+    // An opening that hands over to nothing would be two cards and then the
+    // game: the button makes the pair, because that is what an opening is for.
+    project.title.menu = true
+    state.history.commit(project)
+    buildRules(project, rulesHandlers)
+    renderCardNow()
+    scheduleSave()
+    showToast(t('{name} is ready: it is in the Scenes window.', { name: scene.name }))
   },
   makeBattleScene(kind) {
     const project = state.project

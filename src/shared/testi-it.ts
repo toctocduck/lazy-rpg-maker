@@ -84,7 +84,7 @@ export const ITALIAN: Record<string, string> = {
 
   // Modalità Gioca
   'Arrows, WASD or a controller': 'Frecce, WASD o il controller',
-  'Enter or A to talk': 'Invio o A per parlare',
+  'Enter or A to talk, and to choose': 'Invio o A: parla e sceglie',
   'Without a mouse: arrows move the cursor, space paints, X erases.':
     'Senza mouse: le frecce muovono il cursore, spazio dipinge, X cancella.',
   'Back to the editor': 'Torna all\'editor',
@@ -623,5 +623,28 @@ export const ITALIAN: Record<string, string> = {
   'The fight is over.': 'Lo scontro è finito.',
   'Here it comes.': 'Eccolo che arriva.',
   'It is over.': 'È finita.',
-  'Ready?': 'Pronti?'
+  'Ready?': 'Pronti?',
+
+  // L'apertura: le card, il menu e il salvataggio
+  'A card of words': 'Una scritta a tutto schermo',
+  'The words on the card': 'Le parole sullo schermo',
+  '{name} is a second opening scene, and only the first one is played.':
+    '{name} è una seconda scena di apertura, e si gioca solo la prima.',
+  'Made with Lazy RPG Maker': 'Fatto con Lazy RPG Maker',
+  Continue: 'Continua',
+  'New game': 'Nuova partita',
+  Opening: 'Apertura',
+  'The opening': "L'apertura",
+  'The opening is played before the menu: logos, title cards, a thank you. Only the first one counts.':
+    "L'apertura si gioca prima del menu: loghi, scritte, un grazie. Conta solo la prima.",
+  'How the game opens': 'Come si apre il gioco',
+  'Straight into the world': 'Dritto nel mondo',
+  'The menu: new game or continue': 'Il menu: nuova partita o continua',
+  'After a new game': 'Dopo una nuova partita',
+  'Nothing: the game begins': 'Niente: comincia il gioco',
+  'It opens with {name}: logos and cards, edited in the Scenes window.':
+    "Si apre con {name}: loghi e scritte, da modificare nella finestra Scene.",
+  'No opening scene: the game begins without a card first.':
+    'Nessuna scena di apertura: il gioco comincia senza una scritta prima.',
+  'Make the opening scene': "Crea la scena d'apertura"
 }

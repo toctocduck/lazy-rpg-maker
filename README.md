@@ -35,6 +35,9 @@ want your own art, there is one format to respect and no metadata to fill in.
   happens on the map while you walk. Pick one in the Rules window and it lists
   what it needs, says which battle sprites to draw, and builds the battle scene
   for you; pick "no fighting" and the whole thing disappears.
+- **An opening, a menu and saves**: title cards for logos, a *new game /
+  continue* menu, an optional introduction, and one save written by itself
+  whenever the hero lands somewhere new.
 - **Sprite sheets you bring**: two accepted sizes, decided by the file itself.
   See [docs/ASSET-FORMAT.md](docs/ASSET-FORMAT.md).
 - **Play in the window** with F5, and come back with Escape.
@@ -111,7 +114,8 @@ src/shared/     the whole brain, no windows anywhere
                   scenes, forgiving loading
   assets.ts       the sprite sheet format, as code
   sheets.ts       importing and decoding a PNG
-  game.ts         movement, talking, camera, portals, cutscenes
+  game.ts         movement, talking, camera, portals, cutscenes, the menu
+  save.ts         what survives a closed window, and where it is kept
   collision.ts    which pixels block you
   palette.ts      the colours, and the four-per-drawing rule
   art.ts          the drawings, made of rectangles and circles, portals included
@@ -203,6 +207,37 @@ a world where nothing can cause them, drowning that sends you back to the start
 of the map however far you had walked, a scene no portal can reach. Nothing is
 blocked: you are told, and you decide. The Rules button grows a red dot when
 there is an error.
+
+## The opening, the menu, and what survives a closed window
+
+A game can begin before the world does. The Rules window has a section for it: a
+**menu** with *new game* and *continue*, an optional **introduction** scene played
+when a new game starts, and one button — *Make the opening scene* — that writes a
+scene of kind **Opening**. That scene is a cutscene like the others, played before
+the menu appears; it is where the logos go.
+
+**A card of words** is the new step for it: a line of text, big, centred, on black,
+fading in and out on its own length. Two of them make a studio name and a title, and
+that is the whole of a classic opening sequence. The opening scene is a scene, so it
+can also fade, shake, or say something.
+
+**Saves** are deliberately dull. There is no save screen and no slots: the game
+writes one save by itself, every time the hero **lands somewhere new** (after a
+portal, a door, a stair) and every time the page is left or hidden — which on a
+phone is the moment that matters. *Continue* puts the hero back there, with its
+hearts, its bag, its coins, and the chests it has already emptied. *New game*
+forgets all of it and plays the introduction.
+
+The save lives in the browser's own storage, under the name of the game, so the
+exported file keeps working when it is opened again tomorrow, on the same machine
+and browser. When the browser refuses to keep anything — a private window, a
+locked-down phone — the game quietly keeps the save in memory for the session
+instead of showing an error. Nothing is uploaded and nothing is shared: a save
+never leaves the device.
+
+A phone can use the menu too: a tap on *new game* or *continue* chooses it. Walking
+still asks for a keyboard or a controller, which is the honest limit of a game file
+that has to run anywhere.
 
 ## How a world fights
 
@@ -326,7 +361,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 119 unit tests
+npm test             # 133 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -335,10 +370,11 @@ writes its lines, opens the AI picker and closes it, places a portal through the
 wizard and checks where it comes out, takes it away again, adds a step to the
 starter cutscene, opens the world window, changes a rule and reads the check it
 provokes, picks a combat mechanic and reads the battle scene the maker builds for
-it, checks the autosave file, walks into the front door in Play mode to see the
+it, makes the opening scene and watches its cards end on the menu in Play mode,
+checks the autosave file, walks into the front door in Play mode to see the
 room and the cutscene, then builds a game file from the export and plays
 *that* — so the promise "one file that works" is checked, not assumed. There are
-138 checks, in English and in Italian. Screenshots land in
+152 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
@@ -349,7 +385,9 @@ themselves, the four box styles and fonts, the room camera and its walls, every
 kind of scene step, the transitions, the map resize, the bag and its two pockets,
 the gift a chest gives once, the purse and its currencies, the fifteen combat
 mechanics and the battle scene each family produces, the foe that starts a fight
-instead of a conversation, and the reading of a project saved by version 1.
+instead of a conversation, the opening cards and the menu, a save that comes back
+with its bag and its emptied chests, a save that is refused by the storage and
+falls back to memory, and the reading of a project saved by version 1.
 
 ## Licence
 

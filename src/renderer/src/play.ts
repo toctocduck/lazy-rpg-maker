@@ -10,15 +10,21 @@ import {
   bagKey,
   closeBag,
   createState,
+  menuConfirm,
+  menuMove,
   openBag,
+  startOpening,
   talk,
   type GameState
 } from '../../shared/game'
+import { browserStorage, localStore, saveKey } from '../../shared/save'
 import { Controller } from '../../shared/gamepad'
 import { chooseViewport, drawScene, sceneHeight, sceneWidth } from '../../shared/render'
 
 const TALK_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyE'])
 const BAG_KEYS = new Set(['KeyI'])
+const UP_KEYS = new Set(['ArrowUp', 'KeyW'])
+const DOWN_KEYS = new Set(['ArrowDown', 'KeyS'])
 
 export class PlayMode {
   private state: GameState | null = null
@@ -52,7 +58,11 @@ export class PlayMode {
     // A copy: a cutscene can move characters around, and Play must never
     // rearrange the world you are editing.
     this.project = cloneProject(project)
-    this.state = createState(this.project)
+    // Play mode keeps its own save, in this window: the same key the exported
+    // game uses, so the menu can offer "continue" here too.
+    const store = localStore(saveKey(this.project), browserStorage())
+    this.state = createState(this.project, store)
+    startOpening(this.state, this.project)
     this.previous = 0
     this.talkQueued = false
     this.bagQueued = false
@@ -118,6 +128,16 @@ export class PlayMode {
 
   private onKeyDown = (event: KeyboardEvent): void => {
     if (!this.state) return
+    const project = this.project
+    if (this.state.menu) {
+      event.preventDefault()
+      if (event.repeat) return
+      if (UP_KEYS.has(event.code)) menuMove(this.state, -1)
+      else if (DOWN_KEYS.has(event.code)) menuMove(this.state, 1)
+      else if (TALK_KEYS.has(event.code) && project) menuConfirm(this.state, project)
+      else if (event.code === 'Escape') this.stop()
+      return
+    }
     if (this.project && this.state.bagOpen) {
       event.preventDefault()
       if (!event.repeat) bagKey(this.state, this.project, event.code)

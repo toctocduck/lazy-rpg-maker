@@ -1,0 +1,312 @@
+// What a game remembers between two sessions.
+//
+// A save is small on purpose. It holds where the hero is, what it carries, and
+// what it has already taken from the world; the world itself is the game file,
+// and a save that also copied the world would go stale the moment the file is
+// exported again.
+//
+// Nothing here needs a browser: a store is anything with read, write and clear,
+// so the same code runs in the exported page, in the editor's Play mode, and in
+// a test with a variable for storage.
+
+import { DIRECTIONS, roomAt, portalAt, type Direction, type Project } from './doc'
+import type { BagEntry, GameState } from './game'
+
+/** Bumped when the shape of a save changes: an older one is read, not trusted. */
+export const SAVE_VERSION = 1
+
+export interface SavedPlace {
+  x: number
+  y: number
+  direction: Direction
+}
+
+export interface SaveData {
+  version: number
+  /** When it was written, in milliseconds. Kept for the day a menu shows it. */
+  at: number
+  hero: SavedPlace
+  /** Where a death sends the hero back to. */
+  start: SavedPlace
+  hp: number
+  bag: BagEntry[]
+  purse: Record<string, number>
+  /** The props whose gift was already taken: a chest gives once, even later. */
+  opened: string[]
+}
+
+/**
+ * Somewhere a save can live. The exported game keeps it in the browser, the
+ * editor in its own window, and a test in a variable.
+ */
+export interface SaveStore {
+  read(): SaveData | null
+  write(data: SaveData): void
+  clear(): void
+}
+
+/** The half of `localStorage` this needs, so a test can pass anything similar. */
+export interface TextStorage {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+  removeItem(key: string): void
+}
+
+/** The browser's own storage, when there is one and it is willing to keep it. */
+export function browserStorage(): TextStorage | null {
+  try {
+    const storage = (globalThis as { localStorage?: TextStorage }).localStorage
+    if (!storage) return null
+    // Touching it is the only way to know: a private window throws right here.
+    const probe = 'lazy-rpg-maker/probe'
+    storage.setItem(probe, '1')
+    storage.removeItem(probe)
+    return storage
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Where the save of one game lives. One key per game name, so a world and the
+ * game exported from it are the same game, and two games are not.
+ */
+export function saveKey(project: Project): string {
+  const slug = project.name
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return `lazy-rpg-maker/save/${slug || 'game'}`
+}
+
+/** A store that lasts as long as the page: the last resort, never an error. */
+export function memoryStore(): SaveStore {
+  let kept: SaveData | null = null
+  return {
+    read: () => kept,
+    write: (data) => {
+      kept = data
+    },
+    clear: () => {
+      kept = null
+    }
+  }
+}
+
+/**
+ * A store that lasts until the player clears the browser's data. When the
+ * storage refuses to keep anything (a private window, a locked-down phone), it
+ * quietly becomes a memory store: the game still runs, it just forgets.
+ */
+export function localStore(key: string, storage: TextStorage | null): SaveStore {
+  const fallback = memoryStore()
+  if (!storage) return fallback
+  return {
+    read() {
+      try {
+        const raw = storage.getItem(key)
+        if (!raw) return fallback.read()
+        return readSave(JSON.parse(raw)) ?? fallback.read()
+      } catch {
+        return fallback.read()
+      }
+    },
+    write(data) {
+      try {
+        storage.setItem(key, JSON.stringify(data))
+      } catch {
+        fallback.write(data)
+      }
+    },
+    clear() {
+      try {
+        storage.removeItem(key)
+      } catch {
+        // Nothing to do: there was nothing kept.
+      }
+      fallback.clear()
+    }
+  }
+}
+
+function isDirection(value: unknown): value is Direction {
+  return typeof value === 'string' && (DIRECTIONS as string[]).includes(value)
+}
+
+function wholeNumber(value: unknown, min: number, max: number): number | null {
+  const n = typeof value === 'number' ? value : Number.NaN
+  if (!Number.isFinite(n)) return null
+  return Math.min(max, Math.max(min, Math.round(n)))
+}
+
+function place(value: unknown): SavedPlace | null {
+  const raw = (value ?? {}) as Partial<SavedPlace>
+  if (typeof raw.x !== 'number' || typeof raw.y !== 'number') return null
+  if (!Number.isFinite(raw.x) || !Number.isFinite(raw.y)) return null
+  return {
+    x: raw.x,
+    y: raw.y,
+    direction: isDirection(raw.direction) ? raw.direction : 'down'
+  }
+}
+
+/**
+ * Reads whatever was found in storage. A save written by an older version, or
+ * edited by hand, or half written, comes back as null instead of throwing: the
+ * menu simply offers "new game", and nobody loses a game that never existed.
+ */
+export function readSave(data: unknown): SaveData | null {
+  if (!data || typeof data !== 'object') return null
+  const raw = data as Partial<SaveData>
+  const hero = place(raw.hero)
+  const start = place(raw.start) ?? hero
+  if (!hero || !start) return null
+
+  const bag: BagEntry[] = []
+  if (Array.isArray(raw.bag)) {
+    for (const entry of raw.bag) {
+      const item = (entry ?? {}) as Partial<BagEntry>
+      if (typeof item.id !== 'string' || !item.id) continue
+      if (typeof item.count !== 'number' || !Number.isFinite(item.count)) continue
+      const count = Math.round(item.count)
+      // Nothing is carried in an amount of zero or less.
+      if (count < 1) continue
+      bag.push({ id: item.id, count: Math.min(9999, count) })
+      if (bag.length >= 200) break
+    }
+  }
+
+  const purse: Record<string, number> = {}
+  if (raw.purse && typeof raw.purse === 'object') {
+    for (const [id, value] of Object.entries(raw.purse)) {
+      const amount = wholeNumber(value, 0, 999999)
+      if (amount !== null) purse[id] = amount
+    }
+  }
+
+  const opened: string[] = []
+  if (Array.isArray(raw.opened)) {
+    for (const id of raw.opened) {
+      if (typeof id === 'string' && id) opened.push(id)
+      if (opened.length >= 500) break
+    }
+  }
+
+  return {
+    version: wholeNumber(raw.version, 0, 1000) ?? SAVE_VERSION,
+    at: typeof raw.at === 'number' && Number.isFinite(raw.at) ? raw.at : 0,
+    hero,
+    start,
+    hp: wholeNumber(raw.hp, 0, 99) ?? 0,
+    bag,
+    purse,
+    opened
+  }
+}
+
+/** What the state looks like right now, ready to be kept. */
+export function captureSave(state: GameState): SaveData {
+  return {
+    version: SAVE_VERSION,
+    at: Date.now(),
+    hero: {
+      x: state.hero.x,
+      y: state.hero.y,
+      direction: state.hero.direction
+    },
+    start: { ...state.start },
+    hp: state.hp,
+    bag: state.bag.map((entry) => ({ ...entry })),
+    purse: { ...state.purse },
+    opened: [...state.opened]
+  }
+}
+
+/** Writes the save, if this game has anywhere to write it. */
+export function saveNow(state: GameState): boolean {
+  if (!state.store) return false
+  try {
+    state.store.write(captureSave(state))
+    state.hasSave = true
+    return true
+  } catch {
+    return false
+  }
+}
+
+function clamp(value: number, low: number, high: number): number {
+  return Math.min(high, Math.max(low, value))
+}
+
+/**
+ * Puts a save back into the state, keeping only the parts that still make
+ * sense: an item that no longer exists is dropped, a coin that is no longer in
+ * the purse is dropped, a hero standing outside a shrunken map is pulled in.
+ * Returns false when there was nothing readable to apply.
+ */
+export function applySave(state: GameState, project: Project, data: SaveData | null): boolean {
+  if (!data) return false
+
+  const x = clamp(data.hero.x, 0.5, project.map.cols - 0.5)
+  const y = clamp(data.hero.y, 0.5, project.map.rows - 0.5)
+  state.hero.x = x
+  state.hero.y = y
+  state.hero.direction = data.hero.direction
+  state.hero.steps = 0
+
+  state.start = {
+    x: clamp(data.start.x, 0.5, project.map.cols - 0.5),
+    y: clamp(data.start.y, 0.5, project.map.rows - 0.5),
+    direction: data.start.direction
+  }
+
+  // The bag keeps the things that still exist, in the order they were saved,
+  // and never more kinds than it can hold: the rules of the bag win.
+  const bag: BagEntry[] = []
+  let taken = 0
+  for (const entry of data.bag) {
+    const item = project.items.find((one) => one.id === entry.id)
+    if (!item) continue
+    if (item.pocket !== 'quest') {
+      if (taken >= project.bag.capacity) continue
+      taken += 1
+    }
+    bag.push({ id: item.id, count: entry.count })
+  }
+  state.bag = bag
+
+  const purse: Record<string, number> = {}
+  if (project.coins.enabled) {
+    for (const currency of project.coins.currencies) {
+      purse[currency.id] = data.purse[currency.id] ?? 0
+    }
+  }
+  state.purse = purse
+
+  state.opened = data.opened.filter((id) =>
+    project.characters.some((character) => character.id === id && character.gives !== null)
+  )
+
+  state.hp = project.rules.health === 'hearts' ? clamp(data.hp, 0, project.rules.hearts) : 0
+  state.safe = { x, y, direction: state.hero.direction }
+  state.room = roomAt(project, Math.floor(x), Math.floor(y))
+  state.ignorePortal = portalAt(project, Math.floor(x), Math.floor(y)) !== null
+  state.dialogue = null
+  state.cutscene = null
+  state.menu = null
+  state.actors = {}
+  state.transition = null
+  state.focus = null
+  state.wet = 0
+  state.swimming = false
+  state.notice = null
+  state.bagOpen = false
+  state.bagIndex = 0
+  state.screen.fadeAlpha = 0
+  state.screen.shakeX = 0
+  state.screen.shakeY = 0
+  return true
+}

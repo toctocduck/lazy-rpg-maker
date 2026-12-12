@@ -7,6 +7,7 @@
 import {
   FEET_IN_CELL,
   TILE_SIZE,
+  findScene,
   findSheet,
   portalExitDirection,
   tileAt,
@@ -22,10 +23,12 @@ import {
   bagRows,
   camera,
   itemById,
+  menuEntries,
   transitionPaint,
   walkFrame,
   type BagEntry,
   type GameState,
+  type MenuChoice,
   type View
 } from './game'
 import {
@@ -755,6 +758,121 @@ function drawNotice(
 }
 
 /**
+ * A card of words: the name of the game, a studio, a thank you. It brings its
+ * own black background, because a logo over a meadow is a label and not a logo,
+ * and it fades in and out on its own length, so a card of one second is a flash
+ * and one of three is a title.
+ */
+function drawLogo(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  width: number,
+  height: number
+): void {
+  const run = state.cutscene
+  if (!run) return
+  const scene = findScene(project, run.sceneId)
+  const step = scene?.steps[run.step]
+  if (!step || step.kind !== 'logo') return
+
+  ctx.fillStyle = BACKGROUND
+  ctx.fillRect(0, 0, width, height)
+
+  const duration = Math.max(0.1, step.duration)
+  const elapsed = Math.min(1, Math.max(0, run.elapsed / duration))
+  // In for the first fifth, out for the last: never cut, never linger.
+  const fade = Math.min(1, Math.min(elapsed, 1 - elapsed) / 0.2)
+  ctx.globalAlpha = Math.max(0, fade)
+  ctx.fillStyle = PALETTE.cream
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = fontOf(project, 30)
+  ctx.fillText(step.text, width / 2, height / 2 - 10)
+  ctx.fillStyle = PALETTE.gold
+  ctx.fillRect(width / 2 - 40, height / 2 + 18, 80, 2)
+  ctx.globalAlpha = 1
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+}
+
+/**
+ * The opening menu: the name of the game and its two doors, on black. Drawn in
+ * world pixels like everything else that lies over the world, so it is the same
+ * picture on every screen.
+ */
+function drawMenu(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  width: number,
+  height: number
+): void {
+  const run = state.menu
+  if (!run) return
+  ctx.fillStyle = BACKGROUND
+  ctx.fillRect(0, 0, width, height)
+
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = PALETTE.cream
+  ctx.font = fontOf(project, 28)
+  ctx.fillText(project.name, width / 2, height * 0.3)
+  ctx.fillStyle = PALETTE.gold
+  ctx.fillRect(width / 2 - 60, height * 0.3 + 24, 120, 2)
+
+  const entries: MenuChoice[] = menuEntries(state)
+  ctx.font = fontOf(project, 17)
+  entries.forEach((choice, index) => {
+    const y = height * 0.5 + index * 28
+    const label = choice === 'continue' ? t('Continue') : t('New game')
+    const chosen = index === run.index
+    ctx.fillStyle = chosen ? PALETTE.white : PALETTE.stone
+    ctx.fillText(label, width / 2, y)
+    if (!chosen) return
+    // A cursor in blocks, like everything else in this app.
+    const textWidth = ctx.measureText(label).width
+    const x = width / 2 - textWidth / 2 - 16
+    ctx.fillStyle = PALETTE.gold
+    ctx.beginPath()
+    ctx.moveTo(x, y - 6)
+    ctx.lineTo(x, y + 6)
+    ctx.lineTo(x + 9, y)
+    ctx.closePath()
+    ctx.fill()
+  })
+
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+}
+
+/**
+ * Which door of the menu a tap landed on, or null when it landed nowhere: the
+ * one thing a phone can do with a menu, since it has no arrow keys.
+ */
+export function menuHitTest(
+  state: GameState,
+  options: { cols: number; rows: number },
+  x: number,
+  y: number
+): MenuChoice | null {
+  const run = state.menu
+  if (!run) return null
+  const height = options.rows * TILE_SIZE
+  const width = options.cols * TILE_SIZE
+  const entries = menuEntries(state)
+  for (let index = 0; index < entries.length; index++) {
+    const lineY = height * 0.5 + index * 28
+    if (Math.abs(y - lineY) > 16) continue
+    // A generous half of the screen: aiming at a word with a thumb is not a
+    // game of skill.
+    if (Math.abs(x - width / 2) > width / 3) continue
+    return entries[index]
+  }
+  return null
+}
+
+/**
  * Fades and wipes, drawn over everything and in real pixels: a curtain that only
  * covers the world would leave the bars of the letterbox untouched.
  */
@@ -855,5 +973,7 @@ export function drawScene(
   drawHud(ctx, project, state)
   drawBag(ctx, project, state, worldWidth, worldHeight)
   drawNotice(ctx, project, state, worldWidth)
+  drawLogo(ctx, project, state, worldWidth, worldHeight)
+  drawMenu(ctx, project, state, worldWidth, worldHeight)
   drawOverlay(ctx, state, canvas.width, canvas.height)
 }
