@@ -38,7 +38,10 @@ function createWindow(): void {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: true,
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      // The helper that writes dialogue with you is a page in a panel, not a
+      // window of its own: it is a webview, and it needs to be allowed.
+      webviewTag: true
     }
   })
 
@@ -55,6 +58,16 @@ function createWindow(): void {
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url)
     return { action: 'deny' }
+  })
+
+  // The panel that holds an AI page gets no bridge, no Node and no preload: it
+  // is somebody else's page, and it stays that way. Only https gets in.
+  mainWindow.webContents.on('will-attach-webview', (event, preferences, params) => {
+    delete preferences.preload
+    preferences.nodeIntegration = false
+    preferences.contextIsolation = true
+    preferences.sandbox = true
+    if (!/^https:\/\//.test(params.src)) event.preventDefault()
   })
 
   const devUrl = process.env['ELECTRON_RENDERER_URL']

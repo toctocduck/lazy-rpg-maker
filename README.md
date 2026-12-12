@@ -20,8 +20,11 @@ want your own art, there is one format to respect and no metadata to fill in.
   chest. Each one already has something to say, so the first press of Play
   works before you write a word.
 - **Portals**: doors, stairs up and down, caves, tunnels, elevators, teleport
-  circles. Two clicks each: where you go in, where you come out. Every kind has
-  its own art and its own little animation.
+  circles, and **the edge of the map**: a path that leaves the picture and comes
+  back in from the far side of the next place, at the same height, with a
+  blinking arrow when you are a few steps away. A wizard asks where it comes
+  out, with the map in front of you and the problems listed before you create
+  it. Every kind has its own art and its own little animation.
 - **Rooms**: a rectangle of the map the camera locks to, so a house interior is
   really an interior and not a meadow seen through a hole in the wall.
 - **Scenes**: cutscenes made of steps (a line, someone appears, someone walks,
@@ -34,6 +37,14 @@ want your own art, there is one format to respect and no metadata to fill in.
   dialogue. It runs in any browser, offline, on a phone too.
 - **Undo, redo, autosave.** There is no Save button because there is nothing to
   decide: your work is written to disk as you go, and restored on launch.
+- **Rules**: what happens in water (walk on it, swim with another sprite, a wall
+  at the edge, a wall with a message, or drowning), whether there are hearts and
+  where a death puts you back. The window also lists what does not add up.
+- **Dialogue box and font** chosen for the whole game: four box styles, four
+  fonts, three text colours.
+- **Ask an AI**: a link under the lines opens a picker (Duck.ai first, then
+  Mistral, Claude, Gemini, ChatGPT) and the page docks at the bottom of the
+  window, so you can copy an idea straight into the box.
 - **Bilingual** interface, English and Italian, chosen from the system language.
 
 ![Playing the starter village](screenshots/play.png)
@@ -157,6 +168,43 @@ where someone is. Transitions can be set for the world (the default), for a
 scene, and for a single portal, in that order of specificity: no transition,
 fade to black, fade to white, and four wipes.
 
+## Water, hearts and the checks
+
+The Rules window is where the world decides how it behaves, once, instead of in
+every corner of the map.
+
+**Water** answers the oldest question of the genre. You can walk on it; or swim,
+with a sprite that loses its legs and two ripples; or find a wall at the edge; or
+a wall that says something when you push against it; or drown, which fades out
+and puts you back on dry land.
+
+**Hearts** are optional. With no hearts the game is pure exploration: nothing can
+hurt you, and nothing pretends to. With hearts, the only danger the engine knows
+today is deep water, and a death is not a game over: you come back where the game
+began, or on the last dry ground, with the hearts full again.
+
+The same window ends with the **checks**: the combinations that would produce a
+broken or pointless game, listed before they bite. A portal that comes out inside
+a wall, two portals on one cell, an edge portal that is not on an edge, hearts in
+a world where nothing can cause them, drowning that sends you back to the start
+of the map however far you had walked, a scene no portal can reach. Nothing is
+blocked: you are told, and you decide. The Rules button grows a red dot when
+there is an error.
+
+## The box, the font, and the world outside
+
+The look of the words is a project setting, not a per-line chore: four box
+styles (rounded, plain, light like a handheld, parchment), four fonts (system,
+typewriter, book, spaced out) and three text colours. Menus, dialogue, titles and
+the play window all follow it.
+
+When a line does not come, the dialogue card has an **Ask an AI** link. It opens a
+short list — Duck.ai first, because it is free and does not keep a profile of you,
+then Mistral, Claude, Gemini and ChatGPT — and the chosen page opens in a panel at
+the bottom of the window. It is somebody else's page: it gets no bridge, no Node,
+no files, and only `https`. If the page cannot be shown, it opens in your browser
+instead. Nothing is sent anywhere by the maker itself.
+
 ## Bringing your own sprites
 
 Two shapes, one rule, no metadata:
@@ -185,22 +233,27 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 81 unit tests
+npm test             # 101 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
 The end-to-end run opens the app, paints, fills, undoes, places a character,
-writes its lines, places a portal with two clicks and takes it away again, adds a
-step to the starter cutscene, opens the world window, checks the autosave file,
-walks into the front door in Play mode to see the room and the cutscene, then
-builds a game file from the export and plays *that* — so the promise "one file
-that works" is checked, not assumed. Screenshots land in
+writes its lines, opens the AI picker and closes it, places a portal through the
+wizard and checks where it comes out, takes it away again, adds a step to the
+starter cutscene, opens the world window, changes a rule and reads the check it
+provokes, checks the autosave file, walks into the front door in Play mode to see
+the room and the cutscene, then builds a game file from the export and plays
+*that* — so the promise "one file that works" is checked, not assumed. There are
+112 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
-refusals, the PNG header reader, a portal trip and its no-bounce rule, the room
-camera and its walls, every kind of scene step, the transitions, the map resize,
-and the reading of a project saved by version 1.
+refusals, the PNG header reader, a portal trip and its no-bounce rule, the road
+that leaves one room and comes back from the far side of the next one, every
+water rule and the drowning clock, the hearts and the two ways back, the checks
+themselves, the four box styles and fonts, the room camera and its walls, every
+kind of scene step, the transitions, the map resize, and the reading of a project
+saved by version 1.
 
 ## Licence
 

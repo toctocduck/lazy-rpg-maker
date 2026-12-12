@@ -514,6 +514,86 @@ button.danger.small {
   grid-column: 1 / -1;
 }
 
+.dialog.portal,
+.dialog.rules {
+  width: 580px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(100vh - 60px);
+  overflow: auto;
+}
+
+.dialog .preview {
+  display: block;
+  margin: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+
+.dialog .warning {
+  margin: 6px 0;
+  color: var(--danger);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.issues {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.issues li {
+  position: relative;
+  padding-left: 14px;
+  margin-bottom: 7px;
+}
+
+.issues li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+.issues .error {
+  color: var(--danger);
+}
+
+.issues .error::before {
+  background: var(--danger);
+}
+
+.issues .info {
+  color: var(--muted);
+}
+
+.issues .info::before {
+  background: var(--muted);
+}
+
+/* A red dot on the Rules button when something would break. */
+#rules {
+  position: relative;
+}
+
+#rules.has-errors::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
 /* ------------------------------- world and scenes ------------------------------- */
 
 .dialog {
@@ -778,6 +858,90 @@ button.wide {
 .dialog dd {
   margin: 0;
   user-select: text;
+}
+
+/* -------------------------------- the AI helper ------------------------------ */
+
+.dialog.ai {
+  width: 460px;
+  max-width: calc(100vw - 40px);
+}
+
+.ai-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.ai-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 12px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ai-row:hover {
+  border-color: var(--muted);
+}
+
+.ai-row.chosen {
+  border-color: var(--mint);
+  background: #24312b;
+}
+
+.ai-name {
+  font-size: 13px;
+}
+
+.ai-note {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* The panel at the bottom: somebody else's page, in a frame of ours. */
+.ai-dock {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 46px;
+  height: min(46vh, 460px);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  /* Under the dialogs on purpose: a window you open must never be hidden by
+     the helper panel. */
+  z-index: 18;
+}
+
+.ai-dock header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ai-dock .ai-page {
+  flex: 1;
+  min-height: 0;
+}
+
+.ai-dock webview {
+  display: flex;
+  width: 100%;
+  height: 100%;
 }
 
 /* ---------------------------------- toast ----------------------------------- */

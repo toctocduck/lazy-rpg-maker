@@ -6,22 +6,46 @@
 
 import {
   ACTOR_EFFECTS,
+  BOX_STYLES,
   CHARACTERS,
   DIRECTIONS,
+  FONT_STYLES,
   MAX_ROOMS,
   MAX_STEPS,
+  PORTALS,
+  PORTAL_KINDS,
   STEP_KINDS,
+  TEXT_TONES,
+  WATER_RULES,
+  checkProject,
+  edgeDestination,
+  isSolidTile,
+  roomAt,
+  tileAt,
   type ActorEffect,
+  type BoxStyle,
   type Direction,
+  type FontStyle,
+  type HealthRule,
+  type Issue,
+  type Portal,
+  type PortalKind,
   type Project,
+  type RespawnRule,
   type Room,
+  type Rules,
   type Scene,
   type SceneStep,
   type SceneStepKind,
-  type TransitionId
+  type Style,
+  type TextTone,
+  type TransitionId,
+  type WaterRule
 } from '../../shared/doc'
+import { AI_SITES, DEFAULT_AI } from '../../shared/ai'
+import { tileImage } from '../../shared/art'
 import { t } from '../../shared/i18n'
-import { transitionOptions, transitionName } from './panels'
+import { aiLink, transitionOptions, transitionName } from './panels'
 
 function el(id: string): HTMLElement {
   const found = document.getElementById(id)
@@ -226,6 +250,8 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
 
 export interface SceneHandlers {
   addScene(): void
+  /** The "ask an AI" link, next to the lines of a scene. */
+  askAi(): void
   removeScene(id: string): void
   renameScene(id: string, name: string): void
   setSceneTransition(id: string, transition: TransitionId | null): void
@@ -321,6 +347,7 @@ function stepEditor(
       })
     )
     box.append(field(t('Name on the box'), speaker), field(t('What is said'), lines))
+    box.append(aiLink(handlers))
     return box
   }
 
@@ -549,3 +576,526 @@ export function allStepNames(): string[] {
 }
 
 export { transitionName }
+
+// ------------------------------- portal wizard -------------------------------
+
+/** What the wizard is filling in, while it is open. */
+let draft: {
+  kind: PortalKind
+  toCol: number
+  toRow: number
+  toDirection: Direction
+  transition: TransitionId | null
+  sceneId: string | null
+} | null = null
+
+export interface PortalWizardHandlers {
+  create(portal: Omit<Portal, 'id'>): void
+  cancel(): void
+}
+
+/** The first free cell around a point, so a new portal is not born in a wall. */
+function freeCellNear(
+  project: Project,
+  col: number,
+  row: number
+): { col: number; row: number } {
+  for (let radius = 1; radius <= 8; radius++) {
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        const c = col + dx
+        const r = row + dy
+        if (c < 0 || r < 0 || c >= project.map.cols || r >= project.map.rows) continue
+        if (c === col && r === row) continue
+        if (!isSolidTile(tileAt(project.map, c, r))) return { col: c, row: r }
+      }
+    }
+  }
+  return { col, row }
+}
+
+export function openPortalWizard(
+  project: Project,
+  start: { col: number; row: number },
+  kind: PortalKind,
+  handlers: PortalWizardHandlers
+): void {
+  const free = freeCellNear(project, start.col, start.row)
+  draft = {
+    kind,
+    toCol: free.col,
+    toRow: free.row,
+    toDirection: 'down',
+    transition: null,
+    sceneId: null
+  }
+  drawer = () => drawPortalWizard(project, start, handlers)
+  drawer()
+  openDialog('portal-overlay')
+}
+
+/** Rebuilt on every change: a wizard with a hidden state is a trap. */
+let drawer: (() => void) | null = null
+
+function redrawWizard(): void {
+  drawer?.()
+}
+
+function drawPortalWizard(
+  project: Project,
+  start: { col: number; row: number },
+  handlers: PortalWizardHandlers
+): void {
+  const body = el('portal-body')
+  body.replaceChildren()
+  if (!draft) return
+
+  const source = roomAt(project, start.col, start.row)
+  const header = make(
+    'p',
+    'muted',
+    t('From {col},{row}: {where}', {
+      col: start.col,
+      row: start.row,
+      where: source ? source.name : t('the open world')
+    })
+  )
+  body.append(header)
+
+  // 1. What kind of way out.
+  const kind = selectOf(
+    PORTAL_KINDS.map((entry) => ({ value: entry, label: t(PORTALS[entry].name) })),
+    draft.kind
+  )
+  kind.addEventListener('change', () => {
+    if (!draft) return
+    draft.kind = kind.value as PortalKind
+    draft.transition = PORTALS[draft.kind].transition
+    if (draft.kind === 'edge') {
+      const target = project.rooms.find((room) => room.id !== source?.id) ?? project.rooms[0]
+      if (source && target) {
+        const dest = edgeDestination(source, start.col, start.row, target)
+        draft.toCol = dest.col
+        draft.toRow = dest.row
+        draft.toDirection = dest.toDirection
+      }
+    }
+    redrawWizard()
+  })
+  body.append(field(t('Kind of way out'), kind))
+
+  // 2. The edge portal has no destination to choose: it is the other side.
+  if (draft.kind === 'edge') {
+    if (!source) {
+      body.append(
+        make(
+          'p',
+          'muted',
+          t('An edge portal has to sit on the border of a room: this cell is in the open world.')
+        )
+      )
+    } else {
+      const targets = project.rooms.filter((room) => room.id !== source.id)
+      if (!targets.length) {
+        body.append(
+          make('p', 'muted', t('There is no other room to continue into yet.'))
+        )
+      } else {
+        const current =
+          targets.find(
+            (room) =>
+              draft?.toCol !== undefined &&
+              draft.toCol >= room.col &&
+              draft.toRow >= room.row &&
+              draft.toCol < room.col + room.cols &&
+              draft.toRow < room.row + room.rows
+          ) ?? targets[0]
+        const target = selectOf(
+          targets.map((room) => ({ value: room.id, label: room.name })),
+          current.id
+        )
+        target.addEventListener('change', () => {
+          if (!draft) return
+          const room = project.rooms.find((entry) => entry.id === target.value)
+          if (!room) return
+          const dest = edgeDestination(source, start.col, start.row, room)
+          draft.toCol = dest.col
+          draft.toRow = dest.row
+          draft.toDirection = dest.toDirection
+          redrawWizard()
+        })
+        body.append(field(t('Continues into'), target))
+        const dest = edgeDestination(source, start.col, start.row, current)
+        body.append(
+          make(
+            'p',
+            'muted',
+            t('It comes out at {col},{row} of {room}, looking {direction}.', {
+              col: dest.col,
+              row: dest.row,
+              room: current.name,
+              direction: directionName(dest.toDirection)
+            })
+          )
+        )
+      }
+    }
+  }
+
+  // 3. Where it comes out: a map to click.
+  const preview = mapPreview(project, start, (col, row) => {
+    if (!draft) return
+    draft.toCol = col
+    draft.toRow = row
+    redrawWizard()
+  })
+  body.append(
+    make('h3', '', t('Where it comes out')),
+    make('p', 'muted', t('Click on the map, or type the numbers below.')),
+    preview
+  )
+
+  const coords = make('div', 'triple')
+  const toCol = numberInput(draft.toCol, 0, project.map.cols - 1)
+  const toRow = numberInput(draft.toRow, 0, project.map.rows - 1)
+  toCol.addEventListener('change', () => {
+    if (draft) draft.toCol = Number(toCol.value)
+    redrawWizard()
+  })
+  toRow.addEventListener('change', () => {
+    if (draft) draft.toRow = Number(toRow.value)
+    redrawWizard()
+  })
+  const facing = selectOf(
+    DIRECTIONS.map((entry) => ({ value: entry, label: directionName(entry) })),
+    draft.toDirection
+  )
+  facing.addEventListener('change', () => {
+    if (draft) draft.toDirection = facing.value as Direction
+  })
+  coords.append(
+    field(t('Column'), toCol),
+    field(t('Row'), toRow),
+    field(t('Looking'), facing)
+  )
+  body.append(coords)
+
+  // 4. How it looks going there, and what happens on arrival.
+  const transition = selectOf(transitionOptions(), draft.transition ?? '')
+  transition.addEventListener('change', () => {
+    if (draft) draft.transition = (transition.value || null) as TransitionId | null
+  })
+  body.append(field(t('Transition'), transition))
+
+  const scene = selectOf(
+    [
+      { value: '', label: t('No scene') },
+      ...project.scenes.map((entry) => ({ value: entry.id, label: entry.name }))
+    ],
+    draft.sceneId ?? ''
+  )
+  scene.addEventListener('change', () => {
+    if (draft) draft.sceneId = scene.value || null
+  })
+  body.append(field(t('Scene on arrival'), scene))
+
+  // 5. What would go wrong, before it goes wrong.
+  const problems: string[] = []
+  if (isSolidTile(tileAt(project.map, draft.toCol, draft.toRow))) {
+    problems.push(t('That cell is solid: you would arrive inside a wall.'))
+  }
+  if (draft.toCol === start.col && draft.toRow === start.row) {
+    problems.push(t('A portal that comes out where it starts goes nowhere.'))
+  }
+  if (project.portals.some((p) => p.col === start.col && p.row === start.row)) {
+    problems.push(t('There is already a portal on this cell.'))
+  }
+  const room = roomAt(project, draft.toCol, draft.toRow)
+  if (room) body.append(make('p', 'muted', t('Arrives in the room: {name}', { name: room.name })))
+  for (const problem of problems) body.append(make('p', 'warning', problem))
+
+  const row = make('div', 'row end')
+  const cancel = button('ghost', t('Cancel'))
+  cancel.addEventListener('click', () => handlers.cancel())
+  const create = button('primary', t('Create the portal'))
+  create.disabled = problems.length > 0
+  create.addEventListener('click', () => {
+    if (!draft) return
+    handlers.create({
+      kind: draft.kind,
+      col: start.col,
+      row: start.row,
+      toCol: draft.toCol,
+      toRow: draft.toRow,
+      toDirection: draft.toDirection,
+      transition: draft.transition,
+      sceneId: draft.sceneId,
+      roomId: roomAt(project, draft.toCol, draft.toRow)?.id ?? null
+    })
+  })
+  row.append(cancel, create)
+  body.append(row)
+}
+
+/** The whole map, small enough to click, with both ends marked. */
+function mapPreview(
+  project: Project,
+  start: { col: number; row: number },
+  onPick: (col: number, row: number) => void
+): HTMLCanvasElement {
+  const scale = Math.min(5, Math.max(2, Math.floor(300 / project.map.cols)))
+  const canvas = make('canvas', 'preview')
+  canvas.width = project.map.cols * scale
+  canvas.height = project.map.rows * scale
+  canvas.style.width = `${canvas.width}px`
+  canvas.style.height = `${canvas.height}px`
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return canvas
+  ctx.imageSmoothingEnabled = false
+  for (let row = 0; row < project.map.rows; row++) {
+    for (let col = 0; col < project.map.cols; col++) {
+      ctx.drawImage(
+        tileImage(tileAt(project.map, col, row), 0),
+        col * scale,
+        row * scale,
+        scale,
+        scale
+      )
+    }
+  }
+  for (const room of project.rooms) {
+    ctx.strokeStyle = 'rgba(126, 200, 160, 0.8)'
+    ctx.lineWidth = 1
+    ctx.strokeRect(
+      room.col * scale + 0.5,
+      room.row * scale + 0.5,
+      room.cols * scale - 1,
+      room.rows * scale - 1
+    )
+  }
+  const mark = (col: number, row: number, colour: string): void => {
+    ctx.fillStyle = colour
+    ctx.fillRect(col * scale - 1, row * scale - 1, scale + 2, scale + 2)
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'
+    ctx.fillRect(col * scale + 1, row * scale + 1, scale - 2, scale - 2)
+  }
+  mark(start.col, start.row, '#e8c451')
+  if (draft) mark(draft.toCol, draft.toRow, '#7ec8a0')
+  canvas.addEventListener('click', (event) => {
+    const rect = canvas.getBoundingClientRect()
+    const col = Math.floor(((event.clientX - rect.left) / rect.width) * project.map.cols)
+    const row = Math.floor(((event.clientY - rect.top) / rect.height) * project.map.rows)
+    if (col < 0 || row < 0 || col >= project.map.cols || row >= project.map.rows) return
+    onPick(col, row)
+  })
+  return canvas
+}
+
+// --------------------------------- the rules ---------------------------------
+
+export interface RulesHandlers {
+  setRule<K extends keyof Rules>(key: K, value: Rules[K]): void
+  setStyle<K extends keyof Style>(key: K, value: Style[K]): void
+}
+
+export function waterName(rule: WaterRule): string {
+  switch (rule) {
+    case 'walk':
+      return t('Walk on it')
+    case 'swim':
+      return t('Swim, and change sprite')
+    case 'block':
+      return t('Blocked at the edge')
+    case 'warn':
+      return t('Blocked, with a message')
+    default:
+      return t('Drown and go back')
+  }
+}
+
+/** One line for each thing the checks found. */
+export function issueText(issue: Issue): string {
+  switch (issue.key) {
+    case 'portal-in-wall':
+      return t('Portal {id} comes out on solid ground at {col},{row}.', issue.values)
+    case 'portal-same-cell':
+      return t('Portal {id} comes out where it starts.', issue.values)
+    case 'portal-twice':
+      return t('Two portals sit on the same cell ({cell}): {first} and {second}.', issue.values)
+    case 'edge-not-on-border':
+      return t('The edge portal {id} is not on the border of a room.', issue.values)
+    case 'water-walk':
+      return t('The hero walks on water. Make sure that is what you want.')
+    case 'hearts-no-danger':
+      return t('Nothing in this world can hurt the hero, so the hearts will never go down.')
+    case 'drown-back-to-start':
+      return t('Drowning sends the hero back to the start, however far they had walked.')
+    case 'scene-unused':
+      return t('The scene {name} is not used by any portal.', issue.values)
+    default:
+      return ''
+  }
+}
+
+export function buildRules(project: Project, handlers: RulesHandlers): void {
+  const body = el('rules-body')
+  body.replaceChildren()
+
+  body.append(make('h3', '', t('Water')))
+  const water = selectOf(
+    WATER_RULES.map((rule) => ({ value: rule, label: waterName(rule) })),
+    project.rules.water
+  )
+  water.addEventListener('change', () =>
+    handlers.setRule('water', water.value as WaterRule)
+  )
+  body.append(field(t('When the hero walks into water'), water))
+
+  body.append(make('h3', '', t('Life and coming back')))
+  const health = selectOf(
+    [
+      { value: 'none', label: t('No hearts: pure exploration') },
+      { value: 'hearts', label: t('Hearts, and danger') }
+    ],
+    project.rules.health
+  )
+  health.addEventListener('change', () =>
+    handlers.setRule('health', health.value as HealthRule)
+  )
+  const hearts = numberInput(project.rules.hearts, 1, 9)
+  hearts.addEventListener('change', () => handlers.setRule('hearts', Number(hearts.value)))
+  const respawn = selectOf(
+    [
+      { value: 'start', label: t('Back to where the game began') },
+      { value: 'safe', label: t('Back to the last dry ground') }
+    ],
+    project.rules.respawn
+  )
+  respawn.addEventListener('change', () =>
+    handlers.setRule('respawn', respawn.value as RespawnRule)
+  )
+  body.append(field(t('Health'), health))
+  // Only ask what does not apply: a number of hearts with no hearts is noise,
+  // and a respawn point in a world where nothing can go wrong is a riddle.
+  if (project.rules.health === 'hearts') {
+    body.append(field(t('How many hearts'), hearts))
+  }
+  if (project.rules.water === 'drown') {
+    body.append(field(t('After a drowning or a death'), respawn))
+  }
+
+  body.append(make('h3', '', t('How the words look')))
+  const box = selectOf(
+    BOX_STYLES.map((style) => ({ value: style, label: boxName(style) })),
+    project.style.box
+  )
+  box.addEventListener('change', () => handlers.setStyle('box', box.value as BoxStyle))
+  const font = selectOf(
+    FONT_STYLES.map((style) => ({ value: style, label: fontName(style) })),
+    project.style.font
+  )
+  font.addEventListener('change', () => handlers.setStyle('font', font.value as FontStyle))
+  const text = selectOf(
+    TEXT_TONES.map((tone) => ({ value: tone, label: toneName(tone) })),
+    project.style.text
+  )
+  text.addEventListener('change', () => handlers.setStyle('text', text.value as TextTone))
+  body.append(
+    field(t('Dialogue box'), box),
+    field(t('Font'), font),
+    field(t('Text colour'), text)
+  )
+
+  const issues = checkProject(project)
+  body.append(make('h3', '', t('Checks')))
+  if (!issues.length) {
+    body.append(make('p', 'muted', t('Nothing to report: the world is consistent.')))
+  } else {
+    const list = make('ul', 'issues')
+    for (const issue of issues) {
+      const item = make('li', issue.level === 'error' ? 'error' : 'info', issueText(issue))
+      list.append(item)
+    }
+    body.append(list)
+  }
+}
+
+export function boxName(style: BoxStyle): string {
+  if (style === 'gba') return t('Light, like a handheld')
+  if (style === 'parchment') return t('Parchment')
+  if (style === 'plain') return t('Plain and dark')
+  return t('Rounded and dark')
+}
+
+export function fontName(style: FontStyle): string {
+  if (style === 'mono') return t('Typewriter')
+  if (style === 'serif') return t('Book')
+  if (style === 'wide') return t('Spaced out')
+  return t('System')
+}
+
+export function toneName(tone: TextTone): string {
+  if (tone === 'white') return t('White')
+  if (tone === 'ink') return t('Ink')
+  return t('Cream')
+}
+
+/** Closes the wizard and forgets what was in it. */
+export function closePortalWizard(): void {
+  draft = null
+  drawer = null
+}
+
+// ---------------------------------- asking an AI -------------------------------
+
+export interface AiHandlers {
+  /** Opens that site in the panel at the bottom of the window. */
+  open(id: string): void
+}
+
+/** The last site chosen: reopening the picker shows what you used last. */
+let chosenAi = DEFAULT_AI
+
+/**
+ * The list of helpers you can ask about a line of dialogue. It is a dialog and
+ * not a menu on purpose: it explains itself the first time you see it.
+ */
+export function buildAiPicker(handlers: AiHandlers): void {
+  const body = el('ai-body')
+  body.replaceChildren()
+
+  body.append(
+    make(
+      'p',
+      'muted',
+      t(
+        'The helper opens at the bottom of the window: ask for a line, then copy it back into the box.'
+      )
+    )
+  )
+
+  const list = make('div', 'ai-list')
+  for (const site of AI_SITES) {
+    const row = button('ai-row', '')
+    row.append(make('span', 'ai-name', site.name), make('span', 'ai-note', t(site.note)))
+    row.classList.toggle('chosen', site.id === chosenAi)
+    row.setAttribute('aria-pressed', String(site.id === chosenAi))
+    row.addEventListener('click', () => {
+      chosenAi = site.id
+      for (const other of list.children) other.classList.toggle('chosen', other === row)
+      for (const other of list.children) {
+        other.setAttribute('aria-pressed', String(other === row))
+      }
+    })
+    list.append(row)
+  }
+  body.append(list)
+
+  const actions = make('div', 'row end')
+  const cancel = button('ghost', t('Cancel'))
+  cancel.addEventListener('click', () => closeDialog('ai-overlay'))
+  const open = button('primary', t('Open it'))
+  open.addEventListener('click', () => handlers.open(chosenAi))
+  actions.append(cancel, open)
+  body.append(actions)
+}

@@ -345,6 +345,31 @@ async function run(language, port, expected) {
       placed !== undefined && placed.lines[0] === 'A line I wrote'
     )
 
+    // --- Asking somebody else
+    await page.evaluate('document.querySelector("#card button.link").click()')
+    await sleep(300)
+    check(
+      `${expected.lang}: the AI picker opens from the dialogue card`,
+      (await page.evaluate(
+        'document.getElementById("ai-overlay").classList.contains("hidden")'
+      )) === false
+    )
+    check(
+      `${expected.lang}: five helpers, the free one chosen`,
+      (await page.evaluate('document.querySelectorAll("#ai-body .ai-row").length')) === 5 &&
+        (await page.evaluate(
+          'document.querySelector("#ai-body .ai-row.chosen .ai-name").textContent'
+        )) === 'Duck.ai'
+    )
+    await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`)
+    await sleep(200)
+    check(
+      `${expected.lang}: Escape closes the AI picker`,
+      (await page.evaluate(
+        'document.getElementById("ai-overlay").classList.contains("hidden")'
+      )) === true
+    )
+
     await page.evaluate('document.querySelector("#card button.danger").click()')
     await sleep(250)
     check(
@@ -353,26 +378,44 @@ async function run(language, port, expected) {
         expected.nothing
     )
 
-    // --- A portal is two clicks: the keyboard does it without a mouse
+    // --- A portal is a wizard: the keyboard picks the cell, the wizard asks
+    // where it comes out.
     const portalKinds = await page.evaluate('document.querySelectorAll("#portals .portal").length')
-    check(`${expected.lang}: seven kinds of portal in the palette`, portalKinds === 7)
+    check(`${expected.lang}: eight kinds of portal in the palette`, portalKinds === 8)
     await page.evaluate('document.querySelector("#portals .portal").click()')
     await sleep(150)
     check(
-      `${expected.lang}: picking a portal arms the two click tool`,
+      `${expected.lang}: picking a portal arms the portal tool`,
       (await page.evaluate('document.querySelector("#portals .portal.active") !== null')) === true
     )
     await press('ArrowRight', 'ArrowRight', 39)
     await sleep(120)
     await press('Enter', 'Enter', 13)
-    await sleep(150)
-    await press('ArrowDown', 'ArrowDown', 40)
-    await sleep(120)
-    await press('Enter', 'Enter', 13)
-    await sleep(500)
+    await sleep(350)
+    check(
+      `${expected.lang}: placing a portal opens the wizard`,
+      (await page.evaluate(
+        'document.getElementById("portal-overlay").classList.contains("hidden")'
+      )) === false
+    )
+    // The other end: typed in, which is what the map preview is for when you
+    // have a mouse.
+    for (const [index, value] of [
+      [0, '12'],
+      [1, '9']
+    ]) {
+      await page.evaluate(`(() => {
+        const input = document.querySelectorAll('#portal-body .triple input[type="number"]')[${index}]
+        input.value = '${value}'
+        input.dispatchEvent(new Event('change', { bubbles: true }))
+      })()`)
+      await sleep(250)
+    }
+    await page.evaluate('document.querySelector("#portal-body .row.end button.primary").click()')
+    await sleep(600)
     const withPortal = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
-      `${expected.lang}: the two clicks became a portal`,
+      `${expected.lang}: the wizard made a portal`,
       withPortal.portals.length === 3,
       `there are ${withPortal.portals.length}`
     )
@@ -383,6 +426,12 @@ async function run(language, port, expected) {
       `${expected.lang}: the new portal opens its card`,
       cardPortal === expected.door,
       `card says ${cardPortal}`
+    )
+    const spelled = withPortal.portals[withPortal.portals.length - 1]
+    check(
+      `${expected.lang}: it comes out where the wizard said`,
+      spelled.toCol === 12 && spelled.toRow === 9,
+      `it points at ${spelled.toCol},${spelled.toRow}`
     )
     await page.evaluate('document.querySelector("#card button.danger").click()')
     await sleep(900)
@@ -487,22 +536,19 @@ async function run(language, port, expected) {
     await press('ArrowRight', 'ArrowRight', 39)
     await sleep(150)
     await press('Enter', 'Enter', 13)
-    await sleep(150)
-    await press('ArrowRight', 'ArrowRight', 39)
-    await sleep(150)
-    await press('Enter', 'Enter', 13)
     await sleep(400)
-    for (const [selector, value] of [
-      ['#card .triple input[type="number"]', '45'],
-      ['#card .triple label:nth-child(2) input[type="number"]', '34']
+    for (const [index, value] of [
+      [0, '45'],
+      [1, '34']
     ]) {
       await page.evaluate(`(() => {
-        const input = document.querySelector('${selector}')
+        const input = document.querySelectorAll('#portal-body .triple input[type="number"]')[${index}]
         input.value = '${value}'
         input.dispatchEvent(new Event('change', { bubbles: true }))
       })()`)
       await sleep(250)
     }
+    await page.evaluate('document.querySelector("#portal-body .row.end button.primary").click()')
     await sleep(800)
     const withUnderfoot = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     const underfoot = withUnderfoot.portals[withUnderfoot.portals.length - 1]
@@ -511,6 +557,47 @@ async function run(language, port, expected) {
       underfoot.toCol === 45 && underfoot.toRow === 34,
       `it points at ${underfoot.toCol},${underfoot.toRow}`
     )
+
+    // --- The rules window: water, hearts, the look of the words, and checks
+    await page.evaluate('document.getElementById("rules").click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: the rules window opens`,
+      (await page.evaluate(
+        'document.getElementById("rules-overlay").classList.contains("hidden")'
+      )) === false
+    )
+    check(
+      `${expected.lang}: it offers five ways with water`,
+      (await page.evaluate('document.querySelectorAll("#rules-body select option").length')) >= 14,
+      `options: ${await page.evaluate('document.querySelectorAll("#rules-body select option").length')}`
+    )
+    await page.evaluate(`(() => {
+      const select = document.querySelector('#rules-body select')
+      select.value = 'drown'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(700)
+    const withRules = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: picking a rule saves it`,
+      withRules.rules && withRules.rules.water === 'drown',
+      `water is ${withRules.rules && withRules.rules.water}`
+    )
+    check(
+      `${expected.lang}: a pointless combination is pointed out`,
+      (await page.evaluate('document.querySelectorAll("#rules-body .issues li").length')) >= 1,
+      `issues: ${await page.evaluate('document.querySelectorAll("#rules-body .issues li").length')}`
+    )
+    // Back to the safe rule for the rest of the run.
+    await page.evaluate(`(() => {
+      const select = document.querySelector('#rules-body select')
+      select.value = 'block'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(400)
+    await page.evaluate('document.getElementById("rules-close").click()')
+    await sleep(200)
 
     // --- Play mode
     await page.evaluate('window.dispatchEvent(new KeyboardEvent("keydown", { key: "F5" }))')

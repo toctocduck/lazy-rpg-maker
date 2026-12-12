@@ -16,7 +16,6 @@ import {
   setTile,
   tileAt,
   type CharacterKind,
-  type PortalKind,
   type Project
 } from '../../shared/doc'
 import { portalImage, tileImage, tileVariantAt } from '../../shared/art'
@@ -34,12 +33,12 @@ export interface EditorHost {
   pickedKind(): CharacterKind
   /** The sprite sheet picked in the palette, or null for the app's drawing. */
   pickedSheet(): string | null
-  /** The kind of portal picked in the palette. */
-  pickedPortalKind(): PortalKind
-  /** The first click of a portal, waiting for the second. */
+  /** The cell a portal is being placed on: the wizard does the rest. */
   portalStart(): { col: number; row: number } | null
   setPortalStart(cell: { col: number; row: number } | null): void
-  addPortal(kind: PortalKind, from: { col: number; row: number }, to: { col: number; row: number }): void
+  openPortalWizard(cell: { col: number; row: number }): void
+  /** Closes the portal wizard and forgets the picked start cell. */
+  closePortal(): void
   selectedPortalId(): string | null
   selectPortal(id: string | null): void
   selectedId(): string | null
@@ -358,21 +357,13 @@ export class MapEditor {
         return
       }
       if (event.button !== 0) return
-      const start = this.host.portalStart()
-      if (start) {
-        this.host.begin()
-        this.host.addPortal(this.host.pickedPortalKind(), start, cell)
-        this.host.end()
-        this.host.setPortalStart(null)
-        this.host.changed()
-        return
-      }
       if (existing) {
         this.host.selectPortal(existing.id)
         this.host.changed()
         return
       }
       this.host.setPortalStart(cell)
+      this.host.openPortalWizard(cell)
       this.host.changed()
       return
     }
@@ -572,17 +563,15 @@ export class MapEditor {
       return
     }
     if (this.host.tool() === 'portal') {
-      const start = this.host.portalStart()
-      if (start) {
-        this.host.begin()
-        this.host.addPortal(this.host.pickedPortalKind(), start, { col, row })
-        this.host.end()
-        this.host.setPortalStart(null)
+      const existing = portalAt(project, col, row)
+      if (existing) {
+        this.host.selectPortal(existing.id)
         this.host.changed()
-      } else {
-        this.host.setPortalStart({ col, row })
-        this.host.changed()
+        return
       }
+      this.host.setPortalStart({ col, row })
+      this.host.openPortalWizard({ col, row })
+      this.host.changed()
       return
     }
     if (this.host.tool() !== 'character') {

@@ -7,6 +7,7 @@
 import {
   ACTOR_EFFECTS,
   CHARACTERS,
+  TILES,
   DEFAULT_TRANSITION,
   FEET_IN_CELL,
   PORTALS,
@@ -18,6 +19,7 @@ import {
   findSheet,
   findRoom,
   inMap,
+  isWaterAt,
   portalAt,
   roomAt,
   tileAt,
@@ -51,6 +53,12 @@ export const BODY = BODY_HALF_WIDTH * 2
 
 /** Tiles per second. Quick enough not to bore, slow enough to see. */
 export const SPEED = 4.5
+
+/** How long the hero can stay in the water before going under. */
+export const DROWN_SECONDS = 1.2
+
+/** How long a short message stays on screen. */
+export const NOTICE_SECONDS = 2.2
 
 export interface Hero {
   /** Position in tiles, at the centre of the body. */
@@ -148,6 +156,18 @@ export interface GameState {
   focus: { x: number; y: number } | null
   /** The room the camera is locked to, or null for the open world. */
   room: Room | null
+  /** Hearts left, when the world has hearts. */
+  hp: number
+  /** The last place that was dry ground: where a drowning puts you back. */
+  safe: { x: number; y: number; direction: Direction } | null
+  /** Where the game began: where a death puts you back. */
+  start: { x: number; y: number; direction: Direction }
+  /** Seconds spent in the water without getting out. */
+  wet: number
+  /** True while the hero is swimming, so the drawing can hide the legs. */
+  swimming: boolean
+  /** A short message on screen, like "you cannot swim". */
+  notice: { text: string; left: number } | null
   /** Seconds since the game started: only for effects that need a clock. */
   clock: number
 }
@@ -186,6 +206,12 @@ export function createState(project: Project): GameState {
     ignorePortal: portalAt(project, Math.floor(x), Math.floor(y)) !== null,
     focus: null,
     room: roomAt(project, Math.floor(x), Math.floor(y)),
+    hp: project.rules.health === 'hearts' ? project.rules.hearts : 0,
+    safe: { x, y, direction: hero ? hero.direction : 'down' },
+    start: { x, y, direction: hero ? hero.direction : 'down' },
+    wet: 0,
+    swimming: false,
+    notice: null,
     clock: 0
   }
 }
@@ -242,14 +268,16 @@ export function canStand(
       const localRight = right - col * TILE_SIZE
       const localBottom = bottom - row * TILE_SIZE
 
-      if (
-        maskBlocksBox(
-          tileMask(tileAt(project.map, col, row)),
-          localLeft,
-          localTop,
-          localRight,
-          localBottom
-        )
+      const ground = tileAt(project.map, col, row)
+      // Water only blocks when the world says so. The rest of the time it is a
+      // ground like any other, and what happens in it is the rules' business.
+      const water = TILES[ground]?.name === 'Water'
+      // Water keeps its own rules: either you can walk (or swim) on it, and its
+      // solid mask does not count, or you cannot go in at all.
+      if (water) {
+        if (project.rules.water === 'block' || project.rules.water === 'warn') return false
+      } else if (
+        maskBlocksBox(tileMask(ground), localLeft, localTop, localRight, localBottom)
       ) {
         return false
       }
@@ -319,6 +347,8 @@ function land(
   state.ignorePortal = true
   state.actors = {}
   state.focus = null
+  state.wet = 0
+  state.swimming = false
   state.screen.fadeAlpha = 0
   state.screen.shakeX = 0
   state.screen.shakeY = 0
@@ -660,6 +690,7 @@ export function advance(
     // Standing still: snap the step counter so the legs come back to rest.
     state.hero.steps = Math.round(state.hero.steps)
     rememberPortal(state, project)
+    settle(state, project, dt)
     return
   }
 
@@ -674,8 +705,85 @@ export function advance(
     state.hero.y = nextY
     state.hero.steps += step
     takePortal(state, project)
+  } else {
+    warnAboutWater(state, project, nextX, nextY)
   }
   rememberPortal(state, project)
+  settle(state, project, dt)
+}
+
+/** A ghost of a message: no box, no pause, just a line that fades away. */
+export function tell(state: GameState, text: string): void {
+  state.notice = { text, left: NOTICE_SECONDS }
+}
+
+/** Pushes against water that is not meant to be entered: say so. */
+function warnAboutWater(state: GameState, project: Project, x: number, y: number): void {
+  if (project.rules.water !== 'warn') return
+  if (!isWaterAt(project, Math.floor(x), Math.floor(y))) return
+  tell(state, 'You cannot swim.')
+}
+
+/**
+ * The clock that runs while the hero is in the water, and the dry ground that
+ * will be the place to come back to.
+ */
+function settle(state: GameState, project: Project, dt: number): void {
+  if (state.notice) {
+    state.notice.left -= dt
+    if (state.notice.left <= 0) state.notice = null
+  }
+  const col = Math.floor(state.hero.x)
+  const row = Math.floor(state.hero.y)
+  const wet = isWaterAt(project, col, row)
+  state.swimming = wet && project.rules.water === 'swim'
+  if (wet && project.rules.water === 'drown') {
+    state.wet += dt
+    if (state.wet >= DROWN_SECONDS) drown(state, project)
+    return
+  }
+  state.wet = 0
+  if (!wet) {
+    state.safe = { x: state.hero.x, y: state.hero.y, direction: state.hero.direction }
+  }
+}
+
+/** Fades out, loses a heart if there are hearts, and comes back on dry land. */
+function drown(state: GameState, project: Project): void {
+  state.wet = 0
+  state.swimming = false
+  const rules = project.rules
+  if (rules.health === 'hearts') {
+    state.hp -= 1
+    if (state.hp <= 0) {
+      state.hp = rules.hearts
+      respawnTo(state, state.start)
+      return
+    }
+  }
+  respawnTo(state, rules.respawn === 'safe' && state.safe ? state.safe : state.start)
+}
+
+/** The same fade a portal uses, so a respawn never looks like a jump cut. */
+function respawnTo(
+  state: GameState,
+  target: { x: number; y: number; direction: Direction }
+): void {
+  state.dialogue = null
+  state.cutscene = null
+  state.actors = {}
+  state.focus = null
+  state.transition = {
+    transition: 'fade-black',
+    phase: 'out',
+    elapsed: 0,
+    half: 0.3,
+    toCol: Math.floor(target.x),
+    toRow: Math.floor(target.y),
+    toDirection: target.direction,
+    sceneId: null,
+    roomId: null
+  }
 }
 
 /** Steps on a portal, unless it is the one we have just arrived on. */
@@ -720,7 +828,20 @@ export function talk(state: GameState, project: Project): boolean {
   // During a scene the hero does not chat with the neighbours.
   if (state.cutscene || state.transition) return false
   const who = inFrontOf(project, state.hero)
-  if (!who) return false
+  if (!who) {
+    // Nobody to talk to: the action key still answers when it is the water
+    // saying no.
+    const [col, row] = cellInFront(state.hero)
+    if (project.rules.water === 'warn' && isWaterAt(project, col, row)) {
+      tell(state, 'You cannot swim.')
+      return true
+    }
+    if (project.rules.water === 'block' && isWaterAt(project, col, row)) {
+      tell(state, 'The water is too deep.')
+      return true
+    }
+    return false
+  }
   const lines = who.lines.length ? who.lines : defaultLines(who.kind)
   if (!lines.length) return false
   state.dialogue = {

@@ -8,9 +8,12 @@ import {
   FEET_IN_CELL,
   TILE_SIZE,
   findSheet,
+  portalExitDirection,
   tileAt,
+  type BoxStyle,
   type Character,
   type Direction,
+  type FontStyle,
   type Project
 } from './doc'
 import { actorViewOf, camera, transitionPaint, walkFrame, type GameState, type View } from './game'
@@ -19,6 +22,7 @@ import {
   CHARACTER_HEIGHT,
   PORTAL_FRAMES,
   characterImage,
+  hintImage,
   portalFrame,
   portalImage,
   tileImage,
@@ -70,6 +74,75 @@ export interface SceneOptions {
 }
 
 const BACKGROUND = '#0f1116'
+
+const FONTS: Record<FontStyle, string> = {
+  system: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
+  mono: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+  serif: 'Georgia, "Times New Roman", serif',
+  wide: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif'
+}
+
+const FONT_SIZE: Record<FontStyle, number> = { system: 17, mono: 16, serif: 17, wide: 17 }
+const TRACKING: Record<FontStyle, number> = { system: 0, mono: 0, serif: 0, wide: 1.6 }
+
+interface BoxLook {
+  fill: string
+  border: string
+  line: number
+  radius: number
+  body: string
+  speaker: string
+}
+
+/** One place where the look of every box is decided. */
+function boxLook(project: Project): BoxLook {
+  const style: BoxStyle = project.style.box
+  const tone = project.style.text
+  if (style === 'gba') {
+    return {
+      fill: 'rgba(242, 231, 205, 0.97)',
+      border: PALETTE.stoneDark,
+      line: 3,
+      radius: 4,
+      body: PALETTE.ink,
+      speaker: PALETTE.tunicDark
+    }
+  }
+  if (style === 'parchment') {
+    return {
+      fill: 'rgba(230, 216, 184, 0.97)',
+      border: PALETTE.woodDark,
+      line: 3,
+      radius: 2,
+      body: PALETTE.ink,
+      speaker: PALETTE.roofDark
+    }
+  }
+  if (style === 'plain') {
+    return {
+      fill: 'rgba(12, 14, 19, 0.94)',
+      border: PALETTE.stoneDark,
+      line: 1,
+      radius: 0,
+      body: tone === 'cream' ? PALETTE.cream : tone === 'white' ? PALETTE.white : PALETTE.ink,
+      speaker: PALETTE.gold
+    }
+  }
+  return {
+    fill: 'rgba(12, 14, 19, 0.93)',
+    border: PALETTE.stoneDark,
+    line: 2,
+    radius: 10,
+    body: tone === 'cream' ? PALETTE.cream : tone === 'white' ? PALETTE.white : PALETTE.ink,
+    speaker: PALETTE.leaf
+  }
+}
+
+function fontOf(project: Project, size = 17): string {
+  const family = FONTS[project.style.font]
+  const base = FONT_SIZE[project.style.font]
+  return `${Math.round((size / 17) * base)}px ${family}`
+}
 
 /** How wide the drawn scene is, in real pixels. */
 export function sceneWidth(options: SceneOptions): number {
@@ -236,6 +309,29 @@ function drawCharacters(
     ) {
       continue
     }
+    const swimming = item.character.id === state.heroId && state.swimming
+    if (swimming) {
+      // In the water only the top of the body shows: the rest is under it.
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(item.x - 10, item.y - CHARACTER_HEIGHT, 20, 15)
+      ctx.clip()
+      drawCharacterSprite(ctx, project, item.character, {
+        direction: item.direction,
+        step: item.step,
+        x: item.x,
+        y: item.y,
+        opacity: item.opacity,
+        scale: item.scale,
+        offsetX: item.offsetX,
+        offsetY: item.offsetY
+      })
+      ctx.restore()
+      ctx.fillStyle = PALETTE.waterLit
+      ctx.fillRect(Math.round(item.x) - 6, Math.round(item.y) - 6, 12, 1)
+      ctx.fillRect(Math.round(item.x) - 3, Math.round(item.y) - 3, 6, 1)
+      continue
+    }
     drawCharacterSprite(ctx, project, item.character, {
       direction: item.direction,
       step: item.step,
@@ -246,6 +342,33 @@ function drawCharacters(
       offsetX: item.offsetX,
       offsetY: item.offsetY
     })
+  }
+}
+
+/**
+ * A blinking chevron next to an edge portal, when the hero is close enough to
+ * see it: it says "the path goes on this way" without a line of text.
+ */
+function drawEdgeHints(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  now: number
+): void {
+  if (state.transition || state.cutscene) return
+  if (Math.floor(now / 320) % 2 === 1) return
+  for (const portal of project.portals) {
+    if (portal.kind !== 'edge') continue
+    const dx = portal.col + 0.5 - state.hero.x
+    const dy = portal.row + 0.5 - state.hero.y
+    if (Math.sqrt(dx * dx + dy * dy) > 2.2) continue
+    ctx.globalAlpha = 0.9
+    ctx.drawImage(
+      hintImage(portalExitDirection(project, portal)),
+      portal.col * TILE_SIZE,
+      portal.row * TILE_SIZE
+    )
+    ctx.globalAlpha = 1
   }
 }
 
@@ -288,6 +411,7 @@ function wrapText(
 
 function drawDialogue(
   ctx: CanvasRenderingContext2D,
+  project: Project,
   state: GameState,
   width: number,
   height: number,
@@ -296,26 +420,35 @@ function drawDialogue(
   const dialogue = state.dialogue
   if (!dialogue) return
 
+  const look = boxLook(project)
   const padding = 16
   const boxHeight = 108
   const x = padding
   const y = height - boxHeight - padding
   const boxWidth = width - padding * 2
 
-  ctx.fillStyle = 'rgba(12, 14, 19, 0.93)'
-  roundRect(ctx, x, y, boxWidth, boxHeight, 10)
-  ctx.fill()
-  ctx.strokeStyle = '#2b3340'
-  ctx.lineWidth = 2
-  ctx.stroke()
+  ctx.fillStyle = look.fill
+  if (look.radius > 0) {
+    roundRect(ctx, x, y, boxWidth, boxHeight, look.radius)
+    ctx.fill()
+    ctx.strokeStyle = look.border
+    ctx.lineWidth = look.line
+    ctx.stroke()
+  } else {
+    ctx.fillRect(x, y, boxWidth, boxHeight)
+    ctx.strokeStyle = look.border
+    ctx.lineWidth = look.line
+    const half = look.line / 2
+    ctx.strokeRect(x + half, y + half, boxWidth - look.line, boxHeight - look.line)
+  }
 
   ctx.textBaseline = 'top'
-  ctx.fillStyle = '#7ec8a0'
-  ctx.font = 'bold 17px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'
+  ctx.letterSpacing = `${TRACKING[project.style.font]}px`
+  ctx.fillStyle = look.speaker
+  ctx.font = fontOf(project)
   if (dialogue.speaker) ctx.fillText(t(dialogue.speaker), x + 22, y + 18)
 
-  ctx.fillStyle = '#e6e8ee'
-  ctx.font = '17px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'
+  ctx.fillStyle = look.body
   wrapText(
     ctx,
     dialogue.lines[dialogue.index] ?? '',
@@ -324,9 +457,10 @@ function drawDialogue(
     boxWidth - 44,
     23
   )
+  ctx.letterSpacing = '0px'
 
   if (now % 900 < 500) {
-    ctx.fillStyle = '#7ec8a0'
+    ctx.fillStyle = look.speaker
     ctx.beginPath()
     ctx.moveTo(x + boxWidth - 34, y + boxHeight - 24)
     ctx.lineTo(x + boxWidth - 22, y + boxHeight - 24)
@@ -334,6 +468,59 @@ function drawDialogue(
     ctx.closePath()
     ctx.fill()
   }
+}
+
+/** Hearts, in the top left corner, in real pixels so they stay crisp. */
+function drawHud(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState
+): void {
+  if (project.rules.health !== 'hearts') return
+  const total = project.rules.hearts
+  const size = 12
+  const gap = 4
+  for (let i = 0; i < total; i++) {
+    const x = 10 + i * (size + gap)
+    const y = 10
+    const full = i < state.hp
+    ctx.fillStyle = PALETTE.ink
+    ctx.fillRect(x, y + 2, size, size - 4)
+    ctx.fillRect(x + 2, y, size - 4, size)
+    ctx.fillStyle = full ? PALETTE.roof : PALETTE.stoneDark
+    ctx.fillRect(x + 2, y + 2, size - 4, size - 6)
+    ctx.fillRect(x + 4, y + 2, size - 8, size - 4)
+  }
+}
+
+/** A short line in the middle of the top, for "you cannot swim" and friends. */
+function drawNotice(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  width: number
+): void {
+  const notice = state.notice
+  if (!notice) return
+  const text = t(notice.text)
+  ctx.font = fontOf(project, 14)
+  const textWidth = ctx.measureText(text).width
+  const boxWidth = textWidth + 28
+  const x = (width - boxWidth) / 2
+  const y = 14
+  const fade = Math.min(1, notice.left / 0.4)
+  ctx.globalAlpha = fade
+  ctx.fillStyle = 'rgba(12, 14, 19, 0.9)'
+  roundRect(ctx, x, y, boxWidth, 30, 8)
+  ctx.fill()
+  ctx.strokeStyle = PALETTE.stoneDark
+  ctx.lineWidth = 1
+  ctx.stroke()
+  ctx.fillStyle = PALETTE.cream
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, x + 14, y + 16)
+  ctx.textBaseline = 'top'
+  ctx.globalAlpha = 1
 }
 
 /**
@@ -425,14 +612,18 @@ export function drawScene(
   drawGround(ctx, project, view)
   drawPortals(ctx, project, view, options.now)
   drawCharacters(ctx, project, state, view)
+  drawEdgeHints(ctx, project, state, options.now)
   ctx.restore()
 
   drawDialogue(
     ctx,
+    project,
     state,
     options.cols * TILE_SIZE,
     options.rows * TILE_SIZE,
     options.now
   )
+  drawHud(ctx, project, state)
+  drawNotice(ctx, project, state, canvas.width)
   drawOverlay(ctx, state, canvas.width, canvas.height)
 }

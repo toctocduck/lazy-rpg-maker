@@ -21,8 +21,11 @@ metadati da riempire.
   Ognuno ha già qualcosa da dire, quindi il primo Gioca funziona prima ancora che
   tu scriva una parola.
 - **Portali**: porte, scale su e giù, grotte, tunnel, ascensori, cerchi di
-  teletrasporto. Due clic l'uno: dove entri e dove esci. Ogni tipo ha il suo
-  disegno e la sua piccola animazione.
+  teletrasporto e **il bordo della mappa**: un sentiero che esce dal quadro e
+  rientra dal lato opposto del posto successivo, alla stessa altezza, con una
+  freccia lampeggiante quando sei a pochi passi. Una procedura guidata chiede
+  dove esce, con la mappa davanti e i problemi elencati prima di crearlo. Ogni
+  tipo ha il suo disegno e la sua piccola animazione.
 - **Stanze**: un rettangolo della mappa a cui la telecamera si blocca, così
   l'interno di una casa è davvero un interno e non un prato visto da un buco nel
   muro.
@@ -37,6 +40,15 @@ metadati da riempire.
 - **Annulla, ripeti, salvataggio automatico.** Il pulsante Salva non c'è perché
   non c'è niente da decidere: il lavoro finisce su disco mentre lavori e torna
   quando riapri.
+- **Regole**: cosa succede in acqua (ci cammini, nuoti con un altro sprite, trovi
+  un muro sul bordo, un muro con un messaggio, oppure affoghi), se ci sono i cuori
+  e dove ti riporta una morte. La stessa finestra elenca le combinazioni che non
+  stanno in piedi.
+- **Riquadro e carattere** scelti per tutto il gioco: quattro riquadri, quattro
+  caratteri, tre colori del testo.
+- **Chiedi a un'AI**: un link sotto le battute apre l'elenco (prima Duck.ai, poi
+  Mistral, Claude, Gemini, ChatGPT) e la pagina si apre in un pannello in basso,
+  così copi un'idea direttamente nel riquadro.
 - **Interfaccia bilingue**, italiano e inglese, scelta dalla lingua di sistema.
 
 ![Il villaggio iniziale, giocato](screenshots/play.png)
@@ -163,6 +175,44 @@ predefinita), per una scena e per un singolo portale, in quest'ordine di
 specificità: nessuna transizione, dissolvenza al nero, dissolvenza al bianco, e
 quattro tendine.
 
+## Acqua, cuori e controlli
+
+La finestra Regole è dove il mondo decide una volta come si comporta, invece che
+in ogni angolo della mappa.
+
+**L'acqua** risponde alla domanda più vecchia del genere. Ci puoi camminare; oppure
+nuoti, con uno sprite che perde le gambe e due increspature; oppure trovi un muro
+sul bordo; oppure un muro che dice qualcosa quando ci spingi contro; oppure
+affoghi, con una dissolvenza che ti riporta sull'asciutto.
+
+**I cuori** sono facoltativi. Senza cuori il gioco è pura esplorazione: niente può
+ferirti, e niente finge il contrario. Con i cuori, l'unico pericolo che il motore
+conosce oggi è l'acqua profonda, e una morte non è un game over: torni dove è
+cominciato il gioco, o sull'ultimo terreno asciutto, con i cuori di nuovo pieni.
+
+La stessa finestra finisce con i **controlli**: le combinazioni che darebbero un
+gioco rotto o senza senso, elencate prima che mordano. Un portale che esce dentro
+un muro, due portali sulla stessa casella, un portale di bordo che non sta su un
+bordo, i cuori in un mondo dove niente può farli scendere, un annegamento che ti
+rimanda all'inizio della mappa per quanta strada hai fatto, una scena che nessun
+portale può raggiungere. Non viene bloccato niente: ti viene detto, e decidi tu.
+Il pulsante Regole prende un pallino rosso quando c'è un errore.
+
+## Il riquadro, il carattere e il mondo fuori
+
+L'aspetto delle parole è un'impostazione del progetto, non una fatica riga per
+riga: quattro riquadri (arrotondato, semplice, chiaro come su una console
+portatile, pergamena), quattro caratteri (sistema, macchina da scrivere, libro,
+spaziato) e tre colori del testo. Menu, dialoghi, titoli e finestra di gioco
+seguono tutti la stessa scelta.
+
+Quando una battuta non viene, la scheda del dialogo ha un link **Chiedi aiuto a
+un'AI**. Apre un elenco corto — prima Duck.ai, perché è gratis e non tiene un
+profilo di te, poi Mistral, Claude, Gemini e ChatGPT — e la pagina scelta si apre
+in un pannello in basso. È una pagina di qualcun altro: non ha il ponte, non ha
+Node, non ha i file, e solo `https`. Se la pagina non si può mostrare, si apre nel
+browser. Il creatore, da solo, non manda niente da nessuna parte.
+
 ## Portare i propri sprite
 
 Due forme, una regola, nessun metadato:
@@ -193,23 +243,28 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 81 test automatici
+npm test             # 101 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
 Il giro end-to-end apre l'app, dipinge, riempie, annulla, posa un personaggio,
-scrive cosa dice, posa un portale con due clic e lo toglie, aggiunge un passo alla
-cutscene iniziale, apre la finestra Mondo, controlla il file di salvataggio, entra
-dalla porta in modalità Gioca per vedere la stanza e la cutscene, poi costruisce un
-file di gioco dall'esportazione e gioca *quello*: la promessa "un file che
-funziona" viene verificata, non data per buona. Gli screenshot finiscono in
+scrive cosa dice, apre l'elenco delle AI e lo chiude, posa un portale con la
+procedura guidata e controlla dove esce, lo toglie, aggiunge un passo alla cutscene
+iniziale, apre la finestra Mondo, cambia una regola e legge il controllo che ne
+nasce, controlla il file di salvataggio, entra dalla porta in modalità Gioca per
+vedere la stanza e la cutscene, poi costruisce un file di gioco dall'esportazione e
+gioca *quello*: la promessa "un file che funziona" viene verificata, non data per
+buona. Sono 112 controlli, in inglese e in italiano. Gli screenshot finiscono in
 `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
 di sprite e i rifiuti, la lettura dell'intestazione PNG, un viaggio fra portali e
-la regola che evita il rimbalzo, la telecamera della stanza e i suoi muri, ogni
-tipo di passo di una scena, le transizioni, il ridimensionamento della mappa e la
-lettura di un progetto salvato con la versione 1.
+la regola che evita il rimbalzo, il sentiero che esce da una stanza e rientra dal
+lato opposto della successiva, ogni regola dell'acqua e l'orologio
+dell'annegamento, i cuori e i due ritorni, i controlli stessi, i quattro riquadri
+e i quattro caratteri, la telecamera della stanza e i suoi muri, ogni tipo di passo
+di una scena, le transizioni, il ridimensionamento della mappa e la lettura di un
+progetto salvato con la versione 1.
 
 ## Licenza
 

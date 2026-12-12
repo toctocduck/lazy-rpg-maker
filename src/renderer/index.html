@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:* http://localhost:*"
+      content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-src https:; connect-src 'self' ws://localhost:* http://localhost:*"
     />
     <title data-i18n>Lazy RPG Maker</title>
     <link rel="stylesheet" href="./src/style.css" />
@@ -39,6 +39,7 @@
             <path d="M15 7l-4-4M15 7l-4 4" />
           </svg>
         </button>
+        <button id="rules" class="ghost" data-i18n>Rules</button>
         <button id="world" class="ghost" data-i18n>World</button>
         <button id="scenes" class="ghost" data-i18n>Scenes</button>
         <button id="export" class="ghost" data-i18n>Export game</button>
@@ -84,7 +85,7 @@
         <div class="group">
           <h2 data-i18n>Portals</h2>
           <div id="portals" class="portals"></div>
-          <p class="tiny-note" data-i18n>Two clicks: in, then out.</p>
+          <p class="tiny-note" data-i18n>Pick a kind, then a cell: the wizard asks where it comes out.</p>
         </div>
       </aside>
 
@@ -105,6 +106,15 @@
         <div id="card"></div>
       </aside>
     </div>
+
+    <section id="ai-dock" class="ai-dock hidden" aria-label="The AI helper">
+      <header>
+        <span id="ai-name" class="ai-name"></span>
+        <span class="grow"></span>
+        <button id="ai-close" class="ghost small" data-i18n>Close the helper</button>
+      </header>
+      <div id="ai-page" class="ai-page"></div>
+    </section>
 
     <footer class="status">
       <span id="saved" class="saved"></span>
@@ -130,6 +140,30 @@
         <p class="muted" data-i18n>A tiny role playing game maker for people who cannot be bothered.</p>
         <dl id="about-info"></dl>
         <button id="about-close" class="primary" data-i18n>Close</button>
+      </div>
+    </div>
+
+    <div id="portal-overlay" class="overlay hidden">
+      <div class="dialog portal">
+        <h2 data-i18n>New portal</h2>
+        <div id="portal-body"></div>
+      </div>
+    </div>
+
+    <div id="rules-overlay" class="overlay hidden">
+      <div class="dialog rules">
+        <h2 data-i18n>Rules</h2>
+        <div id="rules-body"></div>
+        <div class="row end">
+          <button id="rules-close" class="primary" data-i18n>Close</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="ai-overlay" class="overlay hidden">
+      <div class="dialog ai">
+        <h2 data-i18n>Ask an AI for help</h2>
+        <div id="ai-body"></div>
       </div>
     </div>
 

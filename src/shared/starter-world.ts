@@ -7,6 +7,8 @@
 
 import { t } from './i18n'
 import {
+  DEFAULT_RULES,
+  DEFAULT_STYLE,
   DEFAULT_TRANSITION,
   FORMAT,
   FORMAT_VERSION,
@@ -236,6 +238,8 @@ export function createStarterProject(): Project {
     version: FORMAT_VERSION,
     name: t('The lazy village'),
     transition: DEFAULT_TRANSITION,
+    rules: { ...DEFAULT_RULES },
+    style: { ...DEFAULT_STYLE },
     map: createStarterMap(),
     characters: [],
     assets: [],
@@ -331,6 +335,8 @@ export function createEmptyProject(): Project {
     version: FORMAT_VERSION,
     name: t('My game'),
     transition: DEFAULT_TRANSITION,
+    rules: { ...DEFAULT_RULES },
+    style: { ...DEFAULT_STYLE },
     map: createMap(),
     characters: [],
     assets: [],

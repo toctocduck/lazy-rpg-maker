@@ -523,6 +523,28 @@ function drawTeleportPortal(ctx: Ctx, frame: number): void {
   rect(ctx, 7, 7, 2, 2, P.white)
 }
 
+/** A worn path that runs off the edge of the picture. */
+function drawEdgePortal(ctx: Ctx, _frame: number): void {
+  // A trail on the ground. It does not point anywhere by itself, on purpose:
+  // an edge can be on any side, so the blinking arrow says which way is out.
+  // The middle stays plain, because the arrow is drawn on top of it.
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.sand)
+  for (const [x, y] of [
+    [2, 2],
+    [6, 1],
+    [12, 2],
+    [14, 6],
+    [1, 7],
+    [13, 12],
+    [3, 14],
+    [9, 14]
+  ]) {
+    px(ctx, x, y, P.sandDark)
+  }
+  px(ctx, 4, 3, P.sandLit)
+  px(ctx, 11, 13, P.sandLit)
+}
+
 const PORTAL_DRAWINGS: Record<PortalKind, PortalDrawing> = {
   door: drawDoorPortal,
   'stairs-up': drawStairsUpPortal,
@@ -530,7 +552,8 @@ const PORTAL_DRAWINGS: Record<PortalKind, PortalDrawing> = {
   cave: drawCavePortal,
   tunnel: drawTunnelPortal,
   elevator: drawElevatorPortal,
-  teleport: drawTeleportPortal
+  teleport: drawTeleportPortal,
+  edge: drawEdgePortal
 }
 
 /** How many frames of animation each portal has. */
@@ -541,7 +564,8 @@ export const PORTAL_FRAMES: Record<PortalKind, number> = {
   cave: 1,
   tunnel: 2,
   elevator: 2,
-  teleport: 4
+  teleport: 4,
+  edge: 1
 }
 
 const portalCache = new Map<string, HTMLCanvasElement>()
@@ -568,7 +592,50 @@ export function portalImage(kind: PortalKind, frame = 0): HTMLCanvasElement {
   return canvas
 }
 
+// -------------------------------- The arrow ---------------------------------
+// A small blinking chevron that appears when the hero is near the edge of a
+// path: it says "there is somewhere else this way" without a word.
+
+function drawHintUp(ctx: Ctx): void {
+  // A solid arrow: an ink rim with a cream body. The rim matters, because the
+  // arrow has to read on grass, sand, stone and water alike.
+  const rows = 8
+  for (let y = 0; y < rows; y++) {
+    const half = Math.round(y * 0.6) + 1
+    rect(ctx, ART_TILE / 2 - half, 2 + y, half * 2 + 1, 1, P.ink)
+  }
+  rect(ctx, ART_TILE / 2 - 2, 2 + rows, 5, 5, P.ink)
+  for (let y = 1; y < rows - 1; y++) {
+    const half = Math.max(0, Math.round(y * 0.6))
+    rect(ctx, ART_TILE / 2 - half, 2 + y, half * 2 + 1, 1, P.cream)
+  }
+  rect(ctx, ART_TILE / 2 - 1, 2 + rows, 3, 4, P.cream)
+}
+
+const hintCache = new Map<string, HTMLCanvasElement>()
+
+/** The chevron, pointing the way out. */
+export function hintImage(direction: Direction): HTMLCanvasElement {
+  const cached = hintCache.get(direction)
+  if (cached) return cached
+  const { canvas, ctx } = canvasOf(ART_TILE, ART_TILE)
+  const angle =
+    direction === 'up'
+      ? 0
+      : direction === 'down'
+        ? Math.PI
+        : direction === 'left'
+          ? -Math.PI / 2
+          : Math.PI / 2
+  ctx.translate(ART_TILE / 2, ART_TILE / 2)
+  ctx.rotate(angle)
+  ctx.translate(-ART_TILE / 2, -ART_TILE / 2)
+  drawHintUp(ctx)
+  hintCache.set(direction, canvas)
+  return canvas
+}
+
 /** How many drawings have been prepared so far: only the about box uses it. */
 export function cachedDrawings(): number {
-  return tileCache.size + characterCache.size + portalCache.size
+  return tileCache.size + characterCache.size + portalCache.size + hintCache.size
 }

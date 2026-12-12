@@ -178,7 +178,6 @@ export const ITALIAN: Record<string, string> = {
 
   // I portali
   Portals: 'Portali',
-  'Two clicks: in, then out.': 'Due clic: entrata, poi uscita.',
   'Click where the portal starts, then where it comes out.':
     'Clicca dove parte il portale, poi dove si esce.',
   Door: 'Porta',
@@ -189,8 +188,10 @@ export const ITALIAN: Record<string, string> = {
   Elevator: 'Ascensore',
   'Teleport circle': 'Cerchio di teletrasporto',
   'No scene': 'Nessuna scena',
-  'A portal is two clicks: where you go in, where you come out.':
-    'Un portale sono due clic: dove entri e dove esci.',
+  'A portal is a wizard: pick the cell, then where it comes out.':
+    'Un portale è una procedura guidata: scegli la cella, poi dove esce.',
+  'Pick a kind, then a cell: the wizard asks where it comes out.':
+    'Scegli un tipo, poi una cella: la procedura guidata chiede dove esce.',
   'Scene on arrival': 'Scena all\'arrivo',
   'Remove the portal': 'Togli il portale',
 
@@ -259,5 +260,87 @@ export const ITALIAN: Record<string, string> = {
   // Il mondo pronto
   'The storeroom': 'La dispensa',
   'The treasure': 'Il tesoro',
-  'The chest was here all along.': 'Il forziere era qui fin dall\'inizio.'
+  'The chest was here all along.': 'Il forziere era qui fin dall\'inizio.',
+
+  // L'aiuto dell'AI
+  'Ask an AI for help': 'Chiedi aiuto a un\'AI',
+  'The helper opens at the bottom of the window: ask for a line, then copy it back into the box.':
+    'L\'assistente si apre in basso: chiedi una battuta, poi copiala nel riquadro.',
+  'Open it': 'Aprilo',
+  'Close the helper': 'Chiudi l\'assistente',
+  'The page cannot be shown here: it opens in your browser.':
+    'Qui la pagina non si può mostrare: si apre nel browser.',
+  'Free, and it does not keep a profile of you': 'Gratis, e non tiene un profilo di te',
+  'By Mistral AI': 'Di Mistral AI',
+  'By Anthropic': 'Di Anthropic',
+  'By Google': 'Di Google',
+  'By OpenAI': 'Di OpenAI',
+
+  // Il portale guidato
+  'New portal': 'Nuovo portale',
+  'Kind of way out': 'Tipo di uscita',
+  'Edge of the map': 'Bordo della mappa',
+  'From {col},{row}: {where}': 'Da {col},{row}: {where}',
+  'the open world': 'il mondo aperto',
+  'An edge portal has to sit on the border of a room: this cell is in the open world.':
+    'Un portale di bordo deve stare sul bordo di una stanza: questa cella è nel mondo aperto.',
+  'There is no other room to continue into yet.': 'Non c\'è ancora un\'altra stanza in cui continuare.',
+  'Continues into': 'Continua in',
+  'Where it comes out': 'Dove esce',
+  'Click on the map, or type the numbers below.': 'Clicca sulla mappa, oppure scrivi i numeri qui sotto.',
+  'Looking': 'Direzione',
+  'It comes out at {col},{row} of {room}, looking {direction}.':
+    'Esce a {col},{row} di {room}, guardando verso {direction}.',
+  'That cell is solid: you would arrive inside a wall.': 'Quella cella è solida: arriveresti dentro un muro.',
+  'A portal that comes out where it starts goes nowhere.': 'Un portale che esce dove entra non porta da nessuna parte.',
+  'There is already a portal on this cell.': 'C\'è già un portale su questa cella.',
+  Cancel: 'Annulla',
+  'Create the portal': 'Crea il portale',
+
+  // Le regole del mondo
+  Rules: 'Regole',
+  'When the hero walks into water': 'Quando l\'eroe entra in acqua',
+  'Walk on it': 'Ci cammina sopra',
+  'Swim, and change sprite': 'Nuota e cambia sprite',
+  'Blocked at the edge': 'Bloccato sul bordo',
+  'Blocked, with a message': 'Bloccato, con un messaggio',
+  'Drown and go back': 'Affoga e torna indietro',
+  'Life and coming back': 'Vita e ritorno',
+  Health: 'Salute',
+  'No hearts: pure exploration': 'Nessun cuore: pura esplorazione',
+  'Hearts, and danger': 'Cuori e pericolo',
+  'How many hearts': 'Quanti cuori',
+  'After a drowning or a death': 'Dopo un annegamento o una morte',
+  'Back to where the game began': 'Al punto in cui il gioco è iniziato',
+  'Back to the last dry ground': 'All\'ultimo terreno asciutto',
+  'How the words look': 'Come appaiono le parole',
+  'Dialogue box': 'Riquadro dei dialoghi',
+  Font: 'Carattere',
+  'Text colour': 'Colore del testo',
+  Checks: 'Controlli',
+  'Nothing to report: the world is consistent.': 'Niente da segnalare: il mondo è coerente.',
+  'Rounded and dark': 'Arrotondato e scuro',
+  'Plain and dark': 'Semplice e scuro',
+  'Light, like a handheld': 'Chiaro, come su una console portatile',
+  Parchment: 'Pergamena',
+  System: 'Sistema',
+  Typewriter: 'Macchina da scrivere',
+  Book: 'Libro',
+  'Spaced out': 'Spaziato',
+  Cream: 'Crema',
+  Ink: 'Inchiostro',
+
+  // I controlli del progetto
+  'Portal {id} comes out on solid ground at {col},{row}.':
+    'Il portale {id} esce su terreno solido a {col},{row}.',
+  'Portal {id} comes out where it starts.': 'Il portale {id} esce dove entra.',
+  'Two portals sit on the same cell ({cell}): {first} and {second}.':
+    'Due portali stanno sulla stessa cella ({cell}): {first} e {second}.',
+  'The edge portal {id} is not on the border of a room.': 'Il portale di bordo {id} non è sul bordo di una stanza.',
+  'The hero walks on water. Make sure that is what you want.': 'L\'eroe cammina sull\'acqua. Assicurati che sia quello che vuoi.',
+  'Nothing in this world can hurt the hero, so the hearts will never go down.':
+    'Niente in questo mondo può ferire l\'eroe, quindi i cuori non scenderanno mai.',
+  'Drowning sends the hero back to the start, however far they had walked.':
+    'L\'annegamento riporta l\'eroe all\'inizio, per quanta strada abbia fatto.',
+  'The scene {name} is not used by any portal.': 'La scena {name} non è usata da nessun portale.'
 }

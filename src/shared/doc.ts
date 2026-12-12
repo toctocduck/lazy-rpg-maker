@@ -111,6 +111,61 @@ export const MAX_SCENES = 60
 export const MAX_STEPS = 120
 export const MAX_ROOMS = 40
 
+/**
+ * How the world behaves when the rules are not about a single cell.
+ *
+ * The point of this block is that a maker can be elastic and still refuse the
+ * settings that fight each other: the combinations that make no sense are
+ * reported in the rules window instead of quietly producing a game that cannot
+ * be finished.
+ */
+export type WaterRule = 'walk' | 'swim' | 'block' | 'warn' | 'drown'
+
+export const WATER_RULES: WaterRule[] = ['walk', 'swim', 'block', 'warn', 'drown']
+
+export type HealthRule = 'none' | 'hearts'
+
+/** Where the hero comes back after a drowning or a death. */
+export type RespawnRule = 'start' | 'safe'
+
+export interface Rules {
+  /** What happens when the hero walks into water. */
+  water: WaterRule
+  /** None means a game of pure exploration: no lives, no death. */
+  health: HealthRule
+  /** How many hearts, when there are hearts. */
+  hearts: number
+  respawn: RespawnRule
+}
+
+export const DEFAULT_RULES: Rules = {
+  water: 'block',
+  health: 'none',
+  hearts: 3,
+  respawn: 'start'
+}
+
+/** How the boxes and the words of the game look, everywhere. */
+export type BoxStyle = 'rounded' | 'gba' | 'plain' | 'parchment'
+
+export const BOX_STYLES: BoxStyle[] = ['rounded', 'gba', 'plain', 'parchment']
+
+export type FontStyle = 'system' | 'mono' | 'serif' | 'wide'
+
+export const FONT_STYLES: FontStyle[] = ['system', 'mono', 'serif', 'wide']
+
+export type TextTone = 'cream' | 'white' | 'ink'
+
+export const TEXT_TONES: TextTone[] = ['cream', 'white', 'ink']
+
+export interface Style {
+  box: BoxStyle
+  font: FontStyle
+  text: TextTone
+}
+
+export const DEFAULT_STYLE: Style = { box: 'rounded', font: 'system', text: 'cream' }
+
 /** How small and how big a room can be, in tiles. */
 export const MIN_ROOM = 4
 
@@ -194,6 +249,7 @@ export type PortalKind =
   | 'tunnel'
   | 'elevator'
   | 'teleport'
+  | 'edge'
 
 export type TransitionId =
   | 'none'
@@ -233,7 +289,10 @@ export const PORTALS: Record<PortalKind, PortalDefinition> = {
   cave: { name: 'Cave', duration: 0.7, transition: 'fade-black' },
   tunnel: { name: 'Tunnel', duration: 0.5, transition: 'wipe-left' },
   elevator: { name: 'Elevator', duration: 1.2, transition: 'fade-black' },
-  teleport: { name: 'Teleport circle', duration: 0.8, transition: 'fade-white' }
+  teleport: { name: 'Teleport circle', duration: 0.8, transition: 'fade-white' },
+  // A path that leaves the picture and comes back in from the far side, the way
+  // a road between two rooms used to work.
+  edge: { name: 'Edge of the map', duration: 0.5, transition: 'fade-black' }
 }
 
 export const PORTAL_KINDS: PortalKind[] = [
@@ -243,7 +302,8 @@ export const PORTAL_KINDS: PortalKind[] = [
   'cave',
   'tunnel',
   'elevator',
-  'teleport'
+  'teleport',
+  'edge'
 ]
 
 export interface Portal {
@@ -340,6 +400,10 @@ export interface Project {
   scenes: Scene[]
   /** The default transition of the world: portals and scenes can override it. */
   transition: TransitionId
+  /** What the world does when nobody is looking at a single cell. */
+  rules: Rules
+  /** Fonts and boxes: one setting for the whole game. */
+  style: Style
 }
 
 export const FORMAT = 'lazy-rpg-maker'
@@ -423,6 +487,25 @@ export function isSolidAt(
   if (isSolidTile(tileAt(project.map, col, row))) return true
   const character = characterAt(project, col, row, ignore)
   return character !== null && CHARACTERS[character.kind].solid
+}
+
+/** True when that cell is water, whatever the water rule says about it. */
+export function isWaterAt(project: Project, col: number, row: number): boolean {
+  return TILES[tileAt(project.map, col, row)]?.name === 'Water'
+}
+
+/** Which way a path leaves the picture, at an edge portal. */
+export function portalExitDirection(project: Project, portal: Portal): Direction {
+  const room = roomAt(project, portal.col, portal.row)
+  const bounds: Room = {
+    id: '',
+    name: '',
+    col: room ? room.col : 0,
+    row: room ? room.row : 0,
+    cols: room ? room.cols : project.map.cols,
+    rows: room ? room.rows : project.map.rows
+  }
+  return sideDirection(edgeSideOf(bounds, portal.col, portal.row))
 }
 
 export function findHero(project: Project): Character | null {
@@ -562,6 +645,102 @@ export function clampRoom(
   }
 }
 
+// --------------------------------- Edges ------------------------------------
+
+export type EdgeSide = 'left' | 'right' | 'top' | 'bottom'
+
+export const EDGE_SIDES: EdgeSide[] = ['left', 'right', 'top', 'bottom']
+
+/** Which border of a room a cell sits on. The nearest one wins. */
+export function edgeSideOf(room: Room, col: number, row: number): EdgeSide {
+  const distances: Array<[EdgeSide, number]> = [
+    ['left', col - room.col],
+    ['right', room.col + room.cols - 1 - col],
+    ['top', row - room.row],
+    ['bottom', room.row + room.rows - 1 - row]
+  ]
+  distances.sort((a, b) => a[1] - b[1])
+  return distances[0][0]
+}
+
+/** True only on the outermost ring of a room: where a path leaves the picture. */
+export function onRoomBorder(room: Room, col: number, row: number): boolean {
+  const inside =
+    col >= room.col &&
+    row >= room.row &&
+    col < room.col + room.cols &&
+    row < room.row + room.rows
+  if (!inside) return false
+  return (
+    col === room.col ||
+    row === room.row ||
+    col === room.col + room.cols - 1 ||
+    row === room.row + room.rows - 1
+  )
+}
+
+export function oppositeSide(side: EdgeSide): EdgeSide {
+  if (side === 'left') return 'right'
+  if (side === 'right') return 'left'
+  if (side === 'top') return 'bottom'
+  return 'top'
+}
+
+/** Which way a character walks when leaving through that border. */
+export function sideDirection(side: EdgeSide): Direction {
+  if (side === 'left') return 'left'
+  if (side === 'right') return 'right'
+  if (side === 'top') return 'up'
+  return 'down'
+}
+
+/**
+ * A cell on one border of a room, at a fraction along that border. It is how a
+ * path leaves one room and comes back in through the far side of the next one,
+ * at the same relative height instead of at a random spot.
+ */
+export function edgeCell(
+  room: Room,
+  side: EdgeSide,
+  fraction: number
+): { col: number; row: number } {
+  const f = Math.min(1, Math.max(0, fraction))
+  if (side === 'left' || side === 'right') {
+    return {
+      col: side === 'left' ? room.col : room.col + room.cols - 1,
+      row: room.row + Math.round(f * (room.rows - 1))
+    }
+  }
+  return {
+    col: room.col + Math.round(f * (room.cols - 1)),
+    row: side === 'top' ? room.row : room.row + room.rows - 1
+  }
+}
+
+/** Where along a border a cell is, from 0 to 1. */
+export function edgeFraction(room: Room, col: number, row: number): number {
+  const side = edgeSideOf(room, col, row)
+  if (side === 'left' || side === 'right') {
+    return room.rows <= 1 ? 0 : (row - room.row) / (room.rows - 1)
+  }
+  return room.cols <= 1 ? 0 : (col - room.col) / (room.cols - 1)
+}
+
+/**
+ * The other end of an edge portal: the opposite border of the target room, at
+ * the same distance along it, looking inwards.
+ */
+export function edgeDestination(
+  source: Room,
+  col: number,
+  row: number,
+  target: Room
+): { col: number; row: number; toDirection: Direction } {
+  const side = oppositeSide(edgeSideOf(source, col, row))
+  const cell = edgeCell(target, side, edgeFraction(source, col, row))
+  return { col: cell.col, row: cell.row, toDirection: sideDirection(oppositeSide(side)) }
+}
+
 export function removeRoom(project: Project, id: string): boolean {
   const before = project.rooms.length
   project.rooms = project.rooms.filter((room) => room.id !== id)
@@ -594,6 +773,8 @@ export function cloneProject(project: Project): Project {
     version: FORMAT_VERSION,
     name: project.name,
     transition: project.transition,
+    rules: { ...project.rules },
+    style: { ...project.style },
     map: {
       cols: project.map.cols,
       rows: project.map.rows,
@@ -630,6 +811,8 @@ function canonical(value: unknown): string {
 export function projectsEqual(a: Project, b: Project): boolean {
   if (a.name !== b.name) return false
   if (a.transition !== b.transition) return false
+  if (canonical(a.rules) !== canonical(b.rules)) return false
+  if (canonical(a.style) !== canonical(b.style)) return false
   if (a.map.cols !== b.map.cols || a.map.rows !== b.map.rows) return false
   if (a.map.ground.length !== b.map.ground.length) return false
   for (let i = 0; i < a.map.ground.length; i++) {
@@ -652,6 +835,87 @@ export function projectsEqual(a: Project, b: Project): boolean {
     canonical(a.portals) === canonical(b.portals) &&
     canonical(a.scenes) === canonical(b.scenes)
   )
+}
+
+// --------------------------------- Checks ------------------------------------
+// The maker is meant to be elastic, but some combinations of settings simply
+// fight each other. Instead of producing a game that cannot be finished, the
+// editor says what is wrong, in one place, in plain words.
+
+export type IssueKey =
+  | 'portal-in-wall'
+  | 'portal-same-cell'
+  | 'portal-twice'
+  | 'edge-not-on-border'
+  | 'water-walk'
+  | 'hearts-no-danger'
+  | 'drown-back-to-start'
+  | 'scene-unused'
+
+export interface Issue {
+  level: 'error' | 'info'
+  key: IssueKey
+  values: Record<string, string | number>
+}
+
+/** Everything that could quietly produce a broken or pointless game. */
+export function checkProject(project: Project): Issue[] {
+  const issues: Issue[] = []
+
+  const seen = new Map<string, string>()
+  for (const portal of project.portals) {
+    const cell = `${portal.col},${portal.row}`
+    if (seen.has(cell)) {
+      issues.push({
+        level: 'error',
+        key: 'portal-twice',
+        values: { first: seen.get(cell) ?? '', second: portal.id, cell }
+      })
+    }
+    seen.set(cell, portal.id)
+
+    const target = tileAt(project.map, portal.toCol, portal.toRow)
+    if (isSolidTile(target)) {
+      issues.push({
+        level: 'error',
+        key: 'portal-in-wall',
+        values: { id: portal.id, col: portal.toCol, row: portal.toRow }
+      })
+    }
+    if (portal.col === portal.toCol && portal.row === portal.toRow) {
+      issues.push({ level: 'error', key: 'portal-same-cell', values: { id: portal.id } })
+    }
+    if (portal.kind === 'edge') {
+      const room = roomAt(project, portal.col, portal.row)
+      if (!room || !onRoomBorder(room, portal.col, portal.row)) {
+        issues.push({ level: 'info', key: 'edge-not-on-border', values: { id: portal.id } })
+      }
+    }
+  }
+
+  const hasWater = project.map.ground.some(
+    (value) => TILES[value]?.name === 'Water'
+  )
+  if (hasWater && project.rules.water === 'walk') {
+    issues.push({ level: 'info', key: 'water-walk', values: {} })
+  }
+  if (project.rules.health === 'hearts' && project.rules.water !== 'drown') {
+    // Hearts only go down when there is something that can hurt the hero, and
+    // for now the only danger in the engine is deep water.
+    issues.push({ level: 'info', key: 'hearts-no-danger', values: {} })
+  }
+  if (project.rules.water === 'drown' && project.rules.respawn === 'start') {
+    issues.push({ level: 'info', key: 'drown-back-to-start', values: {} })
+  }
+
+  const used = new Set(project.portals.map((portal) => portal.sceneId))
+  for (const scene of project.scenes) {
+    if (!used.has(scene.id)) {
+      issues.push({ level: 'info', key: 'scene-unused', values: { name: scene.name } })
+    }
+  }
+
+  return issues
 }
 
 // ------------------------------ Forgiving loading ------------------------------
@@ -966,6 +1230,38 @@ function normalizeScenes(data: unknown, map: GameMap): Scene[] {
   return scenes
 }
 
+function normalizeRules(data: unknown): Rules {
+  const raw = (data ?? {}) as Partial<Rules>
+  const water =
+    typeof raw.water === 'string' && (WATER_RULES as string[]).includes(raw.water)
+      ? (raw.water as WaterRule)
+      : DEFAULT_RULES.water
+  return {
+    water,
+    health: raw.health === 'hearts' ? 'hearts' : 'none',
+    hearts: wholeNumber(raw.hearts, DEFAULT_RULES.hearts, 1, 9),
+    respawn: raw.respawn === 'safe' ? 'safe' : 'start'
+  }
+}
+
+function normalizeStyle(data: unknown): Style {
+  const raw = (data ?? {}) as Partial<Style>
+  return {
+    box:
+      typeof raw.box === 'string' && (BOX_STYLES as string[]).includes(raw.box)
+        ? (raw.box as BoxStyle)
+        : DEFAULT_STYLE.box,
+    font:
+      typeof raw.font === 'string' && (FONT_STYLES as string[]).includes(raw.font)
+        ? (raw.font as FontStyle)
+        : DEFAULT_STYLE.font,
+    text:
+      typeof raw.text === 'string' && (TEXT_TONES as string[]).includes(raw.text)
+        ? (raw.text as TextTone)
+        : DEFAULT_STYLE.text
+  }
+}
+
 /** Turns any data into a valid project. It never fails. */
 export function normalizeProject(data: unknown): Project {
   const raw = (data ?? {}) as Partial<Project>
@@ -1007,6 +1303,8 @@ export function normalizeProject(data: unknown): Project {
     version: FORMAT_VERSION,
     name,
     transition: isTransition(raw.transition) ? raw.transition : DEFAULT_TRANSITION,
+    rules: normalizeRules(raw.rules),
+    style: normalizeStyle(raw.style),
     map,
     characters,
     assets,

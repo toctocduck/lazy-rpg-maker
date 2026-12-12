@@ -6,8 +6,8 @@
 import {
   GRASS,
   MAX_LINES,
-  PORTALS,
   TILES,
+  checkProject,
   clampRoom,
   nextPortalId,
   nextRoomId,
@@ -19,7 +19,6 @@ import {
   removeRoom,
   removeScene,
   resizeMap,
-  roomAt,
   type CharacterKind,
   type Portal,
   type PortalKind,
@@ -55,13 +54,19 @@ import {
   renderCard,
   type PanelHandlers
 } from './panels'
+import { findAi } from '../../shared/ai'
 import {
+  buildAiPicker,
+  buildRules,
   buildScenes,
   buildWorld,
   closeDialog,
+  closePortalWizard,
   isDialogOpen,
   openDialog,
+  openPortalWizard,
   showStep,
+  type RulesHandlers,
   type SceneHandlers,
   type WorldHandlers
 } from './dialogs'
@@ -227,6 +232,7 @@ function openWorldWindow(): void {
 }
 
 const handlers: PanelHandlers = {
+  askAi: () => openAiPicker(),
   pickTile(index) {
     state.tile = index
     state.tool = 'brush'
@@ -335,6 +341,7 @@ const handlers: PanelHandlers = {
 }
 
 const sceneHandlers: SceneHandlers = {
+  askAi: () => openAiPicker(),
   addScene() {
     state.history.begin(state.project)
     state.project.scenes.push({
@@ -477,12 +484,96 @@ const worldHandlers: WorldHandlers = {
   }
 }
 
+const rulesHandlers: RulesHandlers = {
+  setRule(key, value) {
+    state.history.begin(state.project)
+    state.project.rules[key] = value
+    state.history.commit(state.project)
+    buildRules(state.project, rulesHandlers)
+    syncPanels()
+    scheduleSave()
+  },
+  setStyle(key, value) {
+    state.history.begin(state.project)
+    state.project.style[key] = value
+    state.history.commit(state.project)
+    buildRules(state.project, rulesHandlers)
+    scheduleSave()
+  }
+}
+
+function openRulesWindow(): void {
+  buildRules(state.project, rulesHandlers)
+  openDialog('rules-overlay')
+}
+
+/** Which page is in the panel at the bottom, so it is not reloaded twice. */
+let shownAi: string | null = null
+
+function openAiPicker(): void {
+  buildAiPicker({
+    open(id) {
+      closeDialog('ai-overlay')
+      showAiDock(id)
+    }
+  })
+  openDialog('ai-overlay')
+}
+
+/**
+ * The AI helper, docked at the bottom. It is a webview: the page is somebody
+ * else's, and it gets no bridge and no files. If the page cannot be shown, it
+ * opens in the browser instead, which is still a fine place to write dialogue.
+ */
+function showAiDock(id: string): void {
+  const site = findAi(id)
+  shownAi = site.id
+  element('ai-name').textContent = site.name
+  element('ai-dock').classList.remove('hidden')
+
+  const page = element('ai-page')
+  page.replaceChildren()
+  const view = document.createElement('webview') as HTMLElement
+  view.setAttribute('src', site.url)
+  view.setAttribute('partition', 'persist:ai-helper')
+
+  let fellBack = false
+  const fallback = (): void => {
+    if (fellBack) return
+    fellBack = true
+    hideAiDock()
+    void window.lazy.system.openLink(site.url)
+    showToast(t('The page cannot be shown here: it opens in your browser.'))
+  }
+  view.addEventListener('did-fail-load', fallback)
+  view.addEventListener('render-process-gone', fallback)
+
+  page.append(view)
+}
+
+function hideAiDock(): void {
+  shownAi = null
+  element('ai-page').replaceChildren()
+  element('ai-dock').classList.add('hidden')
+}
+
+function cancelPortal(): void {
+  state.portalStart = null
+  closePortalWizard()
+  closeDialog('portal-overlay')
+  editor.requestDraw()
+}
+
 function syncPanels(): void {
   markTiles(element('tiles'), state.tile, state.tool)
   markCharacters(element('characters'), state.kind, state.tool)
   markSheets(element('sheets'), state.sheet)
   markPortals(element('portals'), state.portalKind, state.tool)
   markTools(document.body, state.tool)
+  element('rules').classList.toggle(
+    'has-errors',
+    checkProject(state.project).some((issue) => issue.level === 'error')
+  )
   undoButton.disabled = !state.history.canUndo
   redoButton.disabled = !state.history.canRedo
 }
@@ -645,6 +736,9 @@ function bindButtons(): void {
     hideToast()
     play.start(state.project)
   })
+  element('ai-close').addEventListener('click', () => hideAiDock())
+  element('rules').addEventListener('click', () => openRulesWindow())
+  element('rules-close').addEventListener('click', () => closeDialog('rules-overlay'))
   element('world').addEventListener('click', () => openWorldWindow())
   element('scenes').addEventListener('click', () => openScenesWindow())
   element('world-close').addEventListener('click', () => closeDialog('world-overlay'))
@@ -831,7 +925,11 @@ function bindKeys(): void {
     else if (event.key === 'Delete' || event.key === 'Backspace') handlers.removeSelected()
     else if (event.key === 'p' || event.key === 'P') handlers.pickPortal(state.portalKind)
     else if (event.key === 'Escape') {
-      if (isDialogOpen('scenes-overlay')) closeDialog('scenes-overlay')
+      if (isDialogOpen('portal-overlay')) cancelPortal()
+      else if (isDialogOpen('ai-overlay')) closeDialog('ai-overlay')
+      else if (shownAi) hideAiDock()
+      else if (isDialogOpen('scenes-overlay')) closeDialog('scenes-overlay')
+      else if (isDialogOpen('rules-overlay')) closeDialog('rules-overlay')
       else if (isDialogOpen('world-overlay')) closeDialog('world-overlay')
       else if (state.portalStart) {
         state.portalStart = null
@@ -894,32 +992,36 @@ async function boot(): Promise<void> {
     pickedTile: () => state.tile,
     pickedKind: () => state.kind,
     pickedSheet: () => state.sheet,
-    pickedPortalKind: () => state.portalKind,
+    closePortal: () => closePortalWizard(),
     portalStart: () => state.portalStart,
     setPortalStart: (cell) => {
       state.portalStart = cell
       editor.requestDraw()
     },
-    addPortal: (kind, from, to) => {
-      const project = state.project
-      const portal: Portal = {
-        id: nextPortalId(project),
-        kind,
-        col: from.col,
-        row: from.row,
-        toCol: to.col,
-        toRow: to.row,
-        toDirection: 'down',
-        transition: PORTALS[kind].transition,
-        sceneId: null,
-        roomId: roomAt(project, to.col, to.row)?.id ?? null
-      }
-      project.portals.push(portal)
-      state.selectedPortalId = portal.id
-      state.selectedId = null
-      renderCardNow()
-      syncPanels()
-      scheduleSave()
+    openPortalWizard: (cell) => {
+      openPortalWizard(state.project, cell, state.portalKind, {
+        create(portal) {
+          state.history.begin(state.project)
+          const created: Portal = { ...portal, id: nextPortalId(state.project) }
+          state.project.portals.push(created)
+          state.history.commit(state.project)
+          state.selectedPortalId = created.id
+          state.selectedId = null
+          state.portalStart = null
+          closePortalWizard()
+          closeDialog('portal-overlay')
+          renderCardNow()
+          syncPanels()
+          scheduleSave()
+          editor.requestDraw()
+        },
+        cancel() {
+          state.portalStart = null
+          closePortalWizard()
+          closeDialog('portal-overlay')
+          editor.requestDraw()
+        }
+      })
     },
     selectedPortalId: () => state.selectedPortalId,
     selectPortal: (id) => selectPortal(id),

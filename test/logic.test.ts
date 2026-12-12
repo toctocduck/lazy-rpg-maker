@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+import { AI_SITES, DEFAULT_AI, findAi } from '../src/shared/ai'
 import {
   CHARACTER_HEIGHT,
   CHARACTERS,
@@ -19,8 +20,19 @@ import {
   createMap,
   defaultLines,
   findHero,
+  DEFAULT_RULES,
+  DEFAULT_STYLE,
+  checkProject,
+  edgeCell,
+  edgeDestination,
+  edgeFraction,
+  edgeSideOf,
   isSolidAt,
+  isWaterAt,
   moveCharacter,
+  onRoomBorder,
+  oppositeSide,
+  portalExitDirection,
   normalizeProject,
   placeCharacter,
   projectsEqual,
@@ -36,6 +48,8 @@ import {
   type Scene
 } from '../src/shared/doc'
 import {
+  DROWN_SECONDS,
+  NOTICE_SECONDS,
   advance,
   advanceDialogue,
   advanceScene,
@@ -745,6 +759,7 @@ describe('the Italian translation', () => {
 function allPhrases(): Set<string> {
   const phrases = new Set<string>(collectPhrases())
   for (const tile of TILES) phrases.add(tile.name)
+  for (const site of AI_SITES) phrases.add(site.note)
   for (const kind of Object.keys(PORTALS) as PortalKind[]) {
     phrases.add(PORTALS[kind].name)
   }
@@ -1331,5 +1346,343 @@ describe('old projects and new fields', () => {
     const door = project.portals.find((portal) => portal.col === 8 && portal.row === 10)
     expect(door).toBeTruthy()
     expect(door?.roomId).toBe(project.rooms[0].id)
+  })
+})
+
+describe('the AI list', () => {
+  it('starts from the free one, and keeps the others behind it', () => {
+    expect(DEFAULT_AI).toBe('duck')
+    expect(findAi(DEFAULT_AI).name).toBe('Duck.ai')
+    expect(AI_SITES.map((site) => site.id)).toEqual([
+      'duck',
+      'mistral',
+      'claude',
+      'gemini',
+      'chatgpt'
+    ])
+  })
+
+  it('gives every site a real address, and never leaves the picker empty', () => {
+    for (const site of AI_SITES) {
+      expect(site.url.startsWith('https://')).toBe(true)
+      expect(site.note.length).toBeGreaterThan(0)
+    }
+    // A saved preference from a version that had another list still works.
+    expect(findAi('something-gone')).toBe(AI_SITES[0])
+  })
+})
+
+describe('the edge of the map', () => {
+  const room = { id: 'r1', name: 'Left room', col: 0, row: 0, cols: 10, rows: 8 }
+  const next = { id: 'r2', name: 'Right room', col: 10, row: 0, cols: 6, rows: 4 }
+
+  it('names the border a cell sits on', () => {
+    expect(edgeSideOf(room, 0, 4)).toBe('left')
+    expect(edgeSideOf(room, 9, 4)).toBe('right')
+    expect(edgeSideOf(room, 4, 0)).toBe('top')
+    expect(edgeSideOf(room, 4, 7)).toBe('bottom')
+    // A corner belongs to whichever border is nearest.
+    expect(edgeSideOf(room, 0, 0)).toBe('left')
+  })
+
+  it('flips a border to the far side', () => {
+    expect(oppositeSide('left')).toBe('right')
+    expect(oppositeSide('right')).toBe('left')
+    expect(oppositeSide('top')).toBe('bottom')
+    expect(oppositeSide('bottom')).toBe('top')
+  })
+
+  it('walks a fraction along a border and back', () => {
+    expect(edgeCell(room, 'left', 0.5)).toEqual({ col: 0, row: 4 })
+    expect(edgeCell(room, 'right', 0)).toEqual({ col: 9, row: 0 })
+    expect(edgeCell(room, 'top', 1)).toEqual({ col: 9, row: 0 })
+    const cell = edgeCell(next, 'bottom', 0.4)
+    expect(edgeFraction(next, cell.col, cell.row)).toBeCloseTo(0.4, 5)
+  })
+
+  it('sends a path out of one room and into the far side of the next', () => {
+    // Leaving the left border at a quarter of its height.
+    const out = edgeCell(room, 'left', 0.25)
+    const dest = edgeDestination(room, out.col, out.row, next)
+    // It comes back in from the right, at the same relative height, looking left.
+    expect(dest).toEqual({ col: 15, row: 1, toDirection: 'left' })
+    // And the far end of the path is a cell the hero can stand on.
+    expect(onRoomBorder(next, dest.col, dest.row)).toBe(true)
+  })
+
+  it('keeps the height when the rooms are different sizes', () => {
+    const tall = { id: 'r3', name: 'Tall', col: 0, row: 0, cols: 20, rows: 20 }
+    const dest = edgeDestination(tall, 0, 10, next)
+    // Leaving the left border halfway down: in the next room that is the right
+    // border, halfway down, and the hero looks inwards.
+    expect(dest).toEqual({ col: 15, row: 2, toDirection: 'left' })
+  })
+
+  it('knows which way the path leaves a room', () => {
+    const project = normalizeProject({
+      name: 'Edge',
+      map: { cols: 12, rows: 10, ground: new Array(120).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      rooms: [{ id: 'r1', name: 'Room', col: 4, row: 2, cols: 6, rows: 6 }],
+      portals: [
+        {
+          id: 'e1',
+          kind: 'edge',
+          col: 9,
+          row: 5,
+          toCol: 2,
+          toRow: 5,
+          toDirection: 'right',
+          transition: 'none',
+          sceneId: null,
+          roomId: 'r1'
+        }
+      ]
+    })
+    expect(portalExitDirection(project, project.portals[0])).toBe('right')
+    // A portal in the open world leaves through the border of the whole map.
+    const loose = { ...project.portals[0], col: 11, row: 3, roomId: null }
+    expect(portalExitDirection(project, loose)).toBe('right')
+  })
+})
+
+describe('water, hearts and coming back', () => {
+  function wetProject(): Project {
+    const project = normalizeProject({
+      name: 'Water',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }]
+    })
+    // A pond three rows deep, with a wall at the bottom: the hero who walks in
+    // has to stand in the water, which is what drowning is about.
+    for (let row = 4; row <= 6; row++) {
+      for (let col = 0; col < 10; col++) setTile(project.map, col, row, 4)
+    }
+    for (let col = 0; col < 10; col++) setTile(project.map, col, 7, 6)
+    return project
+  }
+
+  const down = { up: false, down: true, left: false, right: false }
+  const still = { up: false, down: false, left: false, right: false }
+
+  function walkDown(state: ReturnType<typeof createState>, project: Project, frames: number) {
+    for (let i = 0; i < frames; i++) advance(state, project, down, 0.1)
+  }
+
+  it('lets the hero walk over water when the world says so', () => {
+    const project = wetProject()
+    project.rules.water = 'walk'
+    const state = createState(project)
+    walkDown(state, project, 10)
+    expect(state.hero.y).toBeGreaterThan(4)
+    expect(state.swimming).toBe(false)
+  })
+
+  it('swims, and changes sprite, in the water', () => {
+    const project = wetProject()
+    project.rules.water = 'swim'
+    const state = createState(project)
+    // Ten frames would carry the hero right across the one row of water.
+    walkDown(state, project, 4)
+    expect(Math.floor(state.hero.y)).toBe(4)
+    expect(state.swimming).toBe(true)
+    // Getting out dries the hero off.
+    const up = { up: true, down: false, left: false, right: false }
+    for (let i = 0; i < 2; i++) advance(state, project, up, 0.1)
+    expect(Math.floor(state.hero.y)).toBe(3)
+    expect(state.swimming).toBe(false)
+  })
+
+  it('answers with a notice when the water is not meant to be entered', () => {
+    const project = wetProject()
+    project.rules.water = 'warn'
+    const state = createState(project)
+    walkDown(state, project, 10)
+    expect(state.hero.y).toBeLessThan(4)
+    expect(state.notice?.text).toBe('You cannot swim.')
+    // A message is not a dialogue box: it goes away on its own.
+    for (let i = 0; i < Math.ceil(NOTICE_SECONDS / 0.1) + 2; i++) {
+      advance(state, project, still, 0.1)
+    }
+    expect(state.notice).toBeNull()
+  })
+
+  it('says why when the hero pushes against a blocked edge', () => {
+    const project = wetProject()
+    const state = createState(project)
+    state.hero.x = 2.5
+    state.hero.y = 3 + 0.4
+    state.hero.direction = 'down'
+    // The action key, facing the water, with nothing to talk to.
+    expect(talk(state, project)).toBe(true)
+    expect(state.notice?.text).toBe('The water is too deep.')
+  })
+
+  it('drowns, fades out and comes back at the start', () => {
+    const project = wetProject()
+    project.rules.water = 'drown'
+    const state = createState(project)
+    walkDown(state, project, 4)
+    expect(Math.floor(state.hero.y)).toBe(4)
+    // The clock only runs while the hero is in the water.
+    for (let i = 0; i < Math.ceil(DROWN_SECONDS / 0.1) + 2; i++) {
+      advance(state, project, still, 0.1)
+    }
+    expect(state.transition).toBeTruthy()
+    for (let i = 0; i < 20; i++) advance(state, project, still, 0.1)
+    expect(state.transition).toBeNull()
+    expect(Math.floor(state.hero.x)).toBe(2)
+    expect(Math.floor(state.hero.y)).toBe(2)
+    expect(state.hp).toBe(0)
+  })
+
+  it('loses a heart, and starts again from the beginning when they run out', () => {
+    const project = wetProject()
+    project.rules.water = 'drown'
+    project.rules.health = 'hearts'
+    project.rules.hearts = 2
+    project.rules.respawn = 'safe'
+    const state = createState(project)
+    expect(state.hp).toBe(2)
+
+    walkDown(state, project, 4)
+    for (let i = 0; i < Math.ceil(DROWN_SECONDS / 0.1) + 2; i++) {
+      advance(state, project, still, 0.1)
+    }
+    expect(state.hp).toBe(1)
+    for (let i = 0; i < 20; i++) advance(state, project, still, 0.1)
+    // Safe ground: the last dry cell, just above the water.
+    expect(isWaterAt(project, 2, 3)).toBe(false)
+    expect(Math.floor(state.hero.y)).toBe(3)
+
+    walkDown(state, project, 4)
+    for (let i = 0; i < Math.ceil(DROWN_SECONDS / 0.1) + 2; i++) {
+      advance(state, project, still, 0.1)
+    }
+    // The last heart takes the hero back to where the game began, with the
+    // hearts full again: dying is not a game over here.
+    expect(state.hp).toBe(2)
+    for (let i = 0; i < 20; i++) advance(state, project, still, 0.1)
+    expect(Math.floor(state.hero.x)).toBe(2)
+    expect(Math.floor(state.hero.y)).toBe(2)
+  })
+
+  it('fills in the rules and the look of an old project', () => {
+    const old = normalizeProject({ name: 'Old', version: 1 })
+    expect(old.rules).toEqual(DEFAULT_RULES)
+    expect(old.style).toEqual(DEFAULT_STYLE)
+    const strange = normalizeProject({
+      name: 'Strange',
+      rules: { water: 'fly', health: 'hearts', hearts: 99, respawn: 'moon' },
+      style: { box: 'neon', font: 'comic', text: 'pink' }
+    })
+    expect(strange.rules.water).toBe(DEFAULT_RULES.water)
+    expect(strange.rules.respawn).toBe('start')
+    expect(strange.rules.hearts).toBe(9)
+    expect(strange.style.box).toBe(DEFAULT_STYLE.box)
+    expect(strange.style.font).toBe(DEFAULT_STYLE.font)
+    expect(strange.style.text).toBe(DEFAULT_STYLE.text)
+  })
+})
+
+describe('the checks', () => {
+  function projectWithPortals(portals: Array<Record<string, unknown>>): Project {
+    return normalizeProject({
+      name: 'Checks',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] }],
+      portals
+    })
+  }
+
+  const keys = (project: Project) => checkProject(project).map((issue) => issue.key)
+
+  it('says nothing about a world that makes sense', () => {
+    expect(keys(createStarterProject())).toEqual([])
+  })
+
+  it('stops a portal that comes out inside a wall', () => {
+    const project = projectWithPortals([
+      {
+        id: 'g1',
+        kind: 'door',
+        col: 2,
+        row: 2,
+        toCol: 5,
+        toRow: 5,
+        toDirection: 'down',
+        transition: 'none',
+        sceneId: null,
+        roomId: null
+      }
+    ])
+    expect(keys(project)).toEqual([])
+    setTile(project.map, 5, 5, 6)
+    const issues = checkProject(project)
+    expect(issues.map((issue) => issue.key)).toEqual(['portal-in-wall'])
+    expect(issues[0].level).toBe('error')
+    expect(issues[0].values.col).toBe(5)
+  })
+
+  it('stops a portal that goes nowhere, or two on the same cell', () => {
+    const portal = (id: string, col: number, row: number, toCol: number, toRow: number) => ({
+      id,
+      kind: 'door',
+      col,
+      row,
+      toCol,
+      toRow,
+      toDirection: 'down',
+      transition: 'none',
+      sceneId: null,
+      roomId: null
+    })
+    expect(keys(projectWithPortals([portal('a', 2, 2, 2, 2)]))).toEqual(['portal-same-cell'])
+    expect(
+      keys(projectWithPortals([portal('a', 2, 2, 3, 3), portal('b', 2, 2, 4, 4)]))
+    ).toEqual(['portal-twice'])
+  })
+
+  it('flags the combinations that produce a game nobody can play', () => {
+    const project = projectWithPortals([])
+    setTile(project.map, 1, 1, 4)
+    project.rules.water = 'walk'
+    expect(keys(project)).toContain('water-walk')
+
+    project.rules.water = 'drown'
+    project.rules.health = 'hearts'
+    const issues = checkProject(project)
+    expect(issues.map((issue) => issue.key)).toContain('drown-back-to-start')
+    expect(issues.map((issue) => issue.key)).not.toContain('hearts-no-danger')
+
+    project.rules.water = 'swim'
+    expect(keys(project)).toContain('hearts-no-danger')
+
+    // A scene nobody can reach is a scene nobody will ever see.
+    project.scenes.push({
+      id: 's9',
+      name: 'Unused',
+      steps: [{ kind: 'wait', duration: 1 }],
+      transition: 'none'
+    })
+    expect(keys(project)).toContain('scene-unused')
+  })
+
+  it('wants an edge portal on the border of a room', () => {
+    const project = projectWithPortals([
+      {
+        id: 'e1',
+        kind: 'edge',
+        col: 3,
+        row: 3,
+        toCol: 4,
+        toRow: 4,
+        toDirection: 'down',
+        transition: 'none',
+        sceneId: null,
+        roomId: null
+      }
+    ])
+    expect(keys(project)).toContain('edge-not-on-border')
   })
 })

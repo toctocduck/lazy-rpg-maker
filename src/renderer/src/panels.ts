@@ -43,6 +43,8 @@ export interface PanelHandlers {
   openScenes(): void
   newWorld(): void
   starterWorld(): void
+  /** The "ask an AI" link, next to the lines a character says. */
+  askAi(): void
 }
 
 function smallCanvas(width: number, height: number): HTMLCanvasElement {
@@ -338,6 +340,7 @@ function renderCharacterCard(
     area.addEventListener('input', () => handlers.setLines(selected.id, area.value))
     container.append(label(t('What they say'), area))
     note(container, t('One sentence per line, at most {max}.', { max: MAX_LINES }))
+    container.append(aiLink(handlers))
   }
 
   const row = document.createElement('div')
@@ -346,6 +349,13 @@ function renderCharacterCard(
   remove.addEventListener('click', handlers.removeSelected)
   row.append(remove)
   container.append(row)
+}
+
+/** The way out of a blank page: ask somebody else, and paste the answer. */
+export function aiLink(handlers: { askAi(): void }): HTMLButtonElement {
+  const link = button('link', t('Ask an AI for help'))
+  link.addEventListener('click', () => handlers.askAi())
+  return link
 }
 
 function directionName(direction: Direction): string {
@@ -465,7 +475,7 @@ export function renderCard(
   for (const tip of [
     t('Pick a ground on the left and drag on the map.'),
     t('Pick a character and click: they already have something to say.'),
-    t('A portal is two clicks: where you go in, where you come out.'),
+    t('A portal is a wizard: pick the cell, then where it comes out.'),
     t('Press Play whenever you want. There is no save button: it saves itself.'),
     t('Without a mouse: arrows move the cursor, space paints, X erases.')
   ]) {
