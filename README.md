@@ -29,7 +29,12 @@ want your own art, there is one format to respect and no metadata to fill in.
   really an interior and not a meadow seen through a hole in the wall.
 - **Scenes**: cutscenes made of steps (a line, someone appears, someone walks,
   a fade, a shake, the camera looks elsewhere), with per-step timing and a
-  transition of their own.
+  transition of their own. A scene is a story beat or a fight, and the Scenes
+  window says which.
+- **Fifteen ways to fight**: from turns with types and capture to a fight that
+  happens on the map while you walk. Pick one in the Rules window and it lists
+  what it needs, says which battle sprites to draw, and builds the battle scene
+  for you; pick "no fighting" and the whole thing disappears.
 - **Sprite sheets you bring**: two accepted sizes, decided by the file itself.
   See [docs/ASSET-FORMAT.md](docs/ASSET-FORMAT.md).
 - **Play in the window** with F5, and come back with Escape.
@@ -199,6 +204,58 @@ of the map however far you had walked, a scene no portal can reach. Nothing is
 blocked: you are told, and you decide. The Rules button grows a red dot when
 there is an error.
 
+## How a world fights
+
+No maker can be every fighting game at once, and a maker that pretends to be is
+a maker that gets one of them wrong. What this one does is let the world say
+which kind of fight it has, once, in the Rules window — and then hand you the
+pieces that mechanic needs, and check they are all there.
+
+| Mechanic | In one line | Where it is fought |
+| --- | --- | --- |
+| No fighting at all | walking, reading, looking around | nowhere |
+| Turns, types and capture | one against one, weaknesses and resistances, four moves each, and a weakened foe can be kept instead of beaten | a battle scene |
+| Action with two items on keys | position, a shield that pushes blows back, two items on two keys | on the map |
+| Days, stamina and no enemies | the challenge is the clock and the fatigue, not a monster | on the map |
+| Billiard physics | a closed arena where the hero is the ball: aim, charge, bounce | a battle scene |
+| Cards on a shared time bar | moves from a hand of cards, and a shared bar you can read to cut an attack in half | a battle scene |
+| Tactical steps, organic growth | move inside a small area to aim spells; no experience points, you grow by doing the thing | a battle scene |
+| Talk, recruit, fuse | two lines of fighters, monsters you talk into joining, allies that fuse instead of levelling | a battle scene |
+| Nine slots and synergies | nine fighters on a 3x3 grid: position decides who strikes and which elements combine | a battle scene |
+| Every key does one thing | no menus: attack, dodge and spells on the keys, and reflexes | on the map |
+| A moving cursor, one press | a first person bar slides over the foe; press at the right moment | a battle scene |
+| Walking, then a brawl | exploration, then a locked arena where you punch through a wave | a battle scene |
+| Every step moves everyone | turn by turn, but one step makes every enemy take one too | on the map |
+| A sport with statistics | a match played like a battle, with power, spin and speed growing | a battle scene |
+| Swords that are also keys | charged strikes and elemental blades that open the way as much as they cut | on the map |
+
+**What changes when you choose one.** The Rules window stops being a form and
+starts answering: it repeats the pitch, lists what the mechanic needs from you,
+says which art it wants, and — for the ten mechanics played in a scene — offers
+one button, *Make the battle scene*. That button writes a real scene, of kind
+**Battle**, whose steps already fit the family of the mechanic: a fade and a foe
+sliding in for a turn-based fight, a shake and a foe growing in place for a
+hybrid one. It is not a black box. It is a scene like the others, and you edit it
+step by step in the Scenes window, which now marks the battle scenes with a small
+tag.
+
+**A foe is a conversation that starts a fight.** In the character card of a walker
+there is a *Fight scene* field. Pick a battle scene there and talking to that
+character starts the scene instead of opening the dialogue; leave it empty and it
+is back to talking. That is the whole wiring: no conditions, no scripts.
+
+**And a battle sprite, when the mechanic asks for one.** Creature, weapon or arena
+— the catalogue says which — and the character card grows a *Combat sprite* slot
+next to the walking one. A world where nobody fights does not show the field at
+all, because a field that does nothing is a lie.
+
+**The checks say when the parts do not add up**: a mechanic played in a scene with
+no battle scene; a battle scene in a world with no fighting; a fight in a world
+without hearts, where nobody can lose; a battle scene with nobody in it; a fighter
+with no combat sprite. Nothing is blocked — you are told, and you decide. And the
+first entry in the list is a real answer: a world with no combat at all, which is
+the right choice more often than the genre admits.
+
 ## What you carry, and what it is worth
 
 The Bag window is where a world decides its economy, and it is short on purpose.
@@ -269,7 +326,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 114 unit tests
+npm test             # 119 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -277,10 +334,11 @@ The end-to-end run opens the app, paints, fills, undoes, places a character,
 writes its lines, opens the AI picker and closes it, places a portal through the
 wizard and checks where it comes out, takes it away again, adds a step to the
 starter cutscene, opens the world window, changes a rule and reads the check it
-provokes, checks the autosave file, walks into the front door in Play mode to see
-the room and the cutscene, then builds a game file from the export and plays
+provokes, picks a combat mechanic and reads the battle scene the maker builds for
+it, checks the autosave file, walks into the front door in Play mode to see the
+room and the cutscene, then builds a game file from the export and plays
 *that* — so the promise "one file that works" is checked, not assumed. There are
-124 checks, in English and in Italian. Screenshots land in
+138 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
@@ -289,8 +347,9 @@ that leaves one room and comes back from the far side of the next one, every
 water rule and the drowning clock, the hearts and the two ways back, the checks
 themselves, the four box styles and fonts, the room camera and its walls, every
 kind of scene step, the transitions, the map resize, the bag and its two pockets,
-the gift a chest gives once, the purse and its currencies, and the reading of a
-project saved by version 1.
+the gift a chest gives once, the purse and its currencies, the fifteen combat
+mechanics and the battle scene each family produces, the foe that starts a fight
+instead of a conversation, and the reading of a project saved by version 1.
 
 ## Licence
 

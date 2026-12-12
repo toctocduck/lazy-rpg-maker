@@ -6,6 +6,7 @@
 
 import {
   CHARACTERS,
+  COMBAT_SYSTEMS,
   DIRECTIONS,
   type Character,
   MAX_LINES,
@@ -39,6 +40,10 @@ export interface PanelHandlers {
   setLines(id: string, text: string): void
   setFacing(id: string, direction: Direction): void
   setCharacterSheet(id: string, sheetId: string | null): void
+  /** The sheet used when this character fights, when the mechanic wants art. */
+  setCombatSheet(id: string, sheetId: string | null): void
+  /** The battle scene a foe starts when the hero talks to it. */
+  setBattleScene(id: string, sceneId: string | null): void
   removeSelected(): void
   /** What a chest, a crate or a gem gives the first time it is opened. */
   setGives(id: string, gives: Gift | null): void
@@ -230,7 +235,9 @@ function spriteFor(project: Project, kind: CharacterKind, sheetId: string | null
     lines: [],
     direction: 'down' as Direction,
     sheetId,
-    gives: null
+    gives: null,
+    battleSceneId: null,
+    combatSheetId: null
   }
   drawCharacterSprite(ctx, project, fake, {
     direction: 'down',
@@ -333,6 +340,16 @@ function renderCharacterCard(
   )
   container.append(label(t('Looks towards'), facing))
 
+  // Only a mechanic that draws a fight has a sprite for it: the field would be
+  // noise in a world where nobody fights.
+  if (COMBAT_SYSTEMS[project.combat.kind].sprite !== 'none') {
+    const combatSheet = select(sheetOptions(project), selected.combatSheetId ?? '')
+    combatSheet.addEventListener('change', () =>
+      handlers.setCombatSheet(selected.id, combatSheet.value || null)
+    )
+    container.append(label(t('Combat sprite'), combatSheet))
+  }
+
   if (selected.kind === 'hero') {
     note(container, t('This is the character you walk around with.'))
   } else {
@@ -347,6 +364,28 @@ function renderCharacterCard(
     note(container, t('One sentence per line, at most {max}.', { max: MAX_LINES }))
     container.append(aiLink(handlers))
     container.append(giftField(project, selected, handlers))
+
+    // A foe is a walker that starts a fight instead of a sentence.
+    const battles = project.scenes.filter((scene) => scene.kind === 'battle')
+    const fight = select(
+      [
+        { value: '', label: t('No fight: this one talks') },
+        ...battles.map((scene) => ({ value: scene.id, label: scene.name }))
+      ],
+      selected.battleSceneId ?? ''
+    )
+    fight.addEventListener('change', () =>
+      handlers.setBattleScene(selected.id, fight.value || null)
+    )
+    container.append(label(t('Fight scene'), fight))
+    if (selected.battleSceneId) {
+      note(container, t('Talking to this one starts the fight instead of a conversation.'))
+    } else if (!battles.length) {
+      note(container, t('No battle scene yet: make one in the Rules window, then come back.'))
+    }
+    if (selected.gives && selected.battleSceneId) {
+      note(container, t('First it hands over what it holds, then it fights.'))
+    }
   }
 
   const row = document.createElement('div')

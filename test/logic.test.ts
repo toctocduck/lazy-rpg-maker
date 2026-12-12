@@ -43,10 +43,14 @@ import {
   roomAt,
   setTile,
   tileAt,
+  COMBAT_KINDS,
+  COMBAT_SYSTEMS,
+  battleSceneSteps,
   type CharacterKind,
   type PortalKind,
   type Project,
-  type Scene
+  type Scene,
+  type SceneStep
 } from '../src/shared/doc'
 import {
   DROWN_SECONDS,
@@ -783,6 +787,13 @@ function allPhrases(): Set<string> {
   for (const kind of Object.keys(CHARACTERS) as CharacterKind[]) {
     phrases.add(CHARACTERS[kind].name)
     for (const line of CHARACTERS[kind].lines) phrases.add(line)
+  }
+  // The combat catalogue is data as well: it ships in English and travels
+  // through t() like every other phrase.
+  for (const system of Object.values(COMBAT_SYSTEMS)) {
+    phrases.add(system.name)
+    phrases.add(system.pitch)
+    for (const part of system.parts) phrases.add(part)
   }
   return phrases
 }
@@ -1607,6 +1618,141 @@ describe('water, hearts and coming back', () => {
   })
 })
 
+describe('the kind of fight a world has', () => {
+  const keys = (project: Project) => checkProject(project).map((issue) => issue.key)
+
+  /** A world with a slime next to the hero: the smallest fight there is. */
+  function fightProject(extra: Record<string, unknown> = {}): Project {
+    return normalizeProject({
+      name: 'Fight',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] },
+        { id: 'mage', kind: 'mage', x: 3, y: 2, lines: ['Careful.'] }
+      ],
+      ...extra
+    })
+  }
+
+  it('fights in no particular way until the author says otherwise', () => {
+    // A project written before combat existed, and a project written by hand
+    // with a mechanic that does not exist: both open as a quiet world.
+    expect(fightProject().combat.kind).toBe('none')
+    expect(fightProject({ combat: { kind: 'laser-tag' } }).combat.kind).toBe('none')
+    expect(fightProject({ combat: { kind: 'grid-3x3' } }).combat.kind).toBe('grid-3x3')
+    expect(COMBAT_KINDS).toHaveLength(15)
+  })
+
+  it('builds a scene that fits the mechanic it belongs to', () => {
+    const project = fightProject({ combat: { kind: 'turn-types' } })
+    const turns = battleSceneSteps(project, 'turn-types')
+    expect(turns[0].kind).toBe('fade')
+    expect(turns.some((step) => step.kind === 'say')).toBe(true)
+    // A foe already in the world walks into the fight.
+    expect(
+      turns.some((step) => step.kind === 'appear' && step.characterId === 'mage')
+    ).toBe(true)
+
+    const brawl = battleSceneSteps(project, 'beat-em-up')
+    expect(brawl[0].kind).toBe('shake')
+
+    // A mechanic fought on the map, and a world with no fighting at all, get no
+    // scene: there is nothing to play in one.
+    expect(battleSceneSteps(project, 'action-items')).toEqual([])
+    expect(battleSceneSteps(project, 'roguelike-steps')).toEqual([])
+    expect(battleSceneSteps(project, 'time-energy')).toEqual([])
+    expect(battleSceneSteps(project, 'none')).toEqual([])
+  })
+
+  it('starts the fight when the hero talks to a foe', () => {
+    const project = fightProject({
+      combat: { kind: 'turn-types' },
+      scenes: [
+        {
+          id: 's1',
+          name: 'The fight',
+          kind: 'battle',
+          transition: null,
+          steps: [{ kind: 'say', speaker: '', lines: ['It begins.'] }]
+        }
+      ]
+    })
+    project.characters[1].battleSceneId = 's1'
+    // The mage is on the right: the hero has to be looking that way.
+    project.characters[0].direction = 'right'
+    const state = createState(project)
+    expect(talk(state, project)).toBe(true)
+    expect(state.cutscene?.sceneId).toBe('s1')
+    // The line on screen is the scene's, not the mage's greeting.
+    expect(state.dialogue?.lines).toEqual(['It begins.'])
+
+    // Without a fight scene the same neighbour is back to talking.
+    project.characters[1].battleSceneId = null
+    const again = createState(project)
+    expect(talk(again, project)).toBe(true)
+    expect(again.dialogue?.lines).toEqual(['Careful.'])
+    expect(again.cutscene).toBeNull()
+  })
+
+  it('says what is missing before a fight can happen', () => {
+    // A scene-based mechanic with no scene to play it in.
+    expect(keys(fightProject({ combat: { kind: 'turn-types' } }))).toContain('combat-no-scene')
+
+    const battle = {
+      id: 's1',
+      name: 'The fight',
+      kind: 'battle',
+      transition: null,
+      steps: [{ kind: 'say', speaker: '', lines: ['It begins.'] }]
+    }
+
+    // A battle scene in a world where nobody fights.
+    const peaceful = fightProject({ combat: { kind: 'none' }, scenes: [battle] })
+    expect(keys(peaceful)).toContain('combat-none-with-battle-scene')
+
+    // A fight in a world with no hearts: nobody can lose.
+    const bloodless = fightProject({ combat: { kind: 'turn-types' }, scenes: [battle] })
+    bloodless.rules.health = 'none'
+    expect(keys(bloodless)).toContain('combat-without-hearts')
+
+    // A battle scene with nobody in it, and a fighter with no battle sprite.
+    const empty = fightProject({
+      combat: { kind: 'turn-types' },
+      scenes: [{ ...battle, steps: [{ kind: 'wait', duration: 0.2 }] }]
+    })
+    expect(keys(empty)).toContain('battle-without-fighters')
+
+    const staged = {
+      ...battle,
+      steps: [{ kind: 'face', characterId: 'mage', direction: 'down' } as SceneStep]
+    }
+    const unarmed = fightProject({ combat: { kind: 'turn-types' }, scenes: [staged] })
+    unarmed.rules.health = 'hearts'
+    unarmed.characters[1].battleSceneId = 's1'
+    expect(keys(unarmed)).toContain('battle-sprite-missing')
+    unarmed.characters[1].combatSheetId = 'sheet-1'
+    expect(keys(unarmed)).not.toContain('battle-sprite-missing')
+  })
+
+  it('does not leave a foe pointing at a fight that was deleted', () => {
+    const project = fightProject({
+      combat: { kind: 'turn-types' },
+      scenes: [
+        {
+          id: 's1',
+          name: 'The fight',
+          kind: 'battle',
+          transition: null,
+          steps: [{ kind: 'say', speaker: '', lines: ['It begins.'] }]
+        }
+      ]
+    })
+    project.characters[1].battleSceneId = 's1'
+    expect(removeScene(project, 's1')).toBe(true)
+    expect(project.characters[1].battleSceneId).toBeNull()
+  })
+})
+
 describe('the checks', () => {
   function projectWithPortals(portals: Array<Record<string, unknown>>): Project {
     return normalizeProject({
@@ -1685,7 +1831,8 @@ describe('the checks', () => {
       id: 's9',
       name: 'Unused',
       steps: [{ kind: 'wait', duration: 1 }],
-      transition: 'none'
+      transition: 'none',
+      kind: 'story'
     })
     expect(keys(project)).toContain('scene-unused')
   })

@@ -8,6 +8,7 @@
 import { t } from './i18n'
 import {
   DEFAULT_BAG,
+  DEFAULT_COMBAT,
   DEFAULT_RULES,
   DEFAULT_STYLE,
   DEFAULT_TRANSITION,
@@ -280,7 +281,8 @@ export function createStarterProject(): Project {
     coins: {
       enabled: true,
       currencies: [{ id: 'c1', name: t('Gold'), symbol: 'G', start: 30 }]
-    }
+    },
+    combat: { kind: 'none' }
   }
 
   // If a cell is taken, the first free one nearby is used: the starter world
@@ -342,6 +344,7 @@ export function createStarterProject(): Project {
       id: 'scene1',
       name: t('The treasure'),
       transition: null,
+      kind: 'story',
       steps: [
         { kind: 'fade', colour: 'black', alpha: 0.7, duration: 0.18 },
         { kind: 'fade', colour: 'black', alpha: 0, duration: 0.3 },
@@ -372,7 +375,8 @@ export function createEmptyProject(): Project {
     scenes: [],
     items: [],
     bag: { ...DEFAULT_BAG },
-    coins: { enabled: false, currencies: [] }
+    coins: { enabled: false, currencies: [] },
+    combat: { ...DEFAULT_COMBAT }
   }
   placeCharacter(project, 'hero', Math.floor(project.map.cols / 2), Math.floor(project.map.rows / 2))
   return project

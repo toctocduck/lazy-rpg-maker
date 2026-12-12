@@ -624,6 +624,57 @@ async function run(language, port, expected) {
       (await page.evaluate('document.querySelectorAll("#rules-body .issues li").length')) >= 1,
       `issues: ${await page.evaluate('document.querySelectorAll("#rules-body .issues li").length')}`
     )
+    // --- The fight: pick a mechanic, and let the maker build its scene
+    check(
+      `${expected.lang}: the rules window lets a world say how it fights`,
+      await page.evaluate(`(() => {
+        const select = [...document.querySelectorAll('#rules-body select')]
+          .find((one) => [...one.options].some((option) => option.value === 'turn-types'))
+        if (!select) return false
+        select.value = 'turn-types'
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+        return true
+      })()`)
+    )
+    await sleep(700)
+    const withFight = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: the mechanic is saved with the world`,
+      withFight.combat && withFight.combat.kind === 'turn-types',
+      `kind is ${withFight.combat && withFight.combat.kind}`
+    )
+    check(
+      `${expected.lang}: it lists the pieces the mechanic needs`,
+      (await page.evaluate('document.querySelectorAll("#rules-body .parts li").length')) >= 3,
+      `parts: ${await page.evaluate('document.querySelectorAll("#rules-body .parts li").length')}`
+    )
+    check(
+      `${expected.lang}: it makes the battle scene for you`,
+      await page.evaluate(`(() => {
+        const button = document.querySelector('#rules-body .note button')
+        if (!button) return false
+        button.click()
+        return true
+      })()`)
+    )
+    await sleep(700)
+    const withBattle = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: the battle scene is in the project`,
+      withBattle.scenes.some((scene) => scene.kind === 'battle'),
+      `scenes: ${withBattle.scenes.map((scene) => scene.kind).join(',')}`
+    )
+    check(
+      `${expected.lang}: it arrives with steps to edit, not empty`,
+      (withBattle.scenes.find((scene) => scene.kind === 'battle')?.steps.length ?? 0) >= 4,
+      `steps: ${withBattle.scenes.find((scene) => scene.kind === 'battle')?.steps.length}`
+    )
+    check(
+      `${expected.lang}: the window now says where the fight is played`,
+      (await page.evaluate('document.querySelectorAll("#rules-body .note button").length')) === 0 &&
+        (await page.evaluate('document.querySelectorAll("#rules-body .note p").length')) >= 1
+    )
+
     // Back to the safe rule for the rest of the run.
     await page.evaluate(`(() => {
       const select = document.querySelector('#rules-body select')

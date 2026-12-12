@@ -412,5 +412,216 @@ export const ITALIAN: Record<string, string> = {
     'Niente in questo mondo può ferire l\'eroe, quindi i cuori non scenderanno mai.',
   'Drowning sends the hero back to the start, however far they had walked.':
     'L\'annegamento riporta l\'eroe all\'inizio, per quanta strada abbia fatto.',
-  'The scene {name} is not used by any portal.': 'La scena {name} non è usata da nessun portale.'
+  'The scene {name} is not used by any portal.': 'La scena {name} non è usata da nessun portale.',
+
+  // Il combattimento: le quindici meccaniche e le scene che si portano dietro
+  'Battle':
+    'Battaglia',
+  'What kind of scene':
+    'Che tipo di scena',
+  'A battle scene is played by talking to a foe. Pick it in the character card, under Fight scene.':
+    'Una scena di battaglia parte quando si parla con un nemico. La scegli nella scheda del personaggio, sotto Scena di scontro.',
+  '{name} is played out in a battle scene, and there is none yet.':
+    'Si gioca in una scena di battaglia, e non ce n\'è ancora una: {name}.',
+  '{name} is a battle scene, but this world has no fighting.':
+    '{name} è una scena di battaglia, ma in questo mondo non si combatte.',
+  '{name} needs something that can hurt the hero, but health is off.':
+    '{name} ha bisogno di qualcosa che possa ferire l\'eroe, ma i cuori sono spenti.',
+  'The battle scene {name} has nobody in it.':
+    'La scena di battaglia {name} non ha nessuno dentro.',
+  '{name} fights in {scene} and has no combat sprite.':
+    '{name} combatte in {scene} e non ha uno sprite di combattimento.',
+  'A fight':
+    'Uno scontro',
+  'A story beat':
+    'Un momento di storia',
+  'A battle sheet for every creature that fights':
+    'Un foglio di battaglia per ogni creatura che combatte',
+  'A battle sheet for every weapon and every foe':
+    'Un foglio di battaglia per ogni arma e per ogni nemico',
+  'A battle sheet for the arena and what moves inside it':
+    'Un foglio di battaglia per l\'arena e per ciò che si muove dentro',
+  'No extra art: no fight needs a sprite of its own':
+    'Nessuna arte in più: nessuno scontro vuole uno sprite tutto suo',
+  'How this world fights':
+    'Come si combatte in questo mondo',
+  'Fighting style':
+    'Stile di combattimento',
+  'What it needs from you:':
+    'Cosa chiede a te:',
+  'The fight is played in the scene {name}. It is a scene like the others: edit it in the Scenes window.':
+    'Lo scontro si gioca nella scena {name}. È una scena come le altre: la modifichi dalla finestra Scene.',
+  'This mechanic plays out in a scene, not on the map.':
+    'Questa meccanica si gioca in una scena, non sulla mappa.',
+  'Make the battle scene':
+    'Crea la scena di battaglia',
+  'No battle scene: this fight happens on the map itself.':
+    'Nessuna scena di battaglia: questo scontro avviene sulla mappa stessa.',
+  'The fight':
+    'Lo scontro',
+  '{name} is ready: it is in the Scenes window.':
+    'Fatto: {name} è nella finestra Scene.',
+  'Combat sprite':
+    'Sprite di combattimento',
+  'No fight: this one talks':
+    'Nessuno scontro: questo parla',
+  'Fight scene':
+    'Scena di scontro',
+  'Talking to this one starts the fight instead of a conversation.':
+    'Parlare con questo fa partire lo scontro invece di un discorso.',
+  'First it hands over what it holds, then it fights.':
+    'Prima consegna quello che ha dentro, poi combatte.',
+  'No battle scene yet: make one in the Rules window, then come back.':
+    'Non c\'è ancora una scena di battaglia: creala nella finestra Regole e poi torna qui.',
+  'No fighting at all':
+    'Nessun combattimento',
+  'Nobody fights: the game is walking, reading and looking around.':
+    'Nessuno combatte: il gioco è camminare, leggere e guardarsi intorno.',
+  'Turns, types and capture':
+    'Turni, tipi e cattura',
+  'One against one, weaknesses and resistances, four moves each, and a weakened foe can be kept instead of beaten.':
+    'Uno contro uno, debolezze e resistenze, quattro mosse a testa, e un nemico indebolito si può tenere invece di batterlo.',
+  'Types and weaknesses':
+    'Tipi e debolezze',
+  'Four moves per creature':
+    'Quattro mosse per creatura',
+  'Status changes':
+    'Alterazioni di stato',
+  'Capture a weakened foe':
+    'Catturare un nemico indebolito',
+  'Action with two items on keys':
+    'Azione con due oggetti sui tasti',
+  'The fight happens on the map: position, a shield to push blows back, and two items on two keys.':
+    'Lo scontro avviene sulla mappa: posizione, uno scudo per respingere i colpi e due oggetti su due tasti.',
+  'A shield':
+    'Uno scudo',
+  'Two items on two keys':
+    'Due oggetti su due tasti',
+  'A tool for each kind of foe':
+    'Un attrezzo per ogni tipo di nemico',
+  'Days, stamina and no enemies':
+    'Giorni, stanchezza e nessun nemico',
+  'The challenge is the clock and the fatigue, not a monster.':
+    'La sfida è l\'orologio e la fatica, non un mostro.',
+  'Stamina':
+    'Stanchezza',
+  'Days and seasons':
+    'Giorni e stagioni',
+  'Crops and animals':
+    'Colture e animali',
+  'Billiard physics':
+    'Fisica da biliardo',
+  'A closed arena where the hero is the ball: aim, charge, bounce.':
+    'Un\'arena chiusa dove l\'eroe è la biglia: mira, carica, rimbalza.',
+  'Aim and power':
+    'Mira e potenza',
+  'A closed arena':
+    'Un\'arena chiusa',
+  'Bounces and traps':
+    'Rimbalzi e trappole',
+  'Cards on a shared time bar':
+    'Carte su una barra del tempo condivisa',
+  'Moves come from a hand of cards, and the shared bar can be read to cut an enemy attack in half.':
+    'Le mosse vengono da una mano di carte, e la barra condivisa si può leggere per spezzare a metà l\'attacco di un nemico.',
+  'A hand of cards':
+    'Una mano di carte',
+  'A shared time bar':
+    'Una barra del tempo condivisa',
+  'Interruptions':
+    'Interruzioni',
+  'Tactical steps, organic growth':
+    'Passi tattici, crescita organica',
+  'Move inside a small area to aim your spells; no experience points, you grow by doing the thing.':
+    'Ti muovi in un\'area ristretta per mirare le magie; niente punti esperienza, si cresce facendo la cosa.',
+  'A bounded arena':
+    'Un\'arena delimitata',
+  'Spell range':
+    'Raggio delle magie',
+  'Growth by action':
+    'Crescere con le azioni',
+  'Talk, recruit, fuse':
+    'Parla, recluta, fondi',
+  'Two lines of fighters, monsters you can talk into joining, and allies that fuse instead of levelling.':
+    'Due file di combattenti, mostri da convincere a unirsi e alleati che si fondono invece di salire di livello.',
+  'Two lines':
+    'Due file',
+  'Talk to the foe':
+    'Parlare al nemico',
+  'Fuse two allies':
+    'Fondere due alleati',
+  'Nine slots and synergies':
+    'Nove posti e sinergie',
+  'Nine fighters on a 3x3 grid: the position decides who strikes and which elements combine.':
+    'Nove combattenti su una griglia 3x3: la posizione decide chi colpisce e quali elementi si combinano.',
+  'A 3x3 grid':
+    'Una griglia 3x3',
+  'Nine fighters':
+    'Nove combattenti',
+  'Element combos':
+    'Combinazioni di elementi',
+  'Every key does one thing':
+    'Ogni tasto fa una cosa',
+  'No menus: attack, dodge and spells sit on the keys, and it is about reflexes.':
+    'Niente menu: attacco, schivata e magie stanno sui tasti, e conta il riflesso.',
+  'Attack on a key':
+    'Attacco su un tasto',
+  'Dodge on a key':
+    'Schivata su un tasto',
+  'Spells on keys':
+    'Magie sui tasti',
+  'A moving cursor, one press':
+    'Un cursore che scorre, una pressione',
+  'A first person bar slides over the foe: press at the right moment, and the distance decides the reward.':
+    'Una barra in prima persona scorre sul nemico: premi al momento giusto, e la distanza decide la ricompensa.',
+  'A first person view':
+    'Una vista in prima persona',
+  'A sliding cursor':
+    'Un cursore che scorre',
+  'Distance as reward':
+    'La distanza come ricompensa',
+  'Walking, then a brawl':
+    'Prima si cammina, poi si mena',
+  'Exploration, then a locked arena where you punch your way through a wave.':
+    'Esplorazione, poi un\'arena chiusa dove ti apri la strada a pugni tra un\'ondata.',
+  'A locked arena':
+    'Un\'arena chiusa',
+  'Punches':
+    'Pugni',
+  'Waves of foes':
+    'Ondate di nemici',
+  'Every step moves everyone':
+    'Ogni passo muove tutti',
+  'Turn by turn, but the world moves with you: one step, and every enemy takes one too.':
+    'Un turno alla volta, ma il mondo si muove con te: un passo, e ogni nemico ne fa uno.',
+  'Steps as turns':
+    'I passi come turni',
+  'Enemies that answer':
+    'Nemici che rispondono',
+  'A sport with statistics':
+    'Uno sport con le statistiche',
+  'A match played like a battle, with power, spin and speed growing with experience.':
+    'Una partita giocata come una battaglia, con potenza, effetto e velocità che crescono con l’esperienza.',
+  'A match':
+    'Una partita',
+  'Power, spin and speed':
+    'Potenza, effetto e velocità',
+  'Special shots':
+    'Colpi speciali',
+  'Swords that are also keys':
+    'Spade che sono anche chiavi',
+  'Charged strikes and elemental blades that open the way as much as they cut.':
+    'Colpi caricati e lame elementali che aprono la strada oltre a tagliare.',
+  'Charged strikes':
+    'Colpi caricati',
+  'Elemental blades':
+    'Lame elementali',
+  'Blades that open doors':
+    'Lame che aprono porte',
+
+  // Le righe che una scena di battaglia si porta dietro appena creata
+  'A fight starts.': 'Uno scontro comincia.',
+  'The fight is over.': 'Lo scontro è finito.',
+  'Here it comes.': 'Eccolo che arriva.',
+  'It is over.': 'È finita.',
+  'Ready?': 'Pronti?'
 }

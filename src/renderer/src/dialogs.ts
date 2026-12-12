@@ -7,6 +7,8 @@
 import {
   ACTOR_EFFECTS,
   BOX_STYLES,
+  COMBAT_KINDS,
+  COMBAT_SYSTEMS,
   INVENTORY_STYLES,
   ITEM_ICONS,
   MAX_CURRENCIES,
@@ -22,6 +24,7 @@ import {
   MAX_STEPS,
   PORTALS,
   PORTAL_KINDS,
+  SCENE_KINDS,
   STEP_KINDS,
   TEXT_TONES,
   WATER_RULES,
@@ -32,6 +35,8 @@ import {
   tileAt,
   type ActorEffect,
   type BoxStyle,
+  type CombatKind,
+  type CombatSprite,
   type Direction,
   type FontStyle,
   type BagConfig,
@@ -49,6 +54,7 @@ import {
   type Room,
   type Rules,
   type Scene,
+  type SceneKind,
   type SceneStep,
   type SceneStepKind,
   type Style,
@@ -265,6 +271,8 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
 
 export interface SceneHandlers {
   addScene(): void
+  /** A scene is a story beat or a fight: the kind decides how it is checked. */
+  setSceneKind(id: string, kind: SceneKind): void
   /** The "ask an AI" link, next to the lines of a scene. */
   askAi(): void
   removeScene(id: string): void
@@ -472,6 +480,7 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
 
   for (const scene of project.scenes) {
     const node = button(`scene${scene.id === openSceneId ? ' active' : ''}`, scene.name)
+    if (scene.kind === 'battle') node.append(make('span', 'tag', t('Battle')))
     node.addEventListener('click', () => {
       openSceneId = scene.id
       openStep = 0
@@ -501,11 +510,27 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
   const remove = button('danger small', t('Delete the scene'))
   remove.addEventListener('click', () => handlers.removeScene(scene.id))
 
+  const kind = selectOf(
+    SCENE_KINDS.map((entry) => ({ value: entry, label: sceneKindName(entry) })),
+    scene.kind
+  )
+  kind.addEventListener('change', () => handlers.setSceneKind(scene.id, kind.value as SceneKind))
+
   detail.append(
     field(t('Name'), name),
+    field(t('What kind of scene'), kind),
     field(t('Transition of the scene'), transition),
     remove
   )
+  if (scene.kind === 'battle') {
+    detail.append(
+      make(
+        'p',
+        'muted',
+        t('A battle scene is played by talking to a foe. Pick it in the character card, under Fight scene.')
+      )
+    )
+  }
 
   openStep = Math.min(openStep, Math.max(0, scene.steps.length - 1))
 
@@ -911,6 +936,9 @@ function mapPreview(
 export interface RulesHandlers {
   setRule<K extends keyof Rules>(key: K, value: Rules[K]): void
   setStyle<K extends keyof Style>(key: K, value: Style[K]): void
+  /** The combat mechanic of the world, and the scene that comes with it. */
+  setCombat(kind: CombatKind): void
+  makeBattleScene(kind: CombatKind): void
 }
 
 export function waterName(rule: WaterRule): string {
@@ -947,9 +975,39 @@ export function issueText(issue: Issue): string {
       return t('Drowning sends the hero back to the start, however far they had walked.')
     case 'scene-unused':
       return t('The scene {name} is not used by any portal.', issue.values)
+    case 'combat-no-scene':
+      return t('{name} is played out in a battle scene, and there is none yet.', issue.values)
+    case 'combat-none-with-battle-scene':
+      return t('{name} is a battle scene, but this world has no fighting.', issue.values)
+    case 'combat-without-hearts':
+      return t('{name} needs something that can hurt the hero, but health is off.', issue.values)
+    case 'battle-without-fighters':
+      return t('The battle scene {name} has nobody in it.', issue.values)
+    case 'battle-sprite-missing':
+      return t('{name} fights in {scene} and has no combat sprite.', issue.values)
     default:
       return ''
   }
+}
+
+export function sceneKindName(kind: SceneKind): string {
+  return kind === 'battle' ? t('A fight') : t('A story beat')
+}
+
+/**
+ * The name of a combat mechanic. The catalogue keeps the English; t() turns it
+ * into the language the author is reading.
+ */
+export function combatName(kind: CombatKind): string {
+  return t(COMBAT_SYSTEMS[kind].name)
+}
+
+/** The extra art a mechanic asks for, said plainly. */
+export function spriteNeedName(sprite: CombatSprite): string {
+  if (sprite === 'creature') return t('A battle sheet for every creature that fights')
+  if (sprite === 'weapon') return t('A battle sheet for every weapon and every foe')
+  if (sprite === 'arena') return t('A battle sheet for the arena and what moves inside it')
+  return t('No extra art: no fight needs a sprite of its own')
 }
 
 export function buildRules(project: Project, handlers: RulesHandlers): void {
@@ -997,6 +1055,50 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   }
   if (project.rules.water === 'drown') {
     body.append(field(t('After a drowning or a death'), respawn))
+  }
+
+  body.append(make('h3', '', t('How this world fights')))
+  const system = COMBAT_SYSTEMS[project.combat.kind]
+  const combat = selectOf(
+    COMBAT_KINDS.map((kind) => ({ value: kind, label: combatName(kind) })),
+    project.combat.kind
+  )
+  combat.addEventListener('change', () => handlers.setCombat(combat.value as CombatKind))
+  body.append(field(t('Fighting style'), combat))
+  body.append(make('p', 'muted', t(system.pitch)))
+  if (system.parts.length) {
+    body.append(make('p', 'muted', t('What it needs from you:')))
+    const parts = make('ul', 'parts')
+    for (const part of system.parts) parts.append(make('li', '', t(part)))
+    body.append(parts)
+  }
+  if (system.sprite !== 'none') {
+    body.append(make('p', 'muted', spriteNeedName(system.sprite)))
+  }
+  if (system.scene) {
+    const battles = project.scenes.filter((scene) => scene.kind === 'battle')
+    const hint = make('div', 'note')
+    if (battles.length) {
+      hint.append(
+        make(
+          'p',
+          'muted',
+          t('The fight is played in the scene {name}. It is a scene like the others: edit it in the Scenes window.', {
+            name: battles[0].name
+          })
+        )
+      )
+    } else {
+      hint.append(
+        make('p', 'muted', t('This mechanic plays out in a scene, not on the map.'))
+      )
+      const makeScene = button('ghost small', t('Make the battle scene'))
+      makeScene.addEventListener('click', () => handlers.makeBattleScene(project.combat.kind))
+      hint.append(makeScene)
+    }
+    body.append(hint)
+  } else if (system.family !== 'none') {
+    body.append(make('p', 'muted', t('No battle scene: this fight happens on the map itself.')))
   }
 
   body.append(make('h3', '', t('How the words look')))

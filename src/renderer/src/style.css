@@ -389,6 +389,29 @@ button.tool.active {
   border-color: var(--mint);
 }
 
+/* The selects and the number fields of the card, dressed like the rest and
+   never wider than the column: a long option must not push the panel sideways. */
+#card select,
+#card input {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 7px 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+#card select:focus,
+#card input:focus {
+  outline: none;
+  border-color: var(--mint);
+}
+
 #card .tips {
   margin: 10px 0 0;
   padding: 0;
@@ -578,6 +601,26 @@ button.danger.small {
   background: var(--muted);
 }
 
+/* What a combat mechanic asks for, and the button that builds its scene. */
+.parts {
+  margin: 2px 0 10px;
+  padding-left: 16px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.note p {
+  margin: 0;
+}
+
 /* A red dot on the Rules button when something would break. */
 #rules {
   position: relative;
@@ -725,6 +768,18 @@ button.danger.small {
 .scene-list .scene.active {
   border-color: var(--mint);
   color: var(--mint);
+}
+
+.scene-list .scene .tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--line);
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .steps {

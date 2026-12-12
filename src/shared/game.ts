@@ -1097,6 +1097,8 @@ export function talk(state: GameState, project: Project): boolean {
   if (who) {
     // A chest, a crate, a gem: whatever is inside comes out once.
     if (takeGift(state, project, who)) return true
+    // A foe does not chat: it starts the fight.
+    if (who.battleSceneId && startScene(state, project, who.battleSceneId)) return true
   }
   if (!who) {
     // Nobody to talk to: the action key still answers when it is the water

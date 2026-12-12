@@ -7,6 +7,7 @@ import {
   GRASS,
   MAX_LINES,
   TILES,
+  battleSceneSteps,
   checkProject,
   clampRoom,
   nextPortalId,
@@ -23,6 +24,7 @@ import {
   type Portal,
   type PortalKind,
   type Project,
+  type Scene,
   type SceneStep,
   type TransitionId
 } from '../../shared/doc'
@@ -410,6 +412,23 @@ const handlers: PanelHandlers = {
     editor.requestDraw()
     scheduleSave()
   },
+  setCombatSheet(id, sheetId) {
+    const character = state.project.characters.find((c) => c.id === id)
+    if (!character) return
+    state.history.begin(state.project)
+    character.combatSheetId = sheetId
+    state.history.commit(state.project)
+    scheduleSave()
+  },
+  setBattleScene(id, sceneId) {
+    const character = state.project.characters.find((c) => c.id === id)
+    if (!character) return
+    state.history.begin(state.project)
+    character.battleSceneId = sceneId
+    state.history.commit(state.project)
+    renderCardNow()
+    scheduleSave()
+  },
   removeSelected() {
     if (!state.selectedId) return
     state.history.begin(state.project)
@@ -461,7 +480,8 @@ const sceneHandlers: SceneHandlers = {
       id: nextSceneId(state.project),
       name: t('Scene {n}', { n: state.project.scenes.length + 1 }),
       steps: [],
-      transition: null
+      transition: null,
+      kind: 'story'
     })
     state.history.commit(state.project)
     buildScenes(state.project, sceneHandlers)
@@ -491,6 +511,15 @@ const sceneHandlers: SceneHandlers = {
     state.history.begin(state.project)
     scene.transition = transition
     state.history.commit(state.project)
+    scheduleSave()
+  },
+  setSceneKind(id, kind) {
+    const scene = state.project.scenes.find((entry) => entry.id === id)
+    if (!scene || scene.kind === kind) return
+    state.history.begin(state.project)
+    scene.kind = kind
+    state.history.commit(state.project)
+    renderCardNow()
     scheduleSave()
   },
   addStep(sceneId) {
@@ -612,6 +641,32 @@ const rulesHandlers: RulesHandlers = {
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
     scheduleSave()
+  },
+  setCombat(kind) {
+    if (state.project.combat.kind === kind) return
+    state.history.begin(state.project)
+    state.project.combat.kind = kind
+    state.history.commit(state.project)
+    buildRules(state.project, rulesHandlers)
+    renderCardNow()
+    scheduleSave()
+  },
+  makeBattleScene(kind) {
+    const project = state.project
+    state.history.begin(project)
+    const scene: Scene = {
+      id: nextSceneId(project),
+      name: t('The fight'),
+      steps: battleSceneSteps(project, kind),
+      transition: null,
+      kind: 'battle'
+    }
+    project.scenes.push(scene)
+    state.history.commit(project)
+    buildRules(project, rulesHandlers)
+    renderCardNow()
+    scheduleSave()
+    showToast(t('{name} is ready: it is in the Scenes window.', { name: scene.name }))
   }
 }
 

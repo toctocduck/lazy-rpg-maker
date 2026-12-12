@@ -246,6 +246,195 @@ export interface Coins {
 
 export const MAX_CURRENCIES = 5
 
+// ------------------------------ How a world fights -----------------------------
+// A maker cannot be every fighting game at once, and it should not pretend to be.
+// What it can do is let you say which kind of fight this world has, hand you the
+// scene that goes with it, and check that the pieces are there.
+
+export type CombatKind =
+  | 'none'
+  | 'turn-types'
+  | 'action-items'
+  | 'time-energy'
+  | 'billiard'
+  | 'deck-timebar'
+  | 'tactical-growth'
+  | 'talk-fuse'
+  | 'grid-3x3'
+  | 'action-keys'
+  | 'cursor-timing'
+  | 'beat-em-up'
+  | 'roguelike-steps'
+  | 'sport-stats'
+  | 'elemental-swords'
+
+/** The broad shape of a fight: it decides how a battle scene is built. */
+export type CombatFamily = 'none' | 'turns' | 'action' | 'hybrid' | 'calm'
+
+/** The extra art a fight asks for, so the editor can ask for it in the card. */
+export type CombatSprite = 'none' | 'creature' | 'weapon' | 'arena'
+
+export interface CombatSystem {
+  /** The name of the mechanic, in English: t() turns it into Italian. */
+  name: string
+  family: CombatFamily
+  /** One sentence that says how it plays. */
+  pitch: string
+  /** What the mechanic needs to exist, in the author's words. */
+  parts: string[]
+  sprite: CombatSprite
+  /** True when a fight is played out in a scene instead of on the map. */
+  scene: boolean
+}
+
+/**
+ * The catalogue. It is data, not code: adding a mechanic is one entry, and the
+ * editor, the checks and the documentation pick it up from here.
+ */
+export const COMBAT_SYSTEMS: Record<CombatKind, CombatSystem> = {
+  none: {
+    name: 'No fighting at all',
+    family: 'none',
+    pitch: 'Nobody fights: the game is walking, reading and looking around.',
+    parts: [],
+    sprite: 'none',
+    scene: false
+  },
+  'turn-types': {
+    name: 'Turns, types and capture',
+    family: 'turns',
+    pitch:
+      'One against one, weaknesses and resistances, four moves each, and a weakened foe can be kept instead of beaten.',
+    parts: ['Types and weaknesses', 'Four moves per creature', 'Status changes', 'Capture a weakened foe'],
+    sprite: 'creature',
+    scene: true
+  },
+  'action-items': {
+    name: 'Action with two items on keys',
+    family: 'action',
+    pitch:
+      'The fight happens on the map: position, a shield to push blows back, and two items on two keys.',
+    parts: ['A shield', 'Two items on two keys', 'A tool for each kind of foe'],
+    sprite: 'weapon',
+    scene: false
+  },
+  'time-energy': {
+    name: 'Days, stamina and no enemies',
+    family: 'calm',
+    pitch: 'The challenge is the clock and the fatigue, not a monster.',
+    parts: ['Stamina', 'Days and seasons', 'Crops and animals'],
+    sprite: 'none',
+    scene: false
+  },
+  billiard: {
+    name: 'Billiard physics',
+    family: 'hybrid',
+    pitch: 'A closed arena where the hero is the ball: aim, charge, bounce.',
+    parts: ['Aim and power', 'A closed arena', 'Bounces and traps'],
+    sprite: 'arena',
+    scene: true
+  },
+  'deck-timebar': {
+    name: 'Cards on a shared time bar',
+    family: 'turns',
+    pitch:
+      'Moves come from a hand of cards, and the shared bar can be read to cut an enemy attack in half.',
+    parts: ['A hand of cards', 'A shared time bar', 'Interruptions'],
+    sprite: 'creature',
+    scene: true
+  },
+  'tactical-growth': {
+    name: 'Tactical steps, organic growth',
+    family: 'turns',
+    pitch:
+      'Move inside a small area to aim your spells; no experience points, you grow by doing the thing.',
+    parts: ['A bounded arena', 'Spell range', 'Growth by action'],
+    sprite: 'arena',
+    scene: true
+  },
+  'talk-fuse': {
+    name: 'Talk, recruit, fuse',
+    family: 'turns',
+    pitch:
+      'Two lines of fighters, monsters you can talk into joining, and allies that fuse instead of levelling.',
+    parts: ['Two lines', 'Talk to the foe', 'Fuse two allies'],
+    sprite: 'creature',
+    scene: true
+  },
+  'grid-3x3': {
+    name: 'Nine slots and synergies',
+    family: 'turns',
+    pitch:
+      'Nine fighters on a 3x3 grid: the position decides who strikes and which elements combine.',
+    parts: ['A 3x3 grid', 'Nine fighters', 'Element combos'],
+    sprite: 'creature',
+    scene: true
+  },
+  'action-keys': {
+    name: 'Every key does one thing',
+    family: 'action',
+    pitch: 'No menus: attack, dodge and spells sit on the keys, and it is about reflexes.',
+    parts: ['Attack on a key', 'Dodge on a key', 'Spells on keys'],
+    sprite: 'weapon',
+    scene: false
+  },
+  'cursor-timing': {
+    name: 'A moving cursor, one press',
+    family: 'hybrid',
+    pitch:
+      'A first person bar slides over the foe: press at the right moment, and the distance decides the reward.',
+    parts: ['A first person view', 'A sliding cursor', 'Distance as reward'],
+    sprite: 'creature',
+    scene: true
+  },
+  'beat-em-up': {
+    name: 'Walking, then a brawl',
+    family: 'hybrid',
+    pitch: 'Exploration, then a locked arena where you punch your way through a wave.',
+    parts: ['A locked arena', 'Punches', 'Waves of foes'],
+    sprite: 'arena',
+    scene: true
+  },
+  'roguelike-steps': {
+    name: 'Every step moves everyone',
+    family: 'turns',
+    pitch:
+      'Turn by turn, but the world moves with you: one step, and every enemy takes one too.',
+    parts: ['Steps as turns', 'Enemies that answer'],
+    sprite: 'creature',
+    scene: false
+  },
+  'sport-stats': {
+    name: 'A sport with statistics',
+    family: 'hybrid',
+    pitch: 'A match played like a battle, with power, spin and speed growing with experience.',
+    parts: ['A match', 'Power, spin and speed', 'Special shots'],
+    sprite: 'arena',
+    scene: true
+  },
+  'elemental-swords': {
+    name: 'Swords that are also keys',
+    family: 'action',
+    pitch: 'Charged strikes and elemental blades that open the way as much as they cut.',
+    parts: ['Charged strikes', 'Elemental blades', 'Blades that open doors'],
+    sprite: 'weapon',
+    scene: false
+  }
+}
+
+export const COMBAT_KINDS = Object.keys(COMBAT_SYSTEMS) as CombatKind[]
+
+/** The combat a world has. One choice, and everything else follows from it. */
+export interface CombatConfig {
+  kind: CombatKind
+}
+
+export const DEFAULT_COMBAT: CombatConfig = { kind: 'none' }
+
+export type SceneKind = 'story' | 'battle'
+
+export const SCENE_KINDS: SceneKind[] = ['story', 'battle']
+
 /** What a container in the world gives you, once. */
 export interface Gift {
   /** An item, or null. */
@@ -310,6 +499,10 @@ export interface Character {
    * chest with a potion, a gem lying in the grass. null for a plain neighbour.
    */
   gives: Gift | null
+  /** A scene this one starts when the hero talks to it: the fight scene. */
+  battleSceneId: string | null
+  /** The sheet used in a fight, when the combat system asks for one. */
+  combatSheetId: string | null
 }
 
 /** The two shapes a sprite sheet can have. See docs/ASSET-FORMAT.md. */
@@ -481,6 +674,8 @@ export interface Scene {
   steps: SceneStep[]
   /** Transition used when the scene starts, or null for the world's default. */
   transition: TransitionId | null
+  /** A story scene, or the fight the world's combat system is played in. */
+  kind: SceneKind
 }
 
 export interface Project {
@@ -505,6 +700,8 @@ export interface Project {
   bag: BagConfig
   /** Money: which coins exist, and whether they are in play at all. */
   coins: Coins
+  /** Which kind of fight this world has, if any. */
+  combat: CombatConfig
 }
 
 export const FORMAT = 'lazy-rpg-maker'
@@ -665,7 +862,9 @@ export function placeCharacter(
     lines: defaultLines(kind),
     direction: 'down',
     sheetId,
-    gives: null
+    gives: null,
+    battleSceneId: null,
+    combatSheetId: null
   }
   project.characters.push(created)
   return created
@@ -861,9 +1060,13 @@ export function removePortal(project: Project, id: string): boolean {
 export function removeScene(project: Project, id: string): boolean {
   const before = project.scenes.length
   project.scenes = project.scenes.filter((s) => s.id !== id)
-  // A portal pointing at a scene that is gone must not point into the void.
+  // A portal pointing at a scene that is gone must not point into the void,
+  // and neither must a foe whose fight has just been deleted.
   for (const portal of project.portals) {
     if (portal.sceneId === id) portal.sceneId = null
+  }
+  for (const character of project.characters) {
+    if (character.battleSceneId === id) character.battleSceneId = null
   }
   return project.scenes.length !== before
 }
@@ -896,7 +1099,8 @@ export function cloneProject(project: Project): Project {
     coins: {
       enabled: project.coins.enabled,
       currencies: project.coins.currencies.map((currency) => ({ ...currency }))
-    }
+    },
+    combat: { ...project.combat }
   }
 }
 
@@ -941,6 +1145,7 @@ export function projectsEqual(a: Project, b: Project): boolean {
       if (x.lines[j] !== y.lines[j]) return false
     }
     if (canonical(x.gives) !== canonical(y.gives)) return false
+    if (x.battleSceneId !== y.battleSceneId || x.combatSheetId !== y.combatSheetId) return false
   }
   return (
     canonical(a.assets) === canonical(b.assets) &&
@@ -949,7 +1154,8 @@ export function projectsEqual(a: Project, b: Project): boolean {
     canonical(a.scenes) === canonical(b.scenes) &&
     canonical(a.items) === canonical(b.items) &&
     canonical(a.bag) === canonical(b.bag) &&
-    canonical(a.coins) === canonical(b.coins)
+    canonical(a.coins) === canonical(b.coins) &&
+    canonical(a.combat) === canonical(b.combat)
   )
 }
 
@@ -957,6 +1163,50 @@ export function projectsEqual(a: Project, b: Project): boolean {
 // The maker is meant to be elastic, but some combinations of settings simply
 // fight each other. Instead of producing a game that cannot be finished, the
 // editor says what is wrong, in one place, in plain words.
+
+/**
+ * The scene a fight is played in, built to fit the family of the chosen
+ * mechanic. It is a starting point on purpose: an author edits it, it is not a
+ * black box that fights for them.
+ */
+export function battleSceneSteps(project: Project, kind: CombatKind): SceneStep[] {
+  const system = COMBAT_SYSTEMS[kind]
+  if (!system.scene) return []
+  const hero = findHero(project)
+  const foe = project.characters.find((c) => c.kind !== 'hero') ?? null
+  const steps: SceneStep[] = []
+
+  if (system.family === 'turns') {
+    steps.push(
+      { kind: 'fade', colour: 'black', alpha: 1, duration: 0.35 },
+      { kind: 'fade', colour: 'black', alpha: 0, duration: 0.35 }
+    )
+    if (foe) steps.push({ kind: 'appear', characterId: foe.id, effect: 'slide-left', duration: 0.4 })
+    steps.push(
+      { kind: 'say', speaker: '', lines: [t('A fight starts.')] },
+      { kind: 'wait', duration: 0.4 },
+      { kind: 'say', speaker: '', lines: [t('The fight is over.')] }
+    )
+    if (foe) steps.push({ kind: 'disappear', characterId: foe.id, effect: 'fade', duration: 0.4 })
+  } else if (system.family === 'hybrid') {
+    steps.push({ kind: 'shake', strength: 3, duration: 0.3 })
+    if (foe) steps.push({ kind: 'appear', characterId: foe.id, effect: 'grow', duration: 0.3 })
+    steps.push(
+      { kind: 'say', speaker: '', lines: [t('Here it comes.')] },
+      { kind: 'wait', duration: 0.4 },
+      { kind: 'say', speaker: '', lines: [t('It is over.')] }
+    )
+    if (foe) steps.push({ kind: 'disappear', characterId: foe.id, effect: 'shrink', duration: 0.3 })
+  } else {
+    // No mechanic in the catalogue lands here today: a family that is fought in
+    // a scene and is neither turn-based nor hybrid would. It gets a plain stage
+    // to edit, which beats an empty scene.
+    if (foe) steps.push({ kind: 'face', characterId: foe.id, direction: 'down' })
+    steps.push({ kind: 'say', speaker: '', lines: [t('Ready?')] })
+    if (hero) steps.push({ kind: 'face', characterId: hero.id, direction: 'down' })
+  }
+  return steps
+}
 
 export type IssueKey =
   | 'portal-in-wall'
@@ -967,6 +1217,11 @@ export type IssueKey =
   | 'hearts-no-danger'
   | 'drown-back-to-start'
   | 'scene-unused'
+  | 'combat-no-scene'
+  | 'combat-none-with-battle-scene'
+  | 'combat-without-hearts'
+  | 'battle-without-fighters'
+  | 'battle-sprite-missing'
 
 export interface Issue {
   level: 'error' | 'info'
@@ -1022,6 +1277,44 @@ export function checkProject(project: Project): Issue[] {
   }
   if (project.rules.water === 'drown' && project.rules.respawn === 'start') {
     issues.push({ level: 'info', key: 'drown-back-to-start', values: {} })
+  }
+
+  const system = COMBAT_SYSTEMS[project.combat.kind]
+  const battles = project.scenes.filter((scene) => scene.kind === 'battle')
+  if (system.scene && !battles.length) {
+    issues.push({ level: 'info', key: 'combat-no-scene', values: { name: system.name } })
+  }
+  if (project.combat.kind === 'none' && battles.length) {
+    issues.push({
+      level: 'info',
+      key: 'combat-none-with-battle-scene',
+      values: { name: battles[0].name }
+    })
+  }
+  if (system.family !== 'none' && project.rules.health === 'none') {
+    // A fight that cannot hurt anybody is a scene, not a fight.
+    issues.push({ level: 'info', key: 'combat-without-hearts', values: { name: system.name } })
+  }
+  for (const scene of battles) {
+    const cast = new Set<string>()
+    for (const step of scene.steps) {
+      if ('characterId' in step && step.characterId) cast.add(step.characterId)
+    }
+    if (!cast.size) {
+      issues.push({ level: 'info', key: 'battle-without-fighters', values: { name: scene.name } })
+      continue
+    }
+    if (system.sprite === 'none') continue
+    for (const id of cast) {
+      const character = project.characters.find((entry) => entry.id === id)
+      if (character && !character.combatSheetId) {
+        issues.push({
+          level: 'info',
+          key: 'battle-sprite-missing',
+          values: { name: character.id, scene: scene.name }
+        })
+      }
+    }
   }
 
   const used = new Set(project.portals.map((portal) => portal.sceneId))
@@ -1106,7 +1399,12 @@ function normalizeGift(data: unknown): Gift | null {
   return { itemId, currencyId, count: wholeNumber(raw.count, 1, 1, 99) }
 }
 
-function normalizeCharacters(data: unknown, map: GameMap, sheetIds: Set<string>): Character[] {
+function normalizeCharacters(
+  data: unknown,
+  map: GameMap,
+  sheetIds: Set<string>,
+  sceneIds: Set<string>
+): Character[] {
   if (!Array.isArray(data)) return []
   const seen = new Set<string>()
   const characters: Character[] = []
@@ -1138,7 +1436,15 @@ function normalizeCharacters(data: unknown, map: GameMap, sheetIds: Set<string>)
       lines: normalizeLines(raw.lines),
       direction: isDirection(raw.direction) ? raw.direction : 'down',
       sheetId,
-      gives: normalizeGift(raw.gives)
+      gives: normalizeGift(raw.gives),
+      battleSceneId:
+        typeof raw.battleSceneId === 'string' && sceneIds.has(raw.battleSceneId)
+          ? raw.battleSceneId
+          : null,
+      combatSheetId:
+        typeof raw.combatSheetId === 'string' && sheetIds.has(raw.combatSheetId)
+          ? raw.combatSheetId
+          : null
     })
   }
   return characters
@@ -1353,7 +1659,8 @@ function normalizeScenes(data: unknown, map: GameMap): Scene[] {
       id,
       name: name.slice(0, 40),
       steps: normalizeSteps(raw.steps, map.cols, map.rows),
-      transition: isTransition(raw.transition) ? raw.transition : null
+      transition: isTransition(raw.transition) ? raw.transition : null,
+      kind: raw.kind === 'battle' ? 'battle' : 'story'
     })
     if (scenes.length >= MAX_SCENES) break
   }
@@ -1440,6 +1747,16 @@ function normalizeBag(data: unknown): BagConfig {
   }
 }
 
+function normalizeCombat(data: unknown): CombatConfig {
+  const raw = (data ?? {}) as Partial<CombatConfig>
+  return {
+    kind:
+      typeof raw.kind === 'string' && raw.kind in COMBAT_SYSTEMS
+        ? (raw.kind as CombatKind)
+        : DEFAULT_COMBAT.kind
+  }
+}
+
 function normalizeCoins(data: unknown): Coins {
   const raw = (data ?? {}) as Partial<Coins>
   const currencies: Currency[] = []
@@ -1482,7 +1799,8 @@ export function normalizeProject(data: unknown): Project {
   const characters = normalizeCharacters(
     raw.characters,
     map,
-    new Set(assets.map((s) => s.id))
+    new Set(assets.map((s) => s.id)),
+    new Set(scenes.map((s) => s.id))
   )
   const portals = normalizePortals(
     raw.portals,
@@ -1505,7 +1823,9 @@ export function normalizeProject(data: unknown): Project {
       lines: [],
       direction: 'down',
       sheetId: null,
-      gives: null
+      gives: null,
+      battleSceneId: null,
+      combatSheetId: null
     })
   }
 
@@ -1524,6 +1844,7 @@ export function normalizeProject(data: unknown): Project {
     scenes,
     items: normalizeItems(raw.items),
     bag: normalizeBag(raw.bag),
-    coins: normalizeCoins(raw.coins)
+    coins: normalizeCoins(raw.coins),
+    combat: normalizeCombat(raw.combat)
   }
 }

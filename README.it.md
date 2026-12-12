@@ -31,7 +31,12 @@ metadati da riempire.
   muro.
 - **Scene**: cutscene fatte di passi (una battuta, uno che compare, uno che
   cammina, una dissolvenza, una scossa, la telecamera che guarda altrove), ognuno
-  con la sua durata, e una transizione propria.
+  con la sua durata, e una transizione propria. Una scena è un momento di storia
+  o uno scontro, e la finestra Scene dice quale.
+- **Quindici modi di combattere**: dai turni con tipi e cattura a uno scontro che
+  avviene sulla mappa mentre cammini. Ne scegli uno nella finestra Regole e lei
+  elenca cosa serve, dice quali sprite di battaglia disegnare e ti costruisce la
+  scena di battaglia; scegli "nessun combattimento" e sparisce tutto.
 - **Fogli di sprite tuoi**: due misure accettate, decise dal file stesso. Vedi
   [docs/ASSET-FORMAT.md](docs/ASSET-FORMAT.md) (in inglese).
 - **Gioca nella finestra** con F5, e torni con Esc.
@@ -207,6 +212,60 @@ rimanda all'inizio della mappa per quanta strada hai fatto, una scena che nessun
 portale può raggiungere. Non viene bloccato niente: ti viene detto, e decidi tu.
 Il pulsante Regole prende un pallino rosso quando c'è un errore.
 
+## Come si combatte in un mondo
+
+Nessun maker può essere tutti i giochi di combattimento insieme, e un maker che
+finge di esserlo è un maker che ne sbaglia uno. Questo fa un'altra cosa: lascia
+che il mondo dica una volta, nella finestra Regole, che tipo di scontro ha — e poi
+ti mette in mano i pezzi che quella meccanica chiede, controllando che ci siano
+tutti.
+
+| Meccanica | In una riga | Dove si combatte |
+| --- | --- | --- |
+| Nessun combattimento | camminare, leggere, guardarsi intorno | da nessuna parte |
+| Turni, tipi e cattura | uno contro uno, debolezze e resistenze, quattro mosse a testa, e un nemico indebolito si tiene invece di batterlo | una scena di battaglia |
+| Azione con due oggetti sui tasti | posizione, uno scudo che respinge i colpi, due oggetti su due tasti | sulla mappa |
+| Giorni, stanchezza e nessun nemico | la sfida è l'orologio e la fatica, non un mostro | sulla mappa |
+| Fisica da biliardo | un'arena chiusa dove l'eroe è la biglia: mira, carica, rimbalza | una scena di battaglia |
+| Carte su una barra del tempo condivisa | le mosse vengono da una mano di carte, e una barra condivisa che puoi leggere per spezzare a metà un attacco | una scena di battaglia |
+| Passi tattici, crescita organica | ti muovi in un'area ristretta per mirare le magie; niente punti esperienza, si cresce facendo la cosa | una scena di battaglia |
+| Parla, recluta, fondi | due file di combattenti, mostri da convincere a unirsi, alleati che si fondono invece di salire di livello | una scena di battaglia |
+| Nove posti e sinergie | nove combattenti su una griglia 3x3: la posizione decide chi colpisce e quali elementi si combinano | una scena di battaglia |
+| Ogni tasto fa una cosa | niente menu: attacco, schivata e magie sui tasti, e conta il riflesso | sulla mappa |
+| Un cursore che scorre, una pressione | una barra in prima persona scorre sul nemico; premi al momento giusto | una scena di battaglia |
+| Prima si cammina, poi si mena | esplorazione, poi un'arena chiusa dove ti apri la strada a pugni tra un'ondata | una scena di battaglia |
+| Ogni passo muove tutti | un turno alla volta, ma un passo fa fare un passo anche a ogni nemico | sulla mappa |
+| Uno sport con le statistiche | una partita giocata come una battaglia, con potenza, effetto e velocità che crescono | una scena di battaglia |
+| Spade che sono anche chiavi | colpi caricati e lame elementali che aprono la strada oltre a tagliare | sulla mappa |
+
+**Cosa cambia quando ne scegli una.** La finestra Regole smette di essere un
+modulo e comincia a rispondere: ripete la descrizione, elenca cosa la meccanica
+chiede a te, dice che arte vuole e — per le dieci meccaniche che si giocano in una
+scena — offre un pulsante, *Crea la scena di battaglia*. Quel pulsante scrive una
+scena vera, di tipo **Battaglia**, con i passi già adatti alla famiglia della
+meccanica: una dissolvenza e un nemico che entra scivolando per uno scontro a
+turni, uno scuotimento e un nemico che cresce sul posto per uno ibrido. Non è una
+scatola nera: è una scena come le altre, e la modifichi passo per passo dalla
+finestra Scene, che ora segna le scene di battaglia con una piccola etichetta.
+
+**Un nemico è una conversazione che fa partire uno scontro.** Nella scheda di un
+personaggio che cammina c'è il campo *Scena di scontro*. Scegli lì una scena di
+battaglia e parlargli fa partire la scena invece del dialogo; lascialo vuoto e
+torna a parlare. È tutto qui: niente condizioni, niente script.
+
+**E uno sprite di combattimento, quando la meccanica lo chiede.** Creatura, arma o
+arena — lo dice il catalogo — e la scheda del personaggio prende un campo *Sprite
+di combattimento* accanto a quello che cammina. In un mondo dove nessuno combatte
+il campo non compare, perché un campo che non fa niente è una bugia.
+
+**I controlli dicono quando i pezzi non tornano**: una meccanica che si gioca in
+una scena senza nessuna scena di battaglia; una scena di battaglia in un mondo
+dove non si combatte; uno scontro in un mondo senza cuori, dove nessuno può
+perdere; una scena di battaglia con nessuno dentro; un combattente senza sprite di
+combattimento. Non viene bloccato niente: ti viene detto, e decidi tu. E la prima
+voce dell'elenco è una risposta vera: un mondo senza combattimento, che è la
+scelta giusta più spesso di quanto il genere ammetta.
+
 ## Cosa porti con te, e quanto vale
 
 La finestra Borsa è dove un mondo decide la sua economia, ed è corta apposta.
@@ -280,7 +339,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 114 test automatici
+npm test             # 119 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -288,11 +347,12 @@ Il giro end-to-end apre l'app, dipinge, riempie, annulla, posa un personaggio,
 scrive cosa dice, apre l'elenco delle AI e lo chiude, posa un portale con la
 procedura guidata e controlla dove esce, lo toglie, aggiunge un passo alla cutscene
 iniziale, apre la finestra Mondo, cambia una regola e legge il controllo che ne
-nasce, controlla il file di salvataggio, entra dalla porta in modalità Gioca per
-vedere la stanza e la cutscene, poi costruisce un file di gioco dall'esportazione e
-gioca *quello*: la promessa "un file che funziona" viene verificata, non data per
-buona. Sono 124 controlli, in inglese e in italiano. Gli screenshot finiscono in
-`/tmp/lazy-rpg-maker-shots`.
+nasce, sceglie una meccanica di combattimento e legge la scena di battaglia che il
+maker costruisce per lei, controlla il file di salvataggio, entra dalla porta in
+modalità Gioca per vedere la stanza e la cutscene, poi costruisce un file di gioco
+dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
+verificata, non data per buona. Sono 138 controlli, in inglese e in italiano. Gli
+screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
 di sprite e i rifiuti, la lettura dell'intestazione PNG, un viaggio fra portali e
@@ -302,7 +362,9 @@ dell'annegamento, i cuori e i due ritorni, i controlli stessi, i quattro riquadr
 e i quattro caratteri, la telecamera della stanza e i suoi muri, ogni tipo di passo
 di una scena, le transizioni, il ridimensionamento della mappa, la borsa e le sue
 due tasche, il dono che un baule fa una volta sola, il portafoglio e le sue monete,
-e la lettura di un progetto salvato con la versione 1.
+le quindici meccaniche di combattimento e la scena di battaglia che ogni famiglia
+produce, il nemico che fa partire uno scontro invece di un discorso, e la lettura
+di un progetto salvato con la versione 1.
 
 ## Licenza
 
