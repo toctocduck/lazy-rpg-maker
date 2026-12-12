@@ -24,6 +24,7 @@ import {
   removeRoom,
   removeScene,
   resizeMap,
+  retuneFlag,
   type CharacterKind,
   type Picture,
   type Portal,
@@ -76,6 +77,7 @@ import {
 } from './mascot'
 import { buildMusic, musicKeys, stopMusicWindow, type MusicHandlers } from './music'
 import { cancelSongPick, confirmSongPick, openSongPicker } from './songs'
+import { buildTalk, openTalk, type TalkHandlers } from './talks'
 import {
   buildAiPicker,
   buildBag,
@@ -479,6 +481,31 @@ const musicHandlers: MusicHandlers = {
 }
 
 /**
+ * The conversation of one character: what it says, what can be answered, and
+ * what every answer sets in motion. Closing it puts the card back in step.
+ */
+const talkHandlers: TalkHandlers = {
+  begin() {
+    state.history.begin(state.project)
+  },
+  commit() {
+    state.history.commit(state.project)
+    scheduleSave()
+  }
+}
+
+function openConversation(id: string): void {
+  openTalk(state.project, id, talkHandlers)
+  openDialog('talk-overlay')
+}
+
+function closeConversation(): void {
+  closeDialog('talk-overlay')
+  renderCardNow()
+  editor.requestDraw()
+}
+
+/**
  * Asks which song, in a window that lets every one of them be heard first.
  * One list for the scenes and for the tune a new game starts with.
  */
@@ -515,6 +542,7 @@ function openWorldWindow(): void {
 
 const handlers: PanelHandlers = {
   askAi: () => openAiPicker(),
+  openTalk: (id) => openConversation(id),
   setGives(id, gives) {
     const character = state.project.characters.find((entry) => entry.id === id)
     if (!character) return
@@ -947,6 +975,54 @@ const rulesHandlers: RulesHandlers = {
     closeDialog('rules-overlay')
     openMusicWindow()
   },
+  addFlag() {
+    const project = state.project
+    let number = project.flags.length + 1
+    while (project.flags.some((flag) => flag.id === `f${number}`)) number += 1
+    state.history.begin(project)
+    project.flags.push({
+      id: `f${number}`,
+      name: t('Flag {n}', { n: number }),
+      kind: 'on',
+      start: false
+    })
+    state.history.commit(project)
+    buildRules(project, rulesHandlers)
+    scheduleSave()
+  },
+  changeFlag(id, patch) {
+    const flag = state.project.flags.find((one) => one.id === id)
+    if (!flag) return
+    state.history.begin(state.project)
+    const wasKind = flag.kind
+    Object.assign(flag, patch)
+    // A flag that changes kind drags its old values into the new kind: a word
+    // where a number belongs is a question that can never be answered.
+    if (patch.kind && patch.kind !== wasKind) retuneFlag(state.project, id)
+    state.history.commit(state.project)
+    buildRules(state.project, rulesHandlers)
+    scheduleSave()
+  },
+  removeFlag(id) {
+    const project = state.project
+    state.history.begin(project)
+    project.flags = project.flags.filter((flag) => flag.id !== id)
+    // Every gate and every effect that named it goes with it, rather than
+    // keeping a name that answers nothing.
+    for (const talk of project.conversations) {
+      for (const node of talk.nodes) {
+        for (const choice of node.choices) {
+          choice.when.tests = choice.when.tests.filter((test) => test.flagId !== id)
+          choice.effects = choice.effects.filter(
+            (effect) => !(effect.kind === 'flag' && effect.flagId === id)
+          )
+        }
+      }
+    }
+    state.history.commit(project)
+    buildRules(project, rulesHandlers)
+    scheduleSave()
+  },
   makeOpeningScene() {
     const project = state.project
     state.history.begin(project)
@@ -1307,6 +1383,10 @@ function bindButtons(): void {
     stopMusicWindow()
   })
   element('song-use').addEventListener('click', () => confirmSongPick())
+  element('talk-close').addEventListener('click', () => closeConversation())
+  element('talk-overlay').addEventListener('click', (event) => {
+    if (event.target === event.currentTarget) closeConversation()
+  })
   element('song-cancel').addEventListener('click', () => cancelSongPick())
   element('song-overlay').addEventListener('click', (event) => {
     if (event.target === event.currentTarget) cancelSongPick()
@@ -1370,6 +1450,9 @@ function undo(): void {
   syncPanels()
   syncStatus()
   editor.requestDraw()
+  // A window that shows the project by reference would keep showing the world
+  // it was opened on: the snapshot is a different object.
+  if (isDialogOpen('talk-overlay')) buildTalk(state.project, talkHandlers)
   scheduleSave()
 }
 
@@ -1384,6 +1467,9 @@ function redo(): void {
   syncPanels()
   syncStatus()
   editor.requestDraw()
+  // A window that shows the project by reference would keep showing the world
+  // it was opened on: the snapshot is a different object.
+  if (isDialogOpen('talk-overlay')) buildTalk(state.project, talkHandlers)
   scheduleSave()
 }
 
@@ -1538,7 +1624,8 @@ function bindKeys(): void {
     else if (event.key === 'Delete' || event.key === 'Backspace') handlers.removeSelected()
     else if (event.key === 'p' || event.key === 'P') handlers.pickPortal(state.portalKind)
     else if (event.key === 'Escape') {
-      if (isDialogOpen('song-overlay')) cancelSongPick()
+      if (isDialogOpen('talk-overlay')) closeConversation()
+      else if (isDialogOpen('song-overlay')) cancelSongPick()
       else if (isDialogOpen('portal-overlay')) cancelPortal()
       else if (isDialogOpen('ai-overlay')) closeDialog('ai-overlay')
       else if (shownAi) hideAiDock()

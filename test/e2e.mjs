@@ -276,13 +276,39 @@ async function run(language, port, expected) {
     await page.evaluate('document.getElementById("rules").click()')
     await sleep(250)
     check(
-      `${expected.lang}: the rules window has eight tabs`,
-      (await page.evaluate('document.querySelectorAll(".rules-tabs .tab").length')) === 8
+      `${expected.lang}: the rules window has nine tabs`,
+      (await page.evaluate('document.querySelectorAll(".rules-tabs .tab").length')) === 9
     )
     check(
       `${expected.lang}: one tab is open and the rest are out of the way`,
       (await page.evaluate('document.querySelectorAll(".rules-panel:not([hidden])").length')) === 1
     )
+    // The story tab: a flag is a thing the game remembers, and it is written
+    // here for the whole project.
+    await page.evaluate('document.querySelector(".rules-tabs .tab-story").click()')
+    await sleep(200)
+    check(
+      `${expected.lang}: the story tab lists the flag of the starter world`,
+      (await page.evaluate('document.querySelectorAll(".rules-panel[data-tab=story] .flag-row").length')) ===
+        1
+    )
+    await page.evaluate('document.querySelector(".rules-panel[data-tab=story] [data-act=add-flag]").click()')
+    await sleep(300)
+    check(
+      `${expected.lang}: a flag can be added`,
+      (await page.evaluate('document.querySelectorAll(".rules-panel[data-tab=story] .flag-row").length')) ===
+        2
+    )
+    await page.evaluate(
+      'document.querySelectorAll(".rules-panel[data-tab=story] .flag-row")[1].querySelector("button").click()'
+    )
+    await sleep(300)
+    check(
+      `${expected.lang}: and taken away again`,
+      (await page.evaluate('document.querySelectorAll(".rules-panel[data-tab=story] .flag-row").length')) ===
+        1
+    )
+
     await page.evaluate('document.querySelector(".rules-tabs .tab-words").click()')
     await sleep(200)
     check(
@@ -713,6 +739,81 @@ async function run(language, port, expected) {
     check(
       `${expected.lang}: what you type is saved`,
       placed !== undefined && placed.lines[0] === 'A line I wrote'
+    )
+
+    // --- The conversation of that same person: a window, a node, an answer
+    const talkButton = String(
+      await page.evaluate('document.querySelector("#card [data-act=open-talk]").textContent')
+    ).trim()
+    check(
+      `${expected.lang}: the card offers to write a conversation`,
+      talkButton === expected.writeTalk,
+      `button says ${talkButton}`
+    )
+    await page.evaluate('document.querySelector("#card [data-act=open-talk]").click()')
+    await sleep(350)
+    check(
+      `${expected.lang}: the conversation window opens`,
+      (await page.evaluate(
+        'document.getElementById("talk-overlay").classList.contains("hidden")'
+      )) === false
+    )
+    check(
+      `${expected.lang}: a plain neighbour has no conversation yet`,
+      (await page.evaluate('document.querySelectorAll("#talk-body .talk-empty").length')) === 1
+    )
+    await page.evaluate('document.querySelector("#talk-body [data-act=new-talk]").click()')
+    await sleep(350)
+    check(
+      `${expected.lang}: writing one starts from the lines already there`,
+      (await page.evaluate(
+        '[...document.querySelectorAll("#talk-body .talk-line input")].map((node) => node.value).join("|")'
+      )) === 'A line I wrote|And a second one'
+    )
+    await page.evaluate('document.querySelector("#talk-body [data-act=add-choice]").click()')
+    await sleep(300)
+    check(
+      `${expected.lang}: an answer is a card of its own`,
+      (await page.evaluate('document.querySelectorAll("#talk-body .talk-choice").length')) === 1 &&
+        (await page.evaluate(
+          '[...document.querySelectorAll("#talk-body .talk-choice [data-field]")].map((node) => node.dataset.field).join(",")'
+        )) === 'The answer,The answer goes to,Only once'
+    )
+    await page.evaluate(`(() => {
+      const input = document.querySelector('#talk-body .talk-choice-head input')
+      input.value = 'A favour, then.'
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(900)
+    const withTalk = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    const writtenTalk = withTalk.conversations.find((one) => one.nodes[0].choices.length === 1)
+    check(
+      `${expected.lang}: the answer is written in the project`,
+      writtenTalk !== undefined && writtenTalk.nodes[0].choices[0].text === 'A favour, then.',
+      JSON.stringify(writtenTalk ? writtenTalk.nodes[0].choices : null)
+    )
+    check(
+      `${expected.lang}: the conversation belongs to the character on the card`,
+      writtenTalk !== undefined &&
+        withTalk.characters.some(
+          (one) => one.id === writtenTalk.ownerId && one.conversationId === writtenTalk.id
+        )
+    )
+    await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`)
+    await sleep(250)
+    check(
+      `${expected.lang}: Escape closes the conversation`,
+      (await page.evaluate(
+        'document.getElementById("talk-overlay").classList.contains("hidden")'
+      )) === true
+    )
+    const talkAgain = String(
+      await page.evaluate('document.querySelector("#card [data-act=open-talk]").textContent')
+    ).trim()
+    check(
+      `${expected.lang}: the card says the conversation exists now`,
+      talkAgain === expected.talk,
+      `button says ${talkAgain}`
     )
 
     // --- Asking somebody else
@@ -2202,6 +2303,8 @@ await run('en-US', 9341, {
   starterName: 'The lazy village',
   farmer: 'Farmer',
   horse: 'Horse',
+  writeTalk: 'Write the conversation',
+  talk: 'The conversation',
   titleWord: 'title',
   door: 'Door',
   nothing: 'Nothing selected.'
@@ -2214,6 +2317,8 @@ await run('it-IT', 9342, {
   starterName: 'Il villaggio dei pigri',
   farmer: 'Contadino',
   horse: 'Cavallo',
+  writeTalk: 'Scrivi la conversazione',
+  talk: 'La conversazione',
   titleWord: 'titolo',
   door: 'Porta',
   nothing: 'Niente selezionato.'

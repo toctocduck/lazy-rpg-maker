@@ -1200,6 +1200,145 @@ export const ITALIAN: Record<string, string> = {
   'There are no songs yet: the music window makes the first one.':
     "Non c'è ancora nessun brano: il primo lo fa la finestra Musica.",
 
+  // La storia: bandiere, scelte e conversazioni
+  'The flag {name} is never read by a choice, so nothing depends on it.':
+    'La bandiera {name} non viene letta da nessuna scelta, quindi non dipende niente da lei.',
+  'The flag {name} is never set, so it keeps the value it was born with.':
+    'La bandiera {name} non viene mai impostata, quindi resta al valore con cui è nata.',
+  'The flag {name} is asked for a number, and it holds yes or no.':
+    'Alla bandiera {name} si chiede un numero, e lei tiene sì o no.',
+  '{name} has a node nobody jumps to: {node}.':
+    '{name} ha un nodo a cui nessuno salta: {node}.',
+  'A favour from the mage': 'Un favore dal mago',
+  'Do you read the sky?': 'Sai leggere il cielo?',
+  'A little.': "Un po'.",
+  'Not at all.': 'Per niente.',
+  'Thank you again.': 'Grazie ancora.',
+  'Then take this. You will want it tonight.': 'Allora prendi questa. Ti servirà stanotte.',
+  'Keep it for the dark, not for the rain.': 'Tienila per il buio, non per la pioggia.',
+
+  // La finestra della conversazione: nodi, risposte, condizioni, effetti
+  'The conversation': 'La conversazione',
+  'Write the conversation': 'Scrivi la conversazione',
+  'The conversation takes over: the lines above are not read while it exists.':
+    'La conversazione ha la precedenza: le battute qui sopra non vengono lette finché esiste.',
+  Nobody: 'Nessuno',
+  'A link': 'Un passaggio',
+  'What {name} says': 'Cosa dice {name}',
+  'Nobody is selected. Close this window and pick a character.':
+    "Non c'è nessuno selezionato. Chiudi questa finestra e scegli un personaggio.",
+  'This conversation has no nodes yet.': 'Questa conversazione non ha ancora nodi.',
+  'A plain list of lines is enough for most neighbours. A conversation is for the ones who ask something and remember the answer.':
+    'Un semplice elenco di battute basta per quasi tutti i vicini. Una conversazione serve a chi chiede qualcosa e si ricorda la risposta.',
+  'Another node': 'Un altro nodo',
+  'One sentence.': 'Una frase.',
+  'Remove this line': 'Togli questa battuta',
+  'One more line': "Un'altra battuta",
+  'That is all': 'Tutto qui',
+  'Goes to': 'Porta a',
+  'Then it goes to': 'Poi va a',
+  'With no answers and no next node, the conversation ends here.':
+    'Senza risposte e senza un nodo successivo, la conversazione finisce qui.',
+  'What can be answered': 'Cosa si può rispondere',
+  'One more answer': "Un'altra risposta",
+  'An answer is a fork: the player picks it, the story changes. Three at most, or the box cannot hold them.':
+    'Una risposta è un bivio: il giocatore la sceglie e la storia cambia. Tre al massimo, o il riquadro non le tiene.',
+  'Delete this node': 'Cancella questo nodo',
+  'What the player answers': 'Cosa risponde il giocatore',
+  'Remove this answer': 'Togli questa risposta',
+  'The conversation ends': 'La conversazione finisce',
+  'Only once': 'Una volta sola',
+  'Offered when': 'Si offre quando',
+  'Nothing to check means always offered.': 'Niente da controllare vuol dire sempre offerta.',
+  'What it changes': 'Cosa cambia',
+  'No flags yet: they are made in the Rules window, under The story.':
+    'Ancora nessuna bandiera: si creano nelle Regole, sotto La storia.',
+  'One more condition': "Un'altra condizione",
+  'All of them': 'Tutte quante',
+  'Any of them': 'Almeno una',
+  'All or any': 'Tutte o una',
+  is: 'è',
+  'is not': 'non è',
+  'at least': 'almeno',
+  'at most': 'al massimo',
+  'Remove this condition': 'Togli questa condizione',
+  'Sets a flag': 'Imposta una bandiera',
+  'Gives an item': 'Dà un oggetto',
+  'Takes an item': 'Toglie un oggetto',
+  'Moves a quest': 'Muove una missione',
+  'Plays a scene': 'Fa partire una scena',
+  'Adds money': 'Aggiunge monete',
+  'One more effect': 'Un altro effetto',
+  'Nothing to change yet: make a flag, an item or a quest first.':
+    "Non c'è ancora niente da cambiare: prima crea una bandiera, un oggetto o una missione.",
+  'An answer can also change nothing at all.': 'Una risposta può anche non cambiare niente.',
+  'Remove this effect': 'Togli questo effetto',
+  becomes: 'diventa',
+  adds: 'aggiunge',
+  'is cleared': 'si azzera',
+  'starts it': 'la fa partire',
+  'moves it on': 'la fa avanzare',
+  'closes it': 'la chiude',
+
+  // Le bandiere, nella scheda delle regole
+  'The story': 'La storia',
+  'A number': 'Un numero',
+  'A word': 'Una parola',
+  'Yes or no': 'Sì o no',
+  Yes: 'Sì',
+  No: 'No',
+  'Remove this flag': 'Togli questa bandiera',
+  Holds: 'Tiene',
+  'Starts as': 'Parte da',
+  'A flag is one thing the game remembers: a door that was opened, a purse that was filled, a name that was learned. Write the questions in the conversation of whoever asks them.':
+    'Una bandiera è una cosa che il gioco ricorda: una porta che è stata aperta, una borsa che è stata riempita, un nome che è stato imparato. Le domande si scrivono nella conversazione di chi le fa.',
+  'Add a flag': 'Aggiungi una bandiera',
+  'No flags yet. A world without them is a world without a memory.':
+    'Ancora nessuna bandiera. Un mondo senza è un mondo senza memoria.',
+  'Flag {n}': 'Bandiera {n}',
+
+  // Le note dell\'assistente sui campi nuovi
+  'What this flag is called in the windows that read it. Name it after what happened, not after a number: "the mage owes you" will still mean something in a month.':
+    "Come si chiama questa bandiera nelle finestre che la leggono. Daglielo dal fatto, non da un numero: «il mago ti deve un favore» vorrà dire qualcosa anche fra un mese.",
+  'What the flag keeps: yes or no, a number, a word. Changing it carries the old values into the new kind, so nothing is left asking a question that cannot be answered.':
+    "Cosa tiene la bandiera: sì o no, un numero, una parola. Cambiandolo i valori già scritti passano al nuovo tipo, così non resta niente a fare una domanda senza risposta.",
+  'The value a new game begins with. A flag born true means something happened before the first screen, which is a promise the introduction has to keep.':
+    "Il valore con cui comincia una partita nuova. Una bandiera che nasce vera vuol dire che qualcosa è successo prima della prima schermata, ed è una promessa che l'introduzione deve mantenere.",
+  'The flag this answer reads or writes. Both lists are made of the flags of the project: make them in the Rules window, under The story.':
+    'La bandiera che questa risposta legge o scrive. Entrambi gli elenchi sono fatti delle bandiere del progetto: si creano nelle Regole, sotto La storia.',
+  'Equal, different, at least, at most. The last two only make sense on a counted flag, and the checks say so when they do not.':
+    'Uguale, diverso, almeno, al massimo. Gli ultimi due hanno senso solo su una bandiera contata, e i controlli lo dicono quando non lo è.',
+  'Set writes over whatever was there, add counts up (a negative number counts down), clear wipes it. An answer that only adds is safer: it cannot undo another scene.':
+    "«Diventa» scrive sopra quello che c'era, «aggiunge» conta (un numero negativo sottrae), «si azzera» la svuota. Una risposta che si limita ad aggiungere è più sicura: non può disfare quello che ha fatto un'altra scena.",
+  'The value being compared, or written. It is typed as the flag is: yes or no, a number, a word. Two words that differ by a capital letter are two different words.':
+    'Il valore confrontato, o scritto. Si digita come è la bandiera: sì o no, un numero, una parola. Due parole che differiscono per una maiuscola sono due parole diverse.',
+  'With more than one test: every one has to hold, or one is enough. "Any" is how a door opens with either of two keys.':
+    'Con più di una prova: devono valere tutte, oppure ne basta una. «Almeno una» è il modo in cui una porta si apre con due chiavi diverse.',
+  'What the player says. Keep it short: three answers share the width of the box, and a line that runs past the edge pushes the others out of sight.':
+    'Cosa dice il giocatore. Tienila corta: tre risposte si dividono la larghezza del riquadro, e una riga che corre oltre il bordo spinge le altre fuori dalla vista.',
+  'The node this answer jumps to. Empty closes the conversation, which is the right end for most answers: a neighbour who keeps talking is a neighbour you stop visiting.':
+    'Il nodo in cui salta questa risposta. Vuoto chiude la conversazione, che è la fine giusta per quasi tutte: un vicino che continua a parlare è un vicino che smetti di andare a trovare.',
+  'Where the conversation goes when there is nothing to answer. Empty ends it after these lines. A node that goes nowhere and asks nothing is a dead end the checks point out.':
+    "Dove va la conversazione quando non c'è niente da rispondere. Vuoto la chiude dopo queste battute. Un nodo che non va da nessuna parte e non chiede niente è un vicolo cieco, e i controlli lo segnalano.",
+  'The answer disappears after it has been taken: the player asked, got the potion, and cannot ask for a second one. Use it whenever an answer gives something.':
+    'La risposta sparisce dopo essere stata presa: il giocatore ha chiesto, ha avuto la pozione, e non può chiederne una seconda. Usala ogni volta che una risposta dà qualcosa.',
+  'Offer puts the quest in the journal, move on ticks the next step, close finishes it. The steps themselves are written in the quest window.':
+    '«La fa partire» mette la missione nel diario, «la fa avanzare» spunta il passo successivo, «la chiude» la finisce. I passi si scrivono nella finestra delle missioni.',
+  'The kind of change: a flag, an item given or taken, a quest, a scene, money. An answer with nothing here only moves the conversation along, which is often all a question needs.':
+    'Il tipo di cambiamento: una bandiera, un oggetto dato o tolto, una missione, una scena, monete. Una risposta che qui non ha niente fa solo proseguire la conversazione, che spesso è tutto quello che serve a una domanda.',
+  'Which item of this world. The list is the bag, and the bag is written in the window of the items: an item made there shows up here without any other step.':
+    "Quale oggetto di questo mondo. L'elenco è la borsa, e la borsa si scrive nella finestra degli oggetti: un oggetto fatto lì compare qui senza altri passaggi.",
+  'How many of it. One is the usual; a stack is fine for something a shop would sell. What the hero cannot carry is a limit you set in the bag, not here.':
+    "Quanti. Uno è il caso normale; una pila va bene per qualcosa che venderebbe un negozio. Quello che l'eroe non può portare è un limite che imposti nella borsa, non qui.",
+  'The errand this answer touches. A quest offered here needs its giver and its steps written already, or the journal will show an empty page.':
+    'La missione che questa risposta tocca. Una missione offerta qui deve avere già chi la dà e i suoi passi scritti, o il diario mostrerà una pagina vuota.',
+  'The scene that plays. It takes the screen for a moment, so use it for something worth stopping the conversation for: a dream, a door that opens on its own.':
+    'La scena che parte. Si prende lo schermo per un momento, quindi usala per qualcosa che valga la pena di fermare la conversazione: un sogno, una porta che si apre da sola.',
+  'Which purse. With two currencies coins and tokens are two different things, and the game never mixes them: what the ticket machine wants is not what the shop wants.':
+    'Quale borsa. Con due valute monete e gettoni sono due cose diverse, e il gioco non le mescola mai: quello che vuole la macchinetta dei biglietti non è quello che vuole il negozio.',
+  'How many coins appear or vanish. A negative number takes them away, and a purse never goes below zero, so a price the hero cannot pay simply does not go through.':
+    "Quante monete compaiono o spariscono. Un numero negativo le toglie, e una borsa non scende mai sotto zero, quindi un prezzo che l'eroe non può pagare semplicemente non passa.",
+
   // Cosa dice l'assistente quando il cursore entra in un campo della musica
   'What this song is called in the lists. Rename it once it is more than a test: the list a scene shows is made of these names and nothing else.':
     "Come si chiama questo brano negli elenchi. Dagli un nome vero appena è più di una prova: l'elenco che vede una scena è fatto di questi nomi e di nient'altro.",

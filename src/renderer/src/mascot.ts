@@ -182,6 +182,86 @@ const FIELD_HELP: Record<string, () => string> = {
   'Ask an AI instead': () =>
     t(
       'When the note is not enough: it opens the panel of the assistants. The helper itself never calls a server.'
+    ),
+  'Flag name': () =>
+    t(
+      'What this flag is called in the windows that read it. Name it after what happened, not after a number: "the mage owes you" will still mean something in a month.'
+    ),
+  Holds: () =>
+    t(
+      'What the flag keeps: yes or no, a number, a word. Changing it carries the old values into the new kind, so nothing is left asking a question that cannot be answered.'
+    ),
+  'Starts as': () =>
+    t(
+      'The value a new game begins with. A flag born true means something happened before the first screen, which is a promise the introduction has to keep.'
+    ),
+  'The flag': () =>
+    t(
+      'The flag this answer reads or writes. Both lists are made of the flags of the project: make them in the Rules window, under The story.'
+    ),
+  'How it compares': () =>
+    t(
+      'Equal, different, at least, at most. The last two only make sense on a counted flag, and the checks say so when they do not.'
+    ),
+  'How it changes': () =>
+    t(
+      'Set writes over whatever was there, add counts up (a negative number counts down), clear wipes it. An answer that only adds is safer: it cannot undo another scene.'
+    ),
+  'The value': () =>
+    t(
+      'The value being compared, or written. It is typed as the flag is: yes or no, a number, a word. Two words that differ by a capital letter are two different words.'
+    ),
+  'All or any': () =>
+    t(
+      'With more than one test: every one has to hold, or one is enough. "Any" is how a door opens with either of two keys.'
+    ),
+  'The answer': () =>
+    t(
+      'What the player says. Keep it short: three answers share the width of the box, and a line that runs past the edge pushes the others out of sight.'
+    ),
+  'The answer goes to': () =>
+    t(
+      'The node this answer jumps to. Empty closes the conversation, which is the right end for most answers: a neighbour who keeps talking is a neighbour you stop visiting.'
+    ),
+  'Then it goes to': () =>
+    t(
+      'Where the conversation goes when there is nothing to answer. Empty ends it after these lines. A node that goes nowhere and asks nothing is a dead end the checks point out.'
+    ),
+  'Only once': () =>
+    t(
+      'The answer disappears after it has been taken: the player asked, got the potion, and cannot ask for a second one. Use it whenever an answer gives something.'
+    ),
+  'The step': () =>
+    t(
+      'Offer puts the quest in the journal, move on ticks the next step, close finishes it. The steps themselves are written in the quest window.'
+    ),
+  'What changes': () =>
+    t(
+      'The kind of change: a flag, an item given or taken, a quest, a scene, money. An answer with nothing here only moves the conversation along, which is often all a question needs.'
+    ),
+  'The item': () =>
+    t(
+      'Which item of this world. The list is the bag, and the bag is written in the window of the items: an item made there shows up here without any other step.'
+    ),
+  'How many': () =>
+    t(
+      'How many of it. One is the usual; a stack is fine for something a shop would sell. What the hero cannot carry is a limit you set in the bag, not here.'
+    ),
+  'The quest': () =>
+    t(
+      'The errand this answer touches. A quest offered here needs its giver and its steps written already, or the journal will show an empty page.'
+    ),
+  'The scene': () =>
+    t(
+      'The scene that plays. It takes the screen for a moment, so use it for something worth stopping the conversation for: a dream, a door that opens on its own.'
+    ),
+  'The coin': () =>
+    t(
+      'Which purse. With two currencies coins and tokens are two different things, and the game never mixes them: what the ticket machine wants is not what the shop wants.'
+    ),
+  'How much': () =>
+    t(
+      'How many coins appear or vanish. A negative number takes them away, and a purse never goes below zero, so a price the hero cannot pay simply does not go through.'
     )
 }
 

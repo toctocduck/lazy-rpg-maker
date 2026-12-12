@@ -676,12 +676,24 @@ function drawDialogue(
   const x = padding
   const boxWidth = Math.max(120, width - padding * 2)
 
+  // The answers take room of their own, and they take it from the first line of
+  // the node, not from the moment they appear: a page count that changed under
+  // the player's finger would put the question back a page.
+  const answers = dialogue.choices ?? []
+  const awaiting = dialogue.awaiting === true && answers.length > 0
+  const rowHeight = 21
+  const answerHeight = answers.length ? 14 + answers.length * rowHeight + 4 : 0
+  const answerGap = answerHeight ? 8 : 0
+
   // The text decides how big the box is, and if it is taller than the window it
   // is read a page at a time instead of being cut. Nothing is ever lost.
   ctx.textBaseline = 'top'
   useText(ctx, project)
   const lines = wrapLines(ctx, dialogue.lines[dialogue.index] ?? '', boxWidth - 44)
-  const room = Math.max(1, Math.floor((height - padding * 2 - 60) / lineHeight))
+  const room = Math.max(
+    1,
+    Math.floor((height - padding * 2 - 60 - answerHeight - answerGap) / lineHeight)
+  )
   const pages = Math.max(1, Math.ceil(lines.length / room))
   // The engine reads this back when the action key is pressed.
   dialogue.pages = pages
@@ -692,7 +704,9 @@ function drawDialogue(
     height - padding * 2,
     34 + (dialogue.speaker ? 26 : 8) + Math.max(1, shown.length) * lineHeight + 10
   )
-  const y = height - boxHeight - padding
+  // While reading, the box sits at the bottom; when the answers arrive, the box
+  // steps up to make room for them instead of being pushed off the screen.
+  const y = height - boxHeight - padding - (awaiting ? answerHeight + answerGap : 0)
 
   ctx.fillStyle = look.fill
   if (look.radius > 0) {
@@ -727,7 +741,9 @@ function drawDialogue(
     ctx.textAlign = 'left'
   }
 
-  if (now % 900 < 500) {
+  // The arrow of "there is more" only when there is more: with answers on the
+  // screen, the cursor of the answers is the thing to look at.
+  if (!awaiting && now % 900 < 500) {
     ctx.fillStyle = look.speaker
     ctx.beginPath()
     ctx.moveTo(x + boxWidth - 34, y + boxHeight - 24)
@@ -735,6 +751,31 @@ function drawDialogue(
     ctx.lineTo(x + boxWidth - 28, y + boxHeight - 16)
     ctx.closePath()
     ctx.fill()
+  }
+
+  if (awaiting) {
+    const boxY = height - answerHeight - padding
+    ctx.fillStyle = look.fill
+    if (look.radius > 0) {
+      roundRect(ctx, x, boxY, boxWidth, answerHeight, look.radius)
+      ctx.fill()
+      ctx.strokeStyle = look.border
+      ctx.lineWidth = look.line
+      ctx.stroke()
+    } else {
+      ctx.fillRect(x, boxY, boxWidth, answerHeight)
+      ctx.strokeStyle = look.border
+      ctx.lineWidth = look.line
+      const half = look.line / 2
+      ctx.strokeRect(x + half, boxY + half, boxWidth - look.line, answerHeight - look.line)
+    }
+    answers.forEach((text, index) => {
+      const rowY = boxY + 8 + index * rowHeight
+      const selected = index === (dialogue.choice ?? 0)
+      ctx.fillStyle = selected ? look.speaker : look.body
+      if (selected) writeText(ctx, '▶', x + 16, rowY, 16)
+      writeText(ctx, text, x + 36, rowY, boxWidth - 60)
+    })
   }
   ctx.letterSpacing = '0px'
 }

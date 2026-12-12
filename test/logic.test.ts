@@ -409,7 +409,7 @@ describe('talking', () => {
     expect(state.dialogue?.speaker).toBe('Farmer')
     expect(state.dialogue?.lines).toEqual(['Hello there.'])
 
-    advanceDialogue(state)
+    advanceDialogue(state, project)
     expect(state.dialogue).toBeNull()
   })
 
@@ -1052,7 +1052,7 @@ describe('languages', () => {
 })
 
 describe('the helper in the corner', () => {
-  it('has a note for every field of the music window', () => {
+  it('has a note for every field of the music and the talk window', () => {
     // The fields are named in English under their control, whatever language is
     // on screen, and the helper keeps its notes by that name. A field renamed in
     // the window and not here would fall back to a generic line, which is
@@ -1074,7 +1074,28 @@ describe('the helper in the corner', () => {
       'Movement',
       'Echo',
       'Bars in this pattern',
-      'Music of the scene'
+      'Music of the scene',
+      // The flags and the conversation of a character.
+      'Flag name',
+      'Holds',
+      'Starts as',
+      'The flag',
+      'How it compares',
+      'How it changes',
+      'The value',
+      'All or any',
+      'The answer',
+      'The answer goes to',
+      'Then it goes to',
+      'Only once',
+      'The step',
+      'What changes',
+      'The item',
+      'How many',
+      'The quest',
+      'The scene',
+      'The coin',
+      'How much'
     ]
     const notes = helpNotes()
     expect(fields.filter((field) => !notes.has(field))).toEqual([])
@@ -1649,7 +1670,7 @@ describe('old projects and new fields', () => {
       ]
     }
     const project = normalizeProject(old)
-    expect(project.version).toBe(9)
+    expect(project.version).toBe(10)
     expect(project.assets).toEqual([])
     expect(project.rooms).toEqual([])
     expect(project.portals).toEqual([])
@@ -2666,7 +2687,7 @@ describe('the opening, the menu and the saves', () => {
     expect(read?.bag).toEqual([{ id: 'a', count: 2 }])
     expect(read?.purse).toEqual({ gold: 12 })
     expect(read?.opened).toEqual(['box'])
-    expect(read?.version).toBe(1)
+    expect(read?.version).toBe(2)
   })
 
   it('writes a save when the hero lands somewhere', () => {

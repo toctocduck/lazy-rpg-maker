@@ -18,6 +18,7 @@ import {
   CHARACTERS,
   DIRECTIONS,
   FONT_STYLES,
+  MAX_FLAGS,
   MAX_QUESTS,
   MAX_ROOMS,
   MENU_STYLES,
@@ -46,6 +47,8 @@ import {
   type CombatKind,
   type CombatSprite,
   type Direction,
+  type Flag,
+  type FlagValue,
   type FontStyle,
   type BagConfig,
   type Currency,
@@ -1169,6 +1172,10 @@ export interface RulesHandlers {
   openMusic(): void
   /** Opens the list of songs, to hear one before making it the theme. */
   pickDefaultSong(): void
+  /** The flags: what the story remembers between one scene and the next. */
+  addFlag(): void
+  changeFlag(id: string, patch: Partial<Flag>): void
+  removeFlag(id: string): void
 }
 
 export function waterName(rule: WaterRule): string {
@@ -1231,6 +1238,14 @@ export function issueText(issue: Issue): string {
       return t('{name} can be ridden and also holds an item. The action key mounts, so the item never comes out.', issue.values)
     case 'float-without-water':
       return t('{name} floats, but this world has no water.', issue.values)
+    case 'flag-unread':
+      return t('The flag {name} is never read by a choice, so nothing depends on it.', issue.values)
+    case 'flag-unwritten':
+      return t('The flag {name} is never set, so it keeps the value it was born with.', issue.values)
+    case 'flag-not-number':
+      return t('The flag {name} is asked for a number, and it holds yes or no.', issue.values)
+    case 'node-unreachable':
+      return t('{name} has a node nobody jumps to: {node}.', issue.values)
     case 'quest-nowhere':
       return t('Nothing gives {item}, so the quest {name} cannot be finished.', issue.values)
     default:
@@ -1269,6 +1284,7 @@ export type RulesTab =
   | 'menu'
   | 'words'
   | 'music'
+  | 'story'
   | 'checks'
 
 /** The tab that is open: a setting may rebuild the window, and it must stay put. */
@@ -1283,6 +1299,7 @@ function rulesTabs(body: HTMLElement): Record<RulesTab, HTMLElement> {
     { id: 'menu', label: t('The menu') },
     { id: 'words', label: t('The words') },
     { id: 'music', label: t('The music') },
+    { id: 'story', label: t('The story') },
     { id: 'checks', label: t('Checks') }
   ]
   const bar = make('div', 'rules-tabs')
@@ -1318,6 +1335,67 @@ function rulesTabs(body: HTMLElement): Record<RulesTab, HTMLElement> {
   body.prepend(bar)
   show(activeTab)
   return panels
+}
+
+/** What a flag holds, in the words of a maker rather than of a programmer. */
+function flagKindName(kind: Flag['kind']): string {
+  if (kind === 'number') return t('A number')
+  if (kind === 'text') return t('A word')
+  return t('Yes or no')
+}
+
+/** The starting value, typed as the flag it belongs to. */
+function startControl(
+  flag: Flag,
+  onChange: (value: FlagValue) => void
+): HTMLElement {
+  if (flag.kind === 'number') {
+    const input = numberInput(typeof flag.start === 'number' ? flag.start : 0, -999, 999)
+    input.addEventListener('change', () => onChange(Math.round(Number(input.value) || 0)))
+    return input
+  }
+  if (flag.kind === 'text') {
+    const input = textInput(typeof flag.start === 'string' ? flag.start : '')
+    input.maxLength = 40
+    input.addEventListener('change', () => onChange(input.value.trim()))
+    return input
+  }
+  const select = selectOf(
+    [
+      { value: 'yes', label: t('Yes') },
+      { value: 'no', label: t('No') }
+    ],
+    flag.start === true || flag.start === 'yes' ? 'yes' : 'no'
+  )
+  select.addEventListener('change', () => onChange(select.value === 'yes'))
+  return select
+}
+
+/** One flag: what it is called, what it holds, and where it starts. */
+function flagRow(flag: Flag, handlers: RulesHandlers): HTMLElement {
+  const row = make('div', 'flag-row')
+  const name = textInput(flag.name)
+  name.maxLength = 30
+  name.addEventListener('change', () =>
+    handlers.changeFlag(flag.id, { name: name.value.trim() || flag.id })
+  )
+  const kind = selectOf(
+    (['on', 'number', 'text'] as const).map((value) => ({ value, label: flagKindName(value) })),
+    flag.kind
+  )
+  kind.addEventListener('change', () =>
+    handlers.changeFlag(flag.id, { kind: kind.value as Flag['kind'] })
+  )
+  const start = startControl(flag, (value) => handlers.changeFlag(flag.id, { start: value }))
+  const cut = button('tiny danger', '×')
+  cut.title = t('Remove this flag')
+  cut.addEventListener('click', () => handlers.removeFlag(flag.id))
+  const nameField = field(t('Name'), name)
+  // "Name" labels five different things in this window, so the note that
+  // explains this one is kept under a name of its own.
+  name.dataset.field = 'Flag name'
+  row.append(nameField, field(t('Holds'), kind), field(t('Starts as'), start), cut)
+  return row
 }
 
 export function buildRules(project: Project, handlers: RulesHandlers): void {
@@ -1715,6 +1793,34 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   }
 
   const issues = checkProject(project)
+  panel = panels.story
+  panel.append(make('h3', '', t('The story')))
+  panel.append(
+    make(
+      'p',
+      'muted',
+      t(
+        'A flag is one thing the game remembers: a door that was opened, a purse that was filled, a name that was learned. Write the questions in the conversation of whoever asks them.'
+      )
+    )
+  )
+  const flags = make('div', 'flag-list')
+  for (const flag of project.flags) {
+    flags.append(flagRow(flag, handlers))
+  }
+  panel.append(flags)
+  if (project.flags.length < MAX_FLAGS) {
+    const add = button('ghost small', t('Add a flag'))
+    add.dataset.act = 'add-flag'
+    add.addEventListener('click', () => handlers.addFlag())
+    panel.append(add)
+  }
+  if (!project.flags.length) {
+    panel.append(
+      make('p', 'muted small-text', t('No flags yet. A world without them is a world without a memory.'))
+    )
+  }
+
   panel = panels.checks
   panel.append(make('h3', '', t('Checks')))
   if (!issues.length) {

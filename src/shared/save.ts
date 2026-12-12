@@ -13,10 +13,11 @@ import {
   type QuestState
 } from './doc'
 import { normalizeDoll, type Doll } from './doll'
-import type { BagEntry, GameState } from './game'
+import type { FlagValue } from './doc'
+import { startingFlags, type BagEntry, type GameState } from './game'
 
 /** Bumped when the shape of a save changes: an older one is read, not trusted. */
-export const SAVE_VERSION = 1
+export const SAVE_VERSION = 2
 
 export interface SavedPlace {
   x: number
@@ -44,6 +45,10 @@ export interface SaveData {
   heroDoll?: Doll | null
   /** What the hero was riding when the game was put down, or null. */
   riding?: string | null
+  /** What the story remembers: one value per flag. */
+  flags?: Record<string, FlagValue>
+  /** The answers that were meant to be taken once, and were. */
+  usedChoices?: string[]
 }
 
 /**
@@ -314,7 +319,25 @@ export function readSave(data: unknown): SaveData | null {
     }
   }
 
+  const flags: Record<string, FlagValue> = {}
+  if (raw.flags && typeof raw.flags === 'object') {
+    for (const [id, value] of Object.entries(raw.flags)) {
+      if (typeof value === 'boolean' || typeof value === 'string') flags[id] = value
+      else if (typeof value === 'number' && Number.isFinite(value)) flags[id] = value
+    }
+  }
+
+  const usedChoices: string[] = []
+  if (Array.isArray(raw.usedChoices)) {
+    for (const id of raw.usedChoices) {
+      if (typeof id === 'string' && id) usedChoices.push(id)
+      if (usedChoices.length >= 500) break
+    }
+  }
+
   return {
+    flags,
+    usedChoices,
     riding: typeof raw.riding === 'string' && raw.riding ? raw.riding : null,
     version: wholeNumber(raw.version, 0, 1000) ?? SAVE_VERSION,
     at: typeof raw.at === 'number' && Number.isFinite(raw.at) ? raw.at : 0,
@@ -347,7 +370,9 @@ export function captureSave(state: GameState): SaveData {
     quests: { ...state.quests },
     minutes: state.minutes,
     heroDoll: state.heroDoll ? { ...state.heroDoll } : null,
-    riding: state.riding
+    riding: state.riding,
+    flags: { ...state.flags },
+    usedChoices: [...state.usedChoices]
   }
 }
 
@@ -426,6 +451,19 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
     if (kept) quests[quest.id] = kept
   }
   state.quests = quests
+
+  // The flags come back to the values they were born with, and only then take
+  // what the save remembers: a flag of a version that no longer exists is gone,
+  // and a new one starts where the world says it starts.
+  state.flags = startingFlags(project)
+  for (const flag of project.flags) {
+    const kept = data.flags?.[flag.id]
+    if (kept === undefined) continue
+    if (typeof kept === typeof flag.start) state.flags[flag.id] = kept
+  }
+  // An answer that was taken once stays taken: the choice it belonged to may no
+  // longer exist, and that is fine, because nothing asks for it.
+  state.usedChoices = [...(data.usedChoices ?? [])].slice(0, 500)
 
   // The hour belongs to the world when the game keeps the time itself. With the
   // clock of the machine, coming back to a save means coming back to now.

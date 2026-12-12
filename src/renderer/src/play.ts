@@ -8,6 +8,7 @@ import { cloneProject, type Project } from '../../shared/doc'
 import {
   advance,
   bagKey,
+  chooseDialogue,
   closeBag,
   closeJournal,
   createState,
@@ -224,6 +225,14 @@ export class PlayMode {
       event.preventDefault()
       if (!event.repeat) journalKey(this.state, this.project, event.code)
       return
+    }
+    // The answers of a conversation: the cross picks, the action confirms.
+    if (this.state.dialogue?.awaiting) {
+      if (UP_KEYS.has(event.code) || DOWN_KEYS.has(event.code)) {
+        event.preventDefault()
+        if (!event.repeat) chooseDialogue(this.state, UP_KEYS.has(event.code) ? -1 : 1)
+        return
+      }
     }
     if (event.code === 'Escape') {
       event.preventDefault()

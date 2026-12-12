@@ -4,7 +4,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { shapeFor } from '../src/shared/assets'
-import { CHARACTER_HEIGHT, TILE_SIZE, type Direction } from '../src/shared/doc'
+import {
+  CHARACTER_HEIGHT,
+  TILE_SIZE,
+  normalizeProject,
+  type Direction
+} from '../src/shared/doc'
 import {
   CLOTH,
   DEFAULT_DOLL,
@@ -286,18 +291,20 @@ describe('text in a box', () => {
         pages: 3
       } as Dialogue
     } as unknown as Parameters<typeof advanceDialogue>[0]
-    advanceDialogue(state)
+    // A world with no conversations: these calls are about pages and lines.
+    const empty = normalizeProject({ format: 'lazy-rpg-maker', name: 'Test' })
+    advanceDialogue(state, empty)
     expect(state.dialogue?.page).toBe(1)
     expect(state.dialogue?.index).toBe(0)
-    advanceDialogue(state)
+    advanceDialogue(state, empty)
     expect(state.dialogue?.page).toBe(2)
-    advanceDialogue(state)
+    advanceDialogue(state, empty)
     // The third press leaves the line; the next one starts at its first page and
     // does not trust the page count of the line before.
     expect(state.dialogue?.index).toBe(1)
     expect(state.dialogue?.page).toBe(0)
     expect(state.dialogue?.pages).toBeUndefined()
-    advanceDialogue(state)
+    advanceDialogue(state, empty)
     expect(state.dialogue).toBeNull()
   })
 
@@ -312,7 +319,9 @@ describe('text in a box', () => {
         pages: 1
       } as Dialogue
     } as unknown as Parameters<typeof advanceDialogue>[0]
-    advanceDialogue(state)
+    // A world with no conversations: these calls are about pages and lines.
+    const empty = normalizeProject({ format: 'lazy-rpg-maker', name: 'Test' })
+    advanceDialogue(state, empty)
     expect(state.dialogue).toBeNull()
   })
 })

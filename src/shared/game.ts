@@ -36,6 +36,14 @@ import {
   type Pocket,
   type Quest,
   type QuestState,
+  type Choice,
+  type Condition,
+  type Conversation,
+  type DialogueNode,
+  type Effect,
+  type FlagTest,
+  type FlagValue,
+  MAX_NODES,
   voiceOf,
   type Scene,
   type SceneStep,
@@ -121,6 +129,16 @@ export interface Dialogue {
   pages?: number
   /** The letter of the voice that reads it, when the world has voices. */
   voice?: DollBody | null
+  /** The conversation being played, when it is not a plain list of lines. */
+  conversationId?: string | null
+  /** Which node of it. */
+  nodeId?: string | null
+  /** The answers on offer, one label each: the player reads them in the box. */
+  choices?: string[]
+  /** Which answer is under the cursor. */
+  choice?: number
+  /** True when the lines are read and the answers are waiting. */
+  awaiting?: boolean
 }
 
 /**
@@ -210,6 +228,10 @@ export interface GameState {
   focus: { x: number; y: number } | null
   /** The room the camera is locked to, or null for the open world. */
   room: Room | null
+  /** What the story remembers: one value per flag of the world. */
+  flags: Record<string, FlagValue>
+  /** The answers already taken, when they were meant to be taken once. */
+  usedChoices: string[]
   /** Hearts left, when the world has hearts. */
   hp: number
   /** The last place that was dry ground: where a drowning puts you back. */
@@ -343,6 +365,8 @@ export function createState(
     ignorePortal: portalAt(project, Math.floor(x), Math.floor(y)) !== null,
     focus: null,
     room: roomAt(project, Math.floor(x), Math.floor(y)),
+    flags: startingFlags(project),
+    usedChoices: [],
     hp: project.rules.health === 'hearts' ? project.rules.hearts : 0,
     safe: { x, y, direction: hero ? hero.direction : 'down' },
     start: { x, y, direction: hero ? hero.direction : 'down' },
@@ -1795,7 +1819,13 @@ export function advance(
     advanceScene(state, project, dt)
     return
   }
-  if (state.dialogue) return
+  if (state.dialogue) {
+    // The cross of the controller picks an answer, exactly as the arrows do.
+    if (state.dialogue.awaiting && input.up !== input.down) {
+      chooseDialogue(state, input.up ? -1 : 1)
+    }
+    return
+  }
   // The bag is a screen of its own: the hero waits, the clock still runs for the
   // notices, and nothing moves.
   if (state.bagOpen || state.journalOpen || state.pause || state.pick) {
@@ -2035,13 +2065,203 @@ export function inFrontOf(project: Project, hero: Hero): Character | null {
   return characterAt(project, col, row)
 }
 
+/** Every flag at the value it was born with: where a new game starts. */
+export function startingFlags(project: Project): Record<string, FlagValue> {
+  const flags: Record<string, FlagValue> = {}
+  for (const flag of project.flags) flags[flag.id] = flag.start
+  return flags
+}
+
+/** Two values are the same when a person would say so: no coercion games. */
+function sameValue(a: FlagValue | undefined, b: FlagValue): boolean {
+  if (typeof a === 'number' && typeof b === 'number') return a === b
+  if (typeof a === 'boolean' && typeof b === 'boolean') return a === b
+  if (typeof a === 'number' && typeof b === 'boolean') return (a !== 0) === b
+  if (typeof a === 'boolean' && typeof b === 'number') return a === (b !== 0)
+  return String(a ?? '') === String(b)
+}
+
+/** One test of a gate, read against what the story remembers now. */
+export function checkTest(state: GameState, test: FlagTest): boolean {
+  const current = state.flags[test.flagId]
+  if (test.op === 'atLeast' || test.op === 'atMost') {
+    const left = typeof current === 'number' ? current : current === true ? 1 : 0
+    const right = typeof test.value === 'number' ? test.value : Number(test.value) || 0
+    return test.op === 'atLeast' ? left >= right : left <= right
+  }
+  const same = sameValue(current, test.value)
+  return test.op === 'not' ? !same : same
+}
+
+/**
+ * Does the gate open? An empty condition is open, which is what makes it
+ * possible to write a choice that is always offered without saying so.
+ */
+export function checkCondition(state: GameState, condition: Condition): boolean {
+  if (!condition.tests.length) return true
+  const results = condition.tests.map((test) => checkTest(state, test))
+  return condition.mode === 'any' ? results.some(Boolean) : results.every(Boolean)
+}
+
+/** What one choice changes in the world, applied on the spot. */
+export function applyEffect(state: GameState, project: Project, effect: Effect): void {
+  switch (effect.kind) {
+    case 'flag': {
+      const flag = project.flags.find((one) => one.id === effect.flagId)
+      if (!flag) return
+      const before = state.flags[flag.id]
+      if (flag.kind === 'number') {
+        const current = typeof before === 'number' ? before : 0
+        const value = typeof effect.value === 'number' ? effect.value : Number(effect.value) || 0
+        state.flags[flag.id] = effect.op === 'add' ? current + value : effect.op === 'unset' ? 0 : value
+      } else if (flag.kind === 'text') {
+        state.flags[flag.id] = effect.op === 'unset' ? '' : String(effect.value)
+      } else {
+        const current = before === true
+        state.flags[flag.id] =
+          effect.op === 'add'
+            ? !current
+            : effect.op === 'unset'
+              ? false
+              : sameValue(effect.value, true)
+      }
+      return
+    }
+    case 'give':
+      addItem(state, project, effect.itemId, effect.count)
+      return
+    case 'take':
+      takeItems(state, effect.itemId, effect.count)
+      return
+    case 'quest': {
+      const quest = project.quests.find((one) => one.id === effect.questId)
+      if (!quest) return
+      const now = questStateOf(state, quest)
+      // A finished errand is finished: no flag and no choice reopens it.
+      if (now === 'done') return
+      state.quests[quest.id] =
+        effect.step === 'finish' ? 'done' : effect.step === 'advance' ? 'ready' : 'active'
+      return
+    }
+    case 'scene':
+      startScene(state, project, effect.sceneId)
+      return
+    case 'money': {
+      if (!project.coins.enabled) return
+      const current = state.purse[effect.currencyId] ?? 0
+      state.purse[effect.currencyId] = Math.max(0, Math.min(999999, current + effect.delta))
+      return
+    }
+  }
+}
+
+function nodeOf(
+  project: Project,
+  conversationId: string | null | undefined,
+  nodeId: string | null | undefined
+): { talk: Conversation; node: DialogueNode } | null {
+  if (!conversationId || !nodeId) return null
+  const talk = project.conversations.find((one) => one.id === conversationId)
+  const node = talk?.nodes.find((one) => one.id === nodeId)
+  return talk && node ? { talk, node } : null
+}
+
+/** The answers that are on offer right now: conditions open, unused ones stay. */
+export function offeredChoices(state: GameState, node: DialogueNode): Choice[] {
+  return node.choices.filter(
+    (choice) =>
+      (!choice.once || !state.usedChoices.includes(choice.id)) && checkCondition(state, choice.when)
+  )
+}
+
+/**
+ * Enters a node, skipping the ones that only point somewhere else: a node with
+ * nothing to say and nothing to ask is a link, and links are not boxes.
+ */
+function enterNode(
+  state: GameState,
+  project: Project,
+  who: Character,
+  talk: Conversation,
+  nodeId: string,
+  depth = 0
+): boolean {
+  if (depth > MAX_NODES) return false
+  const node = talk.nodes.find((one) => one.id === nodeId)
+  if (!node) return false
+  const choices = offeredChoices(state, node)
+  if (!node.lines.length && !choices.length) {
+    if (node.next) return enterNode(state, project, who, talk, node.next, depth + 1)
+    state.dialogue = null
+    return true
+  }
+  state.dialogue = {
+    speaker: CHARACTERS[who.kind].name,
+    kind: who.kind,
+    lines: node.lines.length ? [...node.lines] : [''],
+    index: 0,
+    page: 0,
+    voice: voiceOf(who),
+    conversationId: talk.id,
+    nodeId: node.id,
+    choices: choices.map((choice) => choice.text),
+    choice: 0,
+    awaiting: node.lines.length === 0
+  }
+  return true
+}
+
+/** Starts what a character has to say, when it is a conversation and not lines. */
+export function startConversation(state: GameState, project: Project, who: Character): boolean {
+  if (!who.conversationId) return false
+  const talk = project.conversations.find((one) => one.id === who.conversationId)
+  if (!talk || !talk.nodes.length) return false
+  return enterNode(state, project, who, talk, talk.nodes[0].id)
+}
+
+/** Moves the cursor of the answers, wrapping like every menu of that era. */
+export function chooseDialogue(state: GameState, delta: number): boolean {
+  const dialogue = state.dialogue
+  if (!dialogue?.awaiting || delta === 0) return false
+  const count = dialogue.choices?.length ?? 0
+  if (count < 2) return false
+  dialogue.choice = wrapCursor(dialogue.choice ?? 0, delta, count)
+  return true
+}
+
+/** Takes the answer under the cursor: its effects, then where it leads. */
+function takeChoice(state: GameState, project: Project): void {
+  const dialogue = state.dialogue
+  if (!dialogue?.awaiting) return
+  const found = nodeOf(project, dialogue.conversationId, dialogue.nodeId)
+  if (!found) {
+    state.dialogue = null
+    return
+  }
+  const options = offeredChoices(state, found.node)
+  const picked = options[Math.max(0, Math.min(options.length - 1, dialogue.choice ?? 0))]
+  if (!picked) {
+    state.dialogue = null
+    return
+  }
+  if (picked.once && !state.usedChoices.includes(picked.id)) state.usedChoices.push(picked.id)
+  const before = state.cutscene
+  for (const effect of picked.effects) applyEffect(state, project, effect)
+  // A choice that opens a scene has said everything: the scene speaks now.
+  if (state.cutscene !== before) return
+  state.dialogue = null
+  if (!picked.to) return
+  const who = project.characters.find((one) => one.id === found.talk.ownerId)
+  if (who) enterNode(state, project, who, found.talk, picked.to)
+}
+
 /**
  * The talk key does two things: opens the dialogue with whoever is in front,
  * or moves the open one along. Returns true when something happened.
  */
 export function talk(state: GameState, project: Project): boolean {
   if (state.dialogue) {
-    advanceDialogue(state)
+    advanceDialogue(state, project)
     return true
   }
   // A menu is a menu: the action key belongs to the bag and the journal while
@@ -2088,6 +2308,9 @@ export function talk(state: GameState, project: Project): boolean {
     }
     return false
   }
+  // A conversation, when the character has one, is the whole truth: the plain
+  // lines stay as the fallback of a world that was written before branches.
+  if (startConversation(state, project, who)) return true
   const lines = who.lines.length ? who.lines : defaultLines(who.kind)
   return speak(state, who, lines)
 }
@@ -2096,19 +2319,47 @@ export function talk(state: GameState, project: Project): boolean {
  * Next page of a long line, next line, or close when that was the last one.
  * Reading is never skipped: a line that needed three pages takes three presses.
  */
-export function advanceDialogue(state: GameState): void {
-  if (!state.dialogue) return
-  const pages = Math.max(1, state.dialogue.pages ?? 1)
-  if ((state.dialogue.page ?? 0) + 1 < pages) {
-    state.dialogue.page = (state.dialogue.page ?? 0) + 1
+export function advanceDialogue(state: GameState, project: Project): void {
+  const dialogue = state.dialogue
+  if (!dialogue) return
+  // The lines are read: the action key is the answer, not the next page.
+  if (dialogue.awaiting) {
+    takeChoice(state, project)
+    return
+  }
+  const pages = Math.max(1, dialogue.pages ?? 1)
+  if ((dialogue.page ?? 0) + 1 < pages) {
+    dialogue.page = (dialogue.page ?? 0) + 1
     return
   }
   // A new line has pages of its own, and the drawing will count them again: the
   // count of the line before must not be believed for a moment.
-  state.dialogue.page = 0
-  state.dialogue.pages = undefined
-  state.dialogue.index += 1
-  if (state.dialogue.index >= state.dialogue.lines.length) state.dialogue = null
+  dialogue.page = 0
+  dialogue.pages = undefined
+  if (dialogue.index + 1 < dialogue.lines.length) {
+    dialogue.index += 1
+    return
+  }
+  const found = nodeOf(project, dialogue.conversationId, dialogue.nodeId)
+  if (found) {
+    if (offeredChoices(state, found.node).length) {
+      // The question stays on the screen; the rest of what was said has had its
+      // turn, and the answers take the room under it.
+      dialogue.lines = [dialogue.lines[dialogue.lines.length - 1] ?? '']
+      dialogue.index = 0
+      dialogue.pages = undefined
+      dialogue.awaiting = true
+      dialogue.choice = 0
+      return
+    }
+    if (found.node.next) {
+      const who = project.characters.find((one) => one.id === found.talk.ownerId)
+      state.dialogue = null
+      if (who) enterNode(state, project, who, found.talk, found.node.next)
+      return
+    }
+  }
+  state.dialogue = null
 }
 
 export interface View {

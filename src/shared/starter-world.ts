@@ -290,6 +290,8 @@ export function createStarterProject(): Project {
     },
     combat: { kind: 'none' },
     title: { ...DEFAULT_TITLE },
+    flags: [],
+    conversations: [],
     // The starter village shows both: a journal to open, and a sun that sets.
     time: { mode: 'off', startHour: 9, daySeconds: 600, tint: true },
     journal: { enabled: true },
@@ -321,7 +323,7 @@ export function createStarterProject(): Project {
 
   place('hero', 12, 13)
   const farmer = place('farmer', 15, 11)
-  place('mage', 25, 11)
+  const mage = place('mage', 25, 11)
   place('cat', 11, 15)
   place('sign', 20, 14)
   const chest = place('chest', 50, 28)
@@ -348,6 +350,70 @@ export function createStarterProject(): Project {
       remind: [t('The chest is across the bridge.')],
       done: [t('That is the key. Here is your payment.')],
       reward: { itemId: null, currencyId: 'c1', count: 20 }
+    })
+  }
+
+  // The mage is the lesson on choices: a flag, a gift that comes once, and an
+  // answer that is only offered after the favour was done.
+  project.flags.push({
+    id: 'f1',
+    name: t('A favour from the mage'),
+    kind: 'on',
+    start: false
+  })
+  if (mage) {
+    mage.conversationId = 't1'
+    project.conversations.push({
+      id: 't1',
+      ownerId: mage.id,
+      nodes: [
+        {
+          id: 'n1',
+          lines: [t('Do you read the sky?')],
+          next: null,
+          choices: [
+            {
+              id: 'c1',
+              text: t('A little.'),
+              when: { mode: 'all', tests: [] },
+              effects: [
+                { kind: 'give', itemId: 'i1', count: 1 },
+                { kind: 'flag', flagId: 'f1', op: 'set', value: true }
+              ],
+              to: 'n2',
+              once: true
+            },
+            {
+              id: 'c2',
+              text: t('Not at all.'),
+              when: { mode: 'all', tests: [] },
+              effects: [],
+              to: null,
+              once: false
+            },
+            {
+              id: 'c3',
+              text: t('Thank you again.'),
+              when: { mode: 'all', tests: [{ flagId: 'f1', op: 'is', value: true }] },
+              effects: [],
+              to: 'n3',
+              once: false
+            }
+          ]
+        },
+        {
+          id: 'n2',
+          lines: [t('Then take this. You will want it tonight.')],
+          choices: [],
+          next: null
+        },
+        {
+          id: 'n3',
+          lines: [t('Keep it for the dark, not for the rain.')],
+          choices: [],
+          next: null
+        }
+      ]
     })
   }
 
@@ -425,6 +491,8 @@ export function createEmptyProject(): Project {
     journal: { ...DEFAULT_JOURNAL },
     menu: { ...DEFAULT_MENU },
     music: { ...DEFAULT_MUSIC, songs: [] },
+    flags: [],
+    conversations: [],
     quests: []
   }
   placeCharacter(project, 'hero', Math.floor(project.map.cols / 2), Math.floor(project.map.rows / 2))

@@ -1746,6 +1746,224 @@ button.wide {
   padding: 0;
 }
 
+/* ------------------------------ the conversation ----------------------------- */
+
+.dialog.talk {
+  width: min(960px, calc(100vw - 40px));
+  max-height: calc(100vh - 60px);
+  display: flex;
+  flex-direction: column;
+}
+
+.dialog.talk h2 {
+  margin: 0 0 12px;
+}
+
+#talk-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+#talk-body {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+/* With nothing written yet there is no list to show, and the note takes the
+   whole window instead of a column of eight words. */
+#talk-body:has(> .talk-empty) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.talk-nodes,
+.talk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.talk-node {
+  min-width: 0;
+}
+
+.talk-row {
+  padding: 7px 9px;
+  text-align: left;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.talk-row.active {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+
+.talk-form h3 {
+  margin: 16px 0 6px;
+}
+
+.talk-form h3:first-child {
+  margin-top: 0;
+}
+
+.talk-form h4 {
+  margin: 12px 0 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.talk-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.talk-line {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.talk-line input {
+  flex: 1 1 auto;
+}
+
+.talk-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.talk-choice {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+}
+
+.talk-choice-head {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.talk-choice-head input {
+  flex: 1 1 auto;
+}
+
+.talk-badge {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  background: var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.talk-choice .pair {
+  align-items: end;
+}
+
+.talk-choice .pair .check {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+}
+
+.talk-when,
+.talk-effects {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* The buttons that add a row are buttons, not bars across the card. */
+.talk-when > button,
+.talk-effects > button,
+.talk-form > button {
+  align-self: flex-start;
+}
+
+.talk-foot {
+  margin-top: 14px;
+}
+
+.talk-test,
+.talk-effect {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.talk-test select,
+.talk-effect select {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.talk-test input[type='number'],
+.talk-effect input[type='number'] {
+  width: 72px;
+}
+
+.talk-test input[type='text'] {
+  width: 110px;
+}
+
+.talk-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 520px;
+}
+
+/* -------------------------------- the flags --------------------------------- */
+
+.flag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.flag-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 0.9fr) auto;
+  gap: 8px;
+  align-items: end;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+
+.flag-row .field {
+  flex: none;
+}
+
+.flag-row button {
+  margin-bottom: 1px;
+}
+
 /* Last rule on purpose: it has to win over every display set above, or a hidden
    toast would still sit in the corner as an empty box. */
 .hidden {

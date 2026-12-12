@@ -319,6 +319,50 @@ si può finire (niente nel mondo dà quello che chiede), quando non ha niente da
 dire, quando due missioni partono dalla stessa persona, e quando si chiede di
 battere qualcuno che non ha una scena di battaglia.
 
+## Le scelte, le bandiere, e quello che una conversazione ricorda
+
+Un elenco di battute basta per un vicino. Le persone che contano hanno bisogno di
+una **conversazione**, e ogni scheda di personaggio ha il pulsante che la apre.
+
+Una conversazione è un elenco di **nodi**. Un nodo è quello che viene detto — due
+righe al massimo, perché tanto tiene il riquadro — e quello che si può rispondere
+sotto: fino a tre risposte, ognuna una scheda con quattro cose.
+
+| Sulla scheda | Cosa decide |
+| --- | --- |
+| La risposta | Quello che il giocatore legge nel riquadro |
+| Porta a | Il nodo in cui salta, o la fine della conversazione |
+| Si offre quando | Una porta di tre prove sulle bandiere del mondo |
+| Cosa cambia | Fino a tre effetti: una bandiera, un oggetto dato o tolto, una missione, una scena, monete |
+
+Le **bandiere** sono quello che il gioco ricorda: una porta che è stata aperta, una
+borsa che è stata riempita, un nome che è stato imparato. Stanno nelle Regole, sotto
+**La storia**, e sono di tre tipi — sì o no, un numero, una parola — perché a un
+gioco piccolo serve questo e chi ne usa di più è raro. Una prova chiede se una
+bandiera *è*, *non è*, *è almeno* o *è al massimo* un valore; un nodo con tre prove
+può volerle tutte o una sola. Una porta vuota è una porta aperta, così una
+conversazione scritta prima che le bandiere esistessero continua a funzionare.
+
+Una risposta segnata **una volta sola** sparisce dopo essere stata presa. È così
+che un regalo si dà una volta, e una domanda si fa una volta, senza scrivere
+nemmeno una condizione. La risposta che dà la pozione nel villaggio d'esempio è
+esattamente questa: prendila, e il mago non la offre più — ma al suo posto compare
+una terza risposta, legata alla bandiera che la pozione imposta.
+
+In partita il riquadro legge prima le battute, poi le risposte si prendono lo
+spazio sotto; la croce direzionale muove il cursore e il tasto azione prende la
+risposta. Quello che la risposta cambia succede sul momento, prima che il nodo
+successivo sia letto: una scena aperta da una risposta parte prima che qualcuno
+dica un'altra parola.
+
+Anche la storia finisce nei controlli: una bandiera che nessuno legge, una che
+nessuno scrive, un numero chiesto a una bandiera che tiene sì o no, un nodo in cui
+nessuno salta. Sono avvisi, non rifiuti — una bandiera scritta per un capitolo che
+non hai ancora costruito non è un errore.
+
+La forma di tutto questo dentro il file del progetto è scritta in
+[docs/STORY-FORMAT.md](docs/STORY-FORMAT.md).
+
 ## L'apertura, il menu, e quello che sopravvive a una finestra chiusa
 
 Un gioco può cominciare prima del mondo. La finestra Regole ha la sua sezione: un
@@ -844,7 +888,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 277 test automatici
+npm test             # 302 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -868,7 +912,7 @@ una nota per ogni campo di quella finestra, fa suonare il brano e lo ferma, speg
 riaccende la musica
 nelle regole, dà a una scena un passo che cambia il motivo, poi costruisce un file
 di gioco dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 360 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 384 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli

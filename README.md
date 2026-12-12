@@ -309,6 +309,49 @@ the world gives the thing it asks for), when it has nothing to say, when two
 errands start from the same person, and when a fight is asked of somebody who has
 no battle scene.
 
+## Choices, flags, and what a conversation remembers
+
+A list of lines is enough for a neighbour. The people who matter need a
+**conversation**, and every character card has the button that opens it.
+
+A conversation is a list of **nodes**. A node is what is said — two lines at most,
+because the box holds two — and what can be answered underneath: up to three
+answers, each one a card with four things on it.
+
+| On the card | What it decides |
+| --- | --- |
+| The answer | What the player reads in the box |
+| Goes to | The node it jumps to, or the end of the conversation |
+| Offered when | A gate of up to three tests on the flags of the world |
+| What it changes | Up to three effects: a flag, an item given or taken, a quest, a scene, money |
+
+**Flags** are what the game remembers: a door that was opened, a purse that was
+filled, a name that was learned. They live in the Rules window, under **The
+story**, and they come in three kinds — yes or no, a number, a word — because
+that is all a small game needs and more than most use. A test asks whether a flag
+*is*, *is not*, *is at least* or *is at most* a value; a node with three tests can
+require all of them or just one. An empty gate is an open gate, so a conversation
+written before the flags existed keeps working.
+
+An answer marked **only once** disappears after it has been taken. That is how a
+gift is given once, and how a question is asked once, without writing a single
+condition. The answer that gives the potion in the starter village is exactly
+this: take it, and the mage never offers it again — but a third answer, gated on
+the flag that the potion sets, appears instead.
+
+In play the box reads the lines first, then the answers take the room under them;
+the d-pad moves the cursor and the action key takes the answer. Whatever the
+answer changes happens on the spot, before the next node is read, so a scene
+opened by an answer plays before anybody says another word.
+
+The checks watch the story too: a flag nobody reads, a flag nobody writes, a
+number asked of a flag that holds yes or no, a node nobody jumps to. They are
+warnings, not refusals — a flag written for a chapter you have not built yet is
+not a mistake.
+
+The shape of all of this inside the project file is written down in
+[docs/STORY-FORMAT.md](docs/STORY-FORMAT.md).
+
 ## The opening, the menu, and what survives a closed window
 
 A game can begin before the world does. The Rules window has a section for it: a
@@ -818,7 +861,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 277 unit tests
+npm test             # 302 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -841,7 +884,7 @@ rules and on again, picks the tune of a new game from a list, gives a scene a st
 that changes the music and the scene a song of its own, then builds a game file from
 the export
 and plays *that* — so the promise "one file that works" is checked, not assumed.
-There are 360 checks, in English and in Italian. Screenshots land in
+There are 384 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and

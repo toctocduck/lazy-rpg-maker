@@ -62,6 +62,8 @@ export interface PanelHandlers {
   starterWorld(): void
   /** The "ask an AI" link, next to the lines a character says. */
   askAi(): void
+  /** Opens the window where a character's conversation is written. */
+  openTalk(id: string): void
 }
 
 function smallCanvas(width: number, height: number): HTMLCanvasElement {
@@ -246,6 +248,7 @@ function spriteFor(
     x: 0,
     y: 0,
     lines: [],
+    conversationId: null,
     direction: 'down' as Direction,
     sheetId,
     gives: null,
@@ -403,6 +406,19 @@ function renderCharacterCard(
     area.addEventListener('input', () => handlers.setLines(selected.id, area.value))
     container.append(label(t('What they say'), area))
     note(container, t('One sentence per line, at most {max}.', { max: MAX_LINES }))
+    const talks = document.createElement('div')
+    talks.className = 'row'
+    const talk = button(
+      'ghost',
+      selected.conversationId ? t('The conversation') : t('Write the conversation')
+    )
+    talk.dataset.act = 'open-talk'
+    talk.addEventListener('click', () => handlers.openTalk(selected.id))
+    talks.append(talk)
+    container.append(talks)
+    if (selected.conversationId) {
+      note(container, t('The conversation takes over: the lines above are not read while it exists.'))
+    }
     container.append(aiLink(handlers))
     container.append(giftField(project, selected, handlers))
     container.append(rideField(selected, handlers))

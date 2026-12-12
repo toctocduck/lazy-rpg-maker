@@ -183,6 +183,15 @@ export const RIDE_SEAT: Record<CharacterKind, number> = {
 
 /** The maximum number of lines one character can say. */
 export const MAX_LINES = 12
+/** A story does not need a thousand flags, and a list nobody reads helps nobody. */
+export const MAX_FLAGS = 24
+export const MAX_CONVERSATIONS = 40
+export const MAX_NODES = 24
+/** Three answers fit the box of a handheld without covering the question. */
+export const MAX_CHOICES = 3
+/** Two lines plus three answers is the most the box can hold whole. */
+export const MAX_NODE_LINES = 2
+export const MAX_EFFECTS = 3
 
 /** How many imported sheets, portals and scenes one world accepts. */
 export const MAX_ASSETS = 60
@@ -813,6 +822,84 @@ export interface Room {
   rows: number
 }
 
+/**
+ * A flag is a story variable: a door that remembers, a favour nobody forgets.
+ * Three kinds are enough for every errand in a game like this.
+ */
+export interface Flag {
+  id: string
+  name: string
+  kind: 'on' | 'number' | 'text'
+  /** Where it starts. A flag is born with a value, never empty. */
+  start: boolean | number | string
+}
+
+export type FlagValue = boolean | number | string
+
+/** The four questions worth asking of a flag. */
+export type FlagOp = 'is' | 'not' | 'atLeast' | 'atMost'
+
+export interface FlagTest {
+  flagId: string
+  op: FlagOp
+  /** A number for a counted flag, a word for a written one, on/off for the rest. */
+  value: FlagValue
+}
+
+/**
+ * A gate: what has to be true for a line, a choice or a prop to exist. An empty
+ * list is always true, because a gate with nothing to check is open.
+ */
+export interface Condition {
+  /** Every test has to pass, or only one of them. */
+  mode: 'all' | 'any'
+  tests: FlagTest[]
+}
+
+/** What a choice changes in the world. One list, used by every gate in the app. */
+export type Effect =
+  | { kind: 'flag'; flagId: string; op: 'set' | 'add' | 'unset'; value: FlagValue }
+  | { kind: 'give'; itemId: string; count: number }
+  | { kind: 'take'; itemId: string; count: number }
+  | { kind: 'quest'; questId: string; step: 'offer' | 'advance' | 'finish' }
+  | { kind: 'scene'; sceneId: string }
+  | { kind: 'money'; currencyId: string; delta: number }
+
+/** One thing the player can answer, and everything it sets in motion. */
+export interface Choice {
+  id: string
+  /** What is read, one line. */
+  text: string
+  /** Offered only when this holds: empty means always. */
+  when: Condition
+  effects: Effect[]
+  /** The node it goes to, or null to close the conversation. */
+  to: string | null
+  /** True when it is gone after it has been taken once. */
+  once: boolean
+}
+
+/** One beat of a conversation: what is said, and what can be answered. */
+export interface DialogueNode {
+  id: string
+  /** One sentence per entry: the box reads them in order. */
+  lines: string[]
+  /** Nothing to answer? Then the conversation follows `next`. */
+  choices: Choice[]
+  next: string | null
+}
+
+/**
+ * What a character says. One conversation per character, told in nodes: a node
+ * with no choices is a step forward, a node with choices is a fork.
+ */
+export interface Conversation {
+  id: string
+  /** Who says it. A conversation nobody owns is a conversation lost. */
+  ownerId: string
+  nodes: DialogueNode[]
+}
+
 export interface Character {
   id: string
   kind: CharacterKind
@@ -840,6 +927,12 @@ export interface Character {
    * it, because a file somebody imported is the last word on how they look.
    */
   doll: Doll | null
+  /**
+   * The conversation of this character, when the plain lines are not enough.
+   * A conversation wins over `lines`, and both can live together: an old world
+   * keeps talking while somebody writes the branches.
+   */
+  conversationId: string | null
   /**
    * The letter of their voice, when the body they wear is not the whole story:
    * a cat with a deep voice, a machine with a small one. Null follows the doll,
@@ -1212,12 +1305,16 @@ export interface Project {
   journal: JournalConfig
   /** How the menu of the game looks. */
   menu: MenuConfig
+  /** The flags of the story, in the order a person wants to read them. */
+  flags: Flag[]
+  /** What the people say, node by node, with the choices in between. */
+  conversations: Conversation[]
   /** The songs of the world, and which one starts with a new game. */
   music: MusicConfig
 }
 
 export const FORMAT = 'lazy-rpg-maker'
-export const FORMAT_VERSION = 9
+export const FORMAT_VERSION = 10
 
 /** An empty world: all grass, hero in the middle. */
 export function createMap(cols = DEFAULT_COLS, rows = DEFAULT_ROWS): GameMap {
@@ -1373,6 +1470,7 @@ export function placeCharacter(
     x: col,
     y: row,
     lines: defaultLines(kind),
+    conversationId: null,
     direction: 'down',
     sheetId,
     doll: null,
@@ -1751,6 +1849,19 @@ export function cloneProject(project: Project): Project {
       remind: [...quest.remind],
       done: [...quest.done],
       reward: quest.reward ? { ...quest.reward } : null
+    })),
+    flags: project.flags.map((flag) => ({ ...flag })),
+    conversations: project.conversations.map((talk) => ({
+      ...talk,
+      nodes: talk.nodes.map((node) => ({
+        ...node,
+        lines: [...node.lines],
+        choices: node.choices.map((choice) => ({
+          ...choice,
+          when: { mode: choice.when.mode, tests: choice.when.tests.map((test) => ({ ...test })) },
+          effects: choice.effects.map((effect) => ({ ...effect }))
+        }))
+      }))
     }))
   }
 }
@@ -1904,6 +2015,10 @@ export type IssueKey =
   | 'title-logo-missing'
   | 'ride-gives'
   | 'float-without-water'
+  | 'flag-unread'
+  | 'flag-unwritten'
+  | 'flag-not-number'
+  | 'node-unreachable'
 
 export interface Issue {
   level: 'error' | 'info'
@@ -2099,6 +2214,61 @@ export function checkProject(project: Project): Issue[] {
     }
   }
 
+  // The story. A flag nobody reads is a switch that does nothing, a gate that
+  // asks a number of something that is not a number can never open, and a node
+  // nobody jumps to is a page of the script that no player will ever see.
+  const readFlags = new Set<string>()
+  const writtenFlags = new Set<string>()
+  for (const talk of project.conversations) {
+    for (const node of talk.nodes) {
+      for (const choice of node.choices) {
+        for (const test of choice.when.tests) readFlags.add(test.flagId)
+        for (const effect of choice.effects) {
+          if (effect.kind === 'flag') writtenFlags.add(effect.flagId)
+        }
+      }
+    }
+  }
+  for (const flag of project.flags) {
+    if (!readFlags.has(flag.id)) {
+      issues.push({ level: 'info', key: 'flag-unread', values: { name: flag.name } })
+    }
+    if (!writtenFlags.has(flag.id)) {
+      issues.push({ level: 'info', key: 'flag-unwritten', values: { name: flag.name } })
+    }
+  }
+  for (const talk of project.conversations) {
+    for (const node of talk.nodes) {
+      for (const choice of node.choices) {
+        for (const test of choice.when.tests) {
+          const flag = project.flags.find((one) => one.id === test.flagId)
+          if (!flag || flag.kind === 'number') continue
+          if (test.op === 'atLeast' || test.op === 'atMost') {
+            issues.push({ level: 'error', key: 'flag-not-number', values: { name: flag.name } })
+          }
+        }
+      }
+    }
+    // Every node but the first has to be reachable: a fork nobody takes is a
+    // fork that was written for a scene that was cut.
+    if (!talk.nodes.length) continue
+    const reached = new Set<string>([talk.nodes[0].id])
+    for (const node of talk.nodes) {
+      if (node.next) reached.add(node.next)
+      for (const choice of node.choices) if (choice.to) reached.add(choice.to)
+    }
+    const owner = project.characters.find((one) => one.id === talk.ownerId)
+    const ownerName = owner ? nameOf(project, owner) : talk.ownerId
+    for (const node of talk.nodes) {
+      if (reached.has(node.id)) continue
+      issues.push({
+        level: 'info',
+        key: 'node-unreachable',
+        values: { name: ownerName, node: node.id }
+      })
+    }
+  }
+
   return issues
 }
 
@@ -2226,6 +2396,7 @@ function normalizeCharacters(
       x: wholeNumber(decimalNumber(raw.x, 0), 0, 0, map.cols - 1),
       y: wholeNumber(decimalNumber(raw.y, 0), 0, 0, map.rows - 1),
       lines: normalizeLines(raw.lines),
+      conversationId: null,
       direction: isDirection(raw.direction) ? raw.direction : 'down',
       sheetId,
       gives: normalizeGift(raw.gives),
@@ -2247,6 +2418,249 @@ function normalizeCharacters(
     })
   }
   return characters
+}
+
+/** The value of a flag, cut to fit its kind. Nothing is ever left empty. */
+function flagValue(kind: Flag['kind'], value: unknown): FlagValue {
+  if (kind === 'number') return wholeNumber(value, 0, -999999, 999999)
+  if (kind === 'text') return typeof value === 'string' ? value.trim().slice(0, 40) : ''
+  return value === true || value === 1 || value === 'on' || value === 'yes'
+}
+
+/** A value as written in a test or an effect: small, plain, and never a surprise. */
+function plainValue(value: unknown): FlagValue {
+  if (typeof value === 'boolean') return value
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.round(value)
+  if (typeof value === 'string') return value.trim().slice(0, 40)
+  return false
+}
+
+function normalizeFlags(data: unknown): Flag[] {
+  if (!Array.isArray(data)) return []
+  const flags: Flag[] = []
+  const seen = new Set<string>()
+  for (const entry of data) {
+    const raw = (entry ?? {}) as Partial<Flag>
+    let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : ''
+    if (!id || seen.has(id)) {
+      let n = flags.length + 1
+      while (seen.has(`f${n}`)) n += 1
+      id = `f${n}`
+    }
+    seen.add(id)
+    const kind: Flag['kind'] =
+      raw.kind === 'number' ? 'number' : raw.kind === 'text' ? 'text' : 'on'
+    const name =
+      typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 30) : id
+    flags.push({ id, name, kind, start: flagValue(kind, raw.start) })
+    if (flags.length >= MAX_FLAGS) break
+  }
+  return flags
+}
+
+/**
+ * A flag that changes kind takes its old values with it: a counted flag holding
+ * a word would answer "never" to every question, and no author wants that
+ * surprise in the middle of a playtest.
+ */
+export function retuneFlag(project: Project, flagId: string): void {
+  const flag = project.flags.find((one) => one.id === flagId)
+  if (!flag) return
+  // Truth in the new kind: three coins still mean "yes", an empty word never does.
+  const retune = (value: FlagValue): FlagValue => {
+    if (flag.kind === 'number') {
+      if (typeof value === 'number') return Math.round(value)
+      if (value === true) return 1
+      return Number.parseInt(String(value).trim(), 10) || 0
+    }
+    if (flag.kind === 'text') {
+      return typeof value === 'string' ? value.slice(0, 40) : String(value)
+    }
+    if (typeof value === 'boolean') return value
+    if (typeof value === 'number') return value !== 0
+    return value !== '' && value !== 'no' && value !== 'off'
+  }
+  flag.start = retune(flag.start)
+  for (const talk of project.conversations) {
+    for (const node of talk.nodes) {
+      for (const choice of node.choices) {
+        for (const test of choice.when.tests) {
+          if (test.flagId === flagId) test.value = retune(test.value)
+        }
+        for (const effect of choice.effects) {
+          if (effect.kind === 'flag' && effect.flagId === flagId) {
+            effect.value = retune(effect.value)
+          }
+        }
+      }
+    }
+  }
+}
+
+function normalizeTest(data: unknown, flagIds: Set<string>): FlagTest | null {
+  const raw = (data ?? {}) as Partial<FlagTest>
+  if (typeof raw.flagId !== 'string' || !flagIds.has(raw.flagId)) return null
+  const op: FlagOp =
+    raw.op === 'not' || raw.op === 'atLeast' || raw.op === 'atMost' ? raw.op : 'is'
+  return { flagId: raw.flagId, op, value: plainValue(raw.value) }
+}
+
+/** An empty gate is an open gate: a condition with no test is always true. */
+export function normalizeCondition(data: unknown, flagIds: Set<string>): Condition {
+  const raw = (data ?? {}) as Partial<Condition>
+  const tests: FlagTest[] = []
+  if (Array.isArray(raw.tests)) {
+    for (const entry of raw.tests) {
+      const test = normalizeTest(entry, flagIds)
+      if (test) tests.push(test)
+      if (tests.length >= 3) break
+    }
+  }
+  return { mode: raw.mode === 'any' ? 'any' : 'all', tests }
+}
+
+/** An effect that names something that is not there is dropped, not kept broken. */
+function normalizeEffect(data: unknown, ids: EffectIds): Effect | null {
+  const raw = (data ?? {}) as Partial<Effect> & Record<string, unknown>
+  switch (raw.kind) {
+    case 'flag': {
+      const flagId = typeof raw.flagId === 'string' ? raw.flagId : ''
+      if (!ids.flags.has(flagId)) return null
+      const op = raw.op === 'add' || raw.op === 'unset' ? raw.op : 'set'
+      return { kind: 'flag', flagId, op, value: plainValue(raw.value) }
+    }
+    case 'give':
+    case 'take': {
+      const itemId = typeof raw.itemId === 'string' ? raw.itemId : ''
+      if (!ids.items.has(itemId)) return null
+      const count = wholeNumber(raw.count, 1, 1, 999)
+      return { kind: raw.kind, itemId, count }
+    }
+    case 'quest': {
+      const questId = typeof raw.questId === 'string' ? raw.questId : ''
+      if (!ids.quests.has(questId)) return null
+      const step =
+        raw.step === 'advance' ? 'advance' : raw.step === 'finish' ? 'finish' : 'offer'
+      return { kind: 'quest', questId, step }
+    }
+    case 'scene': {
+      const sceneId = typeof raw.sceneId === 'string' ? raw.sceneId : ''
+      if (!ids.scenes.has(sceneId)) return null
+      return { kind: 'scene', sceneId }
+    }
+    case 'money': {
+      const currencyId = typeof raw.currencyId === 'string' ? raw.currencyId : ''
+      if (!ids.currencies.has(currencyId)) return null
+      return { kind: 'money', currencyId, delta: wholeNumber(raw.delta, 0, -999999, 999999) }
+    }
+    default:
+      return null
+  }
+}
+
+interface EffectIds {
+  flags: Set<string>
+  items: Set<string>
+  quests: Set<string>
+  scenes: Set<string>
+  currencies: Set<string>
+}
+
+function normalizeChoice(data: unknown, ids: EffectIds, nodeIds: Set<string>): Choice | null {
+  const raw = (data ?? {}) as Partial<Choice> & Record<string, unknown>
+  const text = typeof raw.text === 'string' ? raw.text.trim().slice(0, 80) : ''
+  if (!text) return null
+  const effects: Effect[] = []
+  if (Array.isArray(raw.effects)) {
+    for (const entry of raw.effects) {
+      const effect = normalizeEffect(entry, ids)
+      if (effect) effects.push(effect)
+      if (effects.length >= MAX_EFFECTS) break
+    }
+  }
+  const to = typeof raw.to === 'string' && nodeIds.has(raw.to) ? raw.to : null
+  return {
+    id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim().slice(0, 12) : text.slice(0, 12),
+    text,
+    when: normalizeCondition(raw.when, ids.flags),
+    effects,
+    to,
+    once: raw.once === true
+  }
+}
+
+function normalizeNode(
+  data: unknown,
+  ids: EffectIds,
+  nodeIds: Set<string>,
+  fallbackId: string
+): DialogueNode | null {
+  const raw = (data ?? {}) as Partial<DialogueNode> & Record<string, unknown>
+  const lines = normalizeLines(raw.lines).slice(0, MAX_NODE_LINES)
+  const choices: Choice[] = []
+  if (Array.isArray(raw.choices)) {
+    for (const entry of raw.choices) {
+      const choice = normalizeChoice(entry, ids, nodeIds)
+      if (choice) choices.push(choice)
+      if (choices.length >= MAX_CHOICES) break
+    }
+  }
+  if (!lines.length && !choices.length && typeof raw.next !== 'string') return null
+  const id =
+    typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim().slice(0, 12) : fallbackId
+  return {
+    id,
+    lines,
+    choices,
+    next: typeof raw.next === 'string' && nodeIds.has(raw.next) ? raw.next : null
+  }
+}
+
+/**
+ * Reads the conversations and gives each one to its owner. A conversation with
+ * no owner is dropped: a character that is not in the world cannot talk.
+ */
+function normalizeConversations(
+  data: unknown,
+  characters: Character[],
+  ids: EffectIds
+): Conversation[] {
+  if (!Array.isArray(data)) return []
+  const byId = new Map(characters.map((who) => [who.id, who]))
+  const talks: Conversation[] = []
+  const seen = new Set<string>()
+  for (const entry of data) {
+    const raw = (entry ?? {}) as Partial<Conversation> & Record<string, unknown>
+    const ownerId = typeof raw.ownerId === 'string' ? raw.ownerId : ''
+    const owner = byId.get(ownerId)
+    if (!owner || owner.conversationId) continue
+    let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : ''
+    if (!id || seen.has(id)) {
+      let n = talks.length + 1
+      while (seen.has(`t${n}`)) n += 1
+      id = `t${n}`
+    }
+    // The node names have to be known before a link can be believed.
+    const nodeIds = new Set<string>()
+    const rawNodes = Array.isArray(raw.nodes) ? raw.nodes : []
+    rawNodes.forEach((node, index) => {
+      const one = (node ?? {}) as Partial<DialogueNode>
+      const name = typeof one.id === 'string' && one.id.trim() ? one.id.trim().slice(0, 12) : `n${index + 1}`
+      if (!nodeIds.has(name)) nodeIds.add(name)
+      if (nodeIds.size >= MAX_NODES) return
+    })
+    const nodes: DialogueNode[] = []
+    rawNodes.forEach((node, index) => {
+      const read = normalizeNode(node, ids, nodeIds, `n${index + 1}`)
+      if (read && !nodes.some((one) => one.id === read.id)) nodes.push(read)
+    })
+    if (!nodes.length) continue
+    seen.add(id)
+    owner.conversationId = id
+    talks.push({ id, ownerId, nodes })
+    if (talks.length >= MAX_CONVERSATIONS) break
+  }
+  return talks
 }
 
 function normalizeFeet(data: unknown, kind: SheetKind): Box {
@@ -2851,6 +3265,7 @@ export function normalizeProject(data: unknown): Project {
       x: Math.floor(map.cols / 2),
       y: Math.floor(map.rows / 2),
       lines: [],
+      conversationId: null,
       direction: 'down',
       sheetId: null,
       doll: null,
@@ -2861,6 +3276,18 @@ export function normalizeProject(data: unknown): Project {
       ride: null
     })
   }
+
+  // The story comes last, because a choice can name anything at all: a quest, a
+  // scene, an item, a coin. The lists are known only here.
+  const quests = normalizeQuests(raw.quests, characters, items, coins, map)
+  const flags = normalizeFlags(raw.flags)
+  const conversations = normalizeConversations(raw.conversations, characters, {
+    flags: new Set(flags.map((flag) => flag.id)),
+    items: new Set(items.map((item) => item.id)),
+    quests: new Set(quests.map((quest) => quest.id)),
+    scenes: new Set(scenes.map((scene) => scene.id)),
+    currencies: new Set(coins.currencies.map((coin) => coin.id))
+  })
 
   return {
     format: FORMAT,
@@ -2881,7 +3308,9 @@ export function normalizeProject(data: unknown): Project {
     coins,
     combat: normalizeCombat(raw.combat),
     title: normalizeTitle(raw.title, scenes, pictureIds),
-    quests: normalizeQuests(raw.quests, characters, items, coins, map),
+    quests,
+    flags,
+    conversations,
     time: normalizeTime(raw.time),
     journal: normalizeJournal(raw.journal),
     menu: normalizeMenu(raw.menu),
