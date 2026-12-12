@@ -3,34 +3,72 @@
 // Node can deflate (zlib), and a PNG is just a header, compressed rows and a
 // checksum per chunk. That is all it takes to ship an icon that builds on any
 // machine, with no ImageMagick to install.
+//
+// The design is the game itself: a 16×16 board of the same tiles, and the
+// colours are read from src/shared/palette.ts so the icon cannot drift away
+// from what the app actually draws.
 
 import { deflateSync } from 'node:zlib'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const SIZE = 512
+/** The icon is a 16×16 board of the game, at 32 real pixels per tile. */
+const SIDE = 16
+const CELL = 32
+const SIZE = SIDE * CELL
+
 const here = dirname(fileURLToPath(import.meta.url))
 const output = join(here, '..', 'build', 'icon.png')
 
-const BACKGROUND = [15, 17, 22]
-const TILE = [91, 158, 74]
-const TILE_DARK = [74, 137, 60]
-const MINT = [126, 200, 160]
+// Read the palette instead of copying the colours: one source of truth.
+const paletteSource = readFileSync(join(here, '..', 'src', 'shared', 'palette.ts'), 'utf8')
+const palette = new Map()
+for (const match of paletteSource.matchAll(/(\w+):\s*'(#[0-9a-fA-F]{6})'/g)) {
+  palette.set(match[1], match[2])
+}
 
-/** A 32×32 tile of grass, upscaled: the icon is the app, in miniature. */
-function pixel(x, y) {
-  const cell = Math.floor(x / 8)
-  const row = Math.floor(y / 8)
-  const insideBoard = x >= 4 && y >= 4 && x < 28 && y < 28
-  if (!insideBoard) return BACKGROUND
-  // A tree in the middle, like the ones the starter world is full of.
-  const dx = x - 16
-  const dy = y - 13
-  if (dx * dx + dy * dy < 52) return MINT
-  if (Math.abs(x - 16) < 2 && y > 18 && y < 26) return [107, 74, 48]
-  if ((x * 7 + y * 13 + cell * 5 + row * 3) % 23 === 0) return TILE_DARK
-  return TILE
+function colour(name) {
+  const hex = palette.get(name)
+  if (!hex) throw new Error(`Colour "${name}" is not in the palette`)
+  return [
+    Number.parseInt(hex.slice(1, 3), 16),
+    Number.parseInt(hex.slice(3, 5), 16),
+    Number.parseInt(hex.slice(5, 7), 16)
+  ]
+}
+
+const ink = colour('ink')
+const grass = colour('grass')
+const grassDark = colour('grassDark')
+const leaf = colour('leaf')
+const leafDark = colour('leafDark')
+const wood = colour('woodDark')
+
+/** The board: a dark border, grass, and the tree from the starter village. */
+function cell(cx, cy) {
+  if (cx === 0 || cy === 0 || cx === SIDE - 1 || cy === SIDE - 1) return ink
+
+  const dx = cx - 8
+  const dy = cy - 7
+  const distance = dx * dx + dy * dy
+  if (distance <= 25) return distance <= 16 ? leaf : leafDark
+  if (cx >= 7 && cx <= 8 && cy >= 12) return wood
+  if ((cx * 7 + cy * 13) % 17 === 0) return grassDark
+  return grass
+}
+
+const raw = Buffer.alloc(SIZE * (SIZE * 4 + 1))
+let cursor = 0
+for (let y = 0; y < SIZE; y++) {
+  raw[cursor++] = 0 // filter byte: none
+  for (let x = 0; x < SIZE; x++) {
+    const [r, g, b] = cell(Math.floor(x / CELL), Math.floor(y / CELL))
+    raw[cursor++] = r
+    raw[cursor++] = g
+    raw[cursor++] = b
+    raw[cursor++] = 255
+  }
 }
 
 function chunk(type, data) {
@@ -58,20 +96,6 @@ function crc32(buffer) {
   return (crc ^ -1) >>> 0
 }
 
-// One row per line, each starting with a filter byte (0 = no filter).
-const raw = Buffer.alloc(SIZE * (SIZE * 4 + 1))
-let cursor = 0
-for (let y = 0; y < SIZE; y++) {
-  raw[cursor++] = 0
-  for (let x = 0; x < SIZE; x++) {
-    const [r, g, b] = pixel(Math.floor(x / 16), Math.floor(y / 16))
-    raw[cursor++] = r
-    raw[cursor++] = g
-    raw[cursor++] = b
-    raw[cursor++] = 255
-  }
-}
-
 const header = Buffer.alloc(13)
 header.writeUInt32BE(SIZE, 0)
 header.writeUInt32BE(SIZE, 4)
@@ -90,4 +114,4 @@ const png = Buffer.concat([
 
 mkdirSync(dirname(output), { recursive: true })
 writeFileSync(output, png)
-console.log(`Icon written: ${output}`)
+console.log(`Icon written: ${output} (${SIZE}×${SIZE}, palette colours from palette.ts)`)
