@@ -398,7 +398,11 @@ function drawSide(): void {
 
   const touched = consequences(graph, node.id)
   side.append(make('h4', '', t('What it changes')))
-  if (!touched.writes.length) {
+  if (!touched.writes.length && node.kind === 'quest') {
+    side.append(
+      make('p', 'muted small-text', t('The errand itself: its reward and its three speeches are on the ground, not here.'))
+    )
+  } else if (!touched.writes.length) {
     side.append(make('p', 'muted small-text', t('Nothing: this one only moves the story along.')))
   } else {
     const list = make('ul', 'trame-list')

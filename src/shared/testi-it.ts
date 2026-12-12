@@ -1326,6 +1326,8 @@ export const ITALIAN: Record<string, string> = {
   Untitled: 'Senza titolo',
   'Nothing: this one only moves the story along.':
     'Niente: questa fa solo proseguire la storia.',
+  'The errand itself: its reward and its three speeches are on the ground, not here.':
+    "L'incarico stesso: il premio e le sue tre battute stanno sul terreno, non qui.",
   'Who reads it': 'Chi lo legge',
   'Nobody yet: what depends on it is still to be written.':
     'Ancora nessuno: quello che ne dipende è da scrivere.',
