@@ -31,11 +31,14 @@ import {
   itemById,
   journalEntries,
   menuEntries,
+  pauseEntries,
+  pickRows,
   transitionPaint,
   walkFrame,
   type BagEntry,
   type GameState,
   type MenuChoice,
+  type PauseChoice,
   type View
 } from './game'
 import {
@@ -716,6 +719,179 @@ function drawHud(
 }
 
 /** A short line in the middle of the top, for "you cannot swim" and friends. */
+/** How a row of the game menu reads. */
+function pauseLabel(choice: PauseChoice): string {
+  if (choice === 'bag') return t('Bag')
+  if (choice === 'journal') return t('Journal')
+  if (choice === 'save') return t('Save game')
+  if (choice === 'load') return t('Load a game')
+  return t('Back to the game')
+}
+
+/** The hour and the day a save was written, in the fewest characters. */
+function writtenAt(at: number): string {
+  const date = new Date(at)
+  const pad = (value: number): string => (value < 10 ? '0' : '') + value
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(
+    date.getMinutes()
+  )}`
+}
+
+/**
+ * The menu of the game: a panel on the side or the whole screen, as the world
+ * chose. It is a list and a cursor, and nothing else.
+ */
+function drawPause(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  width: number,
+  height: number
+): void {
+  const run = state.pause
+  if (!run) return
+  const look = boxLook(project)
+  const labels = pauseEntries(state, project).map(pauseLabel)
+  const sidebar = project.menu.style === 'sidebar'
+  const rowHeight = 20
+  const pad = 8
+
+  if (sidebar) {
+    const boxWidth = Math.min(width - pad * 2, 128)
+    const boxHeight = 30 + labels.length * rowHeight + 12
+    const x = pad
+    const y = pad
+    paintPanel(ctx, x, y, boxWidth, boxHeight, look, look.fill)
+    ctx.textBaseline = 'top'
+    ctx.textAlign = 'left'
+    ctx.font = fontOf(project, 9)
+    ctx.fillStyle = look.speaker
+    ctx.fillText(t('Menu').toUpperCase(), x + 8, y + 6)
+    ctx.font = fontOf(project, 10)
+    labels.forEach((label, index) => {
+      const rowY = y + 22 + index * rowHeight
+      if (index === run.index) {
+        ctx.globalAlpha = 0.2
+        ctx.fillStyle = look.speaker
+        ctx.fillRect(x + 5, rowY - 2, boxWidth - 10, rowHeight - 4)
+        ctx.globalAlpha = 1
+        ctx.fillStyle = look.speaker
+        ctx.beginPath()
+        ctx.moveTo(x + 8, rowY + 1)
+        ctx.lineTo(x + 13, rowY + 4)
+        ctx.lineTo(x + 8, rowY + 7)
+        ctx.closePath()
+        ctx.fill()
+      }
+      ctx.fillStyle = index === run.index ? look.speaker : look.body
+      ctx.fillText(label, x + 18, rowY)
+    })
+    return
+  }
+
+  const x = pad
+  const y = pad
+  const boxWidth = width - pad * 2
+  const boxHeight = height - pad * 2
+  paintPanel(ctx, x, y, boxWidth, boxHeight, look, look.fill)
+  ctx.textBaseline = 'top'
+  ctx.textAlign = 'left'
+  ctx.font = fontOf(project, 13)
+  ctx.fillStyle = look.speaker
+  ctx.fillText(t('Menu').toUpperCase(), x + 12, y + 10)
+  labels.forEach((label, index) => {
+    const rowY = y + 40 + index * 24
+    if (index === run.index) {
+      ctx.globalAlpha = 0.18
+      ctx.fillStyle = look.speaker
+      ctx.fillRect(x + 8, rowY - 3, boxWidth - 16, 22)
+      ctx.globalAlpha = 1
+      ctx.fillStyle = look.speaker
+      ctx.beginPath()
+      ctx.moveTo(x + 12, rowY + 1)
+      ctx.lineTo(x + 18, rowY + 6)
+      ctx.lineTo(x + 12, rowY + 11)
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.fillStyle = index === run.index ? look.speaker : look.body
+    ctx.fillText(label, x + 26, rowY)
+  })
+  ctx.font = fontOf(project, 9)
+  ctx.globalAlpha = 0.75
+  ctx.fillStyle = look.speaker
+  ctx.fillText(t('Enter: choose · Esc: back'), x + 12, y + boxHeight - 14)
+  ctx.globalAlpha = 1
+}
+
+/** The screen of the slots: three places to write, and a file. */
+function drawPick(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  width: number,
+  height: number
+): void {
+  const run = state.pick
+  if (!run) return
+  const look = boxLook(project)
+  const rows = pickRows(state)
+  const pad = 8
+  const x = pad
+  const y = pad
+  const boxWidth = width - pad * 2
+  const boxHeight = height - pad * 2
+  paintPanel(ctx, x, y, boxWidth, boxHeight, look, look.fill)
+
+  ctx.textBaseline = 'top'
+  ctx.textAlign = 'left'
+  ctx.font = fontOf(project, 12)
+  ctx.fillStyle = look.speaker
+  ctx.fillText(run.mode === 'save' ? t('SAVE GAME') : t('LOAD A GAME'), x + 10, y + 8)
+
+  const rowHeight = 26
+  const top = y + 32
+  const lines = rows.map((row) =>
+    row.data
+      ? `${t('Slot {n}', { n: row.slot + 1 })}  ${clockText(row.data.minutes)} · ${writtenAt(row.data.at)}`
+      : t('Slot {n}: empty', { n: row.slot + 1 })
+  )
+  // The last row is the file, and it says which way it goes.
+  lines.push(run.mode === 'save' ? t('Write a save file…') : t('Read a save file…'))
+
+  lines.forEach((line, index) => {
+    const rowY = top + index * rowHeight
+    if (index === run.index) {
+      ctx.globalAlpha = 0.18
+      ctx.fillStyle = look.speaker
+      ctx.fillRect(x + 6, rowY - 3, boxWidth - 12, rowHeight - 5)
+      ctx.globalAlpha = 1
+      ctx.fillStyle = look.speaker
+      ctx.beginPath()
+      ctx.moveTo(x + 9, rowY + 1)
+      ctx.lineTo(x + 15, rowY + 6)
+      ctx.lineTo(x + 9, rowY + 11)
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.font = fontOf(project, 10)
+    ctx.fillStyle = index === run.index ? look.speaker : look.body
+    if (index === lines.length - 1) {
+      ctx.globalAlpha = 0.85
+      ctx.fillText(line, x + 22, rowY + 2)
+      ctx.globalAlpha = 1
+      return
+    }
+    ctx.fillText(line, x + 22, rowY)
+  })
+
+  ctx.font = fontOf(project, 9)
+  ctx.globalAlpha = 0.75
+  ctx.fillStyle = look.speaker
+  ctx.fillText(t('Enter: choose · Esc: back'), x + 10, y + boxHeight - 14)
+  ctx.globalAlpha = 1
+}
+
 function drawNotice(
   ctx: CanvasRenderingContext2D,
   project: Project,
@@ -813,7 +989,8 @@ function drawMenu(
   ctx.font = fontOf(project, 17)
   entries.forEach((choice, index) => {
     const y = height * 0.5 + index * 28
-    const label = choice === 'continue' ? t('Continue') : t('New game')
+    const label =
+      choice === 'continue' ? t('Continue') : choice === 'load' ? t('Load a save') : t('New game')
     const chosen = index === run.index
     ctx.fillStyle = chosen ? PALETTE.white : PALETTE.stone
     ctx.fillText(label, width / 2, y)
@@ -866,6 +1043,7 @@ export function menuHitTest(
  */
 function drawOverlay(
   ctx: CanvasRenderingContext2D,
+  project: Project,
   state: GameState,
   width: number,
   height: number
@@ -901,6 +1079,19 @@ function drawOverlay(
     default:
       ctx.fillRect(0, 0, width, height)
       break
+  }
+  // The line of a journey, once the screen is properly black: it is the whole
+  // scene a train can afford, so it has to be readable.
+  const card = state.transition?.card
+  if (card && paint.cover > 0.75) {
+    ctx.globalAlpha = 1
+    ctx.font = fontOf(project, 11)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = paint.tone === 'white' ? ink : paper
+    ctx.fillText(card, width / 2, height / 2, width - 40)
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'top'
   }
   ctx.globalAlpha = 1
 }
@@ -1138,5 +1329,8 @@ export function drawScene(
   drawNotice(ctx, project, state, worldWidth)
   drawLogo(ctx, project, state, worldWidth, worldHeight)
   drawMenu(ctx, project, state, worldWidth, worldHeight)
-  drawOverlay(ctx, state, canvas.width, canvas.height)
+  drawPause(ctx, project, state, worldWidth, worldHeight)
+  // The slots are on top of the menu: they are what the menu just opened.
+  drawPick(ctx, project, state, worldWidth, worldHeight)
+  drawOverlay(ctx, project, state, canvas.width, canvas.height)
 }

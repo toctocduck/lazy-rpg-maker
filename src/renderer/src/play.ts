@@ -16,11 +16,22 @@ import {
   menuMove,
   openBag,
   openJournal,
+  openPause,
+  pauseKey,
+  pickKey,
+  resumeFrom,
   startOpening,
   talk,
   type GameState
 } from '../../shared/game'
-import { browserStorage, localStore, saveKey } from '../../shared/save'
+import {
+  browserStorage,
+  captureSave,
+  localSlots,
+  localStore,
+  saveKey
+} from '../../shared/save'
+import { askForSaveFile, downloadSave } from '../../shared/save-file'
 import { Controller } from '../../shared/gamepad'
 import { chooseViewport, drawScene, sceneHeight, sceneWidth } from '../../shared/render'
 
@@ -37,6 +48,7 @@ export class PlayMode {
   private talkQueued = false
   private bagQueued = false
   private journalQueued = false
+  private menuQueued = false
   private previous = 0
   private animation = 0
   private scale = 1
@@ -66,11 +78,13 @@ export class PlayMode {
     // Play mode keeps its own save, in this window: the same key the exported
     // game uses, so the menu can offer "continue" here too.
     const store = localStore(saveKey(this.project), browserStorage())
-    this.state = createState(this.project, store)
+    const slots = localSlots(saveKey(this.project), browserStorage())
+    this.state = createState(this.project, store, slots)
     startOpening(this.state, this.project)
     this.previous = 0
     this.talkQueued = false
     this.bagQueued = false
+    this.menuQueued = false
     this.controller.reset()
     this.overlay.classList.remove('hidden')
     this.resize()
@@ -110,6 +124,22 @@ export class PlayMode {
     this.previous = now
 
     const sample = this.controller.sample()
+    if (this.menuQueued) {
+      this.menuQueued = false
+      openPause(state, project)
+    }
+    // Writing and reading a file are the only things the engine cannot do by
+    // itself: it asked, and here the page answers.
+    if (state.fileTask === 'save') {
+      state.fileTask = null
+      downloadSave(project, captureSave(state))
+    } else if (state.fileTask === 'load') {
+      state.fileTask = null
+      void askForSaveFile().then((data) => {
+        if (data) resumeFrom(state, project, data)
+      })
+    }
+    if (sample.menu) openPause(state, project)
     if (this.bagQueued || sample.bag) {
       this.bagQueued = false
       if (state.bagOpen) closeBag(state)
@@ -153,6 +183,16 @@ export class PlayMode {
       if (!event.repeat) bagKey(this.state, this.project, event.code)
       return
     }
+    if (this.project && this.state.pick) {
+      event.preventDefault()
+      if (!event.repeat) pickKey(this.state, this.project, event.code)
+      return
+    }
+    if (this.project && this.state.pause) {
+      event.preventDefault()
+      if (!event.repeat) pauseKey(this.state, this.project, event.code)
+      return
+    }
     if (this.project && this.state.journalOpen) {
       event.preventDefault()
       if (!event.repeat) journalKey(this.state, this.project, event.code)
@@ -166,6 +206,11 @@ export class PlayMode {
     if (BAG_KEYS.has(event.code)) {
       event.preventDefault()
       if (!event.repeat) this.bagQueued = true
+      return
+    }
+    if (event.code === 'KeyM') {
+      event.preventDefault()
+      if (!event.repeat) this.menuQueued = true
       return
     }
     if (JOURNAL_KEYS.has(event.code) && project?.journal.enabled) {

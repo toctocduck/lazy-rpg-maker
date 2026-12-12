@@ -23,6 +23,8 @@ export interface PadReading {
   talk: boolean
   /** Y, or Select: the bag. A second face button, because one is not enough. */
   bag: boolean
+  /** Start: the menu of the game, the way a handheld opened it. */
+  menu: boolean
 }
 
 /** How far a stick has to move before it counts: thumbsticks wobble. */
@@ -44,7 +46,8 @@ const IDLE: PadReading = {
   left: false,
   right: false,
   talk: false,
-  bag: false
+  bag: false,
+  menu: false
 }
 
 /** What one controller is asking for, this instant. */
@@ -59,8 +62,9 @@ export function readPad(pad: PadLike | null | undefined): PadReading {
     down: pressed(DPAD_DOWN) || axisY > DEAD_ZONE,
     left: pressed(DPAD_LEFT) || axisX < -DEAD_ZONE,
     right: pressed(DPAD_RIGHT) || axisX > DEAD_ZONE,
-    talk: pressed(BUTTON_A) || pressed(BUTTON_START),
-    bag: pressed(BUTTON_Y) || pressed(BUTTON_SELECT)
+    talk: pressed(BUTTON_A),
+    bag: pressed(BUTTON_Y) || pressed(BUTTON_SELECT),
+    menu: pressed(BUTTON_START)
   }
 }
 
@@ -82,6 +86,7 @@ export class Controller {
   private readonly keys: Input = { up: false, down: false, left: false, right: false }
   private padTalkHeld = false
   private padBagHeld = false
+  private padMenuHeld = false
 
   constructor(private readonly pads: () => ReadonlyArray<PadLike | null> = browserPads) {}
 
@@ -110,14 +115,17 @@ export class Controller {
   }
 
   /** What to hand to advance() this frame, and whether talk was just pressed. */
-  sample(): { input: Input; talk: boolean; bag: boolean } {
+  sample(): { input: Input; talk: boolean; bag: boolean; menu: boolean } {
     const pad = readPad(this.firstPad())
     const talk = pad.talk && !this.padTalkHeld
     this.padTalkHeld = pad.talk
     const bag = pad.bag && !this.padBagHeld
     this.padBagHeld = pad.bag
+    const menu = pad.menu && !this.padMenuHeld
+    this.padMenuHeld = pad.menu
     return {
       bag,
+      menu,
       input: {
         up: this.keys.up || pad.up,
         down: this.keys.down || pad.down,
@@ -139,6 +147,8 @@ export class Controller {
     this.keys.left = false
     this.keys.right = false
     this.padTalkHeld = false
+    this.padBagHeld = false
+    this.padMenuHeld = false
   }
 
   private firstPad(): PadLike | null {

@@ -11,6 +11,7 @@ import {
   checkProject,
   openingSteps,
   clampRoom,
+  buildInterior,
   nextPortalId,
   nextRoomId,
   nextSceneId,
@@ -711,6 +712,13 @@ const rulesHandlers: RulesHandlers = {
     buildRules(state.project, rulesHandlers)
     scheduleSave()
   },
+  setMenu(style) {
+    state.history.begin(state.project)
+    state.project.menu.style = style
+    state.history.commit(state.project)
+    buildRules(state.project, rulesHandlers)
+    scheduleSave()
+  },
   makeOpeningScene() {
     const project = state.project
     state.history.begin(project)
@@ -1278,6 +1286,18 @@ async function boot(): Promise<void> {
           closePortalWizard()
           closeDialog('portal-overlay')
           editor.requestDraw()
+        },
+        buildInside() {
+          const project = state.project
+          state.history.begin(project)
+          const spot = buildInterior(project, state.portalStart ?? { col: 0, row: 0 }, t('The deck'))
+          if (!spot) return null
+          state.history.commit(project)
+          buildWorld(state.project, worldHandlers)
+          syncPanels()
+          scheduleSave()
+          editor.requestDraw()
+          return spot
         }
       })
     },

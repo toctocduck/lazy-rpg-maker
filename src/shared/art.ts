@@ -578,6 +578,63 @@ function drawEdgePortal(ctx: Ctx, _frame: number): void {
   px(ctx, 11, 13, P.sandLit)
 }
 
+/** A carriage waiting at the platform, its wheels turning. */
+function drawTrainPortal(ctx: Ctx, frame: number): void {
+  // The platform the hero stands on, then the rake of the carriage behind it.
+  rect(ctx, 0, 11, ART_TILE, 5, P.stoneDark)
+  rect(ctx, 0, 15, ART_TILE, 1, P.ink)
+  rect(ctx, 1, 1, 14, 10, P.roof)
+  rect(ctx, 2, 2, 12, 3, P.cream)
+  // Two wheels, going round:
+  const roll = frame % 2
+  rect(ctx, 3 + roll, 12, 3, 3, P.ink)
+  rect(ctx, 10 - roll, 12, 3, 3, P.ink)
+}
+
+/** A little boat at a plank, on water that moves. */
+function drawFerryPortal(ctx: Ctx, frame: number): void {
+  const sway = frame % 2
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.water)
+  rect(ctx, sway, 3, ART_TILE, 1, P.water)
+  rect(ctx, 2, 4, 12, 7, P.wood)
+  rect(ctx, 4, 5, 8, 3, P.cream)
+  rect(ctx, 2 + sway, 10, 12, 1, P.water)
+  px(ctx, ART_TILE - 3, 2, P.cream)
+}
+
+/** A bus at the kerb, its door opening. */
+function drawBusPortal(ctx: Ctx, frame: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.stoneDark)
+  rect(ctx, 1, 1, 14, 12, P.gold)
+  rect(ctx, 2, 2, 12, 4, P.ink)
+  // The door: wider on the open frame.
+  rect(ctx, 3, 7, 3 + (frame % 2), 5, P.ink)
+  rect(ctx, 9, 8, 2, 2, P.cream)
+  rect(ctx, 1, 14, 14, 1, P.ink)
+}
+
+/** A cab with its light on, waiting for someone to raise a hand. */
+function drawTaxiPortal(ctx: Ctx, frame: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.stoneDark)
+  rect(ctx, 2, 1, 12, 14, P.gold)
+  rect(ctx, 4, 4, 8, 6, P.ink)
+  // The roof light: on, off, on.
+  if (frame % 2 === 0) rect(ctx, 6, 6, 4, 2, P.cream)
+  rect(ctx, 4, 13, 3, 2, P.ink)
+  rect(ctx, 10, 13, 3, 2, P.ink)
+}
+
+/** A gangway with a rope on each side: the way onto a ship. */
+function drawShipPortal(ctx: Ctx, _frame: number): void {
+  rect(ctx, 0, 0, 6, ART_TILE, P.water)
+  rect(ctx, 10, 0, 6, ART_TILE, P.water)
+  rect(ctx, 6, 0, 4, ART_TILE, P.wood)
+  rect(ctx, 5, 2, 1, 12, P.cream)
+  rect(ctx, 10, 2, 1, 12, P.cream)
+  rect(ctx, 6, 0, 4, 1, P.ink)
+  rect(ctx, 6, 15, 4, 1, P.ink)
+}
+
 const PORTAL_DRAWINGS: Record<PortalKind, PortalDrawing> = {
   door: drawDoorPortal,
   'stairs-up': drawStairsUpPortal,
@@ -586,7 +643,12 @@ const PORTAL_DRAWINGS: Record<PortalKind, PortalDrawing> = {
   tunnel: drawTunnelPortal,
   elevator: drawElevatorPortal,
   teleport: drawTeleportPortal,
-  edge: drawEdgePortal
+  edge: drawEdgePortal,
+  train: drawTrainPortal,
+  ferry: drawFerryPortal,
+  bus: drawBusPortal,
+  taxi: drawTaxiPortal,
+  ship: drawShipPortal
 }
 
 /** How many frames of animation each portal has. */
@@ -598,7 +660,12 @@ export const PORTAL_FRAMES: Record<PortalKind, number> = {
   tunnel: 2,
   elevator: 2,
   teleport: 4,
-  edge: 1
+  edge: 1,
+  train: 2,
+  ferry: 2,
+  bus: 2,
+  taxi: 2,
+  ship: 1
 }
 
 const portalCache = new Map<string, HTMLCanvasElement>()

@@ -44,6 +44,10 @@ metadati da riempire.
   cartucce (dalle 4 alle 10, fino alle 18, poi notte), un orologio che può essere
   quello della macchina o quello del gioco, una luce che lo segue e una pagina di
   diario (J) con gli incarichi presi: si accende per scelta, spenta di default.
+- **Un menu del gioco** (**M** o Start): borsa, diario, *Salva* in uno di tre posti,
+  *Carica*, torna al gioco — come riquadro di lato o a tutto schermo, deciso dal
+  progetto. I salvataggi si possono anche scrivere in un file JSON con un nome
+  (`harbour-town-20240506-090705.json`) e rileggere.
 - **Incarichi**: cinque tipi di missione, creati con una procedura guidata in tre
   passi, ognuno con le tre battute che servono a chi la dà e una ricompensa; il
   gioco sceglie la battuta giusta al momento giusto.
@@ -112,9 +116,12 @@ l'altra sul panino.
 | Borsa, oggetti, monete | il pulsante Borsa | — | — |
 | Gioca | il pulsante Gioca | `F5` | — |
 | Cammina | — | frecce o `WASD` | croce direzionale o levetta sinistra |
-| Parla | — | `Invio` o `Spazio` | `A` o `Start` |
+| Parla | — | `Invio` o `Spazio` | `A` |
 | Apri la borsa | — | `I` | `Y` o `Select` |
 | Nella borsa: usa, butta, chiudi | — | `Invio`, `X`, `I` o `Esc` | `A`, `B`, `Y` |
+| Apri il diario | — | `J` | — |
+| Il menu del gioco | — | `M` | `Start` |
+| Nel menu: scegli, indietro | — | `Invio`, `Esc` | `A`, `B` |
 | Torna all'editor | — | `Esc` | — |
 
 ## Com'è fatto
@@ -177,6 +184,23 @@ transizione propria se vuoi, e una scena da suonare quando arrivi. Un portale no
 scatta due volte di fila: appena sei arrivato su uno resta zitto finché non ne
 scendi, altrimenti due porte una davanti all'altra ti farebbero rimbalzare per
 sempre.
+
+I tipi sono **tredici**, e non sono tutti la stessa cosa:
+
+| Tipo | Cos'è |
+| --- | --- |
+| Porta, scale su, scale giù, grotta, tunnel, ascensore, cerchio di teletrasporto | un modo di entrare, dove la camminata continua subito |
+| Bordo della mappa | un sentiero che esce dall'inquadratura e rientra dal lato opposto |
+| Treno, traghetto, autobus, taxi | **solo trasporto**: sali, il viaggio succede, scendi. Il viaggio è una riga scritta sul nero («Il treno ti porta via, e i campi scorrono.») — niente corridoio da percorrere, perché un autobus non ha stanze |
+| Nave | una **cosa e anche un posto**: deve aprirsi in una stanza sua |
+
+La nave è quella che si annida, come la M/N Anna: la passerella si apre su un
+**ponte**, il ponte è una stanza normale, e le cabine sono altre stanze con una porta
+dentro il ponte che punta a loro. La procedura guidata del portale costruisce il ponte
+se non c'è — una stanza otto per sei con il pavimento di pietra, un muro intorno e una
+porta nel muro in basso che riporta al porto — quindi la prima costa un clic e il resto
+è normale lavoro sulle stanze. Una nave che si apre nel mondo aperto finisce nei
+controlli, perché sarebbe una porta travestita da nave.
 
 **Le scene** sono le cutscene. Una scena è un elenco di passi eseguiti in ordine,
 ognuno con la sua durata in secondi:
@@ -268,12 +292,37 @@ centrata, su nero, che entra ed esce nel tempo che le dai. Due fanno il nome del
 studio e il titolo, e una sequenza d'apertura classica è tutta qui. La scena
 d'apertura è una scena, quindi può anche fare dissolvenze, scosse o dire qualcosa.
 
-**I salvataggi** sono volutamente noiosi. Non c'è una schermata di salvataggio né
-degli slot: il gioco scrive da solo un salvataggio ogni volta che l'eroe **arriva in
-un posto nuovo** (dopo un portale, una porta, una scala) e ogni volta che la pagina
-viene lasciata o nascosta — che sul telefono è il momento che conta. *Continua*
-rimette l'eroe lì, con i suoi cuori, la sua borsa, le sue monete e i bauli che ha
-già svuotato. *Nuova partita* dimentica tutto e gioca l'introduzione.
+**I salvataggi** sono su due livelli, e i due rispondono a due domande diverse.
+
+*Dov'ero?* Lo dice il gioco senza chiedere niente: scrive da solo un salvataggio ogni
+volta che l'eroe **arriva in un posto nuovo** (dopo un portale, una porta, una scala)
+e ogni volta che la pagina viene lasciata o nascosta — che sul telefono è il momento
+che conta. *Continua* rimette l'eroe lì, con i suoi cuori, la sua borsa, le sue
+monete, l'ora del mondo e i bauli che ha già svuotato. *Nuova partita* dimentica
+tutto e gioca l'introduzione.
+
+*Fammi tenere questo momento* lo dice il **menu del gioco** (**M**, o Start sul
+controller): borsa, diario, *Salva*, *Carica*, torna al gioco. Salvare chiede in
+quale dei **tre posti** scrivere, e accanto a ognuno mostra l'ora del mondo e il
+giorno in cui è stato scritto. Caricare rilegge un salvataggio dentro la partita in
+corso, che è il motivo per cui sta nel menu e non solo nella schermata del titolo: un
+errore in fondo a un dungeon non è una buona ragione per perdere la serata. Anche il
+menu del titolo offre *Carica un salvataggio*, ma solo quando un posto contiene
+qualcosa.
+
+**Perché sia una console portatile sia un gioco più grande.** Oro e Argento avevano
+un salvataggio solo e lo facevano scrivere dal menu; Skyrim scrive da solo e ti lascia
+scegliere da una lista. Questo maker prende la metà gentile di entrambi: non si perde
+mai niente se ti dimentichi di salvare, e non si sovrascrive mai niente senza
+chiedere. Il salvataggio automatico non viene mai toccato dagli slot, così *Continua*
+funziona comunque, qualunque cosa faccia il giocatore.
+
+**File.** Un salvataggio può anche uscire dal browser: *Scrivi un file di
+salvataggio…* scarica un JSON chiamato come il gioco e il momento
+(`harbour-town-20240506-090705.json`), e *Leggi un file di salvataggio…* lo rimette
+dentro. È il backup, il modo di spostare una partita su un'altra macchina e il modo
+di tenere una run che vale la pena ricordare. Non si carica niente da nessuna parte:
+il file è l'unica cosa che lascia il dispositivo, e solo quando lo chiedi.
 
 Il salvataggio vive nella memoria del browser, sotto il nome del gioco, così il file
 esportato funziona anche domani, sulla stessa macchina e nello stesso browser.
@@ -408,6 +457,11 @@ portatile, pergamena), quattro caratteri (sistema, macchina da scrivere, libro,
 spaziato) e tre colori del testo. Menu, dialoghi, titoli e finestra di gioco
 seguono tutti la stessa scelta.
 
+Anche il **menu del gioco** ha il suo aspetto: *un riquadro di lato*, come la
+console portatile che apriva una scatola nell'angolo, o *tutto lo schermo*, come fa
+un gioco più grande. È nella finestra Regole, sotto l'ora e il diario, ed è
+un'impostazione del progetto come tutto il resto.
+
 Quando una battuta non viene, la scheda del dialogo ha un link **Chiedi aiuto a
 un'AI**. Apre un elenco corto — prima Duck.ai, perché è gratis e non tiene un
 profilo di te, poi Mistral, Claude, Gemini e ChatGPT — e la pagina scelta si apre
@@ -445,7 +499,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 156 test automatici
+npm test             # 172 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -456,11 +510,13 @@ iniziale, apre la finestra Mondo, cambia una regola e legge il controllo che ne
 nasce, sceglie una meccanica di combattimento e legge la scena di battaglia che il
 maker costruisce per lei, crea la scena d'apertura e guarda le sue scritte finire
 sul menu in modalità Gioca, apre la finestra Missioni e crea una missione con la
-procedura guidata, controlla il file di salvataggio, accende un orologio e un
-diario e guarda il diario coprire lo schermo in modalità Gioca, entra dalla porta in
+procedura guidata, costruisce l'interno di una nave, controlla il file di
+salvataggio, accende un orologio e un diario e guarda il diario coprire lo schermo in
+modalità Gioca, apre il menu del gioco e salva in uno slot, chiude e ricarica, entra
+dalla porta in
 modalità Gioca per vedere la stanza e la cutscene, poi costruisce un file di gioco
 dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 172 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 198 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
@@ -475,7 +531,9 @@ le quindici meccaniche di combattimento e la scena di battaglia che ogni famigli
 produce, il nemico che fa partire uno scontro invece di un discorso, i cinque tipi
 di incarico e le tre battute che chi la dà recita, le tre parti della giornata e i
 suoi due orologi, l'ordine del diario e il suo tasto, l'ora che viaggia in un
-salvataggio, le scritte d'apertura e il menu,
+salvataggio, i tredici tipi di portale e il ponte che una nave si costruisce, gli
+slot, il nome di un file di salvataggio, il menu che ferma il mondo e il titolo che
+offre solo quello che esiste, le scritte d'apertura e il menu,
 un salvataggio che torna con la sua borsa e i suoi bauli già
 svuotati, un salvataggio rifiutato dalla memoria del browser che ripiega sulla
 sessione, e la lettura di un progetto salvato con la versione 1.

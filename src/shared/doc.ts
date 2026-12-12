@@ -307,6 +307,20 @@ export const DEFAULT_TIME: TimeConfig = {
   tint: true
 }
 
+/**
+ * How the menu of the game looks when the player opens it: a panel on the side,
+ * the way a handheld did it, or the whole screen, the way a bigger game does.
+ */
+export type MenuStyle = 'sidebar' | 'full'
+
+export const MENU_STYLES: MenuStyle[] = ['sidebar', 'full']
+
+export interface MenuConfig {
+  style: MenuStyle
+}
+
+export const DEFAULT_MENU: MenuConfig = { style: 'sidebar' }
+
 /** The journal: a page of errands the player can open in the game. */
 export interface JournalConfig {
   enabled: boolean
@@ -719,6 +733,15 @@ export type PortalKind =
   | 'elevator'
   | 'teleport'
   | 'edge'
+  // Moving people from one stop to another, and nothing else: no walking around
+  // on board, no cabins to visit.
+  | 'train'
+  | 'ferry'
+  | 'bus'
+  | 'taxi'
+  // A place as much as a means of travel: it opens into rooms of its own, the
+  // way the S.S. Anne did.
+  | 'ship'
 
 export type TransitionId =
   | 'none'
@@ -749,19 +772,97 @@ export interface PortalDefinition {
   duration: number
   /** The transition this kind of portal uses unless the portal overrides it. */
   transition: TransitionId
+  /**
+   * A line written on the black while the trip is happening, or null. It is how
+   * a train or a ferry says where the player is going without a scene.
+   */
+  card: string | null
+  /**
+   * True for the ways in that open into rooms of their own: a ship has an
+   * inside, a bus does not.
+   */
+  indoor: boolean
 }
 
 export const PORTALS: Record<PortalKind, PortalDefinition> = {
-  door: { name: 'Door', duration: 0.45, transition: 'fade-black' },
-  'stairs-up': { name: 'Stairs up', duration: 0.45, transition: 'wipe-up' },
-  'stairs-down': { name: 'Stairs down', duration: 0.45, transition: 'wipe-down' },
-  cave: { name: 'Cave', duration: 0.7, transition: 'fade-black' },
-  tunnel: { name: 'Tunnel', duration: 0.5, transition: 'wipe-left' },
-  elevator: { name: 'Elevator', duration: 1.2, transition: 'fade-black' },
-  teleport: { name: 'Teleport circle', duration: 0.8, transition: 'fade-white' },
+  door: { name: 'Door', duration: 0.45, transition: 'fade-black', card: null, indoor: false },
+  'stairs-up': {
+    name: 'Stairs up',
+    duration: 0.45,
+    transition: 'wipe-up',
+    card: null,
+    indoor: false
+  },
+  'stairs-down': {
+    name: 'Stairs down',
+    duration: 0.45,
+    transition: 'wipe-down',
+    card: null,
+    indoor: false
+  },
+  cave: { name: 'Cave', duration: 0.7, transition: 'fade-black', card: null, indoor: false },
+  tunnel: { name: 'Tunnel', duration: 0.5, transition: 'wipe-left', card: null, indoor: false },
+  elevator: {
+    name: 'Elevator',
+    duration: 1.2,
+    transition: 'fade-black',
+    card: null,
+    indoor: false
+  },
+  teleport: {
+    name: 'Teleport circle',
+    duration: 0.8,
+    transition: 'fade-white',
+    card: null,
+    indoor: false
+  },
   // A path that leaves the picture and comes back in from the far side, the way
   // a road between two rooms used to work.
-  edge: { name: 'Edge of the map', duration: 0.5, transition: 'fade-black' }
+  edge: {
+    name: 'Edge of the map',
+    duration: 0.5,
+    transition: 'fade-black',
+    card: null,
+    indoor: false
+  },
+  // The four that only carry you: the trip is the journey, and it is told by a
+  // line on the black rather than by a corridor to walk down.
+  train: {
+    name: 'Train',
+    duration: 1.6,
+    transition: 'fade-black',
+    card: 'The train carries you away, and the fields go by.',
+    indoor: false
+  },
+  ferry: {
+    name: 'Ferry',
+    duration: 1.8,
+    transition: 'fade-black',
+    card: 'The ferry rocks all the way across the water.',
+    indoor: false
+  },
+  bus: {
+    name: 'Bus',
+    duration: 1.3,
+    transition: 'fade-black',
+    card: 'The bus rattles on to the next stop.',
+    indoor: false
+  },
+  taxi: {
+    name: 'Taxi',
+    duration: 1,
+    transition: 'fade-black',
+    card: 'The taxi takes the shortest way there.',
+    indoor: false
+  },
+  // The one that is a place: a ship has a deck, cabins and a way back out.
+  ship: {
+    name: 'Ship',
+    duration: 1.1,
+    transition: 'fade-black',
+    card: 'All aboard.',
+    indoor: true
+  }
 }
 
 export const PORTAL_KINDS: PortalKind[] = [
@@ -772,7 +873,12 @@ export const PORTAL_KINDS: PortalKind[] = [
   'tunnel',
   'elevator',
   'teleport',
-  'edge'
+  'edge',
+  'train',
+  'ferry',
+  'bus',
+  'taxi',
+  'ship'
 ]
 
 export interface Portal {
@@ -893,10 +999,12 @@ export interface Project {
   time: TimeConfig
   /** Whether the player can open a page with the errands in it. */
   journal: JournalConfig
+  /** How the menu of the game looks. */
+  menu: MenuConfig
 }
 
 export const FORMAT = 'lazy-rpg-maker'
-export const FORMAT_VERSION = 6
+export const FORMAT_VERSION = 7
 
 /** An empty world: all grass, hero in the middle. */
 export function createMap(cols = DEFAULT_COLS, rows = DEFAULT_ROWS): GameMap {
@@ -1137,6 +1245,109 @@ export function nextRoomId(project: Project): string {
   return nextFreeId(new Set(project.rooms.map((r) => r.id)), 'r')
 }
 
+/** The tiles the maker itself paints with, by index into TILES. */
+export const TILE_INDEX = {
+  grass: 0,
+  water: 4,
+  stone: 5,
+  wall: 6
+} as const
+
+/**
+ * The first rectangle of the map that is free for a room: nothing solid under
+ * it and no other room on it, so building an interior never bulldozes a house.
+ */
+export function findRoomSpot(
+  project: Project,
+  cols: number,
+  rows: number,
+  avoid: { col: number; row: number } | null = null
+): Pick<Room, 'col' | 'row' | 'cols' | 'rows'> | null {
+  const width = Math.min(cols, project.map.cols)
+  const height = Math.min(rows, project.map.rows)
+  if (width < 4 || height < 4) return null
+  for (let row = 1; row + height < project.map.rows; row += 1) {
+    for (let col = 1; col + width < project.map.cols; col += 1) {
+      if (
+        avoid &&
+        avoid.col >= col &&
+        avoid.col < col + width &&
+        avoid.row >= row &&
+        avoid.row < row + height
+      ) {
+        continue
+      }
+      let free = true
+      for (let y = row; y < row + height && free; y += 1) {
+        for (let x = col; x < col + width; x += 1) {
+          if (isSolidTile(tileAt(project.map, x, y))) {
+            free = false
+            break
+          }
+        }
+      }
+      if (!free) continue
+      const overlaps = project.rooms.some(
+        (room) =>
+          col < room.col + room.cols &&
+          col + width > room.col &&
+          row < room.row + room.rows &&
+          row + height > room.row
+      )
+      if (overlaps) continue
+      return { col, row, cols: width, rows: height }
+    }
+  }
+  return null
+}
+
+/**
+ * The inside of a place that is also a way in — a ship, a big enough carriage: a
+ * room with a deck floor, a wall around it and a door in its bottom wall that
+ * leads back to where the hero came from.
+ *
+ * The room it builds is an ordinary room: cabins are more rooms with doors in
+ * them, so the inside of a ship nests the way the S.S. Anne did.
+ *
+ * Returns the cell to arrive on, or null when the map has no space left.
+ */
+export function buildInterior(
+  project: Project,
+  start: { col: number; row: number },
+  name: string
+): { col: number; row: number } | null {
+  const spot = findRoomSpot(project, 8, 6, start)
+  if (!spot) return null
+  project.rooms.push({ id: nextRoomId(project), name, ...spot })
+  for (let y = spot.row; y < spot.row + spot.rows; y += 1) {
+    for (let x = spot.col; x < spot.col + spot.cols; x += 1) {
+      const rim =
+        y === spot.row ||
+        y === spot.row + spot.rows - 1 ||
+        x === spot.col ||
+        x === spot.col + spot.cols - 1
+      setTile(project.map, x, y, rim ? TILE_INDEX.wall : TILE_INDEX.stone)
+    }
+  }
+  const doorCol = spot.col + Math.floor(spot.cols / 2)
+  const doorRow = spot.row + spot.rows - 1
+  // The door itself is a hole in the wall, or the sailor could not leave.
+  setTile(project.map, doorCol, doorRow, TILE_INDEX.stone)
+  project.portals.push({
+    id: nextPortalId(project),
+    kind: 'door',
+    col: doorCol,
+    row: doorRow,
+    toCol: start.col,
+    toRow: start.row,
+    toDirection: 'down',
+    transition: null,
+    sceneId: null,
+    roomId: roomAt(project, start.col, start.row)?.id ?? null
+  })
+  return { col: doorCol, row: doorRow - 1 }
+}
+
 /** A room kept inside the map, whatever was asked for. */
 export function clampRoom(
   room: Pick<Room, 'col' | 'row' | 'cols' | 'rows'>,
@@ -1310,6 +1521,7 @@ export function cloneProject(project: Project): Project {
     title: { ...project.title },
     time: { ...project.time },
     journal: { ...project.journal },
+    menu: { ...project.menu },
     quests: project.quests.map((quest) => ({
       ...quest,
       offer: [...quest.offer],
@@ -1375,7 +1587,8 @@ export function projectsEqual(a: Project, b: Project): boolean {
     canonical(a.title) === canonical(b.title) &&
     canonical(a.quests) === canonical(b.quests) &&
     canonical(a.time) === canonical(b.time) &&
-    canonical(a.journal) === canonical(b.journal)
+    canonical(a.journal) === canonical(b.journal) &&
+    canonical(a.menu) === canonical(b.menu)
   )
 }
 
@@ -1445,6 +1658,7 @@ export type IssueKey =
   | 'portal-same-cell'
   | 'portal-twice'
   | 'edge-not-on-border'
+  | 'portal-no-interior'
   | 'water-walk'
   | 'hearts-no-danger'
   | 'drown-back-to-start'
@@ -1498,6 +1712,11 @@ export function checkProject(project: Project): Issue[] {
       if (!room || !onRoomBorder(room, portal.col, portal.row)) {
         issues.push({ level: 'info', key: 'edge-not-on-border', values: { id: portal.id } })
       }
+    }
+    // A ship opens into its own rooms. Landed in the open world it is a door
+    // that happens to look like a ship, and the author should know.
+    if (PORTALS[portal.kind]?.indoor && !roomAt(project, portal.toCol, portal.toRow)) {
+      issues.push({ level: 'error', key: 'portal-no-interior', values: { id: portal.id } })
     }
   }
 
@@ -2071,6 +2290,16 @@ function normalizeJournal(data: unknown): JournalConfig {
   return { enabled: raw.enabled === true }
 }
 
+function normalizeMenu(data: unknown): MenuConfig {
+  const raw = (data ?? {}) as Partial<MenuConfig>
+  return {
+    style:
+      typeof raw.style === 'string' && (MENU_STYLES as string[]).includes(raw.style)
+        ? (raw.style as MenuStyle)
+        : DEFAULT_MENU.style
+  }
+}
+
 function normalizeTitle(data: unknown, scenes: Scene[]): TitleConfig {
   const raw = (data ?? {}) as Partial<TitleConfig>
   const wanted = typeof raw.introSceneId === 'string' ? raw.introSceneId : null
@@ -2266,6 +2495,7 @@ export function normalizeProject(data: unknown): Project {
     title: normalizeTitle(raw.title, scenes),
     quests: normalizeQuests(raw.quests, characters, items, coins, map),
     time: normalizeTime(raw.time),
-    journal: normalizeJournal(raw.journal)
+    journal: normalizeJournal(raw.journal),
+    menu: normalizeMenu(raw.menu)
   }
 }

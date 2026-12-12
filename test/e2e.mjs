@@ -381,7 +381,11 @@ async function run(language, port, expected) {
     // --- A portal is a wizard: the keyboard picks the cell, the wizard asks
     // where it comes out.
     const portalKinds = await page.evaluate('document.querySelectorAll("#portals .portal").length')
-    check(`${expected.lang}: eight kinds of portal in the palette`, portalKinds === 8)
+    check(
+      `${expected.lang}: thirteen kinds of portal in the palette, transport and ship included`,
+      portalKinds === 13,
+      `kinds: ${portalKinds}`
+    )
     await page.evaluate('document.querySelector("#portals .portal").click()')
     await sleep(150)
     check(
@@ -441,6 +445,58 @@ async function run(language, port, expected) {
       withoutPortal.portals.length === 2
     )
 
+    // --- A ship is a place as well as a way in: the wizard builds its inside
+    await page.evaluate(`document.querySelector('#portals .portal[data-portal="ship"]').click()`)
+    await sleep(150)
+    await press('ArrowRight', 'ArrowRight', 39)
+    await sleep(120)
+    await press('Enter', 'Enter', 13)
+    await sleep(400)
+    check(
+      `${expected.lang}: a ship asks for a room to open into`,
+      await page.evaluate(`(() => /room of its own|stanza sua/i.test(document.getElementById('portal-body').textContent || ''))()`)
+    )
+    check(
+      `${expected.lang}: and the wizard can build the deck for you`,
+      await page.evaluate(`(() => {
+        const button = [...document.querySelectorAll('#portal-body button')]
+          .find((one) => /inside of the ship|interno della nave/i.test(one.textContent || ''))
+        if (!button) return false
+        button.click()
+        return true
+      })()`)
+    )
+    await sleep(900)
+    const withDeck = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: the deck is a room, with a door back out`,
+      withDeck.rooms.length === 2 && withDeck.portals.length === 3,
+      `rooms ${withDeck.rooms.length}, portals ${withDeck.portals.length}`
+    )
+    check(
+      `${expected.lang}: the ship now opens into it`,
+      await page.evaluate(`(() => /opens into the room|si apre nella stanza/i.test(document.getElementById('portal-body').textContent || ''))()`)
+    )
+    await page.evaluate('document.querySelector("#portal-body .row.end button.primary").click()')
+    await sleep(700)
+    const withShip = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    const shipPortal = withShip.portals.find((one) => one.kind === 'ship')
+    check(
+      `${expected.lang}: the ship lands inside a room, not in a meadow`,
+      Boolean(shipPortal) &&
+        withShip.rooms.some(
+          (room) =>
+            shipPortal.toCol >= room.col &&
+            shipPortal.toCol < room.col + room.cols &&
+            shipPortal.toRow >= room.row &&
+            shipPortal.toRow < room.row + room.rows
+        ),
+      `ship at ${shipPortal?.toCol},${shipPortal?.toRow}`
+    )
+    await page.screenshot(`${language}-ship.png`)
+    await page.evaluate('document.querySelector("#card button.danger").click()')
+    await sleep(700)
+
     // --- The scenes window: a cutscene is a list of steps
     await page.evaluate('document.getElementById("scenes").click()')
     await sleep(400)
@@ -481,8 +537,9 @@ async function run(language, port, expected) {
         false
     )
     check(
-      `${expected.lang}: it lists the room`,
-      (await page.evaluate('document.querySelectorAll("#world-body .room-card").length')) === 1
+      `${expected.lang}: it lists the rooms`,
+      (await page.evaluate('document.querySelectorAll("#world-body .room-card").length')) === 2,
+      `rooms: ${await page.evaluate('document.querySelectorAll("#world-body .room-card").length')}`
     )
     check(
       `${expected.lang}: it offers the seven transitions`,
@@ -801,6 +858,25 @@ async function run(language, port, expected) {
       `journal: ${JSON.stringify(withJournal.journal)}`
     )
 
+    check(
+      `${expected.lang}: the menu of the game has two looks to choose from`,
+      await page.evaluate(`(() => {
+        const select = [...document.querySelectorAll('#rules-body select')]
+          .find((one) => [...one.options].some((option) => option.value === 'full'))
+        if (!select) return false
+        select.value = 'full'
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+        return true
+      })()`)
+    )
+    await sleep(700)
+    const withMenu = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: the look of the menu is saved with the world`,
+      withMenu.menu && withMenu.menu.style === 'full',
+      `menu: ${JSON.stringify(withMenu.menu)}`
+    )
+
     // Back to the safe rule for the rest of the run.
     await page.evaluate(`(() => {
       const select = document.querySelector('#rules-body select')
@@ -922,14 +998,16 @@ async function run(language, port, expected) {
         const data = ctx.getImageData(0, 0, c.width, Math.floor(c.height * 0.3)).data
         const counts = new Map()
         let total = 0
+        let light = 0
         for (let i = 0; i < data.length; i += 4 * 13) {
           const key = data[i] + ',' + data[i + 1] + ',' + data[i + 2]
           counts.set(key, (counts.get(key) || 0) + 1)
+          light += data[i] + data[i + 1] + data[i + 2]
           total += 1
         }
         let best = 0
         for (const value of counts.values()) if (value > best) best = value
-        return { flat: best / total, colours: counts.size }
+        return { flat: best / total, colours: counts.size, light: light / total }
       })()`)
     const worldStrip = await stripColours()
     await page.send('Input.dispatchKeyEvent', {
@@ -974,6 +1052,72 @@ async function run(language, port, expected) {
           'document.getElementById("play-overlay").classList.contains("hidden")'
         )) === false,
       `flat ${worldStrip.flat.toFixed(2)} -> ${journalStrip.flat.toFixed(2)} -> ${afterJournal.flat.toFixed(2)}`
+    )
+
+    // --- The menu of the game: M opens it, saving writes a slot of its own
+    const worldFlat = await stripColours()
+    await press('KeyM', 'm', 77)
+    await sleep(400)
+    const menuFlat = await stripColours()
+    // A box of the game is a little see-through, so it is the light of the strip
+    // that tells a menu from a meadow, not the flatness of it.
+    check(
+      `${expected.lang}: M opens the menu of the game over the world`,
+      Math.abs(menuFlat.light - worldFlat.light) > 8,
+      `light ${worldFlat.light.toFixed(0)} -> ${menuFlat.light.toFixed(0)}`
+    )
+    await page.screenshot(`${language}-menu.png`)
+    // The bag, the journal, then saving: two steps down and Enter.
+    await press('ArrowDown', 'ArrowDown', 40)
+    await sleep(120)
+    await press('ArrowDown', 'ArrowDown', 40)
+    await sleep(150)
+    await press('Enter', 'Enter', 13)
+    await sleep(400)
+    const picking = await stripColours()
+    check(
+      `${expected.lang}: saving asks which slot`,
+      Math.abs(picking.light - worldFlat.light) > 8,
+      `light ${picking.light.toFixed(0)}`
+    )
+    await page.screenshot(`${language}-save.png`)
+    await press('Enter', 'Enter', 13)
+    await sleep(500)
+    const slotText = await page.evaluate(`(() => {
+      const key = Object.keys(localStorage).find((one) => one.includes('/slot/0'))
+      return key ? localStorage.getItem(key) || '' : ''
+    })()`)
+    check(
+      `${expected.lang}: the slot is written, under the name of the game`,
+      slotText.length > 80 && slotText.includes('"minutes"'),
+      `slot length ${slotText.length}`
+    )
+    // Back in the game, and the menu now offers to load it.
+    await press('KeyM', 'm', 77)
+    await sleep(350)
+    await press('ArrowDown', 'ArrowDown', 40)
+    await sleep(100)
+    await press('ArrowDown', 'ArrowDown', 40)
+    await sleep(100)
+    await press('ArrowDown', 'ArrowDown', 40)
+    await sleep(100)
+    await press('Enter', 'Enter', 13)
+    await sleep(350)
+    const loading = await stripColours()
+    check(
+      `${expected.lang}: the menu now has a game to load`,
+      Math.abs(loading.light - worldFlat.light) > 8,
+      `light ${loading.light.toFixed(0)}`
+    )
+    await press('Escape', 'Escape', 27)
+    await sleep(200)
+    await press('Escape', 'Escape', 27)
+    await sleep(250)
+    check(
+      `${expected.lang}: backing out of the menu leaves the game running`,
+      (await page.evaluate(
+        'document.getElementById("play-overlay").classList.contains("hidden")'
+      )) === false
     )
 
     // --- Walking into the front door: a portal, a fade, and a room

@@ -10,6 +10,7 @@ import {
   DEFAULT_BAG,
   DEFAULT_COMBAT,
   DEFAULT_JOURNAL,
+  DEFAULT_MENU,
   DEFAULT_RULES,
   DEFAULT_TITLE,
   DEFAULT_TIME,
@@ -290,6 +291,7 @@ export function createStarterProject(): Project {
     // The starter village shows both: a journal to open, and a sun that sets.
     time: { mode: 'off', startHour: 9, daySeconds: 600, tint: true },
     journal: { enabled: true },
+    menu: { ...DEFAULT_MENU },
     quests: []
   }
 
@@ -412,6 +414,7 @@ export function createEmptyProject(): Project {
     title: { ...DEFAULT_TITLE },
     time: { ...DEFAULT_TIME },
     journal: { ...DEFAULT_JOURNAL },
+    menu: { ...DEFAULT_MENU },
     quests: []
   }
   placeCharacter(project, 'hero', Math.floor(project.map.cols / 2), Math.floor(project.map.rows / 2))

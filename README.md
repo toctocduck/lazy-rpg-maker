@@ -45,6 +45,10 @@ want your own art, there is one format to respect and no metadata to fill in.
   them (4 to 10, 10 to 18, then night), a clock that is the machine's or the
   game's own, a light that follows it, and a journal page (J) with the errands
   taken on — on by choice, off by default.
+- **A menu of the game** (**M** or Start): bag, journal, *Save game* in one of
+  three slots, *Load a game*, back to the game — as a panel on the side or the
+  whole screen, chose by the project. Saves can also be written to a named JSON
+  file (`harbour-town-20240506-090705.json`) and read back.
 - **Sprite sheets you bring**: two accepted sizes, decided by the file itself.
   See [docs/ASSET-FORMAT.md](docs/ASSET-FORMAT.md).
 - **Play in the window** with F5, and come back with Escape.
@@ -108,9 +112,12 @@ other on a sandwich.
 | Bag, items, coins | the Bag button | — | — |
 | Play | the Play button | `F5` | — |
 | Walk | — | arrows or `WASD` | d-pad or left stick |
-| Talk | — | `Enter` or `Space` | `A` or `Start` |
+| Talk | — | `Enter` or `Space` | `A` |
 | Open the bag | — | `I` | `Y` or `Select` |
 | In the bag: use, drop, close | — | `Enter`, `X`, `I` or `Esc` | `A`, `B`, `Y` |
+| Open the journal | — | `J` | — |
+| The menu of the game | — | `M` | `Start` |
+| In the menu: choose, back | — | `Enter`, `Esc` | `A`, `B` |
 | Back to the editor | — | `Esc` | — |
 
 ## How it is built
@@ -170,6 +177,24 @@ takes), a way in, a way out, a direction to face on arrival, an optional
 transition of its own, and an optional scene to play when you arrive. A portal
 does not fire twice in a row: after you land on one, it stays quiet until you
 step off it, or two doors facing each other would bounce you for ever.
+
+There are **thirteen kinds**, and they are not all the same sort of thing:
+
+| Kind | What it is |
+| --- | --- |
+| Door, stairs up, stairs down, cave, tunnel, elevator, teleport circle | a way in, where the walk goes on straight away |
+| Edge of the map | a path that leaves the picture and comes back in from the far side |
+| Train, ferry, bus, taxi | **transport only**: you step in, the trip happens, you step out. The journey is a line written on the black ("The train carries you away, and the fields go by.") — no corridor to walk down, because a bus has no rooms |
+| Ship | a **place as well as a way in**: it has to open into a room of its own |
+
+The ship is the one that nests, the way the S.S. Anne did: the gangway opens onto
+a **deck**, the deck is an ordinary room, and the cabins are more rooms with a
+door inside the deck that points at them. The portal wizard builds the deck for
+you when there is none yet — an eight by six room with a stone floor, a wall
+around it and a door in its bottom wall that leads back to the harbour — so the
+first one takes a click and the rest is ordinary room work. A ship that opens
+into the open world is reported in the checks, because it would be a door that
+looks like a ship.
 
 **Scenes** are the cutscenes. A scene is a list of steps played in order, each
 with its own length in seconds:
@@ -260,12 +285,36 @@ fading in and out on its own length. Two of them make a studio name and a title,
 that is the whole of a classic opening sequence. The opening scene is a scene, so it
 can also fade, shake, or say something.
 
-**Saves** are deliberately dull. There is no save screen and no slots: the game
-writes one save by itself, every time the hero **lands somewhere new** (after a
-portal, a door, a stair) and every time the page is left or hidden — which on a
-phone is the moment that matters. *Continue* puts the hero back there, with its
-hearts, its bag, its coins, and the chests it has already emptied. *New game*
+**Saves** come in two layers, and the two answer two different questions.
+
+*Where was I?* is answered without asking anything: the game writes one save by
+itself every time the hero **lands somewhere new** (after a portal, a door, a
+stair) and every time the page is left or hidden — which on a phone is the moment
+that matters. *Continue* puts the hero back there, with its hearts, its bag, its
+coins, the hour of the world and the chests it has already emptied. *New game*
 forgets all of it and plays the introduction.
+
+*Let me keep this one* is answered by the **menu of the game** (**M**, or Start on
+a controller): the bag, the journal, *Save game*, *Load a game*, back to the game.
+Saving asks which of **three slots** to write, and says the hour of the world and
+the day it was written next to each. Loading reads one back into the running game,
+which is the point of having it in the menu rather than only on the title screen:
+a mistake at the end of a dungeon is not a reason to lose the evening. The title
+menu also offers *Load a save*, but only when a slot has something in it.
+
+**Why both a handheld and a bigger game.** Gold and Silver had one save and asked
+you to write it from the menu; Skyrim writes by itself and lets you choose from a
+list. This maker takes the polite half of each: nothing is ever lost by forgetting
+to save, and nothing is ever overwritten without being asked. The automatic save
+is never touched by the slots, so *Continue* keeps working whatever the player
+does with them.
+
+**Files.** A save can also leave the browser: *Write a save file…* downloads a
+JSON named after the game and the moment
+(`harbour-town-20240506-090705.json`), and *Read a save file…* puts one back.
+That is the backup, the way to move a game to another machine, and the way to keep
+a run worth remembering. Nothing is uploaded: a file is the only thing that ever
+leaves the device, and only when asked.
 
 The save lives in the browser's own storage, under the name of the game, so the
 exported file keeps working when it is opened again tomorrow, on the same machine
@@ -395,6 +444,11 @@ styles (rounded, plain, light like a handheld, parchment), four fonts (system,
 typewriter, book, spaced out) and three text colours. Menus, dialogue, titles and
 the play window all follow it.
 
+The **menu of the game** has a look of its own as well: *a panel on the side*, the
+way a handheld opened a small box in the corner, or *the whole screen*, the way a
+bigger game does it. It is in the Rules window, under the hour and the journal,
+and it is a project setting like everything else here.
+
 When a line does not come, the dialogue card has an **Ask an AI** link. It opens a
 short list — Duck.ai first, because it is free and does not keep a profile of you,
 then Mistral, Claude, Gemini and ChatGPT — and the chosen page opens in a panel at
@@ -430,7 +484,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 156 unit tests
+npm test             # 172 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -444,7 +498,7 @@ opens the quests window and makes a quest with the wizard, checks the autosave f
 cover the screen in Play mode, walks into the front door in Play mode to see the
 room and the cutscene, then builds a game file from the export and plays
 *that* — so the promise "one file that works" is checked, not assumed. There are
-172 checks, in English and in Italian. Screenshots land in
+198 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
@@ -457,8 +511,10 @@ the gift a chest gives once, the purse and its currencies, the fifteen combat
 mechanics and the battle scene each family produces, the foe that starts a fight
 instead of a conversation, the five kinds of errand and the three speeches a
 giver plays, the three parts of a day and its two clocks, the journal's order and
-its key, the hour that travels in a save, the opening cards and the menu, a save
-that comes back
+its key, the hour that travels in a save, the thirteen kinds of portal and the
+deck a ship builds for itself, the slots, the file name of a save, the menu that
+freezes the world and the title that only offers what exists, the opening cards
+and the menu, a save that comes back
 with its bag and its emptied chests, a save that is refused by the storage and
 falls back to memory, and the reading of a project saved by version 1.
 

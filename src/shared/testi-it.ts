@@ -176,6 +176,55 @@ export const ITALIAN: Record<string, string> = {
   'Arrives in the room: {name}': 'Arriva nella stanza: {name}',
   'Arrives in the open world.': 'Arriva allo scoperto.',
 
+  // I portali che portano soltanto: niente interni, solo il viaggio
+  Train: 'Treno',
+  Ferry: 'Traghetto',
+  Bus: 'Autobus',
+  Taxi: 'Taxi',
+  Ship: 'Nave',
+  'The train carries you away, and the fields go by.':
+    'Il treno ti porta via, e i campi scorrono.',
+  'The ferry rocks all the way across the water.': 'Il traghetto dondola per tutta la traversata.',
+  'The bus rattles on to the next stop.': "L'autobus sferraglia fino alla fermata dopo.",
+  'The taxi takes the shortest way there.': 'Il taxi prende la strada più corta.',
+  'All aboard.': 'Tutti a bordo.',
+  'A way of travelling, not a place: the player gets in, the trip goes by, the player gets out.':
+    'Un modo di viaggiare, non un posto: il giocatore sale, il viaggio passa, il giocatore scende.',
+  'The inside': "L'interno",
+  'It opens into the room {name}.': 'Si apre nella stanza {name}.',
+  'Cabins are more rooms: place a door inside this one and point it at them.':
+    'Le cabine sono altre stanze: metti una porta dentro questa e puntala verso di loro.',
+  'A ship opens into a room of its own: this cell is in the open world.':
+    'Una nave si apre in una stanza sua: questa casella è nel mondo aperto.',
+  'Make the inside of the ship': "Crea l'interno della nave",
+  'A ship needs a room to open into.': 'Una nave ha bisogno di una stanza in cui aprirsi.',
+  'The deck': 'Il ponte',
+
+  // Il menu del gioco e i salvataggi
+  'The menu of the game': 'Il menu del gioco',
+  'How the menu opens': 'Come si apre il menu',
+  'A panel on the side': 'Un riquadro di lato',
+  'The whole screen': 'Tutto lo schermo',
+  'M or Start opens it: the bag, the journal, saving and loading.':
+    'Si apre con M o Start: la borsa, il diario, salvare e caricare.',
+  'M for the menu': 'M per il menu',
+  Menu: 'Menu',
+  'Save game': 'Salva',
+  'Load a game': 'Carica',
+  'Load a save': 'Carica un salvataggio',
+  'Back to the game': 'Torna al gioco',
+  'Enter: choose · Esc: back': 'Invio: scegli · Esc: indietro',
+  'SAVE GAME': 'SALVA LA PARTITA',
+  'LOAD A GAME': 'CARICA UNA PARTITA',
+  'Slot {n}': 'Posto {n}',
+  'Slot {n}: empty': 'Posto {n}: vuoto',
+  'Write a save file…': 'Scrivi un file di salvataggio…',
+  'Read a save file…': 'Leggi un file di salvataggio…',
+  'The game is saved.': 'Partita salvata.',
+  'The game could not be saved.': 'Non è stato possibile salvare.',
+  'That slot is empty.': 'Quel posto è vuoto.',
+  'Loaded.': 'Caricato.',
+
   // I portali
   Portals: 'Portali',
   'Click where the portal starts, then where it comes out.':

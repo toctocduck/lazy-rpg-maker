@@ -45,7 +45,11 @@ import {
   tileAt,
   COMBAT_KINDS,
   COMBAT_SYSTEMS,
+  PORTAL_KINDS,
+  TILE_INDEX,
+  buildInterior,
   dayPhase,
+  findRoomSpot,
   JOURNAL_STATE_NAMES,
   PHASE_NAMES,
   phaseLight,
@@ -81,6 +85,17 @@ import {
   startOpening,
   advanceClock,
   camera,
+  hasSlotSave,
+  loadFromSlot,
+  openPick,
+  openPause,
+  pauseChoose,
+  pauseEntries,
+  pauseKey,
+  pickConfirm,
+  pickKey,
+  pickRows,
+  resumeFrom,
   canStand,
   cellInFront,
   clockText,
@@ -93,6 +108,7 @@ import {
   endScene,
   startScene,
   startTrip,
+  startWorld,
   takeGift,
   talk,
   transitionPaint,
@@ -125,11 +141,18 @@ import { MIN_VIEW_COLS, MIN_VIEW_ROWS, chooseViewport } from '../src/shared/rend
 import {
   applySave,
   captureSave,
+  localSlots,
   localStore,
+  memorySlots,
   memoryStore,
   readSave,
+  readSaveFile,
+  saveFileName,
+  saveFileText,
   saveKey,
-  saveNow
+  saveNow,
+  slotKey,
+  SAVE_SLOTS
 } from '../src/shared/save'
 import { History } from '../src/shared/history'
 import { buildGameHtml, safeFileName } from '../src/shared/export-html'
@@ -690,10 +713,16 @@ describe('the controller', () => {
       left: false,
       right: false,
       talk: false,
-      bag: false
+      bag: false,
+      menu: false
     })
     // A pad with a Y button asks for the bag; the A button still talks.
     expect(readPad(pad([0, 0], [3])).bag).toBe(true)
+    expect(readPad(pad([0, 0], [0])).talk).toBe(true)
+    // Start belongs to the menu now: it is not a second talk key any more.
+    const start = readPad(pad([0, 0], [9]))
+    expect(start.menu).toBe(true)
+    expect(start.talk).toBe(false)
   })
 
   it('merges keyboard and pad, and fires talk only once per press', () => {
@@ -817,6 +846,8 @@ function allPhrases(): Set<string> {
   for (const site of AI_SITES) phrases.add(site.note)
   for (const kind of Object.keys(PORTALS) as PortalKind[]) {
     phrases.add(PORTALS[kind].name)
+    // The line a train or a ferry writes on the black travels through t() too.
+    if (PORTALS[kind].card) phrases.add(PORTALS[kind].card as string)
   }
   for (const kind of Object.keys(CHARACTERS) as CharacterKind[]) {
     phrases.add(CHARACTERS[kind].name)
@@ -1097,7 +1128,8 @@ describe('portals', () => {
       toRow: 0,
       toDirection: 'down',
       sceneId: null,
-      roomId: null
+      roomId: null,
+      card: null
     })
     expect(transitionPaint(make('fade-black'))).toEqual({ tone: 'black', cover: 0.5, wipe: null })
     expect(transitionPaint(make('fade-white'))?.tone).toBe('white')
@@ -1326,7 +1358,7 @@ describe('old projects and new fields', () => {
       ]
     }
     const project = normalizeProject(old)
-    expect(project.version).toBe(6)
+    expect(project.version).toBe(7)
     expect(project.assets).toEqual([])
     expect(project.rooms).toEqual([])
     expect(project.portals).toEqual([])
@@ -1341,6 +1373,7 @@ describe('old projects and new fields', () => {
     // And one written before the clock keeps no hours, and shows no journal.
     expect(project.time).toEqual({ mode: 'off', startHour: 9, daySeconds: 600, tint: true })
     expect(project.journal).toEqual({ enabled: false })
+    expect(project.menu).toEqual({ style: 'sidebar' })
   })
 
   it('drops a portal that points at a scene that no longer exists', () => {
@@ -3099,5 +3132,372 @@ describe('the journal', () => {
     const state = createState(project)
     state.minutes = 0
     expect(currentPhase(state)).toBe('night')
+  })
+})
+
+describe('ways of travelling', () => {
+  it('has a definition for every kind, and a drawing behind it', () => {
+    for (const kind of PORTAL_KINDS) {
+      const portal = PORTALS[kind]
+      expect(portal).toBeDefined()
+      expect(portal.duration).toBeGreaterThan(0)
+      expect(portal.name.length).toBeGreaterThan(2)
+    }
+    // The five new ones are in the palette, and the old ones did not move.
+    for (const kind of ['train', 'ferry', 'bus', 'taxi', 'ship'] as PortalKind[]) {
+      expect(PORTAL_KINDS).toContain(kind)
+    }
+    expect(PORTAL_KINDS[0]).toBe('door')
+  })
+
+  it('separates the ones that only carry you from the one that is a place', () => {
+    for (const kind of ['train', 'ferry', 'bus', 'taxi'] as PortalKind[]) {
+      expect(PORTALS[kind].indoor).toBe(false)
+      // A line on the black is all the scene a bus can afford.
+      expect(PORTALS[kind].card).toBeTruthy()
+    }
+    expect(PORTALS.ship.indoor).toBe(true)
+    expect(PORTALS.ship.card).toBe('All aboard.')
+    // A door does not talk to anybody.
+    expect(PORTALS.door.card).toBeNull()
+  })
+
+  it('writes the line of the journey while the screen is black', () => {
+    const project = normalizeProject({
+      name: 'Rails',
+      map: { cols: 12, rows: 10, ground: new Array(120).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      portals: [
+        {
+          id: 'g1',
+          kind: 'train',
+          col: 3,
+          row: 2,
+          toCol: 8,
+          toRow: 6,
+          toDirection: 'down',
+          transition: null,
+          sceneId: null,
+          roomId: null
+        }
+      ]
+    })
+    const state = createState(project)
+    const portal = project.portals[0]
+    startTrip(state, project, portal)
+    expect(state.transition).not.toBeNull()
+    expect(state.transition?.card).toBe(
+      'The train carries you away, and the fields go by.'
+    )
+    // And a plain door has nothing to say.
+    startTrip(state, project, { ...portal, kind: 'door' })
+    expect(state.transition?.card).toBeNull()
+  })
+
+  it('builds the inside of a ship, with a way back out', () => {
+    const project = normalizeProject({
+      name: 'Harbour',
+      map: { cols: 24, rows: 20, ground: new Array(480).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }]
+    })
+    const spot = buildInterior(project, { col: 4, row: 4 }, 'The deck')
+    expect(spot).not.toBeNull()
+    const room = project.rooms[0]
+    expect(room.name).toBe('The deck')
+    // The hero lands inside the room, on the cell in front of the door.
+    expect(spot?.col).toBeGreaterThanOrEqual(room.col)
+    expect(spot?.col).toBeLessThan(room.col + room.cols)
+    expect(spot?.row).toBe(room.row + room.rows - 2)
+    expect(roomAt(project, spot?.col ?? 0, spot?.row ?? 0)?.id).toBe(room.id)
+    // A wall around, a deck inside, and a door through the bottom wall.
+    expect(tileAt(project.map, room.col, room.row)).toBe(TILE_INDEX.wall)
+    expect(tileAt(project.map, room.col + 1, room.row + 1)).toBe(TILE_INDEX.stone)
+    const door = project.portals[0]
+    expect(door.kind).toBe('door')
+    expect(door.col).toBe(room.col + Math.floor(room.cols / 2))
+    expect(door.row).toBe(room.row + room.rows - 1)
+    expect(door.toCol).toBe(4)
+    expect(door.toRow).toBe(4)
+    expect(tileAt(project.map, door.col, door.row)).toBe(TILE_INDEX.stone)
+    // Twice would stack a second deck somewhere else, not on the first.
+    const again = buildInterior(project, { col: 4, row: 4 }, 'The deck')
+    expect(again).not.toBeNull()
+    expect(project.rooms).toHaveLength(2)
+    expect(project.rooms[0].col === project.rooms[1].col && project.rooms[0].row === project.rooms[1].row).toBe(false)
+  })
+
+  it('refuses to build an inside where there is no room left', () => {
+    const tiny = normalizeProject({
+      name: 'Pea',
+      map: { cols: 6, rows: 6, ground: new Array(36).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] }]
+    })
+    expect(findRoomSpot(tiny, 8, 6)).toBeNull()
+    expect(buildInterior(tiny, { col: 2, row: 2 }, 'The deck')).toBeNull()
+    expect(tiny.rooms).toHaveLength(0)
+    expect(tiny.portals).toHaveLength(0)
+  })
+
+  it('says when a ship has nowhere to open into', () => {
+    const project = normalizeProject({
+      name: 'Harbour',
+      map: { cols: 20, rows: 16, ground: new Array(320).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      portals: [
+        {
+          id: 'g1',
+          kind: 'ship',
+          col: 3,
+          row: 3,
+          toCol: 10,
+          toRow: 8,
+          toDirection: 'up',
+          transition: null,
+          sceneId: null,
+          roomId: null
+        }
+      ]
+    })
+    const issues = checkProject(project)
+    expect(issues.map((issue) => issue.key)).toContain('portal-no-interior')
+    // Build the deck and point the gangway at it: the complaint is gone.
+    const spot = buildInterior(project, { col: 3, row: 3 }, 'The deck')
+    project.portals[0].toCol = spot?.col ?? 0
+    project.portals[0].toRow = spot?.row ?? 0
+    expect(checkProject(project).map((issue) => issue.key)).not.toContain('portal-no-interior')
+    // A train to the open world is fine: it carries you, it does not open into
+    // anything.
+    project.portals[0].kind = 'train'
+    project.portals[0].toCol = 1
+    project.portals[0].toRow = 1
+    expect(checkProject(project).map((issue) => issue.key)).not.toContain('portal-no-interior')
+  })
+})
+
+describe('the slots, the menu and the files', () => {
+  function harbourProject(extra: Record<string, unknown> = {}): Project {
+    return normalizeProject({
+      name: 'Harbour Town',
+      map: { cols: 14, rows: 12, ground: new Array(168).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      ...extra
+    })
+  }
+
+  /** A storage that is a plain object, so a test can look inside it. */
+  function fakeStorage(): { items: Map<string, string>; getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void } {
+    const items = new Map<string, string>()
+    return {
+      items,
+      getItem: (key) => items.get(key) ?? null,
+      setItem: (key, value) => {
+        items.set(key, value)
+      },
+      removeItem: (key) => {
+        items.delete(key)
+      }
+    }
+  }
+
+  it('names a save file after the game and the moment', () => {
+    const project = harbourProject()
+    const name = saveFileName(project, new Date(2024, 4, 6, 9, 7, 5).getTime())
+    expect(name).toBe('harbour-town-20240506-090705.json')
+    // Two saves in the same second of different games never collide.
+    expect(saveFileName(normalizeProject({ name: 'Àccenti & Co' }), 0)).toMatch(
+      /^accenti-co-\d{8}-\d{6}\.json$/
+    )
+  })
+
+  it('writes and reads a save file, and refuses rubbish', () => {
+    const project = harbourProject()
+    const state = createState(project)
+    state.minutes = 12 * 60
+    const text = saveFileText(captureSave(state))
+    expect(text).toContain('"minutes": 720')
+    const read = readSaveFile(text)
+    expect(read?.minutes).toBe(720)
+    expect(readSaveFile('not json')).toBeNull()
+    expect(readSaveFile('{"hero":{}}')).toBeNull()
+  })
+
+  it('keeps three slots, in the browser or in a variable', () => {
+    expect(SAVE_SLOTS).toBe(3)
+    const project = harbourProject()
+    const state = createState(project)
+    const kept = captureSave(state)
+
+    const lib = memorySlots()
+    expect(lib.read(0)).toBeNull()
+    lib.write(1, kept)
+    expect(lib.read(1)?.hero.x).toBe(kept.hero.x)
+    // Out of range slots land inside the three, they do not create a fourth.
+    lib.write(9, kept)
+    expect(lib.read(2)).not.toBeNull()
+    lib.clear(2)
+    expect(lib.read(2)).toBeNull()
+
+    const storage = fakeStorage()
+    const key = saveKey(project)
+    const slots = localSlots(key, storage)
+    slots.write(0, kept)
+    expect(storage.items.has(slotKey(key, 0))).toBe(true)
+    expect(slotKey(key, 0)).toBe('lazy-rpg-maker/save/harbour-town/slot/0')
+    expect(slots.read(0)?.hero.x).toBe(kept.hero.x)
+    // A file that was edited into rubbish reads as nothing, not as a crash.
+    storage.items.set(slotKey(key, 1), '{"hero":{}')
+    expect(slots.read(1)).toBeNull()
+    // And no storage at all is a session, not an error.
+    const nowhere = localSlots(key, null)
+    nowhere.write(0, kept)
+    expect(nowhere.read(0)).not.toBeNull()
+  })
+
+  it('opens a menu with the doors a world actually has', () => {
+    const plain = harbourProject()
+    const state = createState(plain)
+    startWorld(state, plain)
+    expect(pauseEntries(state, plain)).toEqual(['bag', 'save', 'close'])
+    // A journal the world switched off is not a door.
+    const withJournal = harbourProject({ journal: { enabled: true } })
+    const other = createState(withJournal)
+    startWorld(other, withJournal)
+    expect(pauseEntries(other, withJournal)).toEqual(['bag', 'journal', 'save', 'close'])
+    // Loading appears when there is a slot to load.
+    other.slots = memorySlots()
+    other.slots.write(0, captureSave(other))
+    expect(pauseEntries(other, withJournal)).toContain('load')
+    expect(hasSlotSave(other)).toBe(true)
+  })
+
+  it('freezes the world while the menu is open, and closes on its own key', () => {
+    const project = harbourProject()
+    const state = createState(project)
+    startWorld(state, project)
+    expect(openPause(state, project)).toBe(true)
+    const before = state.hero.x
+    for (let i = 0; i < 10; i += 1) advance(state, project, { ...NO_INPUT, right: true }, 0.1)
+    expect(state.hero.x).toBe(before)
+    // The cursor wraps, the way every list here does.
+    pauseKey(state, project, 'ArrowUp')
+    expect(state.pause?.index).toBe(pauseEntries(state, project).length - 1)
+    pauseKey(state, project, 'ArrowDown')
+    expect(state.pause?.index).toBe(0)
+    pauseKey(state, project, 'KeyM')
+    expect(state.pause).toBeNull()
+    // A dialogue has the keys while it is up: the menu waits its turn.
+    state.dialogue = { speaker: 'farmer', kind: 'character', lines: ['Hi.'], index: 0 }
+    expect(openPause(state, project)).toBe(false)
+    state.dialogue = null
+    // Choosing the bag closes the menu and opens the bag.
+    openPause(state, project)
+    state.pause = { index: pauseEntries(state, project).indexOf('bag') }
+    pauseChoose(state, project)
+    expect(state.pause).toBeNull()
+    expect(state.bagOpen).toBe(true)
+    closeBag(state)
+  })
+
+  it('saves where the player pointed, and loads it back', () => {
+    const project = harbourProject()
+    const slots = memorySlots()
+    const state = createState(project, memoryStore(), slots)
+    startWorld(state, project)
+    state.hero.x = 6.5
+    state.hero.y = 4 + FEET_IN_CELL
+    state.minutes = 18 * 60
+
+    expect(openPause(state, project)).toBe(true)
+    state.pause = { index: pauseEntries(state, project).indexOf('save') }
+    expect(pauseChoose(state, project)).toBe(true)
+    expect(state.pick?.mode).toBe('save')
+    expect(pickRows(state)[0].data).toBeNull()
+    pickKey(state, project, 'Enter')
+    expect(slots.read(0)).not.toBeNull()
+    expect(state.pick).toBeNull()
+    expect(state.pause).toBeNull()
+    expect(state.notice?.text).toBe('The game is saved.')
+    expect(slots.read(0)?.minutes).toBe(18 * 60)
+
+    // Walk away, then load the slot and be back where the save was.
+    state.hero.x = 10.5
+    state.minutes = 6 * 60
+    expect(loadFromSlot(state, project, 0)).toBe(true)
+    expect(state.hero.x).toBeCloseTo(6.5)
+    expect(state.minutes).toBe(18 * 60)
+    expect(state.notice?.text).toBe('Loaded.')
+    // An empty slot says so instead of doing nothing.
+    expect(loadFromSlot(state, project, 2)).toBe(false)
+    expect(state.notice?.text).toBe('That slot is empty.')
+  })
+
+  it('asks the page for a file instead of touching the disk itself', () => {
+    const project = harbourProject()
+    const state = createState(project, null, memorySlots())
+    startWorld(state, project)
+    expect(openPick(state, 'save')).toBe(true)
+    pickKey(state, project, 'ArrowUp')
+    expect(state.pick?.index).toBe(SAVE_SLOTS)
+    pickConfirm(state, project)
+    expect(state.fileTask).toBe('save')
+    expect(state.pick).toBeNull()
+    // And it is a wish, not a thing done: it waits to be taken.
+    expect(state.fileTask).toBe('save')
+    state.fileTask = null
+    // Without slots there is nothing to write: the file row is still reachable
+    // through a load, which is where a player would come from.
+    const bare = createState(project)
+    startWorld(bare, project)
+    expect(openPick(bare, 'save')).toBe(false)
+    expect(openPick(bare, 'load')).toBe(true)
+  })
+
+  it('resumes a running game from a save, closing every screen', () => {
+    const project = harbourProject()
+    const slots = memorySlots()
+    const state = createState(project, memoryStore(), slots)
+    startWorld(state, project)
+    state.hero.x = 8.5
+    slots.write(2, captureSave(state))
+    state.hero.x = 1.5
+    openPause(state, project)
+    expect(resumeFrom(state, project, slots.read(2))).toBe(true)
+    expect(state.hero.x).toBeCloseTo(8.5)
+    expect(state.pause).toBeNull()
+    expect(state.pick).toBeNull()
+    expect(resumeFrom(state, project, null)).toBe(false)
+  })
+
+  it('offers the slots from the title only when a slot has something', () => {
+    const project = harbourProject({ title: { menu: true, introSceneId: null } })
+    const slots = memorySlots()
+    const state = createState(project, memoryStore(), slots)
+    startOpening(state, project)
+    expect(menuEntries(state)).toEqual(['new'])
+    slots.write(1, captureSave(state))
+    const again = createState(project, memoryStore(), slots)
+    startOpening(again, project)
+    expect(menuEntries(again)).toEqual(['new', 'load'])
+    // Choosing it opens the slots and does not start anything yet.
+    again.menu = { index: menuEntries(again).indexOf('load') }
+    expect(menuConfirm(again, project)).toBe(true)
+    expect(again.pick?.mode).toBe('load')
+    expect(again.menu).not.toBeNull()
+    // Backing out returns to the title.
+    pickKey(again, project, 'Escape')
+    expect(again.pick).toBeNull()
+    expect(again.menu).not.toBeNull()
+    // Choosing the slot plays it, without the opening scene.
+    again.pick = { mode: 'load', index: 1 }
+    expect(pickConfirm(again, project)).toBe(true)
+    expect(again.menu).toBeNull()
+    expect(again.cutscene).toBeNull()
+  })
+
+  it('takes a new style of menu from the project, and refuses a broken one', () => {
+    const project = harbourProject({ menu: { style: 'full' } })
+    expect(project.menu.style).toBe('full')
+    const broken = normalizeProject({ ...project, menu: { style: 'round' } })
+    expect(broken.menu.style).toBe('sidebar')
   })
 })

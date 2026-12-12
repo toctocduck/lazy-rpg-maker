@@ -22,6 +22,7 @@ import {
   FONT_STYLES,
   MAX_QUESTS,
   MAX_ROOMS,
+  MENU_STYLES,
   MAX_STEPS,
   QUEST_KINDS,
   QUEST_KIND_LIST,
@@ -59,6 +60,7 @@ import {
   type Quest,
   type QuestKind,
   type QuestReward,
+  type MenuStyle,
   type TimeConfig,
   type TimeMode,
   type RespawnRule,
@@ -671,6 +673,11 @@ let draft: {
 export interface PortalWizardHandlers {
   create(portal: Omit<Portal, 'id'>): void
   cancel(): void
+  /**
+   * Builds the inside of a place that is also a way in — a ship's deck — and
+   * says where the hero lands. Null when the map has no room left for it.
+   */
+  buildInside?(kind: PortalKind): { col: number; row: number } | null
 }
 
 /** The first free cell around a point, so a new portal is not born in a wall. */
@@ -762,6 +769,22 @@ function drawPortalWizard(
     redrawWizard()
   })
   body.append(field(t('Kind of way out'), kind))
+
+  // What this kind of way out does, in its own words: a train only carries you,
+  // and a ship is a place. The author should not have to remember which is which.
+  const definition = PORTALS[draft.kind]
+  if (definition.card) {
+    body.append(make('p', 'muted', t(definition.card)))
+  }
+  if (!definition.indoor && draft.kind !== 'edge') {
+    body.append(
+      make(
+        'p',
+        'muted',
+        t('A way of travelling, not a place: the player gets in, the trip goes by, the player gets out.')
+      )
+    )
+  }
 
   // 2. The edge portal has no destination to choose: it is the other side.
   if (draft.kind === 'edge') {
@@ -859,6 +882,39 @@ function drawPortalWizard(
   )
   body.append(coords)
 
+  // 3b. A way in with an inside: it has to open into a room, and if the map has
+  // none yet the wizard builds the deck for you.
+  if (definition.indoor) {
+    body.append(make('h3', '', t('The inside')))
+    const inside = roomAt(project, draft.toCol, draft.toRow)
+    if (inside) {
+      body.append(make('p', 'muted', t('It opens into the room {name}.', { name: inside.name })))
+      body.append(
+        make(
+          'p',
+          'muted',
+          t('Cabins are more rooms: place a door inside this one and point it at them.')
+        )
+      )
+    } else {
+      body.append(
+        make('p', 'warning', t('A ship opens into a room of its own: this cell is in the open world.'))
+      )
+      if (handlers.buildInside) {
+        const build = button('ghost small', t('Make the inside of the ship'))
+        build.addEventListener('click', () => {
+          const spot = handlers.buildInside?.(draft?.kind ?? 'ship') ?? null
+          if (!draft || !spot) return
+          draft.toCol = spot.col
+          draft.toRow = spot.row
+          draft.toDirection = 'up'
+          redrawWizard()
+        })
+        body.append(build)
+      }
+    }
+  }
+
   // 4. How it looks going there, and what happens on arrival.
   const transition = selectOf(transitionOptions(), draft.transition ?? '')
   transition.addEventListener('change', () => {
@@ -888,6 +944,9 @@ function drawPortalWizard(
   }
   if (project.portals.some((p) => p.col === start.col && p.row === start.row)) {
     problems.push(t('There is already a portal on this cell.'))
+  }
+  if (definition.indoor && !roomAt(project, draft.toCol, draft.toRow)) {
+    problems.push(t('A ship needs a room to open into.'))
   }
   const room = roomAt(project, draft.toCol, draft.toRow)
   if (room) body.append(make('p', 'muted', t('Arrives in the room: {name}', { name: room.name })))
@@ -984,6 +1043,8 @@ export interface RulesHandlers {
   /** The clock, and the journal the player can open. */
   setTime<K extends keyof TimeConfig>(key: K, value: TimeConfig[K]): void
   setJournal(enabled: boolean): void
+  /** How the menu of the game looks. */
+  setMenu(style: MenuStyle): void
 }
 
 export function waterName(rule: WaterRule): string {
@@ -1260,6 +1321,21 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     )
   }
 
+  body.append(make('h3', '', t('The menu of the game')))
+  const menuStyle = selectOf(
+    MENU_STYLES.map((style) => ({ value: style, label: menuStyleName(style) })),
+    project.menu.style
+  )
+  menuStyle.addEventListener('change', () => handlers.setMenu(menuStyle.value as MenuStyle))
+  body.append(field(t('How the menu opens'), menuStyle))
+  body.append(
+    make(
+      'p',
+      'muted',
+      t('M or Start opens it: the bag, the journal, saving and loading.')
+    )
+  )
+
   body.append(make('h3', '', t('How the words look')))
   const box = selectOf(
     BOX_STYLES.map((style) => ({ value: style, label: boxName(style) })),
@@ -1301,6 +1377,11 @@ export function timeName(mode: TimeMode): string {
   if (mode === 'real') return t('The clock of the machine')
   if (mode === 'game') return t("The game's own clock")
   return t('No clock: always day')
+}
+
+/** The two ways the menu of the game can look. */
+export function menuStyleName(style: MenuStyle): string {
+  return style === 'full' ? t('The whole screen') : t('A panel on the side')
 }
 
 export function boxName(style: BoxStyle): string {

@@ -41,7 +41,15 @@ import {
   type SceneStep,
   type TransitionId
 } from './doc'
-import { applySave, saveNow, type SaveStore } from './save'
+import {
+  SAVE_SLOTS,
+  applySave,
+  captureSave,
+  saveNow,
+  type SaveData,
+  type SaveSlots,
+  type SaveStore
+} from './save'
 import { t } from './i18n'
 import { characterMask, maskBlocksBox, tileMask } from './collision'
 
@@ -136,6 +144,8 @@ export interface TransitionRun {
   toDirection: Direction
   sceneId: string | null
   roomId: string | null
+  /** A line to write on the black while the trip happens, or null. */
+  card: string | null
 }
 
 export interface CutsceneRun {
@@ -149,6 +159,12 @@ export interface CutsceneRun {
   fromFade: number
   /** The camera before the step, to tween the look from. */
   fromFocus: { x: number; y: number } | null
+}
+
+/** Choosing a slot: writing one, or reading one. */
+export interface PickRun {
+  mode: 'save' | 'load'
+  index: number
 }
 
 export interface GameState {
@@ -196,6 +212,18 @@ export interface GameState {
   /** The journal screen: whether it is open, and which errand is lit. */
   journalOpen: boolean
   journalIndex: number
+  /** The menu of the game, the one Start opens, or null. */
+  pause: { index: number } | null
+  /** The screen where a save slot is chosen, or null. */
+  pick: PickRun | null
+  /** The slots a player writes by hand, beside the automatic save. */
+  slots: SaveSlots | null
+  /**
+   * Something only the page can do: write a save to a file, or read one. The
+   * engine writes down the wish and the host does it, so this file keeps its
+   * promise of never touching the DOM.
+   */
+  fileTask: 'save' | 'load' | null
   /** The opening menu, or null while the game itself is being played. */
   menu: MenuRun | null
   /** Where this game keeps its save, or null in a world that never saves. */
@@ -213,7 +241,7 @@ export interface MenuRun {
   index: number
 }
 
-export type MenuChoice = 'new' | 'continue'
+export type MenuChoice = 'new' | 'continue' | 'load'
 
 /** One row of the bag: a kind of thing, and how many of it. */
 export interface BagEntry {
@@ -238,7 +266,11 @@ function freshScreen(): ScreenState {
  * where saves go: the same code runs in a world with one (the exported game,
  * Play mode) and in a test with none at all.
  */
-export function createState(project: Project, store: SaveStore | null = null): GameState {
+export function createState(
+  project: Project,
+  store: SaveStore | null = null,
+  slots: SaveSlots | null = null
+): GameState {
   const hero = findHero(project)
   const x = hero ? hero.x + 0.5 : project.map.cols / 2
   const y = hero ? hero.y + FEET_IN_CELL : project.map.rows / 2
@@ -277,7 +309,11 @@ export function createState(project: Project, store: SaveStore | null = null): G
     quests: {},
     minutes: project.time.startHour * 60,
     journalOpen: false,
-    journalIndex: 0
+    journalIndex: 0,
+    pause: null,
+    pick: null,
+    slots,
+    fileTask: null
   }
 }
 
@@ -719,6 +755,217 @@ export function dropBagItem(state: GameState, project: Project): boolean {
   return true
 }
 
+// --------------------------- The menu of the game ----------------------------
+// Start opens a small menu: the bag, the journal, saving and loading, and back
+// to the game. Saves are written when the player says so, in one of three slots,
+// the way a handheld asked before it wrote to the cartridge — but the automatic
+// save keeps doing its job, so "continue" always works.
+
+export type PauseChoice = 'bag' | 'journal' | 'save' | 'load' | 'close'
+
+export function pauseEntries(state: GameState, project: Project): PauseChoice[] {
+  const entries: PauseChoice[] = ['bag']
+  if (project.journal.enabled) entries.push('journal')
+  entries.push('save')
+  if (hasAnySave(state)) entries.push('load')
+  entries.push('close')
+  return entries
+}
+
+/** True when a player wrote a save by hand: there is something to choose. */
+export function hasSlotSave(state: GameState): boolean {
+  if (!state.slots) return false
+  for (let slot = 0; slot < SAVE_SLOTS; slot += 1) {
+    if (state.slots.read(slot)) return true
+  }
+  return false
+}
+
+/** True when there is anything at all to load: the automatic save, or a slot. */
+export function hasAnySave(state: GameState): boolean {
+  return state.hasSave || hasSlotSave(state)
+}
+
+/** Wraps a cursor around a list, the way every menu of that era did. */
+function wrapCursor(index: number, delta: number, count: number): number {
+  if (count <= 0) return 0
+  return (((index + delta) % count) + count) % count
+}
+
+export function openPause(state: GameState, _project?: Project): boolean {
+  if (state.pause || state.pick) return false
+  if (state.menu || state.dialogue || state.cutscene || state.transition) return false
+  state.pause = { index: 0 }
+  state.bagOpen = false
+  state.journalOpen = false
+  state.hero.steps = Math.round(state.hero.steps)
+  return true
+}
+
+export function closePause(state: GameState): void {
+  state.pause = null
+  state.pick = null
+}
+
+export function pauseMove(state: GameState, project: Project, delta: number): void {
+  const run = state.pause
+  if (!run || delta === 0) return
+  run.index = wrapCursor(run.index, delta, pauseEntries(state, project).length)
+}
+
+/** One key on the menu. Everything is swallowed: a menu must not leak keys. */
+export function pauseKey(state: GameState, project: Project, code: string): boolean {
+  if (!state.pause) return false
+  switch (code) {
+    case 'ArrowUp':
+    case 'KeyW':
+      pauseMove(state, project, -1)
+      return true
+    case 'ArrowDown':
+    case 'KeyS':
+      pauseMove(state, project, 1)
+      return true
+    case 'Enter':
+    case 'NumpadEnter':
+    case 'Space':
+    case 'KeyE':
+      pauseChoose(state, project)
+      return true
+    case 'Escape':
+    case 'KeyM':
+      closePause(state)
+      return true
+    default:
+      return true
+  }
+}
+
+export function pauseChoose(state: GameState, project: Project): boolean {
+  const run = state.pause
+  if (!run) return false
+  const choice = pauseEntries(state, project)[run.index] ?? 'close'
+  if (choice === 'bag') {
+    closePause(state)
+    openBag(state)
+    return true
+  }
+  if (choice === 'journal') {
+    closePause(state)
+    openJournal(state, project)
+    return true
+  }
+  if (choice === 'save') return openPick(state, 'save')
+  if (choice === 'load') return openPick(state, 'load')
+  closePause(state)
+  return true
+}
+
+/** How many rows the slot screen has: the slots, then the file. */
+export const PICK_ROWS = SAVE_SLOTS + 1
+
+export function openPick(state: GameState, mode: PickRun['mode']): boolean {
+  // Writing needs somewhere to write: a world without slots has the automatic
+  // save and nothing else.
+  if (mode === 'save' && !state.slots) return false
+  state.pick = { mode, index: 0 }
+  return true
+}
+
+export function pickMove(state: GameState, delta: number): void {
+  const run = state.pick
+  if (!run || delta === 0) return
+  run.index = wrapCursor(run.index, delta, PICK_ROWS)
+}
+
+/** What each row of the slot screen shows: the save, or nothing. */
+export function pickRows(state: GameState): Array<{ slot: number; data: SaveData | null }> {
+  const rows: Array<{ slot: number; data: SaveData | null }> = []
+  for (let slot = 0; slot < SAVE_SLOTS; slot += 1) {
+    rows.push({ slot, data: state.slots ? state.slots.read(slot) : null })
+  }
+  return rows
+}
+
+export function pickKey(state: GameState, project: Project, code: string): boolean {
+  const run = state.pick
+  if (!run) return false
+  switch (code) {
+    case 'ArrowUp':
+    case 'KeyW':
+      pickMove(state, -1)
+      return true
+    case 'ArrowDown':
+    case 'KeyS':
+      pickMove(state, 1)
+      return true
+    case 'Enter':
+    case 'NumpadEnter':
+    case 'Space':
+    case 'KeyE':
+      pickConfirm(state, project)
+      return true
+    case 'Escape':
+    case 'KeyM':
+    case 'Backspace':
+      state.pick = null
+      return true
+    default:
+      return true
+  }
+}
+
+export function pickConfirm(state: GameState, project: Project): boolean {
+  const run = state.pick
+  if (!run) return false
+  // The last row is the file: only the page can do that, so it is asked for.
+  if (run.index >= SAVE_SLOTS) {
+    state.fileTask = run.mode
+    state.pick = null
+    state.pause = null
+    return true
+  }
+  if (run.mode === 'save') return saveToSlot(state, project, run.index)
+  return loadFromSlot(state, project, run.index)
+}
+
+/** Writes a save where the player pointed, and says so. */
+export function saveToSlot(state: GameState, _project: Project, slot: number): boolean {
+  if (!state.slots) return false
+  try {
+    state.slots.write(slot, captureSave(state))
+  } catch {
+    tell(state, t('The game could not be saved.'))
+    return false
+  }
+  state.pick = null
+  state.pause = null
+  tell(state, t('The game is saved.'))
+  return true
+}
+
+export function loadFromSlot(state: GameState, project: Project, slot: number): boolean {
+  const data = state.slots ? state.slots.read(slot) : null
+  if (!data) {
+    tell(state, t('That slot is empty.'))
+    return false
+  }
+  return resumeFrom(state, project, data)
+}
+
+/**
+ * Puts a save back into a running game and closes every screen on the way. It
+ * is the same thing "continue" does at the menu, minus the black.
+ */
+export function resumeFrom(state: GameState, project: Project, data: SaveData | null): boolean {
+  if (!applySave(state, project, data)) return false
+  state.pause = null
+  state.pick = null
+  state.menu = null
+  state.fileTask = null
+  tell(state, t('Loaded.'))
+  return true
+}
+
 // --------------------------- The clock and the journal -----------------------
 
 /**
@@ -840,7 +1087,10 @@ export function startTrip(state: GameState, project: Project, portal: Portal): v
     toRow: portal.toRow,
     toDirection: portal.toDirection,
     sceneId: portal.sceneId,
-    roomId: portal.roomId
+    roomId: portal.roomId,
+    // A train and a ferry say where the player is going without a scene: the
+    // line is written while the screen is black.
+    card: PORTALS[portal.kind]?.card ? t(PORTALS[portal.kind].card as string) : null
   }
 }
 
@@ -1044,7 +1294,13 @@ function closeScene(state: GameState, project: Project): void {
 
 /** The doors of the opening menu, in the order they are shown. */
 export function menuEntries(state: GameState): MenuChoice[] {
-  return state.hasSave ? ['new', 'continue'] : ['new']
+  const entries: MenuChoice[] = ['new']
+  // Continue is the seamless door: the game the player left, without asking
+  // anything. Load a save is the other one, for choosing a moment.
+  if (state.hasSave) entries.push('continue')
+  // Choosing a moment is only worth a door when a moment was written by hand.
+  if (hasSlotSave(state)) entries.push('load')
+  return entries
 }
 
 /** Opens the menu, asking the store first whether there is anything to resume. */
@@ -1078,6 +1334,10 @@ export function menuConfirm(state: GameState, project: Project): boolean {
   const run = state.menu
   if (!run) return false
   const choice = menuEntries(state)[run.index] ?? 'new'
+  if (choice === 'load') {
+    // The title stays behind the slots: backing out goes back to the title.
+    return openPick(state, 'load')
+  }
   state.menu = null
   if (choice === 'continue') {
     const data = state.store ? state.store.read() : null
@@ -1096,7 +1356,8 @@ export function menuConfirm(state: GameState, project: Project): boolean {
  */
 export function startWorld(state: GameState, project: Project): void {
   const store = state.store
-  Object.assign(state, createState(project, store))
+  const slots = state.slots
+  Object.assign(state, createState(project, store, slots))
   const intro = findScene(project, project.title.introSceneId)
   if (intro) startScene(state, project, intro.id)
 }
@@ -1302,7 +1563,7 @@ export function advance(
   if (state.dialogue) return
   // The bag is a screen of its own: the hero waits, the clock still runs for the
   // notices, and nothing moves.
-  if (state.bagOpen || state.journalOpen) {
+  if (state.bagOpen || state.journalOpen || state.pause || state.pick) {
     settle(state, project, dt)
     return
   }
@@ -1413,7 +1674,8 @@ function respawnTo(
     toRow: Math.floor(target.y),
     toDirection: target.direction,
     sceneId: null,
-    roomId: null
+    roomId: null,
+    card: null
   }
 }
 
@@ -1459,6 +1721,7 @@ export function talk(state: GameState, project: Project): boolean {
   // A menu is a menu: the action key belongs to the bag and the journal while
   // they are open.
   if (state.bagOpen || state.journalOpen) return false
+  if (state.pause || state.pick) return false
   if (state.menu) return false
   // During a scene the hero does not chat with the neighbours.
   if (state.cutscene || state.transition) return false

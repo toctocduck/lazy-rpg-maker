@@ -18,11 +18,23 @@ import {
   menuMove,
   openBag,
   openJournal,
+  openPause,
+  pauseKey,
+  pickKey,
+  resumeFrom,
   startOpening,
   talk,
   type GameState
 } from '../shared/game'
-import { browserStorage, localStore, saveKey, saveNow } from '../shared/save'
+import {
+  browserStorage,
+  captureSave,
+  localSlots,
+  localStore,
+  saveKey,
+  saveNow
+} from '../shared/save'
+import { askForSaveFile, downloadSave } from '../shared/save-file'
 import { Controller } from '../shared/gamepad'
 import {
   chooseViewport,
@@ -73,13 +85,15 @@ function start(): void {
   // twice and the menu offers to carry on where the last game was left.
   const state: GameState = createState(
     project,
-    localStore(saveKey(project), browserStorage())
+    localStore(saveKey(project), browserStorage()),
+    localSlots(saveKey(project), browserStorage())
   )
   startOpening(state, project)
   const controller = new Controller()
   let talkQueued = false
   let bagQueued = false
   let journalQueued = false
+  let menuQueued = false
   let previous = 0
   let scale = 1
   let cols = 20
@@ -103,6 +117,21 @@ function start(): void {
     previous = now
 
     const sample = controller.sample()
+    if (menuQueued) {
+      menuQueued = false
+      openPause(state, project)
+    }
+    // The engine cannot touch a disk: it asks, and the page answers.
+    if (state.fileTask === 'save') {
+      state.fileTask = null
+      downloadSave(project, captureSave(state))
+    } else if (state.fileTask === 'load') {
+      state.fileTask = null
+      void askForSaveFile().then((data) => {
+        if (data) resumeFrom(state, project, data)
+      })
+    }
+    if (sample.menu) openPause(state, project)
     if (bagQueued || sample.bag) {
       bagQueued = false
       if (state.bagOpen) closeBag(state)
@@ -144,6 +173,16 @@ function start(): void {
     if (document.visibilityState === 'hidden') saveNow(state)
   })
   window.addEventListener('keydown', (event) => {
+    if (state.pick) {
+      event.preventDefault()
+      if (!event.repeat) pickKey(state, project, event.code)
+      return
+    }
+    if (state.pause) {
+      event.preventDefault()
+      if (!event.repeat) pauseKey(state, project, event.code)
+      return
+    }
     if (state.menu) {
       event.preventDefault()
       if (event.repeat) return
@@ -165,6 +204,13 @@ function start(): void {
     if (BAG_KEYS.has(event.code)) {
       event.preventDefault()
       if (!event.repeat) bagQueued = true
+      return
+    }
+    // In a page of its own there is nothing Escape could close but a menu, so
+    // both it and M open the menu; in the editor Escape still means "go back".
+    if (event.code === 'KeyM' || event.code === 'Escape') {
+      event.preventDefault()
+      if (!event.repeat) menuQueued = true
       return
     }
     if (JOURNAL_KEYS.has(event.code) && project.journal.enabled) {

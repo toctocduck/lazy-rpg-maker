@@ -78,19 +78,118 @@ export function browserStorage(): TextStorage | null {
   }
 }
 
+/** The name of a game as it can be written to a file or a key. */
+export function slugOf(name: string): string {
+  return (
+    name
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'game'
+  )
+}
+
 /**
  * Where the save of one game lives. One key per game name, so a world and the
  * game exported from it are the same game, and two games are not.
  */
 export function saveKey(project: Project): string {
-  const slug = project.name
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-  return `lazy-rpg-maker/save/${slug || 'game'}`
+  return `lazy-rpg-maker/save/${slugOf(project.name)}`
+}
+
+/** How many slots a player can write by hand, beside the automatic save. */
+export const SAVE_SLOTS = 3
+
+/**
+ * The places a player can keep a game of their own: three slots, each written
+ * when they say so. The automatic save stays where it is, so "continue" keeps
+ * working whatever they do here.
+ */
+export interface SaveSlots {
+  read(slot: number): SaveData | null
+  write(slot: number, data: SaveData): void
+  clear(slot: number): void
+}
+
+export function slotKey(key: string, slot: number): string {
+  const index = Math.min(SAVE_SLOTS - 1, Math.max(0, Math.round(slot)))
+  return `${key}/slot/${index}`
+}
+
+/** Slots that last as long as the page, for a test or a browser that says no. */
+export function memorySlots(): SaveSlots {
+  const kept: Array<SaveData | null> = new Array(SAVE_SLOTS).fill(null)
+  const at = (slot: number): number => Math.min(SAVE_SLOTS - 1, Math.max(0, Math.round(slot)))
+  return {
+    read: (slot) => kept[at(slot)],
+    write: (slot, data) => {
+      kept[at(slot)] = data
+    },
+    clear: (slot) => {
+      kept[at(slot)] = null
+    }
+  }
+}
+
+/** The slots of the browser's own storage, falling back to the session. */
+export function localSlots(key: string, storage: TextStorage | null): SaveSlots {
+  const fallback = memorySlots()
+  if (!storage) return fallback
+  return {
+    read(slot) {
+      try {
+        const raw = storage.getItem(slotKey(key, slot))
+        if (!raw) return fallback.read(slot)
+        return readSave(JSON.parse(raw)) ?? fallback.read(slot)
+      } catch {
+        return fallback.read(slot)
+      }
+    },
+    write(slot, data) {
+      try {
+        storage.setItem(slotKey(key, slot), JSON.stringify(data))
+      } catch {
+        fallback.write(slot, data)
+      }
+    },
+    clear(slot) {
+      try {
+        storage.removeItem(slotKey(key, slot))
+      } catch {
+        // Nothing to do: there was nothing kept.
+      }
+      fallback.clear(slot)
+    }
+  }
+}
+
+/**
+ * The name a save takes when it leaves the browser: the game, then the moment,
+ * so two files of the same game never collide and the date is readable.
+ */
+export function saveFileName(project: Project, at: number): string {
+  const date = new Date(at)
+  const pad = (value: number): string => (value < 10 ? '0' : '') + value
+  const stamp =
+    `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}` +
+    `-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
+  return `${slugOf(project.name)}-${stamp}.json`
+}
+
+/** What a save file holds: the same save, written to be read by a person too. */
+export function saveFileText(data: SaveData): string {
+  return JSON.stringify(data, null, 2)
+}
+
+/** Reads a file the player picked. Rubbish comes back as null, never a throw. */
+export function readSaveFile(text: string): SaveData | null {
+  try {
+    return readSave(JSON.parse(text))
+  } catch {
+    return null
+  }
 }
 
 /** A store that lasts as long as the page: the last resort, never an error. */
