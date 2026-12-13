@@ -110,7 +110,7 @@ function createMenu(): void {
           click: () => sendAction('new-project')
         },
         {
-          label: t('Load the example village'),
+          label: t('Open the lazy village'),
           click: () => sendAction('example-village')
         },
         { type: 'separator' },

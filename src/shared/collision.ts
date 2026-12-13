@@ -66,7 +66,10 @@ export const CHARACTER_FEET: Record<CharacterKind, Box> = {
   // leans over the cell in front of you is only a picture.
   horse: { x: 3, y: 20, w: 10, h: 4 },
   // A hull, not a mast: the water carries it, so only the bottom counts.
-  boat: { x: 2, y: 18, w: 12, h: 4 }
+  boat: { x: 2, y: 18, w: 12, h: 4 },
+  // Two wheels and the deck between them.
+  scooter: { x: 2, y: 19, w: 12, h: 4 },
+  ebike: { x: 2, y: 19, w: 12, h: 4 }
 }
 
 function emptyMask(): Uint8Array {

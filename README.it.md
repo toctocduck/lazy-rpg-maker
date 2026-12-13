@@ -22,7 +22,10 @@ metadati da riempire.
   l'altro capo su una piccola mappa della scena d'arrivo.
 - **13 terreni** da dipingere con pennello o secchio, dall'erba all'acqua, dai
   tetti ai sassi.
-- **6 personaggi** da posare: eroe, contadino, maga, gatto, cartello e tesoro.
+- **12 personaggi** da posare: eroe, contadino, maga, gatto, cartello, tesoro,
+  cassa, gemma, cavallo, barca, monopattino elettrico e e-bike da rider. Ognuno ha
+  già qualcosa da dire — i veicoli compresi — quindi il primo Gioca funziona prima
+  che tu scriva una parola.
   Ognuno ha già qualcosa da dire, quindi il primo Gioca funziona prima ancora che
   tu scriva una parola.
 - **Portali**: porte, scale su e giù, grotte, tunnel, ascensori, cerchi di
@@ -111,6 +114,16 @@ ricomincia dal pannello quando il progetto che hai in mano è finito.
 Un progetto nuovo parte dal suo menu: *nuova partita*, e *continua* quando c'è
 qualcosa da riprendere. Spegnerlo è una scelta del progetto, e allora Gioca butta
 chi gioca dritto nel mondo.
+
+**Otto viste, una barra.** Tutto quello che il maker fa è una vista dello stesso
+gioco, e sono tutte della stessa misura: **Scena** (il terreno, la tavolozza, la
+scheda di quello che hai scelto), **Storia** (la mappa delle trame), **La mappa**
+(misura, stanze, transizione predefinita), **Cutscene**, **Missioni**, **Musica**,
+**Regole** e **Borsa**. Si cambia con un clic sulla barra, Escape torna alla scena, e
+nessuna finestra si apre più sopra un'altra — restano finestre solo le tre procedure
+guidate (un portale, una missione, una conversazione), perché sono un lavoro guidato
+con un inizio e una fine. I tasti della mappa appartengono alla scena: mentre c'è
+un'altra vista le frecce non fanno niente.
 
 ## Come si avvia
 
@@ -282,10 +295,13 @@ predefinita), per una scena e per un singolo portale, in quest'ordine di
 specificità: nessuna transizione, dissolvenza al nero, dissolvenza al bianco, e
 quattro tendine.
 
-## Quello che ti porta: un cavallo, una barca, e qualunque cosa disegni
+## Quello che ti porta: un cavallo, un monopattino, e qualunque cosa disegni
 
-Un **cavallo** e una **barca** stanno nella tavolozza, e non sono paesaggio: mettiti
-davanti a uno e premi il tasto azione, e l'eroe sale.
+Un **cavallo**, una **barca**, un **monopattino** elettrico e una **e-bike** da rider
+stanno nella tavolozza, e non sono paesaggio: mettiti davanti a uno e premi il tasto
+azione, e l'eroe sale. Il monopattino e la e-bike sono mezzi da città, quattro passi
+per battito contro i tre del passo d'uomo; la e-bike porta sul portapacchi la borsa
+quadrata arancione con la fascia gialla. Nessuno dei due galleggia.
 
 - l'eroe **sta sulla casella della cavalcatura** ed è disegnato sulla sua schiena —
   un corpo solo, un disegno solo, nessun secondo collider da tenere allineato. Chi
@@ -308,7 +324,7 @@ davanti a uno e premi il tasto azione, e l'eroe sale.
 - un portale, un ritorno dopo la morte e un vicolo cieco **lasciano la cavalcatura
   dov'è**: una porta è una porta per l'eroe a piedi.
 
-Non solo le due che arrivano col maker: la scheda ha *L'eroe può cavalcarlo*, una
+Non solo le quattro che arrivano col maker: la scheda ha *L'eroe può cavalcarlo*, una
 velocità e *Galleggia*. Importa un foglio 16 × 24 e un carretto, una bici, un
 cammello o una zattera sono tuoi; il foglio non dice a che altezza sta chi cavalca,
 quindi una cavalcatura importata mette il cavaliere a terra finché il disegno non
@@ -675,23 +691,31 @@ gioco.
 
 L'aspetto delle parole è un'impostazione del progetto, non una fatica riga per
 riga: quattro riquadri (arrotondato, semplice, chiaro come su una console
-portatile, pergamena), sette caratteri, tre dimensioni e tre colori del testo.
+portatile, pergamena), otto caratteri, tre dimensioni e tre colori del testo.
 Menu, dialoghi, titoli e finestra di gioco seguono tutti la stessa scelta, e la
 finestra Regole mostra una striscia del risultato vero mentre scegli. Il riquadro
 è pieno: quello che sta dietro si ferma al suo bordo, perché un prato letto
 attraverso una riga di testo è una riga di testo da indovinare.
 
-I sette caratteri sono di due famiglie. Quattro sono quelli che il sistema ha —
-quello predefinito, una macchina da scrivere, un libro, uno spaziato — e quindi
-somigliano alla macchina su cui gira. Gli altri tre sono **caratteri pixel
-disegnati da questo maker, un pixel alla volta**: *Pocket* sottile, *Pocket*
-grasso e *Pocket* arrotondato, quest'ultimo dietro ai menu tondi e cicciosi di una
-console portatile del 1992. Non c'è nessun file di font: i glifi sono cinque per
-sette bit nel codice, quindi non costano niente da spedire, funzionano nel file
-unico esportato e **non c'è niente da licenziare né nessuno da citare**. Anche le
-accentate sono disegnate, perché l'italiano ne ha bisogno. Le dimensioni sono un
-set corto — piccola, normale, grande — e i caratteri pixel si disegnano a scale
-intere, così un quadrato resta un quadrato.
+Gli otto caratteri sono di due famiglie. Quattro sono quelli che il sistema ha —
+un senza-grazie, una macchina da scrivere, un libro, uno spaziato — e quindi
+somigliano alla macchina su cui gira. Gli altri quattro sono caratteri pixel che si
+portano i propri bit: tre li **disegna questo maker**, un pixel alla volta (*Pocket*
+sottile, *Pocket* grasso, *Pocket* arrotondato, quest'ultimo dietro ai menu tondi e
+cicciosi di una console portatile del 1992), e uno è **Unscii** di Viznut
+(Ville-Matias Heikkilä), che è di pubblico dominio. Nessun file di font viaggia con
+un gioco: i glifi sono bit nel codice (cinque per sette quelli disegnati, otto per
+otto Unscii), quindi non costano niente da spedire, funzionano nel file unico
+esportato e non c'è niente da comprare. Anche le accentate ci sono, perché
+l'italiano ne ha bisogno. Le dimensioni sono un set corto — piccola, normale,
+grande — e i caratteri pixel si disegnano a scale intere, così un quadrato resta un
+quadrato.
+
+Un gioco comincia in **Unscii**: un carattere da cartuccia, otto per otto, nitido a
+ogni misura, ed è il motivo per cui un progetto nuovo non si apre più in un
+senza-grazie di sistema che sembra un modulo da compilare.
+`fonts/unscii-8.hex` è il file originale, e `node scripts/crea-font.mjs` trasforma
+i caratteri che servono al maker in `src/shared/font-unscii.ts`.
 
 La finestra delle impostazioni ora ha **sette schede** (acqua e vita, lo scontro,
 l'apertura, l'ora, il menu, le parole, i controlli) invece di un unico lungo
@@ -1043,7 +1067,7 @@ procedura guidata, costruisce l'interno di una nave, controlla il file di
 salvataggio, accende un orologio e un diario e guarda il diario coprire lo schermo in
 modalità Gioca, apre il menu del gioco e salva in uno slot, chiude e ricarica, posa
 un cavallo, legge i campi della cavalcatura sulla sua scheda, toglie il cavalcare e
-lo rimette, toglie il cavallo dal mondo, entra dalla porta in modalità Gioca per
+lo rimette, toglie il cavallo dal mondo, posa il monopattino e la e-bike del rider, entra dalla porta in modalità Gioca per
 vedere la stanza e la cutscene, apre la finestra Musica, scrive una nota sulla
 griglia col mouse e la toglie, dà a una traccia una seconda frase e una misura sua,
 guarda un clic fuori scala cadere sulla nota giusta, controlla che l'aiutante abbia
@@ -1051,7 +1075,7 @@ una nota per ogni campo di quella finestra, fa suonare il brano e lo ferma, speg
 riaccende la musica
 nelle regole, dà a una scena un passo che cambia il motivo, poi costruisce un file
 di gioco dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 436 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 438 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
@@ -1073,7 +1097,7 @@ suoi due orologi, l'ordine del diario e il suo tasto, l'ora che viaggia in un
 salvataggio, i tredici tipi di portale e il ponte che una nave si costruisce, gli
 slot, il nome di un file di salvataggio, il menu che ferma il mondo e il titolo che
 offre solo quello che esiste, le scritte d'apertura e il menu,
-i glifi dei tre caratteri pixel e le accentate che portano, il modo in cui una nota
+i glifi dei quattro caratteri pixel e le accentate che portano, il modo in cui una nota
 si ritrova partendo dalla sua traduzione italiana, ogni fotogramma di una bambola
 dentro i suoi sedici per ventiquattro pixel e i cinque colori che può usare, un
 salvataggio che torna con la sua borsa e i suoi bauli già svuotati, un salvataggio rifiutato dalla memoria del browser che ripiega sulla
@@ -1097,6 +1121,11 @@ Il maker è scritto da zero e non contiene codice di terzi. Questi sono i lavori
 letti mentre si costruivano le parti difficili da azzeccare, e che cosa è stato
 preso da ciascuno. Nominarli costa un paragrafo ed è la cosa onesta da fare.
 
+- **Unscii** (pubblico dominio, Viznut — Ville-Matias Heikkilä): il carattere
+  bitmap otto per otto con cui si apre un gioco nuovo. Il file è tenuto intero in
+  `fonts/unscii-8.hex`, i glifi che servono al maker sono generati da
+  `scripts/crea-font.mjs`, e i bit viaggiano dentro il codice, così un gioco si
+  porta dietro le sue lettere.
 - **TinyMusic** (MIT, Kevin Ennis): la forma di un piccolo scheduler su WebAudio —
   un orologio, un lookahead, le note prenotate in anticipo. Quello che c'è qui sono
   poche decine di righe scritte per questo progetto, ma sono state scritte dopo

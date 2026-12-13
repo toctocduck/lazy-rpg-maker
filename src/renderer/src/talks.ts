@@ -664,7 +664,7 @@ function effectRow(
         project.scenes.map((one) => ({ value: one.id, label: one.name })),
         effect.sceneId
       )
-      scene.dataset.field = 'The scene'
+      scene.dataset.field = 'The cutscene'
       scene.addEventListener('change', () =>
         change(() => {
           effect.sceneId = scene.value

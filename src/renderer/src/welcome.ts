@@ -1,4 +1,4 @@
-// The panel that starts a project: a name, how big the first place is, and
+// The panel that starts a project: a name, how big the first scene is, and
 // whether the game begins with a menu. Three answers and a button, because a
 // maker who has just opened the app wants to draw something, not to configure.
 //
@@ -71,8 +71,8 @@ export function openWelcome(
       'p',
       'muted',
       options.firstRun
-        ? t('An empty world, and the first place to fill. You can change all of this later, and nothing here is forever.')
-        : t('This replaces what is open now. The autosave follows the new project, so keep what you like before you go on.')
+        ? t('The project is empty. Choose the size of the first scene: every setting can be changed later.')
+        : t('This replaces the open project. Save what you want to keep before going on.')
     )
   )
 
@@ -87,14 +87,14 @@ export function openWelcome(
 
   const sizes = make('select')
   sizes.id = 'welcome-size'
-  sizes.dataset.field = 'The size of the first place'
+  sizes.dataset.field = 'The size of the first scene'
   for (const size of PLACE_SIZES) {
     const option = make('option', '', placeSizeName(size))
     option.value = size.id
     sizes.append(option)
   }
   sizes.value = 'classic'
-  body.append(field(t('The first place'), sizes))
+  body.append(field(t('The first scene'), sizes))
 
   const menu = make('input')
   menu.type = 'checkbox'
@@ -106,9 +106,12 @@ export function openWelcome(
   body.append(menuField)
 
   const row = make('div', 'row end')
-  const example = make('button', 'ghost', t('The example village'))
+  // The button carries the name of the project, not a description of it: a
+  // maker reading "the example village" does not know whether that is a file, a
+  // place or a tutorial. "The lazy village" is what the door opens.
+  const example = make('button', 'ghost', t('The lazy village'))
   example.id = 'welcome-example'
-  example.title = t('The village that comes with the app: a mage, an errand and a chest.')
+  example.title = t('A demo project that comes with the app: a mage, an errand and a chest.')
   example.addEventListener('click', () => {
     closeDialog('welcome-overlay')
     handlers.example()

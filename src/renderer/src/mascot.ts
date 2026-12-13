@@ -255,9 +255,9 @@ const FIELD_HELP: Record<string, () => string> = {
     t(
       'The errand this answer touches. A quest offered here needs its giver and its steps written already, or the journal will show an empty page.'
     ),
-  'The scene': () =>
+  'The cutscene': () =>
     t(
-      'The scene that plays. It takes the screen for a moment, so use it for something worth stopping the conversation for: a dream, a door that opens on its own.'
+      'The cutscene that plays. It takes the screen for a moment, so use it for something worth stopping the conversation for: a dream, a door that opens on its own.'
     ),
   'The coin': () =>
     t(

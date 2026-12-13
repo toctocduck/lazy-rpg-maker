@@ -39,13 +39,6 @@
             <path d="M15 7l-4-4M15 7l-4 4" />
           </svg>
         </button>
-        <button id="rules" class="ghost" data-i18n>Rules</button>
-        <button id="bag" class="ghost" data-i18n>Bag</button>
-        <button id="quests" class="ghost" data-i18n>Quests</button>
-        <button id="world" class="ghost" data-i18n>World</button>
-        <button id="scenes" class="ghost" data-i18n>Scenes</button>
-        <button id="music" class="ghost" data-i18n>Music</button>
-        <button id="trame" class="ghost" data-i18n>Story map</button>
         <button id="export" class="ghost" data-i18n>Export game</button>
         <button id="play" class="primary" data-i18n-title title="Play (F5)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
@@ -72,7 +65,18 @@
       </div>
     </header>
 
-    <div class="body">
+    <nav class="views" aria-label="The views of the game">
+      <button id="scene-view" class="view-tab active" data-view="scene" data-i18n>Scene</button>
+      <button id="trame" class="view-tab" data-view="trame" data-i18n>Story</button>
+      <button id="world" class="view-tab" data-view="world" data-i18n>The map</button>
+      <button id="scenes" class="view-tab" data-view="scenes" data-i18n>Cutscenes</button>
+      <button id="quests" class="view-tab" data-view="quests" data-i18n>Quests</button>
+      <button id="music" class="view-tab" data-view="music" data-i18n>Music</button>
+      <button id="rules" class="view-tab" data-view="rules" data-i18n>Rules</button>
+      <button id="bag" class="view-tab" data-view="bag" data-i18n>Bag</button>
+    </nav>
+
+    <section class="view body" data-view="scene">
       <aside class="palette">
         <div class="group">
           <h2 data-i18n>Paint</h2>
@@ -108,8 +112,8 @@
 
       <main class="stage">
         <div class="place-bar">
-          <span class="place-label" data-i18n>The scene</span>
-          <select id="places" aria-label="The scene"></select>
+          <span class="place-label" data-i18n>Scene</span>
+          <select id="places" aria-label="Scene"></select>
           <span class="place-label" data-i18n>The name</span>
           <input
             id="place-name"
@@ -138,7 +142,7 @@
       <aside class="inspector">
         <div id="card"></div>
       </aside>
-    </div>
+    </section>
 
     <section id="ai-dock" class="ai-dock hidden" aria-label="The AI helper">
       <header>
@@ -148,13 +152,6 @@
       </header>
       <div id="ai-page" class="ai-page"></div>
     </section>
-
-    <footer class="status">
-      <span id="saved" class="saved"></span>
-      <span id="cursor" class="muted"></span>
-      <span class="grow"></span>
-      <span id="counts" class="muted"></span>
-    </footer>
 
     <div id="play-overlay" class="overlay hidden">
       <canvas id="play-canvas"></canvas>
@@ -183,7 +180,7 @@
     <div id="about-overlay" class="overlay hidden">
       <div class="about dialog">
         <h2 data-i18n>Lazy RPG Maker</h2>
-        <p class="muted" data-i18n>A tiny role playing game maker for people who cannot be bothered.</p>
+        <p class="muted" data-i18n>A top-down role playing game maker in the style of the Game Boy Color.</p>
         <dl id="about-info"></dl>
         <button id="about-close" class="primary" data-i18n>Close</button>
       </div>
@@ -196,15 +193,15 @@
       </div>
     </div>
 
-    <div id="rules-overlay" class="overlay hidden">
-      <div class="dialog rules">
-        <h2 data-i18n>Rules</h2>
-        <div id="rules-body"></div>
-        <div class="row end">
-          <button id="rules-close" class="primary" data-i18n>Close</button>
-        </div>
+    <section class="view hidden" data-view="rules">
+      <div class="dialog rules in-view">
+        <header class="view-head">
+          <h2 data-i18n>Rules</h2>
+          <button class="view-back ghost small" data-i18n>Back to the scene</button>
+        </header>
+        <div id="rules-body" class="view-body"></div>
       </div>
-    </div>
+    </section>
 
     <div id="ai-overlay" class="overlay hidden">
       <div class="dialog ai">
@@ -213,25 +210,25 @@
       </div>
     </div>
 
-    <div id="bag-overlay" class="overlay hidden">
-      <div class="dialog bag">
-        <h2 data-i18n>Bag and money</h2>
-        <div id="bag-body"></div>
-        <div class="row end">
-          <button id="bag-close" class="primary" data-i18n>Close</button>
-        </div>
+    <section class="view hidden" data-view="bag">
+      <div class="dialog bag in-view">
+        <header class="view-head">
+          <h2 data-i18n>Bag and money</h2>
+          <button class="view-back ghost small" data-i18n>Back to the scene</button>
+        </header>
+        <div id="bag-body" class="view-body"></div>
       </div>
-    </div>
+    </section>
 
-    <div id="quest-overlay" class="overlay hidden">
-      <div class="dialog quests">
-        <h2 data-i18n>Quests</h2>
-        <div id="quest-body"></div>
-        <div class="row end">
-          <button id="quest-close" class="primary" data-i18n>Close</button>
-        </div>
+    <section class="view hidden" data-view="quests">
+      <div class="dialog quests in-view">
+        <header class="view-head">
+          <h2 data-i18n>Quests</h2>
+          <button class="view-back ghost small" data-i18n>Back to the scene</button>
+        </header>
+        <div id="quest-body" class="view-body"></div>
       </div>
-    </div>
+    </section>
 
     <div id="welcome-overlay" class="overlay hidden">
       <div class="dialog welcome">
@@ -247,40 +244,40 @@
       </div>
     </div>
 
-    <div id="world-overlay" class="overlay hidden">
-      <div class="dialog world">
-        <h2 data-i18n>World</h2>
-        <div id="world-body"></div>
-        <div class="row end">
-          <button id="world-close" class="primary" data-i18n>Close</button>
-        </div>
+    <section class="view hidden" data-view="world">
+      <div class="dialog world in-view">
+        <header class="view-head">
+          <h2 data-i18n>World</h2>
+          <button class="view-back ghost small" data-i18n>Back to the scene</button>
+        </header>
+        <div id="world-body" class="view-body"></div>
       </div>
-    </div>
+    </section>
 
-    <div id="scenes-overlay" class="overlay hidden">
-      <div class="dialog scenes">
-        <h2 data-i18n>Scenes</h2>
-        <p class="muted" data-i18n>A scene is a cutscene: what happens, in order, while the player watches.</p>
-        <div class="scene-body">
+    <section class="view hidden" data-view="scenes">
+      <div class="dialog scenes in-view">
+        <header class="view-head">
+          <h2 data-i18n>Scenes</h2>
+          <p class="muted" data-i18n>A scene is a cutscene: what happens, in order, while the player watches.</p>
+          <button class="view-back ghost small" data-i18n>Back to the scene</button>
+        </header>
+        <div class="scene-body view-body">
           <div id="scene-list" class="scene-list"></div>
           <div id="scene-steps" class="scene-steps"></div>
         </div>
-        <div class="row end">
-          <button id="scenes-close" class="primary" data-i18n>Close</button>
-        </div>
       </div>
-    </div>
+    </section>
 
-    <div id="music-overlay" class="overlay hidden">
-      <div class="dialog music">
-        <h2 data-i18n>Music</h2>
-        <p class="muted" data-i18n>Four tracks, and each one keeps its own time: a melody of pulses, a drum line, a walking bass, a track left silent. Write a pattern, hear it, keep it in the world.</p>
-        <div id="music-body" class="music-body"></div>
-        <div class="row end">
-          <button id="music-close" class="primary" data-i18n>Close</button>
-        </div>
+    <section class="view hidden" data-view="music">
+      <div class="dialog music in-view">
+        <header class="view-head">
+          <h2 data-i18n>Music</h2>
+          <p class="muted" data-i18n>Four tracks, and each one keeps its own time: a melody of pulses, a drum line, a walking bass, a track left silent. Write a pattern, hear it, keep it in the world.</p>
+          <button class="view-back ghost small" data-i18n>Back to the scene</button>
+        </header>
+        <div id="music-body" class="music-body view-body"></div>
       </div>
-    </div>
+    </section>
 
     <div id="song-overlay" class="overlay hidden">
       <div class="dialog song-picker">
@@ -294,19 +291,26 @@
       </div>
     </div>
 
-    <div id="trame-overlay" class="overlay hidden">
-      <div class="dialog trame">
-        <h2 id="trame-title" data-i18n>The threads of the story</h2>
+    <section class="view hidden" data-view="trame">
+      <div class="dialog trame in-view">
+        <header class="view-head">
+          <h2 id="trame-title" data-i18n>The threads of the story</h2>
+          <button class="view-back ghost small" data-i18n>Back to the scene</button>
+        </header>
         <div id="trame-chips" class="trame-bar"></div>
-        <div class="trame-body">
+        <div class="trame-body view-body">
           <div id="trame-map" class="trame-map"></div>
           <aside id="trame-side" class="trame-side"></aside>
         </div>
-        <div class="row end">
-          <button id="trame-close" class="primary" data-i18n>Close</button>
-        </div>
       </div>
-    </div>
+    </section>
+
+    <footer class="status">
+      <span id="saved" class="saved"></span>
+      <span id="cursor" class="muted"></span>
+      <span class="grow"></span>
+      <span id="counts" class="muted"></span>
+    </footer>
 
     <div id="talk-overlay" class="overlay hidden">
       <div class="dialog talk">

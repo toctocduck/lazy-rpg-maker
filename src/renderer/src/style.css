@@ -26,8 +26,11 @@ body {
 }
 
 body {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
+  /* A column: the header, the bar of the views, the view in hand and the status.
+     It used to be a three row grid, which stopped being true the day the views
+     arrived and every section became a row of its own. */
+  display: flex;
+  flex-direction: column;
   background: var(--bg);
   color: var(--text);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -231,6 +234,99 @@ button.link {
   display: grid;
   grid-template-columns: 236px 1fr 292px;
   min-height: 0;
+}
+
+/* ------------------------------- the views --------------------------------- */
+/*
+ * One bar, eight views of the same game, one at a time and all the same size.
+ * The scene is a grid of three columns; the rest are a sheet with a heading.
+ */
+
+.views {
+  display: flex;
+  gap: 2px;
+  align-items: flex-end;
+  padding: 7px 12px 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+/* A tab, not a button: it stands on the line and, when it is the one in hand, it
+   continues into the page below as if the two were one sheet. */
+.view-tab {
+  position: relative;
+  top: 1px;
+  padding: 7px 14px 6px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.view-tab:hover {
+  color: var(--text);
+  background: var(--panel-2);
+}
+
+.view-tab.active {
+  color: var(--text);
+  background: var(--bg);
+  border-color: var(--line);
+}
+
+.view-tab.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--bg);
+}
+
+.view {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.view:not(.body) {
+  display: flex;
+  padding: 16px 18px;
+}
+
+.view-head {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.view-head h2 {
+  margin: 0;
+}
+
+.view-head .muted {
+  flex: 1 1 320px;
+  margin: 0;
+  min-width: 0;
+}
+
+.view-head .view-back {
+  margin-left: auto;
+}
+
+.view-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
 }
 
 .palette,
@@ -2340,6 +2436,102 @@ button.wide {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ------------------------------- the map view ------------------------------ */
+/* The map is the thing this view is for, so it takes the room and the settings
+   sit beside it in a column that scrolls on its own. */
+
+.world-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 18px;
+  height: 100%;
+  min-height: 0;
+}
+
+.world-map {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.world-canvas {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  object-fit: contain;
+  image-rendering: pixelated;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0b0d11;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.world-map .muted {
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.world-side {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.room-card {
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.room-card.selected {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mint) 40%, transparent);
+}
+
+.room-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.room-head input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A window that is a view is a sheet, not a box: it fills the space the bar
+   leaves and scrolls inside, whatever size it asked for as a dialog. These come
+   after every `.dialog.x` width, or they would lose. */
+.dialog.in-view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  max-width: 1280px;
+  max-height: none;
+  margin: 0 auto;
+  overflow: hidden;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A view is part of a grid or a flex box, so its own display beats the one rule
+   that hides things: this one has to win back, explicitly. */
+.view.hidden,
+.view:not(.body).hidden {
+  display: none;
 }
 
 /* Last rule on purpose: it has to win over every display set above, or a hidden

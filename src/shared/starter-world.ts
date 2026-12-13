@@ -531,7 +531,7 @@ export function createEmptyProject(): Project {
     transition: DEFAULT_TRANSITION,
     rules: { ...DEFAULT_RULES },
     style: { ...DEFAULT_STYLE },
-    places: [createPlace(t('A place'))],
+    places: [createPlace(t('New scene'))],
     activePlaceId: 'p1',
     assets: [],
     pictures: [],

@@ -22,6 +22,26 @@ const ELECTRON = join(ROOT, 'node_modules/electron/dist/electron')
 
 mkdirSync(SHOTS, { recursive: true })
 
+// One pass per process. Two windows in a row inside one process left the second
+// one waiting for a renderer that had died on the way, and the failure said
+// nothing about the app: so this file is the driver of two child runs, each with
+// its own app and its own memory.
+if (!process.env.LAZY_E2E_LANG) {
+  const codes = []
+  for (const language of ['en-US', 'it-IT']) {
+    codes.push(
+      await new Promise((resolve) => {
+        const child = spawn(process.execPath, [new URL(import.meta.url).pathname], {
+          stdio: 'inherit',
+          env: { ...process.env, LAZY_E2E_LANG: language }
+        })
+        child.on('exit', (code) => resolve(code ?? 1))
+      })
+    )
+  }
+  process.exit(codes.some((code) => code !== 0) ? 1 : 0)
+}
+
 // ------------------------------ a real PNG to import -------------------------
 // A black and white logo, 64 by 32, drawn here so the test carries no fixture
 // and the importer meets a file made from nothing but bytes.
@@ -147,10 +167,29 @@ class Cdp {
   }
 
   async screenshot(name) {
-    const shot = await this.send('Page.captureScreenshot', { format: 'png' })
+    // A window the desktop has covered can take minutes to hand over a frame,
+    // and the picture is a byproduct of the run, not one of its checks: after
+    // eight seconds the picture is dropped and the run goes on.
+    const shot = await Promise.race([
+      this.send('Page.captureScreenshot', { format: 'png' }),
+      sleep(8000).then(() => null)
+    ])
+    if (!shot?.data) return null
     const file = join(SHOTS, name)
     writeFileSync(file, Buffer.from(shot.data, 'base64'))
     return file
+  }
+
+  /**
+   * Raises the window. A window that sits behind another one is a hidden page
+   * for Chromium: its animation frames stop, and the game stays black.
+   */
+  async front() {
+    try {
+      await this.send('Page.bringToFront')
+    } catch {
+      // a window that will not come forward is not a failure of the app
+    }
   }
 
   close() {
@@ -187,9 +226,21 @@ async function waitForPage(port, matches) {
 
 async function launch(port, language) {
   const userData = mkdtempSync(join(tmpdir(), 'lazy-rpg-'))
+  // The window is driven by a script, so it can be behind another one or on a
+  // locked screen: Chromium would throttle its timers and stop its animation
+  // frames, and the app would look broken while it is only asleep.
   const process = spawn(
     ELECTRON,
-    [ROOT, `--remote-debugging-port=${port}`, `--user-data-dir=${userData}`, `--lang=${language}`],
+    [
+      ROOT,
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${userData}`,
+      `--lang=${language}`,
+      '--disable-background-timer-throttling',
+      '--disable-backgrounding-occluded-windows',
+      '--disable-renderer-backgrounding',
+      '--disable-features=CalculateNativeWinOcclusion'
+    ],
     { stdio: ['ignore', 'pipe', 'pipe'] }
   )
   const log = []
@@ -224,12 +275,23 @@ async function run(language, port, expected) {
   console.log(`\n== ${language} ==`)
   const app = await launch(port, language)
   let page = null
+  let watch = null
   try {
     const target = await waitForPage(port, (url) => !url.startsWith('file:///tmp'))
     page = await Cdp.connect(target.webSocketDebuggerUrl)
     await page.send('Runtime.enable')
     await page.send('Log.enable')
     await page.send('Page.enable')
+    await page.front()
+    // The window is raised again whenever something covers it: a hidden page
+    // gets no animation frames and no key events, and the game would look
+    // frozen while it is only behind another window.
+    watch = setInterval(() => {
+      void page
+        .evaluate('document.hidden')
+        .then((hidden) => (hidden ? page.front() : null))
+        .catch(() => {})
+    }, 2000)
     await sleep(1400)
 
     // --- What you see when the app opens: a way to begin, and not somebody
@@ -270,13 +332,19 @@ async function run(language, port, expected) {
       (await page.evaluate('document.querySelectorAll("#tiles .tile").length')) === 13
     )
     check(
-      `${expected.lang}: 10 characters to place`,
-      (await page.evaluate('document.querySelectorAll("#characters .character").length')) === 10
+      `${expected.lang}: 12 characters to place`,
+      (await page.evaluate('document.querySelectorAll("#characters .character").length')) === 12
     )
     check(
       `${expected.lang}: a horse and a boat are among them`,
       (await page.evaluate(
         `[...document.querySelectorAll('#characters .character')].filter((node) => ['Horse', 'Cavallo', 'Boat', 'Barca'].includes(node.getAttribute('aria-label'))).length`
+      )) === 2
+    )
+    check(
+      `${expected.lang}: and a scooter and an e-bike with the bag of a rider`,
+      (await page.evaluate(
+        `[...document.querySelectorAll('#characters .character')].filter((node) => ['Scooter', 'Monopattino', 'E-bike'].includes(node.getAttribute('aria-label'))).length`
       )) === 2
     )
     check(
@@ -361,10 +429,10 @@ async function run(language, port, expected) {
     await page.evaluate('document.querySelector(".rules-tabs .tab-words").click()')
     await sleep(200)
     check(
-      `${expected.lang}: the words tab holds seven fonts`,
+      `${expected.lang}: the words tab holds eight fonts`,
       (await page.evaluate(
         '[...document.querySelectorAll("select")].find((node) => node.dataset.field === "Font").options.length'
-      )) === 7
+      )) === 8
     )
     check(
       `${expected.lang}: and three sizes for them`,
@@ -426,7 +494,7 @@ async function run(language, port, expected) {
       )) === true
     )
     check(
-      `${expected.lang}: the round face is not the thin one`,
+      `${expected.lang}: the round face is not the bold one`,
       (await page.evaluate(
         '(() => { const node = document.querySelector(".text-preview"); return node.width > 100 })()'
       )) === true
@@ -453,20 +521,20 @@ async function run(language, port, expected) {
       `ink ${roundStrip.ink}, colours ${roundStrip.colours}`
     )
     await page.evaluate(
-      '(() => { const node = [...document.querySelectorAll("select")].find((entry) => entry.dataset.field === "Font"); node.value = "pocket-thin"; node.dispatchEvent(new Event("change")) })()'
+      '(() => { const node = [...document.querySelectorAll("select")].find((entry) => entry.dataset.field === "Font"); node.value = "pocket-bold"; node.dispatchEvent(new Event("change")) })()'
     )
     await sleep(400)
-    const thinStrip = await strip()
+    const boldStrip = await strip()
     check(
       `${expected.lang}: and another face paints another picture`,
-      Math.abs(thinStrip.ink - roundStrip.ink) > 40,
-      `round ${roundStrip.ink}, thin ${thinStrip.ink}`
+      Math.abs(boldStrip.ink - roundStrip.ink) > 40,
+      `round ${roundStrip.ink}, bold ${boldStrip.ink}`
     )
     await page.evaluate(
       '(() => { const node = [...document.querySelectorAll("select")].find((entry) => entry.dataset.field === "Font"); node.value = "pocket-round"; node.dispatchEvent(new Event("change")) })()'
     )
     await sleep(400)
-    await page.evaluate('document.getElementById("rules-close").click()')
+    await page.evaluate('document.querySelector(`.view[data-view=rules] .view-back`).click()')
     await sleep(600)
     const styled = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
@@ -494,7 +562,7 @@ async function run(language, port, expected) {
       '(() => { const node = [...document.querySelectorAll("select")].find((entry) => entry.dataset.field === "Voices in the game"); node.value = "off"; node.dispatchEvent(new Event("change")) })()'
     )
     await sleep(500)
-    await page.evaluate('document.getElementById("rules-close").click()')
+    await page.evaluate('document.querySelector(`.view[data-view=rules] .view-back`).click()')
     await sleep(600)
     check(
       `${expected.lang}: a world can go back to a silent box`,
@@ -670,10 +738,10 @@ async function run(language, port, expected) {
     check(
       `${expected.lang}: and it opens the window where that field lives`,
       (await page.evaluate(
-        '!document.getElementById("rules-overlay").classList.contains("hidden") && document.querySelector(".rules-tabs .tab-water").classList.contains("active")'
+        '!document.querySelector(`.view[data-view=rules]`).classList.contains("hidden") && document.querySelector(".rules-tabs .tab-water").classList.contains("active")'
       )) === true
     )
-    await page.evaluate('document.getElementById("rules-close").click()')
+    await page.evaluate('document.querySelector(`.view[data-view=rules] .view-back`).click()')
     await sleep(200)
     await page.evaluate('document.getElementById("mascot-hide").click()')
     await sleep(400)
@@ -951,7 +1019,7 @@ async function run(language, port, expected) {
     check(
       `${expected.lang}: the story map opens`,
       (await page.evaluate(
-        'document.getElementById("trame-overlay").classList.contains("hidden")'
+        'document.querySelector(`.view[data-view=trame]`).classList.contains("hidden")'
       )) === false
     )
     const cards = await page.evaluate('document.querySelectorAll(".trame-card").length')
@@ -1048,7 +1116,7 @@ async function run(language, port, expected) {
     check(
       `${expected.lang}: Escape closes the map`,
       (await page.evaluate(
-        'document.getElementById("trame-overlay").classList.contains("hidden")'
+        'document.querySelector(`.view[data-view=trame]`).classList.contains("hidden")'
       )) === true
     )
 
@@ -1216,7 +1284,7 @@ async function run(language, port, expected) {
     await sleep(400)
     check(
       `${expected.lang}: the scenes window opens`,
-      (await page.evaluate('document.getElementById("scenes-overlay").classList.contains("hidden")')) ===
+      (await page.evaluate('document.querySelector(`.view[data-view=scenes]`).classList.contains("hidden")')) ===
         false
     )
     check(
@@ -1286,7 +1354,7 @@ async function run(language, port, expected) {
       `step ${JSON.stringify(pictureStep)}`
     )
     // The same picture becomes the logo of the menu, instead of the typed name.
-    await page.evaluate('document.getElementById("scenes-close").click()')
+    await page.evaluate('document.querySelector(`.view[data-view=scenes] .view-back`).click()')
     await sleep(200)
     await page.evaluate('document.getElementById("rules").click()')
     await sleep(250)
@@ -1312,16 +1380,16 @@ async function run(language, port, expected) {
       withLogo.rules.playerDoll === 'on',
       `rule ${withLogo.rules.playerDoll}`
     )
-    await page.evaluate('document.getElementById("rules-close").click()')
+    await page.evaluate('document.querySelector(`.view[data-view=rules] .view-back`).click()')
     await sleep(300)
     await page.evaluate('document.getElementById("scenes").click()')
     await sleep(350)
     await page.screenshot(`${language}-scenes.png`)
-    await page.evaluate('document.getElementById("scenes-close").click()')
+    await page.evaluate('document.querySelector(`.view[data-view=scenes] .view-back`).click()')
     await sleep(200)
     check(
       `${expected.lang}: the scenes window closes`,
-      (await page.evaluate('document.getElementById("scenes-overlay").classList.contains("hidden")')) ===
+      (await page.evaluate('document.querySelector(`.view[data-view=scenes]`).classList.contains("hidden")')) ===
         true
     )
 
@@ -1330,7 +1398,7 @@ async function run(language, port, expected) {
     await sleep(400)
     check(
       `${expected.lang}: the world window opens`,
-      (await page.evaluate('document.getElementById("world-overlay").classList.contains("hidden")')) ===
+      (await page.evaluate('document.querySelector(`.view[data-view=world]`).classList.contains("hidden")')) ===
         false
     )
     check(
@@ -1343,7 +1411,7 @@ async function run(language, port, expected) {
       (await page.evaluate('document.querySelectorAll("#world-body select option").length')) === 8
     )
     await page.screenshot(`${language}-world.png`)
-    await page.evaluate('document.getElementById("world-close").click()')
+    await page.evaluate('document.querySelector(`.view[data-view=world] .view-back`).click()')
     await sleep(200)
 
     // --- The about box
@@ -1418,7 +1486,7 @@ async function run(language, port, expected) {
     check(
       `${expected.lang}: the bag window opens`,
       (await page.evaluate(
-        'document.getElementById("bag-overlay").classList.contains("hidden")'
+        'document.querySelector(`.view[data-view=bag]`).classList.contains("hidden")'
       )) === false
     )
     check(
@@ -1444,7 +1512,7 @@ async function run(language, port, expected) {
       withBag.bag && withBag.bag.style === 'slots',
       `style is ${withBag.bag && withBag.bag.style}`
     )
-    await page.evaluate('document.getElementById("bag-close").click()')
+    await page.evaluate('document.querySelector(`.view[data-view=bag] .view-back`).click()')
     await sleep(200)
 
     // --- The quests: one in the starter world, and the wizard that makes more
@@ -1453,7 +1521,7 @@ async function run(language, port, expected) {
     check(
       `${expected.lang}: the quests window opens on the starter errand`,
       (await page.evaluate(
-        'document.getElementById("quest-overlay").classList.contains("hidden")'
+        'document.querySelector(`.view[data-view=quests]`).classList.contains("hidden")'
       )) === false &&
         (await page.evaluate('document.querySelectorAll("#quest-body .quest-card").length')) === 1
     )
@@ -1485,7 +1553,7 @@ async function run(language, port, expected) {
         withQuest.quests[1].done !== undefined,
       `quests: ${withQuest.quests.length}`
     )
-    await page.evaluate('document.getElementById("quest-close").click()')
+    await page.evaluate('document.querySelector(`.view[data-view=quests] .view-back`).click()')
     await sleep(200)
 
     // --- The rules window: water, hearts, the look of the words, and checks
@@ -1494,7 +1562,7 @@ async function run(language, port, expected) {
     check(
       `${expected.lang}: the rules window opens`,
       (await page.evaluate(
-        'document.getElementById("rules-overlay").classList.contains("hidden")'
+        'document.querySelector(`.view[data-view=rules]`).classList.contains("hidden")'
       )) === false
     )
     check(
@@ -1681,7 +1749,7 @@ async function run(language, port, expected) {
       select.dispatchEvent(new Event('change', { bubbles: true }))
     })()`)
     await sleep(400)
-    await page.evaluate('document.getElementById("rules-close").click()')
+    await page.evaluate('document.querySelector(`.view[data-view=rules] .view-back`).click()')
     await sleep(200)
 
     // How much of the left edge of the picture is black: the world fills the
@@ -1701,6 +1769,7 @@ async function run(language, port, expected) {
       })()`)
 
     // --- Play mode
+    await page.front()
     await page.evaluate('window.dispatchEvent(new KeyboardEvent("keydown", { key: "F5" }))')
     await sleep(500)
     check(
@@ -2171,7 +2240,7 @@ async function run(language, port, expected) {
     await sleep(500)
     check(
       `${expected.lang}: the music window opens`,
-      (await page.evaluate('document.getElementById("music-overlay").classList.contains("hidden")')) ===
+      (await page.evaluate('document.querySelector(`.view[data-view=music]`).classList.contains("hidden")')) ===
         false
     )
     check(
@@ -2351,11 +2420,11 @@ async function run(language, port, expected) {
         ((await page.evaluate('document.querySelector(\'[data-act="play"]\').textContent')) || '').trim()
       )
     )
-    await page.evaluate('document.getElementById("music-close").click()')
+    await page.evaluate('document.querySelector(`.view[data-view=music] .view-back`).click()')
     await sleep(400)
     check(
       `${expected.lang}: the music window closes`,
-      (await page.evaluate('document.getElementById("music-overlay").classList.contains("hidden")')) ===
+      (await page.evaluate('document.querySelector(`.view[data-view=music]`).classList.contains("hidden")')) ===
         true
     )
 
@@ -2408,7 +2477,7 @@ async function run(language, port, expected) {
       `${expected.lang}: and it can be closed without changing anything`,
       (await page.evaluate('document.getElementById("song-overlay").classList.contains("hidden")')) === true
     )
-    await page.evaluate('document.getElementById("rules-close").click()')
+    await page.evaluate('document.querySelector(`.view[data-view=rules] .view-back`).click()')
     await sleep(250)
 
     // A scene can change the song, with a step of its own.
@@ -2464,7 +2533,7 @@ async function run(language, port, expected) {
       withSceneSong.scenes.some((scene) => scene.song === withSceneSong.music.songs[0].id),
       `songs ${JSON.stringify(withSceneSong.scenes.map((scene) => scene.song))}`
     )
-    await page.evaluate('document.getElementById("scenes-close").click()')
+    await page.evaluate('document.querySelector(`.view[data-view=scenes] .view-back`).click()')
     await sleep(300)
 
     check(
@@ -2527,6 +2596,7 @@ async function run(language, port, expected) {
       page.problems.slice(problemsBefore).join(' | ')
     )
   } finally {
+    clearInterval(watch)
     page?.close()
     app.process.kill('SIGTERM')
     await sleep(400)
@@ -2538,7 +2608,11 @@ async function run(language, port, expected) {
   }
 }
 
-await run('en-US', 9341, {
+// A single language can be asked for, for a run of one pass: LAZY_E2E_LANG=it-IT.
+const only = process.env.LAZY_E2E_LANG ?? ''
+
+if (!only || only === 'en-US')
+  await run('en-US', 9341, {
   lang: 'english',
   appName: 'Lazy RPG Maker',
   paint: 'Paint',
@@ -2555,14 +2629,15 @@ await run('en-US', 9341, {
   door: 'Door',
   nothing: 'Nothing selected.'
 })
-await run('it-IT', 9342, {
+if (!only || only === 'it-IT')
+  await run('it-IT', 9342, {
   lang: 'italiano',
   appName: 'Lazy RPG Maker',
   paint: 'Dipingi',
   painted: 'dipinte',
   starterName: 'Il villaggio dei pigri',
   starterPlace: 'Il villaggio',
-  secondScene: 'Scena 2',
+  secondScene: 'Scenario 2',
   farmer: 'Contadino',
   horse: 'Cavallo',
   writeTalk: 'Scrivi la conversazione',

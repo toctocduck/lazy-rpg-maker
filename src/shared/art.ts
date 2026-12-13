@@ -580,6 +580,103 @@ function drawBoat(ctx: Ctx, _direction: Direction, _step: number): void {
   rect(ctx, 4, 15, 8, 1, P.woodLit)
 }
 
+/**
+ * An electric scooter: two small wheels, a deck to stand on, a stem and a bar.
+ * A rider stands on the deck, so the seat is low and the bar stays in front of
+ * them instead of over their head.
+ */
+function drawScooter(ctx: Ctx, direction: Direction, step: number): void {
+  const roll = step === 1 ? 1 : step === 2 ? -1 : 0
+  if (direction === 'left') {
+    // The two wheels, one at each corner of the deck.
+    disc(ctx, 4, 21, 2, P.ink)
+    disc(ctx, 12, 21, 2, P.ink)
+    rect(ctx, 4, 19, 1, 1, P.orangeDark)
+    rect(ctx, 12, 19, 1, 1, P.orangeDark)
+    // The deck, low and flat, with its grip tape.
+    rect(ctx, 2, 17, 12, 2, P.orange)
+    rect(ctx, 3, 17, 10, 1, P.orangeDark)
+    // The stem, leaning back, and the bar across it.
+    rect(ctx, 12, 8, 2, 9, P.stoneDark)
+    rect(ctx, 9, 7, 6, 2, P.ink)
+    // The little light on the front of the deck.
+    px(ctx, 2, 17, P.orangeDark)
+    return
+  }
+  if (direction === 'up') {
+    // From behind: the deck seen end on, the stem, the bar with its two grips.
+    rect(ctx, 5, 19, 6, 3, P.orangeDark)
+    rect(ctx, 7, 9, 2, 10, P.stoneDark)
+    rect(ctx, 4, 7, 8, 2, P.ink)
+    rect(ctx, 3, 6, 2, 4, P.ink)
+    rect(ctx, 11, 6, 2, 4, P.ink)
+    // The little tail light under the deck.
+    rect(ctx, 8, 18, 1, 1, P.orange)
+    disc(ctx, 5 + (roll > 0 ? 1 : 0), 21, 2, P.ink)
+    disc(ctx, 11 - (roll < 0 ? 1 : 0), 21, 2, P.ink)
+    return
+  }
+  // Facing us: the deck across, a wheel at each end, the stem and the wide bar.
+  rect(ctx, 4, 18, 8, 3, P.orange)
+  rect(ctx, 4, 18, 8, 1, P.orangeDark)
+  rect(ctx, 7, 9, 2, 9, P.stoneDark)
+  rect(ctx, 3, 7, 10, 2, P.ink)
+  rect(ctx, 3, 6, 2, 3, P.ink)
+  rect(ctx, 11, 6, 2, 3, P.ink)
+  // The headlight, painted on the stem.
+  rect(ctx, 7, 15, 2, 1, P.orange)
+  disc(ctx, 4 + (roll > 0 ? 1 : 0), 20, 2, P.ink)
+  disc(ctx, 11 - (roll < 0 ? 1 : 0), 20, 2, P.ink)
+}
+
+/**
+ * The courier bike: a frame, two wheels, a saddle and the square bag on the rack,
+ * orange with a yellow band, which is what a rider carries a dinner in.
+ */
+function drawEbike(ctx: Ctx, direction: Direction, step: number): void {
+  const roll = step === 1 ? 1 : step === 2 ? -1 : 0
+  if (direction === 'left') {
+    disc(ctx, 3, 21, 2, P.ink)
+    disc(ctx, 13, 21, 2, P.ink)
+    rect(ctx, 3, 19, 1, 1, P.gold)
+    rect(ctx, 13, 19, 1, 1, P.gold)
+    // The frame: two bars meeting at the crank.
+    rect(ctx, 4, 15, 9, 1, P.stoneDark)
+    rect(ctx, 6, 12, 1, 5, P.stoneDark)
+    rect(ctx, 12, 12, 1, 5, P.stoneDark)
+    // The saddle, and the bar with its grips.
+    rect(ctx, 5, 11, 4, 1, P.ink)
+    rect(ctx, 11, 9, 3, 1, P.ink)
+    // The bag on the rack: a square, orange, with a yellow band across it.
+    rect(ctx, 1, 12, 5, 5, P.orange)
+    rect(ctx, 1, 14, 5, 1, P.gold)
+    rect(ctx, 1, 12, 5, 1, P.gold)
+    return
+  }
+  if (direction === 'up') {
+    // From behind the bag is the whole story: a square, orange, with its lid.
+    rect(ctx, 4, 10, 8, 8, P.orange)
+    rect(ctx, 4, 10, 8, 2, P.gold)
+    rect(ctx, 4, 14, 8, 1, P.gold)
+    rect(ctx, 7, 18, 2, 2, P.stoneDark)
+    rect(ctx, 6, 20, 4, 1, P.stoneDark)
+    disc(ctx, 5 + (roll > 0 ? 1 : 0), 21, 2, P.ink)
+    disc(ctx, 11 - (roll < 0 ? 1 : 0), 21, 2, P.ink)
+    return
+  }
+  // Facing us: the bar, the saddle, and the bag showing over the rider's back.
+  rect(ctx, 7, 9, 2, 9, P.stoneDark)
+  rect(ctx, 4, 8, 8, 1, P.ink)
+  rect(ctx, 3, 7, 2, 3, P.ink)
+  rect(ctx, 11, 7, 2, 3, P.ink)
+  rect(ctx, 5, 11, 6, 6, P.orange)
+  rect(ctx, 5, 11, 6, 1, P.gold)
+  rect(ctx, 5, 14, 6, 1, P.gold)
+  rect(ctx, 6, 18, 4, 1, P.stoneDark)
+  disc(ctx, 5 + (roll > 0 ? 1 : 0), 20, 2, P.ink)
+  disc(ctx, 11 - (roll < 0 ? 1 : 0), 20, 2, P.ink)
+}
+
 type CharacterDrawing = (ctx: Ctx, direction: Direction, step: number) => void
 
 const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
@@ -592,7 +689,9 @@ const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
   crate: (ctx) => drawCrate(ctx),
   gem: (ctx) => drawGem(ctx),
   horse: (ctx, direction, step) => drawHorse(ctx, direction, step),
-  boat: (ctx, direction, step) => drawBoat(ctx, direction, step)
+  boat: (ctx, direction, step) => drawBoat(ctx, direction, step),
+  scooter: (ctx, direction, step) => drawScooter(ctx, direction, step),
+  ebike: (ctx, direction, step) => drawEbike(ctx, direction, step)
 }
 
 const characterCache = new Map<string, HTMLCanvasElement>()

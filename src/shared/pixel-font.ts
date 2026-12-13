@@ -7,16 +7,17 @@
 // text is drawn in the editor, in Play mode and in the exported game, and the
 // whole thing stays ours, MIT, nothing to credit, nothing to fetch.
 //
-// One set of shapes, three faces:
+// One set of shapes, four faces:
 // - POCKET: the thin one, five by seven, the patient workhorse;
-// - POCKET BOLD: the same shapes, one pixel wider, for titles that have to hold;
+// - POCKET BOLD: the same shapes, every pixel given a neighbour, for titles that
+//   have to hold at a distance;
 // - POCKET ROUND: bold with its corners taken off, the chunky soft look of the
 //   Kirby menus of 1992.
 //
 // A face is drawn at a whole scale (1, 2, 3, 4): pixels stay square, which is the
 // only rule a pixel font cannot break.
 
-export type PixelFace = 'pocket' | 'pocket-bold' | 'pocket-round'
+export type PixelFace = 'pocket' | 'pocket-bold' | 'pocket-round' | 'unscii'
 
 /** How wide a glyph is, in its own pixels, and how tall. */
 export const GLYPH_WIDTH = 5
@@ -24,8 +25,36 @@ export const GLYPH_HEIGHT = 7
 /** One pixel of air between two glyphs. */
 export const GLYPH_GAP = 1
 
+/**
+ * Every face has its own grid. The drawn ones are five by seven with a pixel of
+ * air between letters; Unscii is eight by eight and carries its own air, so two
+ * faces of the same size still take different widths on the line.
+ */
+export interface FaceMetrics {
+  width: number
+  height: number
+  gap: number
+}
+
+const DRAWN: FaceMetrics = { width: GLYPH_WIDTH, height: GLYPH_HEIGHT, gap: GLYPH_GAP }
+const UNS_CII: FaceMetrics = { width: 8, height: 8, gap: 0 }
+
+const METRICS: Record<PixelFace, FaceMetrics> = {
+  pocket: DRAWN,
+  'pocket-bold': DRAWN,
+  'pocket-round': DRAWN,
+  unscii: UNS_CII
+}
+
+/** The grid a face is drawn on. */
+export function faceMetrics(face: PixelFace): FaceMetrics {
+  return METRICS[face] ?? DRAWN
+}
+
 // ---------------------------------- shapes -----------------------------------
 // One string per glyph: seven rows, five columns each, '1' is ink.
+
+import { UNSCII } from './font-unscii'
 
 const SHAPES: Record<string, string> = {
   ' ': '00000/00000/00000/00000/00000/00000/00000',
@@ -151,6 +180,13 @@ export function glyphOf(character: string, face: PixelFace): Grid {
   const kept = cache.get(key)
   if (kept) return kept
 
+  if (face === 'unscii') {
+    const source = UNSCII[character] ?? UNSCII[character.toUpperCase()] ?? UNSCII['?']
+    const unscii = source.split('/').map((row) => row.split(''))
+    cache.set(key, unscii)
+    return unscii
+  }
+
   const accent = ACCENTS[character]
   const source = accent ? SHAPES[accent.base] : SHAPES[character]
   const base = source ?? SHAPES[character.toUpperCase()] ?? SHAPES['?']
@@ -192,14 +228,15 @@ export function glyphOf(character: string, face: PixelFace): Grid {
 }
 
 /** How wide a line is, in its own pixels, before the scale. */
-export function pixelWidth(text: string): number {
+export function pixelWidth(text: string, face: PixelFace = 'pocket'): number {
   if (!text.length) return 0
-  return text.length * (GLYPH_WIDTH + GLYPH_GAP) - GLYPH_GAP
+  const metrics = faceMetrics(face)
+  return text.length * (metrics.width + metrics.gap) - metrics.gap
 }
 
 /** How tall a line is, in its own pixels, before the scale. */
-export function pixelHeight(): number {
-  return GLYPH_HEIGHT
+export function pixelHeight(face: PixelFace = 'pocket'): number {
+  return faceMetrics(face).height
 }
 
 export interface PixelOptions {
@@ -222,11 +259,12 @@ export function drawPixelText(
   options: PixelOptions
 ): void {
   const scale = Math.max(1, Math.round(options.scale))
-  const width = pixelWidth(text) * scale
+  const metrics = faceMetrics(options.face)
+  const width = pixelWidth(text, options.face) * scale
   let left = x
   if (options.align === 'center') left = x - width / 2
   else if (options.align === 'right') left = x - width
-  const top = options.baseline === 'middle' ? y - (GLYPH_HEIGHT * scale) / 2 : y
+  const top = options.baseline === 'middle' ? y - (metrics.height * scale) / 2 : y
   const startX = Math.round(left)
   const startY = Math.round(top)
 
@@ -234,10 +272,10 @@ export function drawPixelText(
   for (const character of text) {
     const rows = glyphOf(character, options.face)
     if (rows) {
-      for (let row = 0; row < GLYPH_HEIGHT; row++) {
+      for (let row = 0; row < metrics.height; row++) {
         let run = 0
-        for (let col = 0; col <= GLYPH_WIDTH; col++) {
-          const ink = col < GLYPH_WIDTH && rows[row][col] === '1'
+        for (let col = 0; col <= metrics.width; col++) {
+          const ink = col < metrics.width && rows[row][col] === '1'
           if (ink) {
             run += 1
             continue
@@ -254,6 +292,6 @@ export function drawPixelText(
         }
       }
     }
-    cursor += GLYPH_WIDTH + GLYPH_GAP
+    cursor += metrics.width + metrics.gap
   }
 }

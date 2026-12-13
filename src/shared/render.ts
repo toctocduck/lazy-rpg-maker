@@ -75,9 +75,8 @@ import { pictureImage, sheetImage } from './sheets'
 import { finishPixels } from './look'
 import { PALETTE } from './palette'
 import {
-  GLYPH_GAP,
-  GLYPH_WIDTH,
   drawPixelText,
+  faceMetrics,
   pixelHeight,
   pixelWidth,
   type PixelFace
@@ -132,6 +131,7 @@ const FONTS: Record<FontStyle, string> = {
   serif: 'Georgia, "Times New Roman", serif',
   wide: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
   // The pixel faces are drawn, not written: the family never reaches the canvas.
+  unscii: 'monospace',
   pocket: 'monospace',
   'pocket-bold': 'monospace',
   'pocket-round': 'monospace'
@@ -142,6 +142,7 @@ const FONT_SIZE: Record<FontStyle, number> = {
   mono: 16,
   serif: 17,
   wide: 17,
+  unscii: 17,
   pocket: 17,
   'pocket-bold': 17,
   'pocket-round': 17
@@ -151,13 +152,14 @@ const TRACKING: Record<FontStyle, number> = {
   mono: 0,
   serif: 0,
   wide: 1.6,
+  unscii: 0,
   pocket: 0,
   'pocket-bold': 0,
   'pocket-round': 0
 }
 
 /** The three faces that are drawn pixel by pixel instead of asked to the system. */
-const PIXEL_FACES = new Set<FontStyle>(['pocket', 'pocket-bold', 'pocket-round'])
+const PIXEL_FACES = new Set<FontStyle>(['pocket', 'pocket-bold', 'pocket-round', 'unscii'])
 
 interface BoxLook {
   fill: string
@@ -272,16 +274,18 @@ function writeText(
   // Nothing is ever cut by the edge of a box: the line is made smaller, and if
   // even one pixel per pixel does not fit, it ends with a line of dots. A text
   // that disappears is worse than a text that is shorter.
+  const face = mark.project.style.font as PixelFace
+  const metrics = faceMetrics(face)
   if (maxWidth !== undefined && maxWidth > 0) {
-    while (scale > 1 && pixelWidth(line) * scale > maxWidth) scale -= 1
-    if (pixelWidth(line) * scale > maxWidth) {
-      const room = Math.max(1, Math.floor(maxWidth / scale / (GLYPH_WIDTH + GLYPH_GAP)) - 1)
+    while (scale > 1 && pixelWidth(line, face) * scale > maxWidth) scale -= 1
+    if (pixelWidth(line, face) * scale > maxWidth) {
+      const room = Math.max(1, Math.floor(maxWidth / scale / (metrics.width + metrics.gap)) - 1)
       line = `${line.slice(0, room).trimEnd()}…`
     }
   }
   drawPixelText(ctx, line, x, y, {
     scale,
-    face: mark.project.style.font as PixelFace,
+    face,
     align,
     baseline
   })
@@ -296,7 +300,9 @@ function writeText(
 function lineBox(ctx: CanvasRenderingContext2D): number {
   const mark = textMarks.get(ctx)
   if (!mark) return 12
-  if (PIXEL_FACES.has(mark.project.style.font)) return pixelHeight() * pixelScaleFor(mark.size)
+  if (PIXEL_FACES.has(mark.project.style.font)) {
+    return pixelHeight(mark.project.style.font as PixelFace) * pixelScaleFor(mark.size)
+  }
   return Math.round(mark.size * 1.25)
 }
 

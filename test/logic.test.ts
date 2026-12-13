@@ -1259,7 +1259,7 @@ describe('the helper in the corner', () => {
       'The item',
       'How many',
       'The quest',
-      'The scene',
+      'The cutscene',
       'The coin',
       'How much',
       // The map of the story.
@@ -1743,7 +1743,7 @@ describe('a world of scenes', () => {
     })
     expect(project.places).toHaveLength(1)
     // The name at the top of an old file is the name of the game, not of a place.
-    expect(project.places[0].name).toBe('A place')
+    expect(project.places[0].name).toBe('New scene')
     expect(project.activePlaceId).toBe(project.places[0].id)
     expect(here(project).characters).toHaveLength(1)
   })

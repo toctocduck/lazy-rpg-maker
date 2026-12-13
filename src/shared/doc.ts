@@ -76,6 +76,8 @@ export type CharacterKind =
   | 'gem'
   | 'horse'
   | 'boat'
+  | 'scooter'
+  | 'ebike'
 
 /**
  * Something the hero can climb on: it changes the sprite, the speed, and, for
@@ -142,6 +144,20 @@ export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
     solid: true,
     lines: ['A little boat, tied to the bank.'],
     ride: { speed: 2, floats: true }
+  },
+  // The city two: a scooter left on its stand and a courier bike with the bag
+  // still on the rack. Both faster than a horse and neither of them a swimmer.
+  scooter: {
+    name: 'Scooter',
+    solid: true,
+    lines: ['An electric scooter, on its stand.'],
+    ride: { speed: 4, floats: false }
+  },
+  ebike: {
+    name: 'E-bike',
+    solid: true,
+    lines: ['A courier bike, the delivery bag still on the rack.'],
+    ride: { speed: 4, floats: false }
   }
 }
 
@@ -178,7 +194,10 @@ export const RIDE_SEAT: Record<CharacterKind, number> = {
   crate: 0,
   gem: 0,
   horse: 10,
-  boat: 2
+  boat: 2,
+  // Standing on the deck of a scooter, sitting on the saddle of a bike.
+  scooter: 4,
+  ebike: 6
 }
 
 /** The maximum number of lines one character can say. */
@@ -272,22 +291,24 @@ export const BOX_STYLES: BoxStyle[] = ['rounded', 'gba', 'plain', 'parchment']
  * app, which need no file, no licence and no credit, they are ours.
  */
 export type FontStyle =
-  | 'system'
+  | 'unscii'
+  | 'pocket-bold'
+  | 'pocket'
+  | 'pocket-round'
   | 'mono'
   | 'serif'
   | 'wide'
-  | 'pocket'
-  | 'pocket-bold'
-  | 'pocket-round'
+  | 'system'
 
 export const FONT_STYLES: FontStyle[] = [
-  'system',
+  'unscii',
+  'pocket-bold',
+  'pocket',
+  'pocket-round',
   'mono',
   'serif',
   'wide',
-  'pocket',
-  'pocket-bold',
-  'pocket-round'
+  'system'
 ]
 
 /** The three sizes of the text of a game: a short set, so it stays harmonious. */
@@ -308,7 +329,9 @@ export interface Style {
 
 export const DEFAULT_STYLE: Style = {
   box: 'rounded',
-  font: 'system',
+  // A game that starts in a system sans is a game that looks like a form. The
+  // face of a cartridge is the one it starts with.
+  font: 'unscii',
   text: 'cream',
   size: 'normal'
 }
@@ -3597,7 +3620,7 @@ export function normalizeProject(data: unknown): Project {
     const name =
       !legacy && typeof source.name === 'string' && source.name.trim()
         ? source.name.trim().slice(0, 40)
-        : t('A place')
+        : t('New scene')
     const rooms = normalizeRooms(source.rooms, map)
     const characters = normalizeCharacters(source.characters, map, assetIds, sceneIds, gateIds)
     const portals = normalizePortals(
@@ -3608,7 +3631,7 @@ export function normalizeProject(data: unknown): Project {
     )
     places.push({ id, name, map, characters, rooms, portals })
   })
-  if (!places.length) places.push(createPlace(t('A place')))
+  if (!places.length) places.push(createPlace(t('New scene')))
 
   // A door that names a place nobody has stays where it is, and a door into its
   // own place is a stair: no id, so the game knows it is the same scene.

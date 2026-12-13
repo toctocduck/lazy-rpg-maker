@@ -89,8 +89,6 @@ export const ITALIAN: Record<string, string> = {
   'Back to the editor': 'Torna all\'editor',
 
   // Informazioni
-  'A tiny role playing game maker for people who cannot be bothered.':
-    'Un piccolo creatore di giochi di ruolo per chi non ha voglia.',
   Version: 'Versione',
   Electron: 'Electron',
   Node: 'Node',
@@ -147,9 +145,12 @@ export const ITALIAN: Record<string, string> = {
   'A portal or a scene can set its own. This is the default.':
     'Un portale o una scena possono sceglierla. Questa è quella predefinita.',
   Rooms: 'Stanze',
-  'A room is a rectangle of the map where the camera stays: the inside of a house, a cave, a shop. Reach it with a portal.':
-    'Una stanza è un rettangolo della mappa dove resta la telecamera: l\'interno di una casa, una grotta, un negozio. Ci si arriva con un portale.',
   'Add a room': 'Aggiungi una stanza',
+  'Drag on the map to draw a room, and click one to change it. A room is where the camera stops.':
+    'Trascina sulla mappa per disegnare una stanza, e cliccane una per cambiarla. Una stanza è il punto in cui la telecamera si ferma.',
+  'Show it': 'Mostrala',
+  'A map holds forty rooms. That is already a lot of house.':
+    'Una mappa tiene quaranta stanze. È già parecchia casa.',
   'Room {n}': 'Stanza {n}',
   Name: 'Nome',
   Remove: 'Rimuovi',
@@ -165,6 +166,8 @@ export const ITALIAN: Record<string, string> = {
   Transition: 'Transizione',
   Column: 'Colonna',
   Row: 'Riga',
+  Width: 'Larghezza',
+  Height: 'Altezza',
   Up: 'Su',
   Down: 'Giù',
   Left: 'Sinistra',
@@ -244,11 +247,14 @@ export const ITALIAN: Record<string, string> = {
   'Remove the portal': 'Togli il portale',
 
   // Le scene
-  Scenes: 'Scene',
-  'Scene {n}': 'Scena {n}',
+  Scenes: 'Le scene',
+  Scene: 'Scenario',
+  'Scene {n}': 'Scenario {n}',
   'A scene is a cutscene: what happens, in order, while the player watches.':
     'Una scena è una cutscene: cosa succede, in ordine, mentre il giocatore guarda.',
-  'New scene': 'Nuova scena',
+  'New scene': 'Nuovo scenario',
+  'The name': 'Il nome',
+  'A new scene': 'Un nuovo scenario',
   'Delete the scene': 'Elimina la scena',
   'Transition of the scene': 'Transizione della scena',
   'No scenes yet. A scene is a cutscene: steps played in order.':
@@ -437,7 +443,7 @@ export const ITALIAN: Record<string, string> = {
   'Dialogue box': 'Riquadro dei dialoghi',
   Font: 'Carattere',
   'Text colour': 'Colore del testo',
-  Checks: 'Controlli',
+  Checks: 'Verifiche',
   'No problems found.': 'Nessun problema trovato.',
   'Rounded and dark': 'Arrotondato e scuro',
   'Plain and dark': 'Semplice e scuro',
@@ -815,8 +821,9 @@ export const ITALIAN: Record<string, string> = {
   Done: 'Fatto',
   'Text size': 'Dimensione del testo',
   'Hello! How are you?': 'Ciao! Come va?',
-  'The pixel fonts are drawn by the maker. No files, no licences, no credits.':
-    'I caratteri pixel li disegna il maker. Niente file, niente licenze, niente crediti.',
+  'Three of the pixel faces are drawn by the maker and one, Unscii, is public domain: no file to download, and the credit is in the README.':
+    'Tre dei caratteri pixel li disegna il maker e uno, Unscii, è di pubblico dominio: niente da scaricare, e il credito sta nel README.',
+  'Unscii, cartridge': 'Unscii, da cartuccia',
   'Pocket, thin': 'Pocket, sottile',
   'Pocket, bold': 'Pocket, grasso',
   'Pocket, round': 'Pocket, arrotondato',
@@ -1028,6 +1035,11 @@ export const ITALIAN: Record<string, string> = {
   // Vehicles: what the hero climbs on, and what that changes
   'Horse': 'Cavallo',
   'Boat': 'Barca',
+  Scooter: 'Monopattino',
+  'E-bike': 'E-bike',
+  'An electric scooter, on its stand.': 'Un monopattino elettrico, sul cavalletto.',
+  'A courier bike, the delivery bag still on the rack.':
+    'Una bici da rider, con la borsa termica ancora sul portapacchi.',
   'A patient horse, saddled and waiting.': 'Un cavallo paziente, sellato e fermo.',
   'A little boat, tied to the bank.': 'Una barchetta legata alla riva.',
   'Somebody left this here for you.': 'Qualcuno ha lasciato questo qui per te.',
@@ -1057,30 +1069,27 @@ export const ITALIAN: Record<string, string> = {
   // Il primo pannello: tre risposte e si comincia
   'Start a world': 'Comincia un mondo',
   'New project…': 'Nuovo progetto…',
-  'Load the example village': 'Carica il villaggio d\'esempio',
+  'Open the lazy village': 'Apri il villaggio dei pigri',
   '{name}: a world to fill.': '{name}: un mondo da riempire.',
-  'The example village is open.': 'Il villaggio d\'esempio è aperto.',
+  'The lazy village is open.': 'Il villaggio dei pigri è aperto.',
   Classic: 'Classico',
-  'An empty world, and the first place to fill. You can change all of this later, and nothing here is forever.':
-    'Un mondo vuoto, e il primo posto da riempire. Tutto si può cambiare dopo, e niente qui è per sempre.',
-  'This replaces what is open now. The autosave follows the new project, so keep what you like before you go on.':
-    'Questo sostituisce quello che è aperto adesso. Il salvataggio automatico segue il progetto nuovo, quindi tieni da parte quello che ti piace prima di andare avanti.',
-  'The first place': 'Il primo posto',
+  'The first scene': 'Il primo scenario',
+  'The project is empty. Choose the size of the first scene: every setting can be changed later.':
+    'Il progetto è vuoto. Scegli la dimensione del primo scenario: ogni impostazione si può cambiare dopo.',
+  'This replaces the open project. Save what you want to keep before going on.':
+    'Questo sostituisce il progetto aperto. Salva quello che vuoi tenere prima di andare avanti.',
+  'A top-down role playing game maker in the style of the Game Boy Color.':
+    'Un creatore di giochi di ruolo dall\'alto, nello stile del Game Boy Color.',
   'The game starts with a menu: new game, and continue':
     'Il gioco comincia da un menu: nuova partita, e continua',
-  'The example village': 'Il villaggio d\'esempio',
-  'A place': 'Un posto',
-  'The scene': 'La scena',
-  'The name': 'Il nome',
-  '+ New scene': '+ Nuova scena',
-  'A new scene': 'Una scena nuova',
-  'Which scene': 'In quale scena',
-  'The scene it stands in': 'La scena in cui si trova',
+  '+ New scene': '+ Nuovo scenario',
+  'Which scene': 'In quale scenario',
+  'The scene it stands in': 'Lo scenario in cui si trova',
   '{name} is a new scene: paint it, then a door to reach it.':
-    '{name} è una scena nuova: dipingila, poi mettici una porta per arrivarci.',
+    '{name} è un nuovo scenario: dipingilo, poi aggiungi una porta che ci porti.',
   'The village': 'Il villaggio',
-  'The village that comes with the app: a mage, an errand and a chest.':
-    'Il villaggio che arriva con il programma: una maga, un incarico e un tesoro.',
+  'A demo project that comes with the app: a mage, an errand and a chest.':
+    'Un progetto di prova che arriva con il programma: una maga, un incarico e un tesoro.',
   Start: 'Comincia',
   'Until then it is not on the map: it cannot be seen, walked into or talked to.':
     'Fino ad allora non è sulla mappa: non si vede, non blocca il passo e non ci si parla.',
@@ -1382,7 +1391,10 @@ export const ITALIAN: Record<string, string> = {
 
   // La finestra delle trame
   'The threads of the story': 'Le trame della storia',
-  'Story map': 'Le trame',
+  Story: 'Storia',
+  'The map': 'La mappa',
+  Cutscenes: 'Cutscene',
+  'Back to the scene': 'Torna alla scena',
   'Only what changes something': 'Solo quello che cambia qualcosa',
   'What if': 'E se',
   'Fit the picture': 'Inquadra',
@@ -1468,8 +1480,8 @@ export const ITALIAN: Record<string, string> = {
     "Quanti. Uno è il caso normale; una pila va bene per qualcosa che venderebbe un negozio. Quello che l'eroe non può portare è un limite che imposti nella borsa, non qui.",
   'The errand this answer touches. A quest offered here needs its giver and its steps written already, or the journal will show an empty page.':
     'La missione che questa risposta tocca. Una missione offerta qui deve avere già chi la dà e i suoi passi scritti, o il diario mostrerà una pagina vuota.',
-  'The scene that plays. It takes the screen for a moment, so use it for something worth stopping the conversation for: a dream, a door that opens on its own.':
-    'La scena che parte. Si prende lo schermo per un momento, quindi usala per qualcosa che valga la pena di fermare la conversazione: un sogno, una porta che si apre da sola.',
+  'The cutscene that plays. It takes the screen for a moment, so use it for something worth stopping the conversation for: a dream, a door that opens on its own.':
+    'La cutscene che parte. Si prende lo schermo per un momento, quindi usala per qualcosa che valga la pena di fermare la conversazione: un sogno, una porta che si apre da sola.',
   'Which purse. With two currencies coins and tokens are two different things, and the game never mixes them: what the ticket machine wants is not what the shop wants.':
     'Quale borsa. Con due valute monete e gettoni sono due cose diverse, e il gioco non le mescola mai: quello che vuole la macchinetta dei biglietti non è quello che vuole il negozio.',
   'How many coins appear or vanish. A negative number takes them away, and a purse never goes below zero, so a price the hero cannot pay simply does not go through.':

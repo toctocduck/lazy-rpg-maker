@@ -94,11 +94,16 @@ import {
   buildScenes,
   currentStep,
   buildWorld,
+  selectRoom,
   closeDialog,
   closePortalWizard,
   closeQuestWizard,
+  currentViewId,
   isDialogOpen,
+  onEnterView,
+  onLeaveView,
   openDialog,
+  showView,
   openPortalWizard,
   openQuestWizard,
   showRulesTab,
@@ -905,26 +910,29 @@ const worldHandlers: WorldHandlers = {
     state.history.commit(state.project)
     scheduleSave()
   },
-  addRoom() {
+  addRoom(drawn) {
     const project = state.project
-    const cols = Math.min(12, here(project).map.cols)
-    const rows = Math.min(10, here(project).map.rows)
+    const cols = drawn?.cols ?? Math.min(12, here(project).map.cols)
+    const rows = drawn?.rows ?? Math.min(10, here(project).map.rows)
     const box = clampRoom(
       {
-        col: Math.max(0, here(project).map.cols - cols - 3),
-        row: Math.max(0, here(project).map.rows - rows - 3),
+        col: drawn?.col ?? Math.max(0, here(project).map.cols - cols - 3),
+        row: drawn?.row ?? Math.max(0, here(project).map.rows - rows - 3),
         cols,
         rows
       },
       here(project).map
     )
+    const id = nextRoomId(project)
     state.history.begin(project)
     here(project).rooms.push({
-      id: nextRoomId(project),
+      id,
       name: t('Room {n}', { n: here(project).rooms.length + 1 }),
       ...box
     })
     state.history.commit(project)
+    // The room that was just drawn is the one the map points at.
+    selectRoom(id)
     buildWorld(state.project, worldHandlers)
     editor.requestDraw()
     scheduleSave()
@@ -935,6 +943,8 @@ const worldHandlers: WorldHandlers = {
     state.history.begin(state.project)
     Object.assign(room, clampRoom({ ...room, ...patch }, here(state.project).map))
     state.history.commit(state.project)
+    // The map shows where the room went: it is the point of the view.
+    buildWorld(state.project, worldHandlers)
     editor.requestDraw()
     scheduleSave()
   },
@@ -1532,30 +1542,32 @@ function bindButtons(): void {
     play.start(state.project)
   })
   element('ai-close').addEventListener('click', () => hideAiDock())
+  // The bar of the views: one button each, and the same functions the old
+  // buttons called. The scene is the one everything else comes back to.
+  element('scene-view').addEventListener('click', () => showView('scene'))
   element('rules').addEventListener('click', () => openRulesWindow())
   element('bag').addEventListener('click', () => openBagWindow())
   element('quests').addEventListener('click', () => openQuestsWindow())
-  element('quest-close').addEventListener('click', () => closeDialog('quest-overlay'))
+  element('world').addEventListener('click', () => openWorldWindow())
+  element('scenes').addEventListener('click', () => openScenesWindow())
+  element('music').addEventListener('click', () => openMusicWindow())
+  element('trame').addEventListener('click', () => openStoryMap())
+  for (const back of document.querySelectorAll<HTMLElement>('.view-back')) {
+    back.addEventListener('click', () => showView('scene'))
+  }
+  // What a view owns goes with it: the song stops when the music is left, and
+  // the canvas measures itself again when the scene comes back.
+  onLeaveView('music', stopMusicWindow)
+  onLeaveView('trame', closeStoryMap)
+  // Coming back to the scene keeps the zoom the maker had: only the drawing is
+  // asked for again, because the canvas was hidden while the view was elsewhere.
+  onEnterView('scene', () => editor.requestDraw())
   element('quest-wizard-overlay').addEventListener('click', (event) => {
     if (event.target !== event.currentTarget) return
     closeDialog('quest-wizard-overlay')
     closeQuestWizard()
   })
-  element('bag-close').addEventListener('click', () => closeDialog('bag-overlay'))
-  element('rules-close').addEventListener('click', () => closeDialog('rules-overlay'))
-  element('world').addEventListener('click', () => openWorldWindow())
-  element('scenes').addEventListener('click', () => openScenesWindow())
-  element('music').addEventListener('click', () => openMusicWindow())
-  element('music-close').addEventListener('click', () => {
-    closeDialog('music-overlay')
-    stopMusicWindow()
-  })
   element('song-use').addEventListener('click', () => confirmSongPick())
-  element('trame').addEventListener('click', () => openStoryMap())
-  element('trame-close').addEventListener('click', () => closeStoryMap())
-  element('trame-overlay').addEventListener('click', (event) => {
-    if (event.target === event.currentTarget) closeStoryMap()
-  })
   element('talk-close').addEventListener('click', () => closeConversation())
   element('talk-overlay').addEventListener('click', (event) => {
     if (event.target === event.currentTarget) closeConversation()
@@ -1564,8 +1576,6 @@ function bindButtons(): void {
   element('song-overlay').addEventListener('click', (event) => {
     if (event.target === event.currentTarget) cancelSongPick()
   })
-  element('world-close').addEventListener('click', () => closeDialog('world-overlay'))
-  element('scenes-close').addEventListener('click', () => closeDialog('scenes-overlay'))
   element<HTMLInputElement>('sprite-file').addEventListener('change', (event) => {
     const input = event.target as HTMLInputElement
     const file = input.files?.[0]
@@ -1657,7 +1667,7 @@ function firstRunHandlers(): WelcomeHandlers {
     },
     example() {
       replaceProject(createStarterProject())
-      showToast(t('The example village is open.'))
+      showToast(t('The lazy village is open.'))
     }
   }
 }
@@ -1683,7 +1693,7 @@ function onMenu(action: MenuAction): void {
   else if (action === 'new-project') openFirstPanel(false)
   else if (action === 'example-village') {
     replaceProject(createStarterProject())
-    showToast(t('The example village is open.'))
+    showToast(t('The lazy village is open.'))
   }
   else if (action === 'about') void showAbout()
 }
@@ -1731,6 +1741,16 @@ function bindKeys(): void {
       return
     }
     const control = event.ctrlKey || event.metaKey
+
+    // Another view has the screen: Escape is the way back, and the keys of the
+    // map mean nothing while the map is not the thing in front of you.
+    if (currentViewId() !== 'scene') {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        showView('scene')
+      }
+      return
+    }
 
     if (event.key === 'F5') {
       event.preventDefault()

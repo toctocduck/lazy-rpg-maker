@@ -90,10 +90,13 @@ import {
   type WaterRule
 } from '../../shared/doc'
 import { AI_SITES, DEFAULT_AI } from '../../shared/ai'
-import { itemImage, tileImage } from '../../shared/art'
+import { ART_TILE, itemImage, tileImage } from '../../shared/art'
 import { DOLL_BODIES, type DollBody } from '../../shared/doll'
 import { FINISHES, finishName, type FinishId } from '../../shared/look'
 import { drawTextPreview } from '../../shared/render'
+
+/** A cell of the map, the way the map of the rooms talks about it. */
+type Cell = { col: number; row: number }
 import { englishOf, t } from '../../shared/i18n'
 import { aiLink, transitionOptions, transitionName } from './panels'
 
@@ -237,82 +240,232 @@ function characterOptions(project: Project): Array<{ value: string; label: strin
 }
 
 // ---------------------------------- world ----------------------------------
+//
+// The map of the scene comes first and takes the room it needs: this is the view
+// where a room is drawn, so the map is the thing you look at and the settings sit
+// beside it, not the other way round.
 
 export interface WorldHandlers {
   resizeMap(cols: number, rows: number): void
   setTransition(id: TransitionId): void
-  addRoom(): void
+  /** A new rectangle of the camera, or one in the default corner when none is given. */
+  addRoom(box?: { col: number; row: number; cols: number; rows: number }): void
   changeRoom(id: string, patch: Partial<Room>): void
   removeRoom(id: string): void
+}
+
+/** The room the map is pointing at, kept across a rebuild of the view. */
+let shownRoomId: string | null = null
+
+/** Picks a room from the outside, after it has been added. */
+export function selectRoom(id: string | null): void {
+  shownRoomId = id
 }
 
 export function buildWorld(project: Project, handlers: WorldHandlers): void {
   const body = el('world-body')
   body.replaceChildren()
+  const place = here(project)
+  if (!place.rooms.some((room) => room.id === shownRoomId)) shownRoomId = null
 
-  const size = make('div', 'triple')
-  const cols = numberInput(here(project).map.cols, 5, 120)
-  const rows = numberInput(here(project).map.rows, 5, 120)
+  const layout = make('div', 'world-layout')
+  const mapPile = make('div', 'world-map')
+  const side = make('div', 'world-side')
+
+  mapPile.append(
+    mapWithRooms(project, place, handlers),
+    make(
+      'p',
+      'muted small-text',
+      t('Drag on the map to draw a room, and click one to change it. A room is where the camera stops.')
+    )
+  )
+
+  // ---- the size of the map
+  const cols = numberInput(place.map.cols, 5, 120)
+  const rows = numberInput(place.map.rows, 5, 120)
+  cols.dataset.field = 'Columns'
+  rows.dataset.field = 'Rows'
   const apply = button('ghost small', t('Resize'))
   apply.addEventListener('click', () => handlers.resizeMap(Number(cols.value), Number(rows.value)))
   const sizeRow = make('div', 'triple')
   sizeRow.append(field(t('Columns'), cols), field(t('Rows'), rows), apply)
-  size.append(sizeRow)
-  body.append(make('h3', '', t('Map size')), size)
+  side.append(make('h3', '', t('Map size')), sizeRow)
 
+  // ---- the transition the whole game uses
   const transition = selectOf(transitionOptions(), project.transition)
+  transition.dataset.field = 'Default transition'
   transition.addEventListener('change', () =>
     handlers.setTransition((transition.value || 'none') as TransitionId)
   )
-  body.append(
+  side.append(
     make('h3', '', t('Transitions')),
     field(t('Default transition'), transition),
-    make(
-      'p',
-      'muted',
-      t('A portal or a scene can set its own. This is the default.')
-    )
+    make('p', 'muted small-text', t('A portal or a scene can set its own. This is the default.'))
   )
 
-  body.append(
-    make('h3', '', t('Rooms')),
-    make(
-      'p',
-      'muted',
-      t(
-        'A room is a rectangle of the map where the camera stays: the inside of a house, a cave, a shop. Reach it with a portal.'
-      )
-    )
-  )
-
-  for (const room of here(project).rooms) {
-    const card = make('div', 'room-card')
+  // ---- the rooms, one card each
+  side.append(make('h3', '', t('Rooms')))
+  for (const room of place.rooms) {
+    const card = make('div', `room-card${room.id === shownRoomId ? ' selected' : ''}`)
+    const head = make('div', 'room-head')
     const name = textInput(room.name)
-    name.addEventListener('change', () => handlers.changeRoom(room.id, { name: name.value.trim() || room.id }))
+    name.addEventListener('change', () =>
+      handlers.changeRoom(room.id, { name: name.value.trim() || room.id })
+    )
+    const mark = button('ghost small', t('Show it'))
+    mark.addEventListener('click', () => {
+      shownRoomId = room.id
+      buildWorld(project, handlers)
+    })
+    head.append(name, mark)
     const coords = make('div', 'quad')
     const numbers: Array<[keyof Room, number, number]> = [
-      ['col', 0, here(project).map.cols - 1],
-      ['row', 0, here(project).map.rows - 1],
-      ['cols', 4, here(project).map.cols],
-      ['rows', 4, here(project).map.rows]
+      ['col', 0, place.map.cols - 1],
+      ['row', 0, place.map.rows - 1],
+      ['cols', 4, place.map.cols],
+      ['rows', 4, place.map.rows]
     ]
     for (const [key, min, max] of numbers) {
       const input = numberInput(room[key] as number, min, max)
       input.addEventListener('change', () =>
         handlers.changeRoom(room.id, { [key]: Number(input.value) } as Partial<Room>)
       )
-      coords.append(field(t(key === 'col' ? 'Column' : key === 'row' ? 'Row' : key === 'cols' ? 'Width' : 'Height'), input))
+      coords.append(field(t(roomFieldLabel(key)), input))
     }
     const remove = button('danger small', t('Remove'))
     remove.addEventListener('click', () => handlers.removeRoom(room.id))
-    card.append(field(t('Name'), name), coords, remove)
-    body.append(card)
+    card.append(head, coords, remove)
+    side.append(card)
   }
 
   const add = button('ghost small', t('Add a room'))
-  add.disabled = here(project).rooms.length >= MAX_ROOMS
-  add.addEventListener('click', handlers.addRoom)
-  body.append(add)
+  add.disabled = place.rooms.length >= MAX_ROOMS
+  add.addEventListener('click', () => handlers.addRoom())
+  side.append(add)
+  if (place.rooms.length >= MAX_ROOMS) {
+    side.append(make('p', 'muted small-text', t('A map holds forty rooms. That is already a lot of house.')))
+  }
+
+  layout.append(mapPile, side)
+  body.append(layout)
+}
+
+function roomFieldLabel(key: keyof Room): string {
+  if (key === 'col') return t('Column')
+  if (key === 'row') return t('Row')
+  if (key === 'cols') return t('Width')
+  return t('Height')
+}
+
+/**
+ * The scene drawn whole, with its rooms on it. Dragging draws a new room, a click
+ * picks one: this is the view where the rectangles are made, so the map is drawn
+ * as large as the window allows and every pixel of it is a cell you can hit.
+ */
+function mapWithRooms(project: Project, place: Place, handlers: WorldHandlers): HTMLCanvasElement {
+  const canvas = make('canvas', 'world-canvas')
+  canvas.width = place.map.cols * ART_TILE
+  canvas.height = place.map.rows * ART_TILE
+  const ctx = canvas.getContext('2d')
+
+  const draw = (drag: { from: Cell; to: Cell } | null): void => {
+    if (!ctx) return
+    ctx.imageSmoothingEnabled = false
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    for (let row = 0; row < place.map.rows; row++) {
+      for (let col = 0; col < place.map.cols; col++) {
+        ctx.drawImage(tileImage(tileAt(place.map, col, row), 0), col * ART_TILE, row * ART_TILE)
+      }
+    }
+    for (const room of place.rooms) {
+      const chosen = room.id === shownRoomId
+      ctx.fillStyle = chosen ? 'rgba(126, 200, 160, 0.22)' : 'rgba(86, 180, 233, 0.12)'
+      ctx.fillRect(room.col * ART_TILE, room.row * ART_TILE, room.cols * ART_TILE, room.rows * ART_TILE)
+      ctx.strokeStyle = chosen ? '#7ec8a0' : 'rgba(160, 190, 220, 0.7)'
+      ctx.lineWidth = chosen ? 3 : 1.5
+      ctx.strokeRect(room.col * ART_TILE + 0.5, room.row * ART_TILE + 0.5, room.cols * ART_TILE - 1, room.rows * ART_TILE - 1)
+    }
+    if (drag) {
+      const box = boxOf(drag.from, drag.to)
+      ctx.fillStyle = 'rgba(232, 196, 81, 0.18)'
+      ctx.fillRect(box.col * ART_TILE, box.row * ART_TILE, box.cols * ART_TILE, box.rows * ART_TILE)
+      ctx.strokeStyle = '#e8c451'
+      ctx.lineWidth = 2
+      ctx.strokeRect(box.col * ART_TILE + 1, box.row * ART_TILE + 1, box.cols * ART_TILE - 2, box.rows * ART_TILE - 2)
+    }
+  }
+
+  // The canvas is stretched to the box it is given, so a cell is found through the
+  // letterboxed picture and not through the element's own rectangle.
+  const cellAt = (clientX: number, clientY: number): Cell | null => {
+    const rect = canvas.getBoundingClientRect()
+    const scale = Math.min(rect.width / canvas.width, rect.height / canvas.height)
+    const width = canvas.width * scale
+    const height = canvas.height * scale
+    const left = rect.left + (rect.width - width) / 2
+    const top = rect.top + (rect.height - height) / 2
+    const col = Math.floor((clientX - left) / scale / ART_TILE)
+    const row = Math.floor((clientY - top) / scale / ART_TILE)
+    if (col < 0 || row < 0 || col >= place.map.cols || row >= place.map.rows) return null
+    return { col, row }
+  }
+
+  let from: Cell | null = null
+  let dragging = false
+
+  canvas.addEventListener('pointerdown', (event) => {
+    const cell = cellAt(event.clientX, event.clientY)
+    if (!cell) return
+    from = cell
+    dragging = true
+    canvas.setPointerCapture(event.pointerId)
+    draw({ from: cell, to: cell })
+  })
+  canvas.addEventListener('pointermove', (event) => {
+    if (!dragging || !from) return
+    const cell = cellAt(event.clientX, event.clientY)
+    if (cell) draw({ from, to: cell })
+  })
+  canvas.addEventListener('pointerup', (event) => {
+    if (!dragging || !from) return
+    dragging = false
+    const to = cellAt(event.clientX, event.clientY) ?? from
+    const box = boxOf(from, to)
+    from = null
+    draw(null)
+    if (box.cols < 4 || box.rows < 4) {
+      // A click, not a drag: pick the room under the cursor, if there is one.
+      const hit = place.rooms.find(
+        (room) =>
+          to.col >= room.col && to.col < room.col + room.cols && to.row >= room.row && to.row < room.row + room.rows
+      )
+      shownRoomId = hit ? hit.id : null
+      buildWorld(project, handlers)
+      return
+    }
+    handlers.addRoom(box)
+  })
+  canvas.addEventListener('pointercancel', () => {
+    dragging = false
+    from = null
+    draw(null)
+  })
+
+  draw(null)
+  return canvas
+}
+
+/** The rectangle two cells describe, the way a drag reads on the map. */
+function boxOf(from: Cell, to: Cell): { col: number; row: number; cols: number; rows: number } {
+  const col = Math.min(from.col, to.col)
+  const row = Math.min(from.row, to.row)
+  return {
+    col,
+    row,
+    cols: Math.abs(from.col - to.col) + 1,
+    rows: Math.abs(from.row - to.row) + 1
+  }
 }
 
 // ---------------------------------- scenes ---------------------------------
@@ -746,15 +899,97 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
 
 /** Opens a window and remembers what is inside it. */
 export function openDialog(id: string): void {
+  const view = viewOfDialog(id)
+  if (view) {
+    showView(view)
+    return
+  }
   el(id).classList.remove('hidden')
 }
 
 export function closeDialog(id: string): void {
+  const view = viewOfDialog(id)
+  if (view) {
+    if (currentView === view) showView('scene')
+    return
+  }
   el(id).classList.add('hidden')
 }
 
 export function isDialogOpen(id: string): boolean {
+  const view = viewOfDialog(id)
+  if (view) return currentView === view
   return !el(id).classList.contains('hidden')
+}
+
+// ----------------------------------- views ----------------------------------
+//
+// The work is a handful of views of the same game — the scene you paint, the map
+// of the story, the music, the rules — and they are all the same size on the
+// screen, one at a time, from a single bar. A window that used to be an overlay
+// now answers through the same three functions, so every caller stayed as it was.
+
+/** The views: the scene, and the windows that were overlays and are now peers. */
+export type ViewId = 'scene' | 'trame' | 'world' | 'scenes' | 'quests' | 'music' | 'rules' | 'bag'
+
+/** The dialog id each view used to have. */
+const DIALOG_OF_VIEW: Record<ViewId, string | null> = {
+  scene: null,
+  trame: 'trame-overlay',
+  world: 'world-overlay',
+  scenes: 'scenes-overlay',
+  quests: 'quest-overlay',
+  music: 'music-overlay',
+  rules: 'rules-overlay',
+  bag: 'bag-overlay'
+}
+
+let currentView: ViewId = 'scene'
+const leaveHooks = new Map<ViewId, () => void>()
+const enterHooks = new Map<ViewId, () => void>()
+
+function viewOfDialog(id: string): ViewId | null {
+  for (const view of Object.keys(DIALOG_OF_VIEW) as ViewId[]) {
+    if (DIALOG_OF_VIEW[view] === id) return view
+  }
+  return null
+}
+
+/** Which view the window is showing. The scene, unless somebody asked for more. */
+export function currentViewId(): ViewId {
+  return currentView
+}
+
+/**
+ * Something to do when a view is left: the music stops playing, a window puts
+ * its cursor away. Registered once, by whoever owns the sound.
+ */
+export function onLeaveView(view: ViewId, hook: () => void): void {
+  leaveHooks.set(view, hook)
+}
+
+/** Something to do once a view is on screen: the canvas measures itself again. */
+export function onEnterView(view: ViewId, hook: () => void): void {
+  enterHooks.set(view, hook)
+}
+
+/** Shows one view and hides the rest, and moves the bar with it. */
+export function showView(view: ViewId): void {
+  if (view === currentView) return
+  const leaving = currentView
+  currentView = view
+  leaveHooks.get(leaving)?.()
+  for (const section of document.querySelectorAll<HTMLElement>('.view[data-view]')) {
+    section.classList.toggle('hidden', section.dataset.view !== view)
+  }
+  for (const tab of document.querySelectorAll<HTMLElement>('.view-tab[data-view]')) {
+    const active = tab.dataset.view === view
+    tab.classList.toggle('active', active)
+    tab.setAttribute('aria-current', active ? 'page' : 'false')
+  }
+  // The canvas was hidden while the view was elsewhere: it has to measure itself
+  // again before the next frame, or the grid lands somewhere else.
+  enterHooks.get(view)?.()
 }
 
 /** Picks which step the window is showing, after adding or moving one. */
@@ -1742,7 +1977,14 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   // Short on purpose: the strip shows the face and the size, and a long line
   // would be cut in the middle of a letter at the largest size.
   if (ink) drawTextPreview(ink, project, t('Hello! How are you?'), 320, 56)
-  panel.append(strip, make('p', 'muted', t('The pixel fonts are drawn by the maker. No files, no licences, no credits.')))
+  panel.append(
+    strip,
+    make(
+      'p',
+      'muted',
+      t('Three of the pixel faces are drawn by the maker and one, Unscii, is public domain: no file to download, and the credit is in the README.')
+    )
+  )
 
   // The finish of the picture: a post card over the whole frame, menus included,
   // so it must be chosen looking at the game and not at a list.
@@ -2028,6 +2270,7 @@ export function fontName(style: FontStyle): string {
   if (style === 'mono') return t('Typewriter')
   if (style === 'serif') return t('Book')
   if (style === 'wide') return t('Spaced out')
+  if (style === 'unscii') return t('Unscii, cartridge')
   if (style === 'pocket') return t('Pocket, thin')
   if (style === 'pocket-bold') return t('Pocket, bold')
   if (style === 'pocket-round') return t('Pocket, round')

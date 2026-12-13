@@ -21,9 +21,10 @@ want your own art, there is one format to respect and no metadata to fill in.
   on a small map of the scene of arrival.
 - **13 grounds** to paint with a brush or a bucket, from grass to water, roofs
   and boulders.
-- **6 characters** to place: a hero, a farmer, a mage, a cat, a sign and a
-  chest. Each one already has something to say, so the first press of Play
-  works before you write a word.
+- **12 characters** to place: a hero, a farmer, a mage, a cat, a sign, a chest, a
+  crate, a gem, a horse, a boat, an electric scooter and a courier's e-bike. Each
+  one already has something to say — the vehicles included — so the first press of
+  Play works before you write a word.
 - **Portals**: doors, stairs up and down, caves, tunnels, elevators, teleport
   circles, and **the edge of the map**: a path that leaves the picture and comes
   back in from the far side of the next place, at the same height, with a
@@ -93,7 +94,7 @@ want your own art, there is one format to respect and no metadata to fill in.
 ## What you see when you open it
 
 A panel, not somebody else's game. It asks three things and that is the whole
-beginning: the name of the game, how big the first place is — one screen, a place
+beginning: the name of the game, how big the first scene is — one screen, a scene
 to walk about in, or a wide one — and whether the game begins with a menu. Press
 **Start** and you have an empty meadow with a hero in the middle, the menu of the
 game on, and nothing else decided for you.
@@ -105,6 +106,16 @@ project…** (Ctrl+N) starts again from the panel when the project in hand is do
 A new project starts at its own menu: *new game*, and *continue* when there is
 something to resume. Turning that off is a choice of the project, and then Play
 drops the player straight into the world.
+
+**Eight views, one bar.** Everything the maker does is a view of the same game, and
+they are all the same size: **Scene** (the ground, the palette, the card of what you
+picked), **Story** (the map of the threads), **The map** (size, rooms, default
+transition), **Cutscenes**, **Quests**, **Music**, **Rules** and **Bag**. A click on
+the bar switches, Escape comes back to the scene, and nothing opens a window on top
+of another window any more — only the three wizards (a portal, a quest, a
+conversation) are still boxes, because they are a guided job with a beginning and an
+end. The keys of the map belong to the scene: while another view is on screen the
+arrows do nothing.
 
 ## Run it
 
@@ -274,10 +285,13 @@ where someone is. Transitions can be set for the world (the default), for a
 scene, and for a single portal, in that order of specificity: no transition,
 fade to black, fade to white, and four wipes.
 
-## What carries you: a horse, a boat, and anything you draw
+## What carries you: a horse, a scooter, and anything you draw
 
-A **horse** and a **boat** are in the palette, and they are not scenery: face one
-and press the action key, and the hero climbs on.
+A **horse**, a **boat**, an electric **scooter** and a courier **e-bike** are in the
+palette, and they are not scenery: face one and press the action key, and the hero
+climbs on. The scooter and the e-bike are city vehicles, four steps a beat against a
+walking pace of three; the e-bike wears the square orange bag with a yellow band
+that a rider carries a dinner in. Neither of them floats.
 
 - the hero **stands on the mount's cell** and is drawn on its back — one body, one
   picture, no second collider to keep in step. Which of the two is drawn first
@@ -298,7 +312,7 @@ and press the action key, and the hero climbs on.
 - a portal, a respawn and a dead end all **leave the mount behind**: a door is a
   door for the hero on foot.
 
-Any character can be given this, not only the two that come with the app: the card
+Any character can be given this, not only the four that come with the app: the card
 has *The hero can ride this one*, a speed and *It floats*. Import a 16 × 24 sheet
 and a cart, a bike, a camel or a raft is yours; the sheet says nothing about how
 high the rider sits, so an imported mount puts the rider at ground level until the
@@ -656,22 +670,29 @@ the game.
 ## The box, the font, and the world outside
 
 The look of the words is a project setting, not a per-line chore: four box
-styles (rounded, plain, light like a handheld, parchment), seven fonts and three
+styles (rounded, plain, light like a handheld, parchment), eight fonts and three
 sizes and three text colours. Menus, dialogue, titles and the play window all
 follow it, and the Rules window shows a strip of the real thing while you choose.
 A box is solid: what stands behind it stops at its border, because a meadow read
 through a line of text is a line of text somebody has to guess at.
 
-The seven fonts are in two families. Four are the fonts your system has — the
-default one, a typewriter, a book, a spaced one — so they look like the machine
-they run on. The other three are **pixel faces drawn by this maker, one pixel at
-a time**: *Pocket* thin, *Pocket bold* and *Pocket round*, the last one aiming at
-the chunky, soft menus of a 1992 handheld. There is no font file: the glyphs are
-five by seven bits in the source, so they cost nothing to ship, work in the
-exported single file, and there is **nothing to license and nobody to credit**.
-Accents are drawn too, because Italian needs them. Sizes are a short set — small,
-normal, large — and the pixel faces are drawn at whole scales, so a square stays
-a square.
+The eight fonts are in two families. Four are the fonts your system has — a
+plain sans, a typewriter, a book, a spaced one — so they look like the machine
+they run on. The other four are pixel faces that carry their own bits: three are
+**drawn by this maker**, one pixel at a time (*Pocket* thin, *Pocket bold*, *Pocket
+round*, the last one aiming at the chunky, soft menus of a 1992 handheld), and one
+is **Unscii** by Viznut (Ville-Matias Heikkilä), which is in the public domain.
+No font file travels with a game: the glyphs are bits in the source (five by seven
+for the drawn ones, eight by eight for Unscii), so they cost nothing to ship, work
+in the exported single file, and there is nothing to licence. Accents are there
+too, because Italian needs them. Sizes are a short set — small, normal, large —
+and the pixel faces are drawn at whole scales, so a square stays a square.
+
+A game starts in **Unscii**: a real cartridge face, eight by eight, crisp at every
+size, and the reason a new project no longer opens in a system sans that looks
+like a settings form. `fonts/unscii-8.hex` is the original file, and
+`node scripts/crea-font.mjs` turns the code points the maker needs into
+`src/shared/font-unscii.ts`.
 
 The settings window is now **seven tabs** (water and life, the fight, the
 opening, the hour, the menu, the words, the checks) instead of one long scroll.
@@ -1010,7 +1031,8 @@ starter cutscene, opens the world window, changes a rule and reads the check it
 provokes, picks a combat mechanic and reads the battle scene the maker builds for
 it, makes the opening scene and watches its cards end on the menu in Play mode,
 places a horse, reads the ride fields on its card, takes the ride away and gives it
-back, takes the horse out of the world again,
+back, takes the horse out of the world again, puts the scooter and the e-bike of a
+courier on the meadow,
 opens the quests window and makes a quest with the wizard, checks the autosave file, sets a clock and a journal and sees the journal
 cover the screen in Play mode, walks into the front door in Play mode to see the
 room and the cutscene, opens the music window, writes a note on the grid with the
@@ -1021,7 +1043,7 @@ rules and on again, picks the tune of a new game from a list, gives a scene a st
 that changes the music and the scene a song of its own, then builds a game file from
 the export
 and plays *that* — so the promise "one file that works" is checked, not assumed.
-There are 436 checks, in English and in Italian. Screenshots land in
+There are 438 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
@@ -1042,7 +1064,7 @@ giver plays, the three parts of a day and its two clocks, the journal's order an
 its key, the hour that travels in a save, the thirteen kinds of portal and the
 deck a ship builds for itself, the slots, the file name of a save, the menu that
 freezes the world and the title that only offers what exists, the opening cards
-and the menu, the glyphs of the three pixel fonts and the accents they carry, the way
+and the menu, the glyphs of the four pixel fonts and the accents they carry, the way
 a note is found again from its Italian translation, every frame of a doll inside
 its sixteen by twenty-four box and the five colours it is allowed, a save that comes back
 with its bag and its emptied chests, a save that is refused by the storage and
@@ -1065,6 +1087,10 @@ The maker is written from scratch and carries no third-party code. These are the
 works that were read while building the parts that are hard to get right, and what
 was taken from each. Naming them costs a paragraph and is the honest thing to do.
 
+- **Unscii** (public domain, Viznut — Ville-Matias Heikkilä): the eight by eight
+  bitmap face a new game opens in. The file is kept whole in `fonts/unscii-8.hex`,
+  the glyphs this maker needs are generated from it by `scripts/crea-font.mjs`, and
+  the bits travel inside the code, so a game carries its letters with it.
 - **TinyMusic** (MIT, Kevin Ennis): the shape of a small scheduler over WebAudio —
   a clock, a lookahead, notes booked ahead of it. The one here is a few dozen lines
   written for this project, but it was written after reading that one.
