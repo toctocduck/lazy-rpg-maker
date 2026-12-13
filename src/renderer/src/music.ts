@@ -534,10 +534,21 @@ function trackPanel(song: Song): HTMLElement {
         download.dataset.act = 'download-bank'
         download.addEventListener('click', () => {
           line.textContent = t('General MIDI is arriving...')
-          void bankApi.download().then((status) => {
-            sampledReady = status.cached
-            draw()
-          })
+          void bankApi
+            .download()
+            .then((status) => {
+              sampledReady = status.cached
+              draw()
+            })
+            // A bank that does not arrive must say so and leave the button
+            // pressable: a window that says "arriving" forever is worse than no
+            // bank at all.
+            .catch((error: unknown) => {
+              line.textContent = t('The bank did not arrive: {reason}', {
+                reason: error instanceof Error ? error.message : String(error)
+              })
+              download.disabled = false
+            })
         })
         box.append(line, download)
       } else {
