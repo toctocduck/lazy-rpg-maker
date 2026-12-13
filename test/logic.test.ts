@@ -76,6 +76,8 @@ import {
   addItem,
   advance,
   advanceDialogue,
+  answerAsk,
+  moveAsk,
   bagKey,
   bagLoad,
   closeBag,
@@ -597,6 +599,16 @@ describe('talking', () => {
   })
 })
 
+/**
+ * The action key, and the yes it now asks for before climbing on: one press on a
+ * horse is a question, not a saddle.
+ */
+function mountUp(state: GameState, project: Project): boolean {
+  const pressed = talk(state, project)
+  if (!state.ask) return pressed
+  return answerAsk(state, project, true)
+}
+
 describe('what the hero rides', () => {
   /** A world with a hero at 2,2 facing down and room for a mount at 2,3. */
   function rideWorld(kind: CharacterKind = 'horse'): { project: Project; state: GameState } {
@@ -623,10 +635,42 @@ describe('what the hero rides', () => {
     expect(placeCharacter(project, 'farmer', 4, 4).ride).toBeNull()
   })
 
-  it('climbs on what is in front, and stands where it stood', () => {
+  it('asks before climbing on, and climbs nothing until the answer', () => {
     const { project, state } = rideWorld()
     const horse = here(project).characters[1]
     expect(talk(state, project)).toBe(true)
+    expect(state.ask?.mountId).toBe(horse.id)
+    expect(state.ask?.text).toBe('Want to get on?')
+    expect(state.ask?.yes).toBe(true)
+    expect(state.riding).toBeNull()
+    // The light moves, the world does not.
+    const x = state.hero.x
+    expect(moveAsk(state, 1)).toBe(true)
+    expect(state.ask?.yes).toBe(false)
+    advance(state, project, right, 0.3)
+    expect(state.hero.x).toBe(x)
+    // No is a whole answer: the question goes, the saddle stays empty.
+    expect(answerAsk(state, project, false)).toBe(true)
+    expect(state.ask).toBeNull()
+    expect(state.riding).toBeNull()
+    // Ask again and say yes.
+    expect(talk(state, project)).toBe(true)
+    expect(answerAsk(state, project, true)).toBe(true)
+    expect(state.riding).toBe(horse.id)
+    expect(state.notice?.text).toBe('You climb on.')
+  })
+
+  it('the answer is only an answer while a question is up', () => {
+    const { project, state } = rideWorld()
+    expect(answerAsk(state, project, true)).toBe(false)
+    expect(moveAsk(state, 1)).toBe(false)
+    expect(state.riding).toBeNull()
+  })
+
+  it('climbs on what is in front, and stands where it stood', () => {
+    const { project, state } = rideWorld()
+    const horse = here(project).characters[1]
+    expect(mountUp(state, project)).toBe(true)
     expect(state.riding).toBe(horse.id)
     expect(state.hero.x).toBe(2.5)
     expect(state.hero.y).toBe(3 + FEET_IN_CELL)
@@ -641,13 +685,13 @@ describe('what the hero rides', () => {
     })
     placeCharacter(project, 'horse', 3, 2)
     const state = createState(project)
-    talk(state, project)
+    mountUp(state, project)
     expect(state.riding).toBeNull()
   })
 
   it('goes as fast as the ride says, and the ground it stands on does not stop it', () => {
     const { project, state } = rideWorld()
-    talk(state, project)
+    mountUp(state, project)
     const start = state.hero.x
     advance(state, project, right, 0.1)
     // Three times the walking step: a horse, not a stroll.
@@ -660,9 +704,9 @@ describe('what the hero rides', () => {
   it('gets off where there is room, and the mount keeps the cell', () => {
     const { project, state } = rideWorld()
     const horse = here(project).characters[1]
-    talk(state, project)
+    mountUp(state, project)
     // A second press with nobody in front is the way down.
-    expect(talk(state, project)).toBe(true)
+    expect(mountUp(state, project)).toBe(true)
     expect(state.riding).toBeNull()
     expect(state.hero.y).toBe(4 + FEET_IN_CELL)
     expect(state.hero.x).toBe(2.5)
@@ -671,17 +715,17 @@ describe('what the hero rides', () => {
     expect(state.notice?.text).toBe('You get off.')
     // And it can be ridden again from where it was left.
     state.hero.direction = 'up'
-    expect(talk(state, project)).toBe(true)
+    expect(mountUp(state, project)).toBe(true)
     expect(state.riding).toBe(horse.id)
   })
 
   it('says so when there is no room to get off', () => {
     const { project, state } = rideWorld()
-    talk(state, project)
+    mountUp(state, project)
     // A ring of trees: the horse is on 2,3, and every neighbour of 2,4 is a wall.
     const tree = TILES.findIndex((tile) => tile.name === 'Tree')
     for (const [col, row] of [[2, 4], [1, 3], [3, 3], [2, 2]]) setTile(here(project).map, col, row, tree)
-    expect(talk(state, project)).toBe(true)
+    expect(mountUp(state, project)).toBe(true)
     expect(state.riding).not.toBeNull()
     expect(state.notice?.text).toBe('There is no room to get off here.')
   })
@@ -695,7 +739,7 @@ describe('what the hero rides', () => {
     expect(canStand(project, 3.5, 3 + FEET_IN_CELL, undefined, null, false)).toBe(false)
     expect(canStand(project, 3.5, 3 + FEET_IN_CELL, undefined, null, true)).toBe(true)
 
-    talk(state, project)
+    mountUp(state, project)
     expect(state.riding).toBe(here(project).characters[1].id)
     advance(state, project, right, 0.2)
     expect(state.hero.x).toBeGreaterThan(3)
@@ -708,7 +752,7 @@ describe('what the hero rides', () => {
     const { project, state } = rideWorld('boat')
     project.rules = { ...project.rules, water: 'drown' }
     for (let col = 0; col < 10; col++) setTile(here(project).map, col, 3, TILE_INDEX.water)
-    talk(state, project)
+    mountUp(state, project)
     for (let i = 0; i < Math.ceil(DROWN_SECONDS / 0.1) + 4; i++) advance(state, project, still, 0.1)
     expect(state.wet).toBe(0)
     expect(state.transition).toBeNull()
@@ -727,7 +771,7 @@ describe('what the hero rides', () => {
 
   it('leaves the horse behind when a portal takes the hero', () => {
     const { project, state } = rideWorld()
-    talk(state, project)
+    mountUp(state, project)
     const door = here(project).portals[0] ?? null
     expect(door).toBeNull()
     const portal = {
@@ -750,7 +794,7 @@ describe('what the hero rides', () => {
 
   it('remembers what the hero was riding in a save', () => {
     const { project, state } = rideWorld()
-    talk(state, project)
+    mountUp(state, project)
     const riding = state.riding
     const store = memoryStore()
     store.write(captureSave(state))
@@ -808,13 +852,13 @@ describe('what the hero rides', () => {
     state.hero.x = boat.x + 0.5
     state.hero.y = boat.y + 1 + FEET_IN_CELL
     state.hero.direction = 'up'
-    expect(talk(state, project)).toBe(true)
+    expect(mountUp(state, project)).toBe(true)
     expect(state.riding).toBeNull()
     expect(state.notice?.text).toBe('This one needs water under it.')
 
     // The same boat in the water is a boat again.
     setTile(here(project).map, boat.x, boat.y, TILE_INDEX.water)
-    expect(talk(state, project)).toBe(true)
+    expect(mountUp(state, project)).toBe(true)
     expect(state.riding).toBe(boat.id)
   })
 
@@ -1424,7 +1468,7 @@ describe('the helper in the corner', () => {
       // The map of the story.
       'The chain',
       'Only what changes something',
-      'What if',
+      'Show what a player could still reach',
       'The name of the thread'
     ]
     const notes = helpNotes()

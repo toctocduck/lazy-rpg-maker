@@ -191,13 +191,13 @@ function drawBar(): void {
   const ifs = make('input')
   ifs.type = 'checkbox'
   ifs.checked = whatIf
-  ifs.dataset.field = 'What if'
+  ifs.dataset.field = 'Show what a player could still reach'
   ifs.addEventListener('change', () => {
     whatIf = ifs.checked
     draw()
   })
   const ifsLabel = make('label', 'check')
-  ifsLabel.append(ifs, make('span', '', t('What if')))
+  ifsLabel.append(ifs, make('span', '', t('Show what a player could still reach')))
   bar.append(ifsLabel)
 
   // The three kinds of arrow, said once instead of on every arrow.
@@ -516,7 +516,7 @@ function drawSide(): void {
 function whatIfPanel(): HTMLElement {
   const box = make('div', 'trame-whatif')
   const errands = askedQuests()
-  box.append(make('h4', '', t('What if the flags were')))
+  box.append(make('h4', '', t('Pretend these flags hold')))
   if (!project) return box
   if (!project.flags.length) {
     box.append(make('p', 'muted small-text', t('There are no flags to try.')))
@@ -529,7 +529,7 @@ function whatIfPanel(): HTMLElement {
       const input = make('input')
       input.type = 'checkbox'
       input.checked = assumed[flag.id] === true
-      input.dataset.field = 'What if'
+      input.dataset.field = 'Show what a player could still reach'
       input.addEventListener('change', () => {
         assumed[flag.id] = input.checked
         draw()
@@ -539,7 +539,7 @@ function whatIfPanel(): HTMLElement {
       const input = make('input')
       input.type = 'number'
       input.value = String(typeof assumed[flag.id] === 'number' ? assumed[flag.id] : 0)
-      input.dataset.field = 'What if'
+      input.dataset.field = 'Show what a player could still reach'
       input.addEventListener('change', () => {
         assumed[flag.id] = Math.round(Number(input.value) || 0)
         draw()
@@ -549,7 +549,7 @@ function whatIfPanel(): HTMLElement {
       const input = make('input')
       input.type = 'text'
       input.value = String(assumed[flag.id] ?? '')
-      input.dataset.field = 'What if'
+      input.dataset.field = 'Show what a player could still reach'
       input.addEventListener('change', () => {
         assumed[flag.id] = input.value
         draw()
@@ -560,11 +560,11 @@ function whatIfPanel(): HTMLElement {
     box.append(row)
   }
   if (errands.length) {
-    box.append(make('h4', '', t('What if the errands were')))
+    box.append(make('h4', '', t('Pretend these errands are')))
     for (const quest of errands) {
       const row = make('div', 'trame-whatif-row')
       const select = make('select')
-      select.dataset.field = 'What if'
+      select.dataset.field = 'Show what a player could still reach'
       for (const state of QUEST_STATES) {
         const option = make('option', '', questStateLabel(state))
         option.value = state

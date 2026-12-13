@@ -104,7 +104,7 @@ const FIELD_HELP: Record<string, () => string> = {
   'How much': () => t('How many coins appear or vanish. A purse never goes below zero, so a price that cannot be paid does not go through.'),
   'The chain': () => t('The thread of the story this card belongs to. A thread is a name and a colour.'),
   'Only what changes something': () => t('Hides the cards where nothing happens, to leave the choices that matter.'),
-  'What if': () => t('A value to pretend a flag has. The map then fades every card a player could no longer reach.'),
+  'Show what a player could still reach': () => t('A value to pretend a flag has. The map then fades every card a player could no longer reach.'),
   'The name of the thread': () => t('The name of this thread on the map and on the cards. Two threads want colours that stay apart.'),
   'Columns': () => t('How wide the map is, in cells. A cell is sixteen pixels.'),
   'Rows': () => t('How tall the map is, in cells.'),

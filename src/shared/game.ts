@@ -254,6 +254,8 @@ export interface GameState {
   riding: string | null
   /** A short message on screen, like "you cannot swim". */
   notice: { text: string; left: number } | null
+  /** A question with two answers, like "get on?", or null. */
+  ask: Ask | null
   /**
    * The song the world should be playing, by id, or null for silence. A scene
    * writes it and the host reads it: the engine never touches an audio device.
@@ -309,6 +311,19 @@ export interface GameState {
   store: SaveStore | null
   /** True when there is something to continue from. */
   hasSave: boolean
+}
+
+/**
+ * A question with two answers. The action key opens it and answers it: the
+ * world waits, because a hero who walks away mid-question has answered nothing.
+ */
+export interface Ask {
+  /** What is being asked, in the words of the game. */
+  text: string
+  /** Which thing the question is about: climbing on it is the yes. */
+  mountId: string
+  /** True while the light is on the first answer. */
+  yes: boolean
 }
 
 /**
@@ -380,6 +395,7 @@ export function createState(
     swimming: false,
     riding: null,
     notice: null,
+    ask: null,
     song: project.music.enabled ? project.music.defaultSongId : null,
     clock: 0,
     bag: startingBag(project),
@@ -1845,6 +1861,13 @@ export function advance(
     advanceScene(state, project, dt)
     return
   }
+  if (state.ask) {
+    // The cross picks an answer here too, and nothing else happens: the world
+    // does not move under a question.
+    if (input.up !== input.down) moveAsk(state, input.up ? -1 : 1)
+    settle(state, project, dt)
+    return
+  }
   if (state.dialogue) {
     // The cross of the controller picks an answer, exactly as the arrows do.
     if (state.dialogue.awaiting && input.up !== input.down) {
@@ -2019,6 +2042,35 @@ function rideOf(project: Project, id: string | null): Ride | null {
 /** True while the hero floats: the rules about water have nothing to say. */
 export function floatsNow(state: GameState, project: Project): boolean {
   return rideOf(project, state.riding)?.floats === true
+}
+
+/** Puts the question on screen, and waits. Nothing is climbed on yet. */
+function askToMount(state: GameState, who: Character): boolean {
+  state.ask = { text: t('Want to get on?'), mountId: who.id, yes: true }
+  return true
+}
+
+/** Moves the light between the two answers. */
+export function moveAsk(state: GameState, delta: number): boolean {
+  if (!state.ask || delta === 0) return false
+  state.ask.yes = delta < 0
+  return true
+}
+
+/**
+ * Answers the question. Yes climbs on — and may still be refused, with a reason,
+ * because a boat on the grass is a boat nobody can use. No says nothing: the
+ * world goes on and the question is over.
+ */
+export function answerAsk(state: GameState, project: Project, yes: boolean): boolean {
+  const ask = state.ask
+  if (!ask) return false
+  state.ask = null
+  if (!yes) return true
+  const who = here(project).characters.find((entry) => entry.id === ask.mountId)
+  if (!who) return true
+  if (state.riding) return true
+  return mount(state, project, who)
 }
 
 /**
@@ -2349,7 +2401,7 @@ export function talk(state: GameState, project: Project): boolean {
   const who = inFrontOf(project, state.hero, state)
   // A thing you can ride answers the action key before anything else: that is
   // how you get on it.
-  if (who && who.ride && !state.riding) return mount(state, project, who)
+  if (who && who.ride && !state.riding) return askToMount(state, who)
   if (who) {
     // A chest, a crate, a gem: whatever is inside comes out once.
     if (takeGift(state, project, who)) return true

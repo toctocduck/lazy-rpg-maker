@@ -177,6 +177,13 @@ export function buildDollEditor(
         (value) => set({ body: value as DollBody })
       )
     ),
+    // The letter is metadata, and the drawing is what it means: one line here,
+    // instead of a silhouette spelled out in a drop-down.
+    make(
+      'p',
+      'tiny-note',
+      t('M, F or N: the shoulders, the hips, or neither. Nothing else changes.')
+    ),
     field(
       t('Skin'),
       picker(

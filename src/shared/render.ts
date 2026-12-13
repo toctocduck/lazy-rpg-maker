@@ -790,6 +790,54 @@ function drawDialogue(
 }
 
 /**
+ * A question with two answers, in the same box as the words of the world: the
+ * question above, the two answers below with the light of the cursor on one.
+ */
+function drawAsk(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  width: number,
+  height: number
+): void {
+  const ask = state.ask
+  if (!ask) return
+  const look = boxLook(project)
+  const padding = 12
+  const lineHeight = 20
+  const rowHeight = 18
+  const x = padding
+  const boxWidth = Math.max(120, width - padding * 2)
+
+  ctx.textBaseline = 'top'
+  useText(ctx, project)
+  const lines = wrapLines(ctx, ask.text, boxWidth - 36)
+  const answers = [t('Yes'), t('No')]
+  const answerHeight = 10 + answers.length * rowHeight
+  const boxHeight = Math.min(height - padding * 2, 22 + Math.max(1, lines.length) * lineHeight)
+  const y = height - boxHeight - padding - answerHeight - 4
+
+  paintPanel(ctx, x, y, boxWidth, boxHeight, look, look.fill)
+  ctx.fillStyle = look.body
+  lines.forEach((line, index) => {
+    if (line) writeText(ctx, line, x + 18, y + 12 + index * lineHeight, boxWidth - 36)
+  })
+
+  const boxY = height - answerHeight - padding
+  paintPanel(ctx, x, boxY, boxWidth, answerHeight, look, look.fill)
+  answers.forEach((text, index) => {
+    const rowY = boxY + 6 + index * rowHeight
+    const chosen = index === 0 ? ask.yes : !ask.yes
+    ctx.fillStyle = chosen ? look.speaker : look.body
+    // A square, drawn and not typed: a glyph would be as wide as the face
+    // feels like, and the answer would start under it.
+    if (chosen) ctx.fillRect(x + 14, rowY + 5, 6, 6)
+    writeText(ctx, text, x + 28, rowY, boxWidth - 46)
+  })
+  ctx.letterSpacing = '0px'
+}
+
+/**
  * The bag. Three looks, one list: the emerald bag with its pockets, the plain
  * red one with a cursor and the word USE next to the row, and the grid of
  * slots. The data is the same, so a game can change its look without losing
@@ -1835,6 +1883,7 @@ export function drawScene(
   // transform is still the scale one, so a box of 320 units wide is the width of
   // the picture on every screen.
   drawDialogue(ctx, project, state, worldWidth, worldHeight, options.now)
+  drawAsk(ctx, project, state, worldWidth, worldHeight)
   drawHud(ctx, project, state)
   drawBag(ctx, project, state, worldWidth, worldHeight)
   drawJournal(ctx, project, state, worldWidth, worldHeight)

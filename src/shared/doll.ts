@@ -56,17 +56,18 @@ export type DollBottom = 'bare' | 'trousers' | 'shorts' | 'skirt'
 
 export const DOLL_BODIES: DollBody[] = ['M', 'F', 'N']
 
-/** How a body says itself in a menu: the letter, and one plain word. */
+/**
+ * A body says itself with its letter and nothing else. The letter is metadata:
+ * the drawing is the description, and a menu that spells out a silhouette in
+ * words is a menu that says more than it needs to.
+ */
 export function bodyName(body: DollBody): string {
-  if (body === 'M') return t('M: the shoulders wider')
-  if (body === 'F') return t('F: the waist narrower, the hips wider')
-  return t('N: no shoulders or hips (machine, armour)')
+  return body
 }
-/** A body in one line, for a list that has no room for a sentence. */
+
+/** The same letter, in one line, for a list that has no room for a sentence. */
 export function bodyShort(body: DollBody): string {
-  if (body === 'M') return t('M · broad shoulders')
-  if (body === 'F') return t('F: narrow waist, wide hips')
-  return t('N: no shoulders or hips (machine, armour)')
+  return body
 }
 
 /** The names of the layers, in the language of the window. */

@@ -8,6 +8,7 @@ import { cloneProject, type Project } from '../../shared/doc'
 import { closeContextMenu } from './menu'
 import {
   advance,
+  answerAsk,
   bagKey,
   chooseDialogue,
   closeBag,
@@ -15,6 +16,7 @@ import {
   createState,
   creatorKey,
   menuConfirm,
+  moveAsk,
   journalKey,
   menuMove,
   openBag,
@@ -226,6 +228,24 @@ export class PlayMode {
     if (this.project && this.state.journalOpen) {
       event.preventDefault()
       if (!event.repeat) journalKey(this.state, this.project, event.code)
+      return
+    }
+    // A question with two answers: the cross picks, the action confirms, and
+    // Escape is a no. The world is waiting, so nothing else gets the keys.
+    if (this.project && this.state.ask) {
+      event.preventDefault()
+      if (event.repeat) return
+      if (UP_KEYS.has(event.code) || DOWN_KEYS.has(event.code)) {
+        moveAsk(this.state, UP_KEYS.has(event.code) ? -1 : 1)
+        return
+      }
+      if (event.code === 'Escape') {
+        answerAsk(this.state, this.project, false)
+        return
+      }
+      if (TALK_KEYS.has(event.code)) {
+        answerAsk(this.state, this.project, this.state.ask?.yes !== false)
+      }
       return
     }
     // The answers of a conversation: the cross picks, the action confirms.

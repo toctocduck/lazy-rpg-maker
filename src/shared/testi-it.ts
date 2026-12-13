@@ -67,6 +67,11 @@ export const ITALIAN: Record<string, string> = {
   'One sentence per line.': 'Una frase per riga.',
   'One sentence per line, at most {max}.': 'Una frase per riga, al massimo {max}.',
   'Remove from the world': 'Toglilo dal mondo',
+  'Show what a player could still reach': 'Mostra cosa può ancora raggiungere il giocatore',
+  'Pretend these flags hold': 'Fingi che queste bandiere valgano',
+  'Pretend these errands are': 'Fingi che queste missioni siano',
+  'M, F or N: the shoulders, the hips, or neither. Nothing else changes.':
+    'M, F o N: le spalle, i fianchi, o nessuno dei due. Non cambia altro.',
   Duplicate: 'Duplica',
   'Four steps': 'Quattro passi',
   'A character, in four steps': 'Un personaggio in quattro passi',
@@ -772,8 +777,6 @@ export const ITALIAN: Record<string, string> = {
   'Hero builder': 'Creatore dell\'eroe',
   'A new game starts with the hero builder. The recipe is kept in the save.':
     'Una partita nuova comincia con il creatore dell\'eroe. La ricetta resta nel salvataggio.',
-  'M · broad shoulders': 'M · spalle larghe',
-  'F: narrow waist, wide hips': 'F: vita stretta, fianchi larghi',
 
   Nothing: 'Niente',
   'Skin {n}': 'Carnagione {n}',
@@ -828,11 +831,7 @@ export const ITALIAN: Record<string, string> = {
   'This field': 'Questo campo',
   // La bambola: una persona fatta a strati
   'Create an item in the Bag window first.': 'Prima crea un oggetto nella finestra Borsa.',
-  'N: no shoulders or hips (machine, armour)':
-    'N: senza spalle né fianchi (macchina, armatura)',
   Body: 'Corpo',
-  'M: the shoulders wider': 'M: le spalle più larghe',
-  'F: the waist narrower, the hips wider': 'F: la vita più stretta, i fianchi più larghi',
 
   Bald: 'Calvo',
   Short: 'Corti',
@@ -904,6 +903,7 @@ export const ITALIAN: Record<string, string> = {
     'Va più veloce. Le regole sull\'acqua valgono ancora.',
   'You climb on.': 'Sali in groppa.',
   'You climb aboard.': 'Sali a bordo.',
+  'Want to get on?': 'Vuoi salire?',
   'You get off.': 'Scendi.',
   'There is no room to get off here.': "Qui non c'è spazio per scendere.",
   '{name} can be ridden and also holds an item. The action key mounts, so the item never comes out.':
@@ -1177,7 +1177,6 @@ export const ITALIAN: Record<string, string> = {
   'Only when: {words}': 'Solo quando: {words}',
   'It gives what it holds once, at the first touch. Nothing else changes.':
     'Dà quello che tiene una volta sola, al primo tocco. Nient\'altro cambia.',
-  'What if the errands were': 'E se le missioni fossero',
   'Holds {name}': 'Tiene {name}',
   'A prop of the scene': 'Un oggetto della scena',
   'Sets a flag': 'Imposta una bandiera',
@@ -1239,7 +1238,6 @@ export const ITALIAN: Record<string, string> = {
   Cutscenes: 'Cutscene',
   'Back to the scene': 'Torna alla scena',
   'Only what changes something': 'Solo quello che cambia qualcosa',
-  'What if': 'E se',
   'Fit the picture': 'Inquadra',
   'Back to seeing everything': 'Torna a vedere tutto',
   Untitled: 'Senza titolo',
@@ -1253,7 +1251,6 @@ export const ITALIAN: Record<string, string> = {
   'this same card': 'questa stessa scheda',
   'The chain': 'La catena',
   'Open where it is written': 'Apri dove è scritto',
-  'What if the flags were': 'E se le bandiere fossero',
   'There are no flags to try.': 'Non ci sono bandiere da provare.',
   'The threads': 'Le catene',
   'the story goes on': 'la storia va avanti',
