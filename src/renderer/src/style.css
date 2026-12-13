@@ -1167,7 +1167,26 @@ button.wide {
 .theme-swatch {
   display: flex;
   gap: 6px;
-  margin: -6px 0 10px;
+  /* Under the select, never on top of it: the dots are a legend, not a lid. */
+  margin: 0 0 12px;
+  pointer-events: none;
+}
+
+/* The panel of the first project: three answers, one button, no ceremony. */
+.dialog.welcome {
+  width: min(540px, calc(100vw - 40px));
+}
+
+.dialog.welcome .field {
+  margin: 16px 0 0;
+}
+
+.dialog.welcome .check {
+  margin: 18px 0 6px;
+}
+
+.dialog.welcome .row {
+  margin-top: 18px;
 }
 
 .theme-swatch .dot {

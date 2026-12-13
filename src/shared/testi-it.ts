@@ -1050,6 +1050,34 @@ export const ITALIAN: Record<string, string> = {
 
   // Quando una cosa è sulla mappa, e quando non c'è ancora
   'Appears when': 'Compare quando',
+  '{name} floats, and it is beached on dry ground: put it on water.':
+    '{name} galleggia, ed è arenata sull\'asciutto: mettila sull\'acqua.',
+  'This one needs water under it.': "Questo qui vuole l'acqua sotto.",
+
+  // Il primo pannello: tre risposte e si comincia
+  'Start a world': 'Comincia un mondo',
+  'New project…': 'Nuovo progetto…',
+  'Load the example village': 'Carica il villaggio d\'esempio',
+  '{name}: a world to fill.': '{name}: un mondo da riempire.',
+  'The example village is open.': 'Il villaggio d\'esempio è aperto.',
+  'One screen: a room, a cave, a shop': 'Una schermata: una stanza, una grotta, un negozio',
+  'A wide place: a village, a wood, a field': 'Un posto largo: un villaggio, un bosco, un campo',
+  'A place to walk about in': 'Un posto in cui camminare',
+  'An empty world, and the first place to fill. You can change all of this later, and nothing here is forever.':
+    'Un mondo vuoto, e il primo posto da riempire. Tutto si può cambiare dopo, e niente qui è per sempre.',
+  'This replaces what is open now. The autosave follows the new project, so keep what you like before you go on.':
+    'Questo sostituisce quello che è aperto adesso. Il salvataggio automatico segue il progetto nuovo, quindi tieni da parte quello che ti piace prima di andare avanti.',
+  'The first place': 'Il primo posto',
+  'Small is one screen with no camera to move, which is what a room wants. Large is a place you walk across.':
+    'Piccolo è una schermata senza telecamera da muovere, che è quello che vuole una stanza. Grande è un posto che si attraversa camminando.',
+  'The game starts with a menu: new game, and continue':
+    'Il gioco comincia da un menu: nuova partita, e continua',
+  'On, playing opens on the title with new game and continue. Off, it drops the player straight into the world.':
+    'Acceso, Gioca apre il titolo con nuova partita e continua. Spento, butta chi gioca dritto nel mondo.',
+  'The example village': 'Il villaggio d\'esempio',
+  'The village that comes with the app: a map, a mage, an errand and a chest.':
+    'Il villaggio che arriva con il programma: una mappa, una maga, un incarico e un tesoro.',
+  Start: 'Comincia',
   'Until then it is not on the map: it cannot be seen, walked into or talked to.':
     'Fino ad allora non è sulla mappa: non si vede, non blocca il passo e non ci si parla.',
   'Always on the map. Give it a condition to hide it until the story says so.':

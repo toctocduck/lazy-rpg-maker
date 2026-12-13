@@ -79,9 +79,27 @@ want your own art, there is one format to respect and no metadata to fill in.
 - **Things that are not there yet**: any character can wait for a flag or an
   errand. Until the gate opens it is not drawn, does not block the way and cannot
   be talked to — a rock that hides a coin, a door that appears with the key.
+- **An empty start**: the app opens on a panel with three questions, and the
+  example village is only loaded when asked for.
 - **Bilingual** interface, English and Italian, chosen from the system language.
 
 ![Playing the starter village](screenshots/play.png)
+
+## What you see when you open it
+
+A panel, not somebody else's game. It asks three things and that is the whole
+beginning: the name of the game, how big the first place is — one screen, a place
+to walk about in, or a wide one — and whether the game begins with a menu. Press
+**Start** and you have an empty meadow with a hero in the middle, the menu of the
+game on, and nothing else decided for you.
+
+The village of the examples is one click away, in the corner of that panel, and
+**File → Load the example village** brings it back at any time. **File → New
+project…** (Ctrl+N) starts again from the panel when the project in hand is done.
+
+A new project starts at its own menu: *new game*, and *continue* when there is
+something to resume. Turning that off is a choice of the project, and then Play
+drops the player straight into the world.
 
 ## Run it
 
@@ -246,10 +264,12 @@ and press the action key, and the hero climbs on.
   keeps the cell you were standing on and the hero steps to the first free
   neighbour, forward first, because that is where you are looking. If there is no
   room at all, it says so instead of quietly putting you inside a wall;
-- a boat **floats**: the rules about water have nothing to say while you are in it,
-  which is how a lake gets crossed in a world where water blocks the way. A
-  floating ride also cannot drown you, and the step off is on your own feet, so a
-  boat must be beached to be left;
+- a boat **floats**, and a floating ride goes **on water and nowhere else**: hull
+  and all of it has to be over water, so a lake is a road and a meadow is a wall.
+  The rules about water have nothing to say while you are in it, and it cannot
+  drown you; a boat standing on the grass cannot be boarded — the game says so
+  instead of giving you a vehicle that will not move, and the checks point the
+  boat out before a player finds it;
 - a portal, a respawn and a dead end all **leave the mount behind**: a door is a
   door for the hero on foot.
 
@@ -952,7 +972,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 340 unit tests
+npm test             # 345 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -975,7 +995,7 @@ rules and on again, picks the tune of a new game from a list, gives a scene a st
 that changes the music and the scene a song of its own, then builds a game file from
 the export
 and plays *that* — so the promise "one file that works" is checked, not assumed.
-There are 420 checks, in English and in Italian. Screenshots land in
+There are 426 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and

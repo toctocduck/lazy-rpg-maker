@@ -178,7 +178,11 @@ import {
 } from '../src/shared/save'
 import { History } from '../src/shared/history'
 import { buildGameHtml, safeFileName } from '../src/shared/export-html'
-import { createEmptyProject, createStarterProject } from '../src/shared/starter-world'
+import {
+  createEmptyProject,
+  createProjectOfSize,
+  createStarterProject
+} from '../src/shared/starter-world'
 import { ITALIAN } from '../src/shared/testi-it'
 import {
   DEFAULT_PREFS,
@@ -622,6 +626,37 @@ describe('what the hero rides', () => {
     expect(issue?.values.name).toBe('Horse')
   })
 
+  it('keeps a boat on the water and a horse on the grass', () => {
+    const { project } = rideWorld('boat')
+    // A hull with nothing under it: sailing out of a meadow is not a thing.
+    expect(canStand(project, 1.5, 4.5, ['hero', project.characters[1].id], null, true)).toBe(false)
+    // Water in the cells the body covers, and the same spot is a road.
+    setTile(project.map, 2, 3, TILE_INDEX.water)
+    setTile(project.map, 2, 4, TILE_INDEX.water)
+    setTile(project.map, 3, 3, TILE_INDEX.water)
+    setTile(project.map, 3, 4, TILE_INDEX.water)
+    expect(canStand(project, 2.5, 4.5, ['hero', project.characters[1].id], null, true)).toBe(true)
+    // The hero on foot still walks on grass, water rule or not.
+    expect(canStand(project, 1.5, 6.5, ['hero'], null, false)).toBe(true)
+  })
+
+  it('will not let anybody board a boat left on dry ground', () => {
+    const { project, state } = rideWorld('boat')
+    const boat = project.characters[1]
+    // Right below the boat, looking up at it.
+    state.hero.x = boat.x + 0.5
+    state.hero.y = boat.y + 1 + FEET_IN_CELL
+    state.hero.direction = 'up'
+    expect(talk(state, project)).toBe(true)
+    expect(state.riding).toBeNull()
+    expect(state.notice?.text).toBe('This one needs water under it.')
+
+    // The same boat in the water is a boat again.
+    setTile(project.map, boat.x, boat.y, TILE_INDEX.water)
+    expect(talk(state, project)).toBe(true)
+    expect(state.riding).toBe(boat.id)
+  })
+
   it('says when something floats in a world without water', () => {
     const { project } = rideWorld('boat')
     const issue = checkProject(project).find((entry) => entry.key === 'float-without-water')
@@ -720,6 +755,43 @@ describe('props and hidden things', () => {
     const issue = checkProject(project).find((entry) => entry.key === 'flag-not-number')
     expect(issue?.level).toBe('error')
     expect(issue?.values.name).toBe('Asked')
+  })
+})
+
+// The first panel asks three things, and the answers have to be in the project
+// before the first stroke is painted.
+describe('a project that begins', () => {
+  it('is born empty, the size it was asked for, with the hero in the middle', () => {
+    const project = createProjectOfSize({ name: '  Isola  ', cols: 20, rows: 15, menu: false })
+    expect(project.name).toBe('Isola')
+    expect(project.map.cols).toBe(20)
+    expect(project.map.rows).toBe(15)
+    expect(project.map.ground).toHaveLength(300)
+    expect(project.characters).toHaveLength(1)
+    const hero = project.characters[0]
+    expect(hero.kind).toBe('hero')
+    expect([hero.x, hero.y]).toEqual([10, 7])
+    expect(project.title.menu).toBe(false)
+    // Nothing of the example village comes along: no errand, no portal, no chest.
+    expect(project.quests).toEqual([])
+    expect(project.portals).toEqual([])
+    expect(project.flags).toEqual([])
+    expect(project.characters.some((one) => one.kind === 'chest')).toBe(false)
+  })
+
+  it('never leaves a nameless game', () => {
+    const project = createProjectOfSize({ name: '   ', cols: 20, rows: 15, menu: true })
+    expect(project.name.trim()).not.toBe('')
+    expect(project.title.menu).toBe(true)
+  })
+
+  it('starts at the menu unless the world says otherwise', () => {
+    const project = createEmptyProject()
+    expect(project.title.menu).toBe(true)
+    const state = createState(project)
+    startOpening(state, project)
+    expect(state.menu).not.toBeNull()
+    expect(state.cutscene).toBeNull()
   })
 })
 

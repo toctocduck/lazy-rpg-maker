@@ -58,6 +58,8 @@ export interface LazyApi {
 
 /** Commands coming from the application menu. */
 export type MenuAction =
+  | 'new-project'
+  | 'example-village'
   | 'play'
   | 'undo'
   | 'redo'

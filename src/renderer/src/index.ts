@@ -51,6 +51,7 @@ import {
 import { History } from '../../shared/history'
 import { THEMES, findTheme, normalizePrefs, prefsLanguage, type AppPrefs } from '../../shared/prefs'
 import { createEmptyProject, createStarterProject } from '../../shared/starter-world'
+import { openWelcome, type WelcomeHandlers } from './welcome'
 import { cachedDrawings } from '../../shared/art'
 import type { MenuAction } from '../../shared/api'
 import { MapEditor, type Tool } from './editor'
@@ -1356,7 +1357,10 @@ function projectReplaced(): void {
   renderCardNow()
   syncPanels()
   syncStatus()
-  editor.fit()
+  // The window may still be settling — a panel closing, a scrollbar going away —
+  // and a fit measured on a moving layout puts the map a cell or two off. Next
+  // frame it is the layout a person is looking at.
+  if (editor) requestAnimationFrame(() => editor.fit())
   scheduleSave()
 }
 
@@ -1582,6 +1586,28 @@ function redo(): void {
   scheduleSave()
 }
 
+/** What the panel of the first project does when it is answered. */
+function firstRunHandlers(): WelcomeHandlers {
+  return {
+    create(project) {
+      replaceProject(project)
+      showToast(t('{name}: a world to fill.', { name: project.name }))
+    },
+    example() {
+      replaceProject(createStarterProject())
+      showToast(t('The example village is open.'))
+    }
+  }
+}
+
+function openFirstPanel(firstRun: boolean): void {
+  openWelcome(firstRunHandlers(), {
+    firstRun,
+    name: state.project.name,
+    menu: state.project.title.menu
+  })
+}
+
 function onMenu(action: MenuAction): void {
   if (action === 'play') {
     hideToast()
@@ -1592,6 +1618,11 @@ function onMenu(action: MenuAction): void {
   else if (action === 'export-game') void exportGame()
   else if (action === 'export-project') void exportProject()
   else if (action === 'import-project') void importProject()
+  else if (action === 'new-project') openFirstPanel(false)
+  else if (action === 'example-village') {
+    replaceProject(createStarterProject())
+    showToast(t('The example village is open.'))
+  }
   else if (action === 'about') void showAbout()
 }
 
@@ -1839,7 +1870,7 @@ async function boot(): Promise<void> {
   translatePage()
 
   state = {
-    project: createStarterProject(),
+    project: createEmptyProject(),
     tool: 'brush',
     tile: 0,
     kind: 'farmer',
@@ -1852,6 +1883,9 @@ async function boot(): Promise<void> {
   }
 
   await loadStarterOrDraft()
+  // Nothing to restore: the first thing a maker sees is a way to begin, not
+  // somebody else's game.
+  if (!restoredFromDraft) openWelcome(firstRunHandlers(), { firstRun: true, name: state.project.name, menu: state.project.title.menu })
 
   const canvas = element<HTMLCanvasElement>('map')
   editor = new MapEditor(canvas, {

@@ -480,6 +480,10 @@ export function canStand(
       // Water only blocks when the world says so. The rest of the time it is a
       // ground like any other, and what happens in it is the rules' business.
       const water = TILES[ground]?.name === 'Water'
+      // A boat is a boat: hull and all of it must be on water, and dry land
+      // stops it the way a wall stops the hero. What floats is decided by the
+      // mount, not by the water rule, so a lake is a road and a meadow is not.
+      if (floats && !water) return false
       // Water keeps its own rules: either you can walk (or swim) on it, and its
       // solid mask does not count, or you cannot go in at all.
       if (water) {
@@ -2004,6 +2008,12 @@ export function floatsNow(state: GameState, project: Project): boolean {
 function mount(state: GameState, project: Project, who: Character): boolean {
   const ride = who.ride
   if (!ride) return false
+  // A boat waiting on the grass is a boat nobody can use: sailing away from a
+  // meadow is not a thing, and saying so is kinder than a hero who cannot move.
+  if (ride.floats && !isWaterAt(project, Math.floor(who.x), Math.floor(who.y))) {
+    tell(state, 'This one needs water under it.')
+    return true
+  }
   state.riding = who.id
   state.hero.x = who.x + 0.5
   state.hero.y = who.y + FEET_IN_CELL

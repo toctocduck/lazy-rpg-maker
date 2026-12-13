@@ -488,6 +488,29 @@ export function createStarterProject(): Project {
   return project
 }
 
+/**
+ * A new world of the size the maker asked for: all grass, one hero in the middle,
+ * the menu of the game on unless somebody says otherwise. It is the same thing as
+ * `createEmptyProject`, with the three answers of the first panel filled in.
+ */
+export function createProjectOfSize(options: {
+  name: string
+  cols: number
+  rows: number
+  menu: boolean
+}): Project {
+  const project = createEmptyProject()
+  project.name = options.name.trim() || t('My game')
+  project.map = createMap(options.cols, options.rows)
+  project.title = { ...DEFAULT_TITLE, menu: options.menu }
+  const hero = project.characters.find((one) => one.kind === 'hero')
+  if (hero) {
+    hero.x = Math.floor(options.cols / 2)
+    hero.y = Math.floor(options.rows / 2)
+  }
+  return project
+}
+
 /** An empty world: all grass, one hero in the middle, nothing else to decide. */
 export function createEmptyProject(): Project {
   const project: Project = {

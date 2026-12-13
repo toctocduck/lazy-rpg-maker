@@ -1240,6 +1240,8 @@ export function issueText(issue: Issue): string {
       return t('{name} floats, but this world has no water.', issue.values)
     case 'two-in-a-cell':
       return t('{first} and {second} stand in the same cell, {cell}.', issue.values)
+    case 'boat-on-land':
+      return t('{name} floats, and it is beached on dry ground: put it on water.', issue.values)
     case 'hero-hidden':
       return t('The hero is always on the map: a condition on the hero does nothing.')
     case 'flag-unread':

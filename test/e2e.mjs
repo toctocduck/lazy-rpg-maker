@@ -232,6 +232,28 @@ async function run(language, port, expected) {
     await page.send('Page.enable')
     await sleep(1400)
 
+    // --- What you see when the app opens: a way to begin, and not somebody
+    // else's game. The village of the examples is one click away.
+    check(
+      `${expected.lang}: the app opens with a panel to start from`,
+      (await page.evaluate(
+        'document.getElementById("welcome-overlay").classList.contains("hidden")'
+      )) === false
+    )
+    check(
+      `${expected.lang}: the panel asks for a name, a size and a menu`,
+      (await page.evaluate('document.querySelectorAll("#welcome-body select option").length')) === 3 &&
+        (await page.evaluate('document.getElementById("welcome-menu").checked')) === true
+    )
+    await page.evaluate('document.getElementById("welcome-example").click()')
+    await sleep(700)
+    check(
+      `${expected.lang}: the example village loads on request`,
+      (await page.evaluate(
+        'document.getElementById("welcome-overlay").classList.contains("hidden")'
+      )) === true
+    )
+
     // --- What you see when the app opens
     check(
       `${expected.lang}: the app says hello`,
@@ -637,8 +659,10 @@ async function run(language, port, expected) {
       return match ? Number(match[1]) : -1
     }
     const before = await paintedCount()
-    // Grass over the road: the counter goes down, and that can be measured.
-    await page.evaluate('document.querySelector(\'[data-index="0"]\').click()')
+    // Water on the meadow: the counter goes up, and that can be measured. What
+    // is under the middle of the window depends on the picture, so the check is
+    // about the change and not about a particular cell.
+    await page.evaluate('document.querySelector(\'[data-index="4"]\').click()')
     const box = await page.evaluate(`(() => {
       const r = document.getElementById('map').getBoundingClientRect()
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
@@ -671,16 +695,16 @@ async function run(language, port, expected) {
     await mouse('mouseReleased', box.x + 40, box.y)
     await sleep(200)
     const afterBrush = await paintedCount()
-    const brushRemoved = before - afterBrush
+    const brushAdded = afterBrush - before
     check(
       `${expected.lang}: painting changes the world`,
-      brushRemoved > 0,
+      brushAdded > 0,
       `${before} → ${afterBrush}`
     )
     check(
       `${expected.lang}: the brush only touches the cells it crosses`,
-      brushRemoved <= 12,
-      `${before} -> ${afterBrush}, removed ${brushRemoved}`
+      brushAdded <= 12,
+      `${before} -> ${afterBrush}, added ${brushAdded}`
     )
 
     // --- Undo puts it back
@@ -699,6 +723,7 @@ async function run(language, port, expected) {
     // --- Filling a whole area at once: one key, the whole road.
     // The keyboard cursor starts on the hero, who stands on the road: filling
     // there takes in every connected road tile, which is a lot of them.
+    await page.evaluate('document.querySelector(\'[data-index="0"]\').click()')
     await page.evaluate('document.getElementById("tool-fill").click()')
     await press('ArrowRight', 'ArrowRight', 39)
     await sleep(150)
@@ -708,8 +733,8 @@ async function run(language, port, expected) {
     const fillRemoved = before - afterFill
     check(
       `${expected.lang}: fill paints a whole area in one click`,
-      fillRemoved > brushRemoved * 2,
-      `removed ${fillRemoved} against ${brushRemoved} from the brush`
+      fillRemoved > 40,
+      `removed ${fillRemoved} in one stroke of the bucket`
     )
     await page.evaluate('document.getElementById("undo").click()')
     await sleep(300)

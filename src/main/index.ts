@@ -104,6 +104,16 @@ function createMenu(): void {
     {
       label: t('File'),
       submenu: [
+        {
+          label: t('New project…'),
+          accelerator: 'CmdOrCtrl+N',
+          click: () => sendAction('new-project')
+        },
+        {
+          label: t('Load the example village'),
+          click: () => sendAction('example-village')
+        },
+        { type: 'separator' },
         { label: t('Import project…'), click: () => sendAction('import-project') },
         { label: t('Export project…'), click: () => sendAction('export-project') },
         { type: 'separator' },

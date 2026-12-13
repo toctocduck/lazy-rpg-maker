@@ -772,7 +772,9 @@ export interface TitleConfig {
 }
 
 export const DEFAULT_TITLE: TitleConfig = {
-  menu: false,
+  // A game that starts with a menu can say "new game" and "continue": it is the
+  // honest default for a new project, and turning it off is a choice.
+  menu: true,
   introSceneId: null,
   logoPictureId: null
 }
@@ -2118,6 +2120,7 @@ export type IssueKey =
   | 'node-unreachable'
   | 'two-in-a-cell'
   | 'hero-hidden'
+  | 'boat-on-land'
 
 export interface Issue {
   level: 'error' | 'info'
@@ -2299,6 +2302,15 @@ export function checkProject(project: Project): Issue[] {
       issues.push({
         level: 'error',
         key: 'ride-gives',
+        values: { name: nameOf(project, character) }
+      })
+    }
+    // A hull needs water: on grass it is a bench with a sail, and the game will
+    // not let anybody aboard.
+    if (character.ride.floats && !isWaterAt(project, character.x, character.y)) {
+      issues.push({
+        level: 'info',
+        key: 'boat-on-land',
         values: { name: nameOf(project, character) }
       })
     }

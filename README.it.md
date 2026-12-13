@@ -44,6 +44,8 @@ metadati da riempire.
   condizione — una bandiera o un incarico — e finché non si apre non viene
   disegnato, non blocca il passo e non ci si parla: un sasso che nasconde una
   moneta, una porta che compare con la chiave.
+- **Si comincia da zero**: il programma si apre su un pannello con tre domande, e
+  il villaggio d'esempio si carica solo se lo chiedi.
 - **Conversazioni che si ramificano**: un personaggio dice un nodo, chi gioca
   sceglie una di tre risposte, e ogni risposta può impostare una bandiera, dare un
   oggetto, muovere un incarico, far partire una scena o pagare monete — una volta
@@ -88,6 +90,22 @@ metadati da riempire.
 - **Interfaccia bilingue**, italiano e inglese, scelta dalla lingua di sistema.
 
 ![Il villaggio iniziale, giocato](screenshots/play.png)
+
+## Cosa vedi quando lo apri
+
+Un pannello, non il gioco di qualcun altro. Chiede tre cose e l'inizio è tutto lì:
+il nome del gioco, quanto è grande il primo posto — una schermata, un posto in cui
+camminare, o uno largo — e se il gioco comincia da un menu. Premi **Comincia** e hai
+un prato vuoto con l'eroe in mezzo, il menu del gioco acceso e nient'altro deciso
+al posto tuo.
+
+Il villaggio d'esempio è a un clic, nell'angolo di quel pannello, e **File → Carica
+il villaggio d'esempio** lo riporta quando vuoi. **File → Nuovo progetto…** (Ctrl+N)
+ricomincia dal pannello quando il progetto che hai in mano è finito.
+
+Un progetto nuovo parte dal suo menu: *nuova partita*, e *continua* quando c'è
+qualcosa da riprendere. Spegnerlo è una scelta del progetto, e allora Gioca butta
+chi gioca dritto nel mondo.
 
 ## Come si avvia
 
@@ -257,10 +275,12 @@ davanti a uno e premi il tasto azione, e l'eroe sale.
   tiene la casella dove stavi e l'eroe passa al primo vicino libero, davanti per
   primo, perché è lì che stai guardando. Se non c'è spazio in nessuna direzione lo
   dice, invece di metterti dentro un muro;
-- una barca **galleggia**: le regole sull'acqua non hanno niente da dire finché ci
-  sei sopra, ed è così che si attraversa un lago in un mondo dove l'acqua blocca.
-  Una cavalcatura che galleggia non ti fa nemmeno annegare, e si scende sui propri
-  piedi: la barca va portata a riva per lasciarla;
+- una barca **galleggia**, e una cavalcatura che galleggia va **sull'acqua e da
+  nessun'altra parte**: scafo e tutto deve stare sopra l'acqua, quindi un lago è una
+  strada e un prato è un muro. Le regole sull'acqua non hanno niente da dire finché
+  ci sei sopra, e non ti fa annegare; una barca ferma sull'erba non si può
+  prendere — il gioco lo dice, invece di darti un mezzo che non si muove, e i
+  controlli te la segnalano prima che lo scopra chi gioca;
 - un portale, un ritorno dopo la morte e un vicolo cieco **lasciano la cavalcatura
   dov'è**: una porta è una porta per l'eroe a piedi.
 
@@ -982,7 +1002,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 340 test automatici
+npm test             # 345 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -1006,7 +1026,7 @@ una nota per ogni campo di quella finestra, fa suonare il brano e lo ferma, speg
 riaccende la musica
 nelle regole, dà a una scena un passo che cambia il motivo, poi costruisce un file
 di gioco dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 420 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 426 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
