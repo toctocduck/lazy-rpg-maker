@@ -382,6 +382,41 @@ async function run(language, port, expected) {
         '(() => { const node = document.querySelector(".text-preview"); return node.width > 100 })()'
       )) === true
     )
+    // Not empty, and not the same picture whatever the face: the strip is read
+    // from the pixels, because that is what a person sees.
+    const strip = () =>
+      page.evaluate(`(() => {
+        const canvas = document.querySelector('.text-preview')
+        const ctx = canvas.getContext('2d')
+        const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
+        const seen = new Map()
+        for (let i = 0; i < data.length; i += 4) {
+          const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2]
+          seen.set(key, (seen.get(key) ?? 0) + 1)
+        }
+        const counts = [...seen.values()].sort((a, b) => b - a)
+        return { colours: seen.size, ink: data.length / 4 - counts[0] }
+      })()`)
+    const roundStrip = await strip()
+    check(
+      `${expected.lang}: the preview is painted, not an empty box`,
+      roundStrip.ink > 200 && roundStrip.colours >= 3,
+      `ink ${roundStrip.ink}, colours ${roundStrip.colours}`
+    )
+    await page.evaluate(
+      '(() => { const node = [...document.querySelectorAll("select")].find((entry) => entry.dataset.field === "Font"); node.value = "pocket-thin"; node.dispatchEvent(new Event("change")) })()'
+    )
+    await sleep(400)
+    const thinStrip = await strip()
+    check(
+      `${expected.lang}: and another face paints another picture`,
+      Math.abs(thinStrip.ink - roundStrip.ink) > 40,
+      `round ${roundStrip.ink}, thin ${thinStrip.ink}`
+    )
+    await page.evaluate(
+      '(() => { const node = [...document.querySelectorAll("select")].find((entry) => entry.dataset.field === "Font"); node.value = "pocket-round"; node.dispatchEvent(new Event("change")) })()'
+    )
+    await sleep(400)
     await page.evaluate('document.getElementById("rules-close").click()')
     await sleep(600)
     const styled = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
