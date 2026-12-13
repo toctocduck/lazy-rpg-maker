@@ -988,6 +988,50 @@ async function run(language, port, expected) {
       `card says ${cardName}`
     )
 
+    // --- Where a thing may walk: the rule of the body, not of the world
+    check(
+      `${expected.lang}: the card says where this one may walk`,
+      (await page.evaluate(
+        '[...document.querySelectorAll("#card select")].some((one) => one.dataset.field === "Where it can walk")'
+      )) === true
+    )
+    await page.evaluate(`(() => {
+      const select = [...document.querySelectorAll('#card select')].find(
+        (one) => one.dataset.field === 'Where it can walk'
+      )
+      select.value = 'water'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(700)
+    const withMoves = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    // Nobody else in the example village walks only in water, so one is one.
+    const inWater = withMoves.places[0].characters.filter((one) => one.moves === 'water')
+    check(
+      `${expected.lang}: the choice is saved with the character`,
+      inWater.length === 1,
+      `${inWater.length} characters walk only in water`
+    )
+    check(
+      `${expected.lang}: the card reads the choice back`,
+      String(
+        await page.evaluate(`(() => {
+          const select = [...document.querySelectorAll('#card select')].find(
+            (one) => one.dataset.field === 'Where it can walk'
+          )
+          return select ? select.value : 'no field'
+        })()`)
+      ) === 'water'
+    )
+    // Back to where it was, so the rest of the run measures what it meant to.
+    await page.evaluate(`(() => {
+      const select = [...document.querySelectorAll('#card select')].find(
+        (one) => one.dataset.field === 'Where it can walk'
+      )
+      select.value = 'both'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(400)
+
     // --- A thing that waits for the story: the gate of its appearance
     check(
       `${expected.lang}: the card asks when this one appears`,

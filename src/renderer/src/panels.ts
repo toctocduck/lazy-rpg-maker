@@ -11,6 +11,7 @@ import {
   type Condition,
   MAX_LINES,
   MAX_ZONES,
+  MOVES_RULES,
   PORTALS,
   PORTAL_KINDS,
   TILES,
@@ -28,6 +29,7 @@ import {
   type PortalKind,
   type Project,
   type TransitionId,
+  type MovesRule,
   type Zone,
   ZONE_INKS
 } from '../../shared/doc'
@@ -62,6 +64,8 @@ export interface PanelHandlers {
   setGives(id: string, gives: Gift | null): void
   /** What the hero can climb on, or null for a character that carries nothing. */
   setRide(id: string, ride: Ride | null): void
+  /** Where this one may walk: on land, in the water, wherever, or not at all. */
+  setMoves(id: string, moves: MovesRule): void
   /** When this one is on the map at all: an empty gate is always. */
   setVisibleIf(id: string, condition: Condition): void
   removePortal(id: string): void
@@ -281,6 +285,7 @@ function spriteFor(
     doll,
     voice: null,
     ride: null,
+    moves: 'both' as const,
     visibleIf: { mode: 'all' as const, tests: [] }
   }
   drawCharacterSprite(ctx, project, fake, {
@@ -462,6 +467,7 @@ export function talkFields(
   }
   container.append(aiLink(handlers))
   container.append(giftField(project, selected, handlers))
+  container.append(movesField(selected, handlers))
   container.append(rideField(selected, handlers))
   container.append(appearsField(project, selected, handlers))
 
@@ -605,6 +611,43 @@ function giftField(
     note(box, t('Create an item in the Bag window first.'))
   }
 
+  return box
+}
+
+/** The four answers of "where it can walk", in the words of a maker. */
+function movesName(rule: MovesRule): string {
+  if (rule === 'land') return t('Only on land')
+  if (rule === 'water') return t('Only in the water')
+  if (rule === 'still') return t('It never moves')
+  return t('Wherever the world allows')
+}
+
+/** One line of consequence under the choice, and nothing more. */
+function movesNote(rule: MovesRule): string {
+  if (rule === 'land') return t('Water is a wall for this one, whatever the water rule says.')
+  if (rule === 'water') return t('Dry ground is a wall for this one.')
+  if (rule === 'still') return t('Nobody can ride it, and no scene can walk it about.')
+  return t('On land and in the water: the rule of the world decides.')
+}
+
+/**
+ * Where this one may walk. It is a property of the thing, not of the world: a
+ * fish lives in the water, a sign never moves, and the rule about water stays
+ * what it is for everybody who is free to go anywhere.
+ */
+function movesField(character: Character, handlers: PanelHandlers): HTMLElement {
+  const box = document.createElement('div')
+  box.className = 'moves'
+  const choice = select(
+    MOVES_RULES.map((rule) => ({ value: rule, label: movesName(rule) })),
+    character.moves
+  )
+  choice.dataset.field = 'Where it can walk'
+  choice.addEventListener('change', () =>
+    handlers.setMoves(character.id, choice.value as MovesRule)
+  )
+  box.append(label(t('Where it can walk'), choice))
+  note(box, movesNote(character.moves))
   return box
 }
 

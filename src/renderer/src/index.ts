@@ -623,6 +623,15 @@ const handlers: PanelHandlers = {
     renderCardNow()
     scheduleSave()
   },
+  setMoves(id, moves) {
+    const character = here(state.project).characters.find((entry) => entry.id === id)
+    if (!character || character.moves === moves) return
+    state.history.begin(state.project)
+    character.moves = moves
+    state.history.commit(state.project)
+    renderCardNow()
+    scheduleSave()
+  },
   setVisibleIf(id, condition) {
     const character = here(state.project).characters.find((entry) => entry.id === id)
     if (!character) return

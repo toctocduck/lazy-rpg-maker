@@ -324,9 +324,20 @@ high the rider sits, so an imported mount puts the rider at ground level until t
 drawing is adjusted — the horse's saddle, at ten pixels above the floor, is the
 built-in art's own business.
 
-The checks say the two things that would otherwise be silent: a mount that **also
-holds an item** (the climb wins, so the gift can never come out), and something
-that **floats in a world with no water** to float on.
+The checks say the things that would otherwise be silent: a mount that **also
+holds an item** (the climb wins, so the gift can never come out), something that
+**floats in a world with no water** to float on, and a **saddle on a thing that
+never moves**.
+
+**Where a thing may walk** is a field of every character, and it is the
+character's, not the world's: *only on land* (water is a wall for it, whatever the
+water rule says), *only in the water* (dry ground is a wall — a fish, a raft, a
+frog), *wherever the world allows* (the default: the water rule decides, as it
+always did) and *it never moves* (a sign, a chest: furniture, not a character). A
+horse no longer swims in a world where people do, because the mount's rule is the
+one that walks while you are on it. The checks point out a body standing on ground
+it cannot walk on, and a hero whose own rule and the world's water rule cannot both
+hold.
 
 ## Water, hearts and the checks
 

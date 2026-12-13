@@ -94,6 +94,18 @@ export interface Ride {
   floats: boolean
 }
 
+/**
+ * Where a thing may walk, and where it may stand.
+ *
+ * It is a property of the thing, not of the world: a fish lives in the water, a
+ * boulder never moves, a rowan tree stops nothing. The world's water rule still
+ * says what water does to the hero — `both` is the thing saying "the world
+ * decides", which is what every character written before this existed means.
+ */
+export type MovesRule = 'land' | 'water' | 'both' | 'still'
+
+export const MOVES_RULES: MovesRule[] = ['land', 'water', 'both', 'still']
+
 export const RIDE_SPEEDS = [1.5, 2, 3]
 
 /** What a horse goes like before anybody changes it. */
@@ -106,6 +118,8 @@ export interface CharacterDefinition {
   solid: boolean
   /** What they say out of the box: you can play before writing a word. */
   lines: string[]
+  /** Where this kind may walk before anybody says otherwise. */
+  moves: MovesRule
   /**
    * What this kind is like to ride, when it is meant to be ridden at all. The
    * maker copies it onto the character when it is placed, and the field stays
@@ -119,29 +133,35 @@ export interface CharacterDefinition {
  * reason a freshly made world is already playable.
  */
 export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
-  hero: { name: 'Hero', solid: true, lines: [] },
+  // People walk wherever the world lets them: the water rule is the world's.
+  hero: { name: 'Hero', solid: true, lines: [], moves: 'both' },
   farmer: {
     name: 'Farmer',
     solid: true,
+    moves: 'both',
     lines: ['Nice weather today.', 'If you are after the treasure, look behind the houses.']
   },
-  mage: { name: 'Mage', solid: true, lines: ['Were you looking for something?'] },
-  cat: { name: 'Cat', solid: true, lines: ['Meow.'] },
-  sign: { name: 'Sign', solid: true, lines: ['You can write a notice here.'] },
-  chest: { name: 'Chest', solid: true, lines: ['You found the treasure!'] },
-  crate: { name: 'Crate', solid: true, lines: ['A wooden crate, nailed shut.'] },
+  mage: { name: 'Mage', solid: true, moves: 'both', lines: ['Were you looking for something?'] },
+  cat: { name: 'Cat', solid: true, moves: 'both', lines: ['Meow.'] },
+  // Signs, chests, crates and gems are part of the furniture: they are put
+  // somewhere and they stay there, and a scene that walks one about is a mistake.
+  sign: { name: 'Sign', solid: true, moves: 'still', lines: ['You can write a notice here.'] },
+  chest: { name: 'Chest', solid: true, moves: 'still', lines: ['You found the treasure!'] },
+  crate: { name: 'Crate', solid: true, moves: 'still', lines: ['A wooden crate, nailed shut.'] },
   // A thing worth taking, not a neighbour: it does not block the way.
-  gem: { name: 'Gem', solid: false, lines: ['A gem, humming faintly.'] },
+  gem: { name: 'Gem', solid: false, moves: 'still', lines: ['A gem, humming faintly.'] },
   // The two that carry you. They block the way too: a horse is not a puddle.
   horse: {
     name: 'Horse',
     solid: true,
+    moves: 'land',
     lines: ['A patient horse, saddled and waiting.'],
     ride: { speed: 3, floats: false }
   },
   boat: {
     name: 'Boat',
     solid: true,
+    moves: 'water',
     lines: ['A little boat, tied to the bank.'],
     ride: { speed: 2, floats: true }
   },
@@ -150,12 +170,14 @@ export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
   scooter: {
     name: 'Scooter',
     solid: true,
+    moves: 'land',
     lines: ['An electric scooter, on its stand.'],
     ride: { speed: 4, floats: false }
   },
   ebike: {
     name: 'E-bike',
     solid: true,
+    moves: 'land',
     lines: ['A courier bike, the delivery bag still on the rack.'],
     ride: { speed: 4, floats: false }
   }
@@ -167,6 +189,15 @@ export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
  */
 export function defaultLines(kind: CharacterKind): string[] {
   return CHARACTERS[kind].lines.map((line) => t(line))
+}
+
+/**
+ * Where a character may walk, read from a file: a rule nobody wrote falls back to
+ * what its kind always did, so a project saved before this existed opens and
+ * behaves exactly as it did.
+ */
+export function defaultMovesFor(kind: CharacterKind): MovesRule {
+  return CHARACTERS[kind]?.moves ?? 'both'
 }
 
 /**
@@ -1087,6 +1118,14 @@ export interface Character {
    */
   ride: Ride | null
   /**
+   * Where this one may walk, and where it may stand: on land, in water, wherever
+   * the world allows, or nowhere at all because it is a sign nailed to a post.
+   *
+   * It is a property of the thing and not of the world: the water rule still says
+   * what water does to a hero who is free to walk anywhere.
+   */
+  moves: MovesRule
+  /**
    * When this one is there at all: a door that appears once the key is found, a
    * rock that hides a coin, a boat that waits at the shore after the letter is
    * read. An empty gate means always, which is every character written before
@@ -1691,6 +1730,7 @@ export function placeCharacter(
     kind,
     x: col,
     y: row,
+    moves: defaultMovesFor(kind),
     lines: defaultLines(kind),
     conversationId: null,
     visibleIf: { mode: 'all', tests: [] },
@@ -2467,7 +2507,10 @@ export type IssueKey =
   | 'node-unreachable'
   | 'two-in-a-cell'
   | 'hero-hidden'
-  | 'boat-on-land'
+  | 'ground-forbidden'
+  | 'still-with-ride'
+  | 'hero-never-moves'
+  | 'hero-water-clash'
   | 'zone-twice'
   | 'zone-card-no-zones'
 
@@ -2483,6 +2526,9 @@ export function checkProject(project: Project): Issue[] {
   // The people of every scene, because a fight, an errand or a gate can name
   // somebody who lives in another one.
   const everybody = project.places.flatMap((place) => place.characters)
+  // The one body the player moves, wherever it lives. Two questions below are
+  // about it and nothing else.
+  const hero = everybody.find((one) => one.kind === 'hero') ?? null
 
   // A door is checked in two scenes at once: the one it stands in and the one it
   // opens into, which is a different map as soon as the game has more than one.
@@ -2551,7 +2597,7 @@ export function checkProject(project: Project): Issue[] {
   const hasWater = project.places.some((place) =>
     place.map.ground.some((value) => TILES[value]?.name === 'Water')
   )
-  if (hasWater && project.rules.water === 'walk') {
+  if (hasWater && project.rules.water === 'walk' && (hero?.moves ?? 'both') === 'both') {
     issues.push({ level: 'info', key: 'water-walk', values: {} })
   }
   if (project.rules.health === 'hearts' && project.rules.water !== 'drown') {
@@ -2687,15 +2733,6 @@ export function checkProject(project: Project): Issue[] {
         values: { name: nameOf(project, character) }
       })
     }
-    // A hull needs water: on grass it is a bench with a sail, and the game will
-    // not let anybody aboard.
-    if (character.ride.floats && !isWaterAt(project, character.x, character.y, place)) {
-      issues.push({
-        level: 'info',
-        key: 'boat-on-land',
-        values: { name: nameOf(project, character) }
-      })
-    }
     // Something that floats is a promise about water: a world without a drop of
     // it has nothing to keep.
     if (character.ride.floats && !hasWater) {
@@ -2705,6 +2742,54 @@ export function checkProject(project: Project): Issue[] {
         values: { name: nameOf(project, character) }
       })
     }
+  }
+
+  // Where a thing may stand, against the ground it is actually standing on: a
+  // fish in the meadow and a bollard in the river are promises the game cannot
+  // keep, and the maker should hear it from the checks rather than from a player.
+  for (const place of project.places) {
+    for (const character of place.characters) {
+      const wet = isWaterAt(project, character.x, character.y, place)
+      if (character.moves === 'water' && !wet) {
+        issues.push({
+          level: 'info',
+          key: 'ground-forbidden',
+          values: { name: nameOf(project, character), where: 'land' }
+        })
+      }
+      if (character.moves === 'land' && wet) {
+        issues.push({
+          level: 'info',
+          key: 'ground-forbidden',
+          values: { name: nameOf(project, character), where: 'water' }
+        })
+      }
+      // A saddle on something nailed to the ground is a seat nobody can use.
+      if (character.moves === 'still' && character.ride) {
+        issues.push({
+          level: 'error',
+          key: 'still-with-ride',
+          values: { name: nameOf(project, character) }
+        })
+      }
+    }
+  }
+
+  // A hero who never moves, or whose rule and the world's rule cannot both be
+  // satisfied, is a game that does not start.
+  if (hero?.moves === 'still') {
+    issues.push({ level: 'error', key: 'hero-never-moves', values: {} })
+  }
+  if (hero?.moves === 'water' && project.rules.water !== 'walk' && project.rules.water !== 'swim') {
+    issues.push({ level: 'error', key: 'hero-water-clash', values: { mode: 'water' } })
+  }
+  if (
+    hero?.moves === 'land' &&
+    (project.rules.water === 'walk' ||
+      project.rules.water === 'swim' ||
+      project.rules.water === 'drown')
+  ) {
+    issues.push({ level: 'info', key: 'hero-water-clash', values: { mode: 'land' } })
   }
 
   // Where a thing stands, and whether it can be there at all: a prop on a cell
@@ -2930,6 +3015,9 @@ function normalizeCharacters(
     characters.push({
       id,
       kind,
+      moves: (MOVES_RULES as string[]).includes(raw.moves as string)
+        ? (raw.moves as MovesRule)
+        : defaultMovesFor(kind),
       x: wholeNumber(decimalNumber(raw.x, 0), 0, 0, map.cols - 1),
       y: wholeNumber(decimalNumber(raw.y, 0), 0, 0, map.rows - 1),
       lines: normalizeLines(raw.lines),
@@ -3987,6 +4075,7 @@ export function normalizeProject(data: unknown): Project {
       kind: 'hero',
       x: Math.floor(home.map.cols / 2),
       y: Math.floor(home.map.rows / 2),
+      moves: 'both',
       lines: [],
       conversationId: null,
       direction: 'down',

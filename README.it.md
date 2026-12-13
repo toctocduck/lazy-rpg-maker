@@ -336,9 +336,20 @@ quindi una cavalcatura importata mette il cavaliere a terra finché il disegno n
 viene sistemato — la sella del cavallo, dieci pixel sopra il pavimento, è affare
 del disegno che arriva col maker.
 
-I controlli dicono le due cose che altrimenti resterebbero mute: una cavalcatura
-che **tiene anche un oggetto** (vince il salire, quindi il dono non esce mai) e una
-che **galleggia in un mondo senza acqua** su cui galleggiare.
+I controlli dicono le cose che altrimenti resterebbero mute: una cavalcatura che
+**tiene anche un oggetto** (vince il salire, quindi il dono non esce mai), una che
+**galleggia in un mondo senza acqua** su cui galleggiare e una **sella su una cosa
+che non si muove**.
+
+**Dove può camminare** è un campo di ogni personaggio, e appartiene al personaggio,
+non al mondo: *solo sulla terraferma* (l'acqua per lui è un muro, qualunque cosa
+dica la regola dell'acqua), *solo nell'acqua* (la terraferma è un muro: un pesce,
+una zattera, una rana), *dove lo permette il mondo* (il valore di partenza: decide
+la regola dell'acqua, come è sempre stato) e *non si muove* (un cartello, una cassa:
+arredamento, non un personaggio). Un cavallo non nuota più in un mondo in cui le
+persone nuotano, perché mentre ci sei sopra cammina la regola della cavalcatura. I
+controlli segnalano un corpo fermo su un terreno che non può calpestare e un eroe
+la cui regola e quella dell'acqua non possono valere insieme.
 
 ## Acqua, cuori e controlli
 

@@ -1518,8 +1518,18 @@ export function issueText(issue: Issue): string {
       return t('{name} floats, but this world has no water.', issue.values)
     case 'two-in-a-cell':
       return t('{first} and {second} stand in the same cell, {cell}.', issue.values)
-    case 'boat-on-land':
-      return t('{name} floats, and it is beached on dry ground: put it on water.', issue.values)
+    case 'ground-forbidden':
+      return issue.values.where === 'water'
+        ? t('{name} can only walk on land, and it is standing on water.', issue.values)
+        : t('{name} can only walk in the water, and it is standing on dry land.', issue.values)
+    case 'still-with-ride':
+      return t('{name} never moves, so nobody can ride it anywhere.', issue.values)
+    case 'hero-never-moves':
+      return t('The hero is set to never move: the player could not take a step.')
+    case 'hero-water-clash':
+      return issue.values.mode === 'water'
+        ? t('The hero can only walk in the water, and the water rule stops anybody from entering it.')
+        : t('The hero cannot walk on water, so the rule for water has nothing to work on.')
     case 'hero-hidden':
       return t('The hero is always on the map: a condition on the hero does nothing.')
     case 'flag-unread':

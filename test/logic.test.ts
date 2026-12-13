@@ -1984,10 +1984,11 @@ describe('a world of scenes', () => {
     const boat = project.places[1].characters[0]
     boat.kind = 'boat'
     boat.ride = { speed: 2, floats: true }
-    expect(checkProject(project).some((one) => one.key === 'boat-on-land')).toBe(true)
+    boat.moves = 'water'
+    expect(checkProject(project).some((one) => one.key === 'ground-forbidden')).toBe(true)
     // The same boat on water is exactly where it wants to be.
     setTile(project.places[1].map, 9, 9, TILE_INDEX.water)
-    expect(checkProject(project).some((one) => one.key === 'boat-on-land')).toBe(false)
+    expect(checkProject(project).some((one) => one.key === 'ground-forbidden')).toBe(false)
   })
 
   it('keeps a door as a plain door when the scene behind it is gone', () => {
@@ -2565,6 +2566,128 @@ describe('the name of the area on screen', () => {
     // The area is still known: the name is what the rule turns off.
     expect(state.zone).toBe('z1')
     expect(state.zoneCard).toBeNull()
+  })
+})
+
+describe('where a character may walk', () => {
+  /** A meadow with a river across the middle: dry above row 4, wet below. */
+  function riverWorld(extra: Record<string, unknown> = {}): Project {
+    const project = normalizeProject({
+      name: 'River',
+      map: { cols: 10, rows: 8, ground: new Array(80).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      ...extra
+    })
+    for (let row = 4; row <= 5; row++) {
+      for (let col = 0; col < 10; col++) setTile(here(project).map, col, row, TILE_INDEX.water)
+    }
+    return project
+  }
+
+  function walkDown(state: ReturnType<typeof createState>, project: Project, frames: number) {
+    const down = { up: false, down: true, left: false, right: false }
+    for (let i = 0; i < frames; i++) advance(state, project, down, 0.1)
+  }
+
+  it('keeps a body that cannot swim out of the water, whatever the rule says', () => {
+    const project = riverWorld()
+    project.rules.water = 'walk'
+    const hero = here(project).characters[0]
+    hero.moves = 'land'
+    const state = createState(project)
+    walkDown(state, project, 40)
+    // Stuck on the bank: row 3 is the last dry one.
+    expect(Math.floor(state.hero.y)).toBe(3)
+    expect(state.notice?.text).toBe('You cannot go into the water.')
+  })
+
+  it('keeps a body made for water in it, and off the grass', () => {
+    const project = riverWorld()
+    const hero = here(project).characters[0]
+    hero.moves = 'water'
+    // The world has to let a body into the water at all, or the two rules fight
+    // each other: the checks say so, and this world is set up to agree.
+    project.rules.water = 'walk'
+    // A fish starts in the river, not on the meadow.
+    hero.x = 2
+    hero.y = 4
+    const state = createState(project)
+    walkDown(state, project, 12)
+    // It swims down the river and never climbs out on the far bank.
+    expect(isWaterAt(project, Math.floor(state.hero.x), Math.floor(state.hero.y))).toBe(true)
+    expect(state.notice?.text).toBe('You cannot leave the water.')
+  })
+
+  it('reads the rule of the kind when the file says nothing', () => {
+    const project = riverWorld()
+    expect(here(project).characters[0].moves).toBe('both')
+    const placed = placeCharacter(project, 'sign', 1, 6)
+    expect(placed.moves).toBe('still')
+    const boat = placeCharacter(project, 'boat', 3, 4)
+    expect(boat.moves).toBe('water')
+    // A value that is not one of the four falls back to the kind.
+    const odd = normalizeProject({
+      characters: [{ id: 'hero', kind: 'hero', x: 1, y: 1, moves: 'flying' }]
+    })
+    expect(here(odd).characters[0].moves).toBe('both')
+  })
+
+  it('gives the mount the last word while the hero is riding', () => {
+    const project = riverWorld()
+    project.rules.water = 'swim'
+    const horse = placeCharacter(project, 'horse', 2, 3)
+    const state = createState(project)
+    state.riding = horse.id
+    state.hero.x = 2.5
+    state.hero.y = 3 + FEET_IN_CELL
+    walkDown(state, project, 20)
+    // A horse does not swim, even in a world where people do.
+    expect(Math.floor(state.hero.y)).toBe(3)
+  })
+
+  it('refuses to carry anybody on a thing that never moves', () => {
+    const project = riverWorld()
+    const stone = placeCharacter(project, 'sign', 2, 3)
+    stone.ride = { speed: 2, floats: false }
+    const state = createState(project)
+    expect(talk(state, project)).toBe(true)
+    // No question is asked: a sign with a saddle is told no, not asked.
+    expect(state.ask).toBeNull()
+    expect(state.riding).toBeNull()
+    expect(state.notice?.text).toBe('This one does not move.')
+  })
+
+  it('says when the rule of the body and the rule of the world cannot both hold', () => {
+    // A hero who lives in water, in a world where water is a wall.
+    const drowned = normalizeProject({
+      rules: { water: 'block' },
+      characters: [{ id: 'hero', kind: 'hero', x: 1, y: 1, moves: 'water' }]
+    })
+    expect(checkProject(drowned).some((issue) => issue.key === 'hero-water-clash')).toBe(true)
+
+    // A hero who never moves: no game at all.
+    const frozen = normalizeProject({ characters: [{ id: 'hero', kind: 'hero', moves: 'still' }] })
+    const issues = checkProject(frozen)
+    expect(issues.some((issue) => issue.key === 'hero-never-moves')).toBe(true)
+    expect(issues.find((issue) => issue.key === 'hero-never-moves')?.level).toBe('error')
+
+    // A saddle on a sign.
+    const silly = riverWorld()
+    const sign = placeCharacter(silly, 'sign', 1, 1)
+    sign.ride = { speed: 2, floats: false }
+    expect(checkProject(silly).some((issue) => issue.key === 'still-with-ride')).toBe(true)
+  })
+
+  it('notices a body standing where it cannot walk', () => {
+    const project = riverWorld()
+    const fish = placeCharacter(project, 'cat', 2, 2)
+    fish.moves = 'water'
+    const forbidden = checkProject(project).filter((issue) => issue.key === 'ground-forbidden')
+    expect(forbidden).toHaveLength(1)
+    expect(forbidden[0].values.where).toBe('land')
+    // On the river it is exactly where it wants to be.
+    moveCharacter(project, fish.id, 2, 4)
+    expect(checkProject(project).some((issue) => issue.key === 'ground-forbidden')).toBe(false)
   })
 })
 

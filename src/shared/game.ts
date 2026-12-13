@@ -33,6 +33,7 @@ import {
   type Portal,
   type Project,
   type Ride,
+  type MovesRule,
   type Room,
   type Item,
   type Pocket,
@@ -479,7 +480,12 @@ export function canStand(
   /** The game as it is, when the question is asked about now: a hidden prop is
    *  not in the way. Left out, everything in the world counts, which is what the
    *  editor wants. */
-  state?: GameState | null
+  state?: GameState | null,
+  /**
+   * Where the one who is moving may walk. Left out, the world decides, which is
+   * what every question asked before this existed meant.
+   */
+  moves: MovesRule = 'both'
 ): boolean {
   const left = (x - BODY_HALF_WIDTH) * TILE_SIZE
   const right = (x + BODY_HALF_WIDTH) * TILE_SIZE
@@ -512,6 +518,12 @@ export function canStand(
       // Water only blocks when the world says so. The rest of the time it is a
       // ground like any other, and what happens in it is the rules' business.
       const water = TILES[ground]?.name === 'Water'
+      // Where this one may walk at all. A thing nailed to a post never moves; a
+      // fish does not cross the meadow; a person who cannot swim treats water as
+      // a wall, whatever the world's own rule says.
+      if (moves === 'still') return false
+      if (moves === 'land' && water) return false
+      if (moves === 'water' && !water) return false
       // A boat is a boat: hull and all of it must be on water, and dry land
       // stops it the way a wall stops the hero. What floats is decided by the
       // mount, not by the water rule, so a lake is a road and a meadow is not.
@@ -1915,17 +1927,23 @@ export function advance(
 
   // What the hero is riding says how fast, and whether water will carry it.
   const ride = rideOf(project, state.riding)
+  // On foot the hero's own rule decides where they can walk; on a horse or in a
+  // boat it is the mount's, because what moves is the mount.
+  const mount = state.riding ? characterById(project, state.riding) : null
+  const walker = mount ?? (state.heroId ? characterById(project, state.heroId) : findHero(project))
   const step = SPEED * (ride ? ride.speed : 1) * dt
   const nextX = state.hero.x + dx * step
   const nextY = state.hero.y + dy * step
   const skip = skipIds(state.heroId, state.riding)
-  if (canStand(project, nextX, nextY, skip, state.room, ride?.floats === true, state)) {
+  if (
+    canStand(project, nextX, nextY, skip, state.room, ride?.floats === true, state, walker?.moves)
+  ) {
     state.hero.x = nextX
     state.hero.y = nextY
     state.hero.steps += step
     takePortal(state, project)
   } else {
-    warnAboutWater(state, project, nextX, nextY)
+    warnAboutGround(state, project, nextX, nextY, walker?.moves ?? 'both')
   }
   rememberPortal(state, project)
   settle(state, project, dt)
@@ -1936,11 +1954,31 @@ export function tell(state: GameState, text: string): void {
   state.notice = { text, left: NOTICE_SECONDS }
 }
 
-/** Pushes against water that is not meant to be entered: say so. */
-function warnAboutWater(state: GameState, project: Project, x: number, y: number): void {
-  if (project.rules.water !== 'warn') return
+/**
+ * Pushes against ground this one may not walk on: say so.
+ *
+ * Three different reasons, three different sentences: a body that cannot swim,
+ * a body that cannot leave the water, and the world's own rule about it.
+ */
+function warnAboutGround(
+  state: GameState,
+  project: Project,
+  x: number,
+  y: number,
+  moves: MovesRule
+): void {
   if (floatsNow(state, project)) return
-  if (!isWaterAt(project, Math.floor(x), Math.floor(y))) return
+  const wet = isWaterAt(project, Math.floor(x), Math.floor(y))
+  if (moves === 'land' && wet) {
+    tell(state, 'You cannot go into the water.')
+    return
+  }
+  if (moves === 'water' && !wet) {
+    tell(state, 'You cannot leave the water.')
+    return
+  }
+  if (project.rules.water !== 'warn') return
+  if (!wet) return
   tell(state, 'You cannot swim.')
 }
 
@@ -2075,8 +2113,17 @@ export function floatsNow(state: GameState, project: Project): boolean {
   return rideOf(project, state.riding)?.floats === true
 }
 
-/** Puts the question on screen, and waits. Nothing is climbed on yet. */
+/**
+ * Puts the question on screen, and waits. Nothing is climbed on yet.
+ *
+ * A thing that never moves is not asked about: a sign with a saddle does not
+ * deserve a yes or no, it deserves to be told no.
+ */
 function askToMount(state: GameState, who: Character): boolean {
+  if (who.moves === 'still') {
+    tell(state, 'This one does not move.')
+    return true
+  }
   state.ask = { text: t('Want to get on?'), mountId: who.id, yes: true }
   return true
 }
@@ -2111,6 +2158,11 @@ export function answerAsk(state: GameState, project: Project, yes: boolean): boo
 function mount(state: GameState, project: Project, who: Character): boolean {
   const ride = who.ride
   if (!ride) return false
+  // A sign with a saddle is still a sign: it does not carry anybody anywhere.
+  if (who.moves === 'still') {
+    tell(state, 'This one does not move.')
+    return true
+  }
   // A boat waiting on the grass is a boat nobody can use: sailing away from a
   // meadow is not a thing, and saying so is kinder than a hero who cannot move.
   if (ride.floats && !isWaterAt(project, Math.floor(who.x), Math.floor(who.y))) {
@@ -2160,8 +2212,18 @@ function dismount(state: GameState, project: Project): boolean {
   for (const [nextCol, nextRow] of order) {
     if (nextCol === col && nextRow === row) continue
     // The hero steps off on their own feet: what floats stays behind.
-    if (!canStand(project, nextCol + 0.5, nextRow + FEET_IN_CELL, skip, state.room, false, state))
-      continue
+    const hero = state.heroId ? characterById(project, state.heroId) : findHero(project)
+    const standing = canStand(
+      project,
+      nextCol + 0.5,
+      nextRow + FEET_IN_CELL,
+      skip,
+      state.room,
+      false,
+      state,
+      hero?.moves ?? 'both'
+    )
+    if (!standing) continue
     mount.x = col
     mount.y = row
     state.hero.x = nextCol + 0.5

@@ -282,6 +282,29 @@ around another one:
 `ink` is a position in the six colours of the editor's zone tool, nothing more: it
 is not read by the game.
 
+## Where a thing may walk
+
+A character carries its own rule about ground, and it is the character's, not the
+world's:
+
+```json
+{ "id": "p3", "kind": "boat", "x": 4, "y": 9, "moves": "water", "ride": { "speed": 2, "floats": true } }
+```
+
+| `moves` | Means |
+| --- | --- |
+| `land` | water is a wall for it, whatever the water rule says |
+| `water` | dry ground is a wall for it |
+| `both` | on land and in the water: the rule of the world decides (the default) |
+| `still` | it never moves: it is furniture, and nobody can ride it |
+
+`both` is what every character written before this existed means, so old files
+behave exactly as they did. The rule bites in three places: the hero walking (and
+the mount's rule, not the hero's, while they are riding), the action key in front
+of something with a saddle, and the checks — a body standing on ground it cannot
+walk on, a saddle on a thing that never moves, a hero whose rule and the world's
+water rule cannot both hold.
+
 ## What the save remembers
 
 ```json

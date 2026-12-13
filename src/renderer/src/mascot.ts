@@ -63,6 +63,7 @@ const FIELD_HELP: Record<string, () => string> = {
   'Music of the scene': () => t('The song this scene brings in. Empty leaves the song already playing. Every song can be heard before it is chosen.'),
   'The journal': () => t('A page of quests, opened with J in the game. It is built from the quests of the project.'),
   'How the menu opens': () => t('The menu of the game: bag, journal, save. A panel at the side, or the whole screen.'),
+  'Where it can walk': () => t('Where this one may walk. Land: water is a wall for it. Water: dry ground is a wall. Wherever the world allows: the water rule decides, as it always did. It never moves: it is furniture, not a character.'),
   'The name on screen': () => t('A small panel at the top of the screen with the name of the zone the hero has just walked into. Off, the world is never announced. The zones themselves are drawn with the Zone tool.'),
   'Name of the zone': () => t('The name of this zone, written on the map in its colour. It comes up on screen when the hero walks in, if the rule for that is on.'),
   'Seconds on screen': () => t('How long the name of a zone stays up. One second is a glance; five is a caption, and long enough to read from across the room.'),

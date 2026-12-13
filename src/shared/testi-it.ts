@@ -257,6 +257,22 @@ export const ITALIAN: Record<string, string> = {
   'The pond': 'Lo stagno',
   'The east wood': 'Il bosco a est',
 
+  // Dove può camminare un personaggio o un veicolo
+  'Where it can walk': 'Dove può camminare',
+  'Only on land': 'Solo sulla terraferma',
+  'Only in the water': "Solo nell'acqua",
+  'It never moves': 'Non si muove',
+  'Wherever the world allows': 'Dove lo permette il mondo',
+  'Water is a wall for this one, whatever the water rule says.':
+    "L'acqua per questo qui è un muro, qualunque cosa dica la regola dell'acqua.",
+  'Dry ground is a wall for this one.': 'La terraferma per questo qui è un muro.',
+  'Nobody can ride it, and no scene can walk it about.':
+    'Nessuno ci può salire, e nessuna scena può farlo camminare.',
+  'On land and in the water: the rule of the world decides.':
+    "Sulla terra e nell'acqua: decide la regola del mondo.",
+  'Where this one may walk. Land: water is a wall for it. Water: dry ground is a wall. Wherever the world allows: the water rule decides, as it always did. It never moves: it is furniture, not a character.':
+    "Dove può camminare. Terra: l'acqua è un muro. Acqua: la terraferma è un muro. Dove lo permette il mondo: decide la regola dell'acqua, come è sempre stato. Non si muove: è arredamento, non un personaggio.",
+
   // Il menu del gioco e i salvataggi
   'The menu of the game': 'Il menu del gioco',
   'How the menu opens': 'Come si apre il menu',
@@ -422,6 +438,9 @@ export const ITALIAN: Record<string, string> = {
   'Enter: use · X: drop · I: close': 'Invio: usa · X: butta · I: chiudi',
   'You feel better.': 'Ti senti meglio.',
   'You cannot swim.': 'Non sai nuotare.',
+  'You cannot go into the water.': "Nell'acqua non ci puoi entrare.",
+  'You cannot leave the water.': "Dall'acqua non puoi uscire.",
+  'This one does not move.': 'Questo qui non si muove.',
   'The water is too deep.': 'L\'acqua è troppo profonda.',
   'You found {name}.': 'Hai trovato {name}.',
   'You found {count} × {name}.': 'Hai trovato {count} × {name}.',
@@ -943,8 +962,18 @@ export const ITALIAN: Record<string, string> = {
 
   // Quando una cosa è sulla mappa, e quando non c'è ancora
   'Appears when': 'Compare quando',
-  '{name} floats, and it is beached on dry ground: put it on water.':
-    '{name} galleggia, ed è arenata sull\'asciutto: mettila sull\'acqua.',
+  '{name} can only walk in the water, and it is standing on dry land.':
+    '{name} può stare solo nell\'acqua, e invece è sulla terraferma.',
+  '{name} can only walk on land, and it is standing on water.':
+    '{name} può stare solo sulla terraferma, e invece è sull\'acqua.',
+  '{name} never moves, so nobody can ride it anywhere.':
+    '{name} non si muove, quindi nessuno ci può andare da nessuna parte.',
+  'The hero is set to never move: the player could not take a step.':
+    'L\'eroe è impostato su «non si muove»: chi gioca non potrebbe fare un passo.',
+  'The hero can only walk in the water, and the water rule stops anybody from entering it.':
+    'L\'eroe può camminare solo nell\'acqua, e la regola dell\'acqua non lascia entrare nessuno.',
+  'The hero cannot walk on water, so the rule for water has nothing to work on.':
+    'L\'eroe non può camminare sull\'acqua, quindi la regola dell\'acqua non ha niente su cui agire.',
   'This one needs water under it.': "Questo qui vuole l'acqua sotto.",
 
   // Il primo pannello: tre risposte e si comincia
