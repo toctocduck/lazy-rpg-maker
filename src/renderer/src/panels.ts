@@ -70,8 +70,16 @@ export interface PanelHandlers {
   askAi(): void
   /** Opens the window where a character's conversation is written. */
   openTalk(id: string): void
+  /** Opens the four steps on a character, or on the list when there is none. */
+  openSteps(id: string | null): void
   /** Another character like this one, next to it, with a copy of its talk. */
   duplicateCharacter(id: string): void
+  /** Somebody new, beside the hero: the id of the one that is now in hand. */
+  createCharacter(kind: CharacterKind): string | null
+  /** Puts the hand on a character, from a list instead of the map. */
+  pickCharacter(id: string): void
+  /** Moves a character to the first free cell beside the hero. */
+  placeNextToHero(id: string): void
 }
 
 function smallCanvas(width: number, height: number): HTMLCanvasElement {
@@ -276,6 +284,11 @@ function spriteFor(
   return canvas
 }
 
+/** The face of one character, for a list that has no room for a whole card. */
+export function characterFace(project: Project, character: Character): HTMLCanvasElement {
+  return spriteFor(project, character.kind, character.sheetId, character.doll)
+}
+
 function heading(container: HTMLElement, canvas: HTMLCanvasElement, text: string): void {
   const h3 = document.createElement('h3')
   h3.append(canvas)
@@ -336,34 +349,18 @@ function sheetOptions(project: Project): Array<{ value: string; label: string }>
   ]
 }
 
-/** The card of one character: who it is, how it looks, what it says. */
-function renderCharacterCard(
+/**
+ * How somebody looks: the sprite they wear, the layers of a doll instead, the
+ * voice and the way they face. One group, because it is one question, and the
+ * card and the four steps both ask it.
+ */
+export function lookFields(
   container: HTMLElement,
   project: Project,
-  id: string,
+  selected: Character,
   handlers: PanelHandlers
 ): void {
-  const selected = here(project).characters.find((character) => character.id === id)
-  if (!selected) return
   const sheet = findSheet(project, selected.sheetId)
-
-  heading(
-    container,
-    spriteFor(project, selected.kind, selected.sheetId, selected.doll),
-    sheet ? sheet.name : t(CHARACTERS[selected.kind].name)
-  )
-
-  // Another one of these, two lines different: the way a crowd is made.
-  if (selected.kind !== 'hero') {
-    const tools = document.createElement('div')
-    tools.className = 'row'
-    const again = button('ghost small', t('Duplicate'))
-    again.dataset.act = 'duplicate-character'
-    again.title = t('Same look and the same talk, to change here.')
-    again.addEventListener('click', () => handlers.duplicateCharacter(selected.id))
-    tools.append(again)
-    container.append(tools)
-  }
 
   const ownSheet = select(sheetOptions(project), selected.sheetId ?? '')
   ownSheet.addEventListener('change', () =>
@@ -414,58 +411,113 @@ function renderCharacterCard(
     )
     container.append(label(t('Combat sprite'), combatSheet))
   }
+}
+
+/**
+ * What somebody says, and everything else that happens when the hero walks up
+ * to them: the lines, the conversation that takes over, the item they give, the
+ * mount they are, the gate that keeps them off stage, the fight they start.
+ *
+ * The service is `linesId` because the card owns `#lines`: a second field with
+ * the same name in the same window is a trap for whoever reads it by name.
+ */
+export function talkFields(
+  container: HTMLElement,
+  project: Project,
+  selected: Character,
+  handlers: PanelHandlers,
+  linesId: string | null
+): void {
+  const area = document.createElement('textarea')
+  if (linesId) area.id = linesId
+  area.dataset.field = 'What they say'
+  area.spellcheck = false
+  area.maxLength = 1200
+  area.placeholder = t('One sentence per line.')
+  area.value = selected.lines.join('\n')
+  area.addEventListener('input', () => handlers.setLines(selected.id, area.value))
+  container.append(label(t('What they say'), area))
+  note(container, t('One sentence per line, at most {max}.', { max: MAX_LINES }))
+
+  const talks = document.createElement('div')
+  talks.className = 'row'
+  const talk = button(
+    'ghost',
+    selected.conversationId ? t('The conversation') : t('Write the conversation')
+  )
+  talk.dataset.act = 'open-talk'
+  talk.addEventListener('click', () => handlers.openTalk(selected.id))
+  talks.append(talk)
+  container.append(talks)
+  if (selected.conversationId) {
+    note(container, t('The conversation takes over: the lines above are not read while it exists.'))
+  }
+  container.append(aiLink(handlers))
+  container.append(giftField(project, selected, handlers))
+  container.append(rideField(selected, handlers))
+  container.append(appearsField(project, selected, handlers))
+
+  // A foe is a walker that starts a fight instead of a sentence.
+  const battles = project.scenes.filter((scene) => scene.kind === 'battle')
+  const fight = select(
+    [
+      { value: '', label: t('No fight: this one talks') },
+      ...battles.map((scene) => ({ value: scene.id, label: scene.name }))
+    ],
+    selected.battleSceneId ?? ''
+  )
+  fight.addEventListener('change', () => handlers.setBattleScene(selected.id, fight.value || null))
+  container.append(label(t('Fight scene'), fight))
+  if (selected.battleSceneId) {
+    note(container, t('Talking to this one starts the fight instead of a conversation.'))
+  } else if (!battles.length) {
+    note(container, t('No battle scene yet. Create one in the Rules window.'))
+  }
+  if (selected.gives && selected.battleSceneId) {
+    note(container, t('It gives its item first, then it fights.'))
+  }
+}
+
+/** The card of one character: who it is, how it looks, what it says. */
+function renderCharacterCard(
+  container: HTMLElement,
+  project: Project,
+  id: string,
+  handlers: PanelHandlers
+): void {
+  const selected = here(project).characters.find((character) => character.id === id)
+  if (!selected) return
+  const sheet = findSheet(project, selected.sheetId)
+
+  heading(
+    container,
+    spriteFor(project, selected.kind, selected.sheetId, selected.doll),
+    sheet ? sheet.name : t(CHARACTERS[selected.kind].name)
+  )
+
+  // Another one of these, two lines different: the way a crowd is made.
+  if (selected.kind !== 'hero') {
+    const tools = document.createElement('div')
+    tools.className = 'row'
+    const again = button('ghost small', t('Duplicate'))
+    again.dataset.act = 'duplicate-character'
+    again.title = t('Same look and the same talk, to change here.')
+    again.addEventListener('click', () => handlers.duplicateCharacter(selected.id))
+    tools.append(again)
+
+    const steps = button('ghost small', t('Four steps'))
+    steps.dataset.act = 'open-steps'
+    steps.addEventListener('click', () => handlers.openSteps(selected.id))
+    tools.append(steps)
+    container.append(tools)
+  }
+
+  lookFields(container, project, selected, handlers)
 
   if (selected.kind === 'hero') {
     note(container, t('This is the character you walk around with.'))
   } else {
-    const area = document.createElement('textarea')
-    area.id = 'lines'
-    area.spellcheck = false
-    area.maxLength = 1200
-    area.placeholder = t('One sentence per line.')
-    area.value = selected.lines.join('\n')
-    area.addEventListener('input', () => handlers.setLines(selected.id, area.value))
-    container.append(label(t('What they say'), area))
-    note(container, t('One sentence per line, at most {max}.', { max: MAX_LINES }))
-    const talks = document.createElement('div')
-    talks.className = 'row'
-    const talk = button(
-      'ghost',
-      selected.conversationId ? t('The conversation') : t('Write the conversation')
-    )
-    talk.dataset.act = 'open-talk'
-    talk.addEventListener('click', () => handlers.openTalk(selected.id))
-    talks.append(talk)
-    container.append(talks)
-    if (selected.conversationId) {
-      note(container, t('The conversation takes over: the lines above are not read while it exists.'))
-    }
-    container.append(aiLink(handlers))
-    container.append(giftField(project, selected, handlers))
-    container.append(rideField(selected, handlers))
-    container.append(appearsField(project, selected, handlers))
-
-    // A foe is a walker that starts a fight instead of a sentence.
-    const battles = project.scenes.filter((scene) => scene.kind === 'battle')
-    const fight = select(
-      [
-        { value: '', label: t('No fight: this one talks') },
-        ...battles.map((scene) => ({ value: scene.id, label: scene.name }))
-      ],
-      selected.battleSceneId ?? ''
-    )
-    fight.addEventListener('change', () =>
-      handlers.setBattleScene(selected.id, fight.value || null)
-    )
-    container.append(label(t('Fight scene'), fight))
-    if (selected.battleSceneId) {
-      note(container, t('Talking to this one starts the fight instead of a conversation.'))
-    } else if (!battles.length) {
-      note(container, t('No battle scene yet. Create one in the Rules window.'))
-    }
-    if (selected.gives && selected.battleSceneId) {
-      note(container, t('It gives its item first, then it fights.'))
-    }
+    talkFields(container, project, selected, handlers, 'lines')
   }
 
   const row = document.createElement('div')

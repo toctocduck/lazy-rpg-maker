@@ -2567,6 +2567,155 @@ button.wide {
   flex-direction: column;
 }
 
+/* A heading with a button beside it: the place group has one now. */
+
+.group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.group-head h2 {
+  margin: 0;
+}
+
+/* The four steps of a character: the tabs of the window, then one page. */
+
+.steps {
+  width: min(720px, calc(100vw - 40px));
+  max-height: min(84vh, 760px);
+  overflow-y: auto;
+}
+
+.steps-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.steps-tab {
+  padding: 6px 12px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.steps-tab:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.steps-tab.active {
+  color: var(--text);
+  border-bottom-color: var(--mint);
+}
+
+.steps-tab:disabled {
+  color: var(--edge);
+  cursor: default;
+}
+
+.steps-now {
+  margin-left: auto;
+  padding: 0 6px 4px;
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.steps-panel {
+  min-height: 160px;
+}
+
+.steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+  padding-right: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.steps-row {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  text-align: left;
+}
+
+.steps-row:hover {
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+.steps-row canvas {
+  width: 24px;
+  height: 36px;
+  image-rendering: pixelated;
+}
+
+.steps-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.steps-cell {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.steps-kinds {
+  margin-top: 6px;
+  max-width: 420px;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 4px;
+}
+
+.steps-now,
+.steps-words,
+.steps-cell,
+.steps-spot {
+  overflow-wrap: anywhere;
+}
+
+.steps-where {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 10px;
+}
+
+.steps-where canvas {
+  width: 32px;
+  height: 48px;
+  flex: none;
+  image-rendering: pixelated;
+}
+
+.steps-spot {
+  margin: 0;
+  font-size: 13px;
+}
+
+.steps-foot {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
 /* The commands of a thing, beside the thing. One menu at a time, over everything
    but the windows that are open on purpose. */
 

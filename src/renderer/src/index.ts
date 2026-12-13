@@ -8,6 +8,9 @@ import {
   placeById,
   CHARACTERS,
   characterAt,
+  freeCellBesideHero,
+  moveCharacter,
+  placeCharacter,
   createPlace,
   nextPlaceId,
   GRASS,
@@ -88,6 +91,7 @@ import { buildMusic, musicKeys, stopMusicWindow, type MusicHandlers } from './mu
 import { cancelSongPick, confirmSongPick, openSongPicker } from './songs'
 import { buildTalk, openTalk, type TalkHandlers } from './talks'
 import { closeContextMenu, isContextMenuOpen, openContextMenu, type MenuItem } from './menu'
+import { closeCharacterSteps, openCharacterSteps, renderCharacterSteps } from './steps'
 import { buildTrame, openTrame, type TrameHandlers } from './trame'
 import type { StoryPlace } from '../../shared/trame'
 import {
@@ -720,6 +724,34 @@ const handlers: PanelHandlers = {
     renderCardNow()
     scheduleSave()
   },
+  createCharacter(kind) {
+    state.history.begin(state.project)
+    const cell = freeCellBesideHero(state.project)
+    const created = placeCharacter(state.project, kind, cell.col, cell.row)
+    state.history.commit(state.project)
+    select(created.id)
+    syncStatus()
+    editor.requestDraw()
+    scheduleSave()
+    return created.id
+  },
+  pickCharacter(id) {
+    select(id)
+  },
+  placeNextToHero(id) {
+    const cell = freeCellBesideHero(state.project)
+    state.history.begin(state.project)
+    if (!moveCharacter(state.project, id, cell.col, cell.row)) return
+    state.history.commit(state.project)
+    renderCardNow()
+    editor.requestDraw()
+    scheduleSave()
+  },
+  openSteps(id) {
+    openCharacterSteps(state.project, handlers, id, () => renderCardNow())
+    openDialog('steps-overlay')
+    renderCharacterSteps()
+  },
   duplicateCharacter(id) {
     state.history.begin(state.project)
     const copy = duplicateCharacter(state.project, id)
@@ -736,6 +768,9 @@ const handlers: PanelHandlers = {
     if (removeCharacter(state.project, state.selectedId)) {
       state.history.commit(state.project)
       select(null)
+      // The count in the status bar is part of removing somebody: it used to
+      // stay one high until the next change on the map.
+      syncStatus()
       scheduleSave()
     }
   },
@@ -1417,6 +1452,8 @@ function syncStatus(): void {
 
 function renderCardNow(): void {
   renderCard(element('card'), state.project, state.selectedId, state.selectedPortalId, handlers)
+  // The four steps show the same character: one change, two windows.
+  renderCharacterSteps()
 }
 
 function select(id: string | null): void {
@@ -1593,6 +1630,10 @@ function bindButtons(): void {
   // The bar of the views: one button each, and the same functions the old
   // buttons called. The scene is the one everything else comes back to.
   element('scene-view').addEventListener('click', () => showView('scene'))
+  // A character, in four steps: the list, the look, the talk, the cell.
+  element('character-new').addEventListener('click', () =>
+    handlers.openSteps(state.selectedId ?? null)
+  )
   element('rules').addEventListener('click', () => openRulesWindow())
   element('bag').addEventListener('click', () => openBagWindow())
   element('quests').addEventListener('click', () => openQuestsWindow())
@@ -1908,7 +1949,8 @@ function bindKeys(): void {
     else if (event.key === 'Delete' || event.key === 'Backspace') handlers.removeSelected()
     else if (event.key === 'p' || event.key === 'P') handlers.pickPortal(state.portalKind)
     else if (event.key === 'Escape') {
-      if (isDialogOpen('trame-overlay')) closeStoryMap()
+      if (isDialogOpen('steps-overlay')) closeCharacterSteps()
+      else if (isDialogOpen('trame-overlay')) closeStoryMap()
       else if (isDialogOpen('talk-overlay')) closeConversation()
       else if (isDialogOpen('song-overlay')) cancelSongPick()
       else if (isDialogOpen('portal-overlay')) cancelPortal()

@@ -23,6 +23,7 @@ import {
   defaultLines,
   duplicateCharacter,
   findHero,
+  freeCellBesideHero,
   findPicture,
   nextPictureId,
   voiceName,
@@ -397,6 +398,51 @@ describe('another one just like this', () => {
     const project = testProject()
     expect(duplicateCharacter(project, 'hero')).toBeNull()
     expect(duplicateCharacter(project, 'nobody')).toBeNull()
+  })
+})
+
+describe('the four steps of a character', () => {
+  it('puts somebody new beside the hero, on a cell nobody is using', () => {
+    const project = testProject()
+    const cell = freeCellBesideHero(project)
+    expect(isSolidAt(project, cell.col, cell.row)).toBe(false)
+    expect(characterAt(project, cell.col, cell.row)).toBeNull()
+
+    const made = placeCharacter(project, 'farmer', cell.col, cell.row)
+    expect(characterAt(project, cell.col, cell.row)?.id).toBe(made.id)
+
+    // The next one does not land on the one that is already there.
+    const next = freeCellBesideHero(project)
+    expect(next.col !== cell.col || next.row !== cell.row).toBe(true)
+    expect(characterAt(project, next.col, next.row)).toBeNull()
+  })
+
+  it('keeps off the ground that blocks the way', () => {
+    const project = testProject()
+    // Water all around the hero, three cells out: the first free cell has to be
+    // further than the water, not inside it.
+    for (let row = 0; row < 10; row++) {
+      for (let col = 0; col < 10; col++) {
+        const far = Math.abs(col - 2) > 1 || Math.abs(row - 2) > 1
+        if (far) setTile(here(project).map, col, row, TILE_INDEX.water)
+      }
+    }
+    const cell = freeCellBesideHero(project)
+    expect(isSolidAt(project, cell.col, cell.row)).toBe(false)
+    expect(isWaterAt(project, cell.col, cell.row)).toBe(false)
+  })
+
+  it('starts in the middle when there is no hero yet', () => {
+    const project = normalizeProject({
+      name: 'Nobody',
+      map: { cols: 12, rows: 10, ground: new Array(120).fill(0) },
+      characters: []
+    })
+    const cell = freeCellBesideHero(project)
+    expect(cell.col).toBeGreaterThanOrEqual(0)
+    expect(cell.col).toBeLessThan(12)
+    expect(cell.row).toBeGreaterThanOrEqual(0)
+    expect(cell.row).toBeLessThan(10)
   })
 })
 

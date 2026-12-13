@@ -2397,6 +2397,111 @@ async function run(language, port, expected) {
       !noHorse.places[0].characters.some((one) => one.kind === 'horse')
     )
 
+    // --- A character in four steps: who, the look, the talk, the cell
+    const countBeforeSteps = await characterCount()
+    const idsBefore = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+      .places[0].characters.map((one) => one.id)
+    await page.evaluate('document.getElementById("character-new").click()')
+    await sleep(600)
+    check(
+      `${expected.lang}: the character button opens the four steps`,
+      (await page.evaluate('!document.getElementById("steps-overlay").classList.contains("hidden")')) ===
+        true &&
+        (await page.evaluate('document.querySelectorAll("#steps-body .steps-tab").length')) === 4 &&
+        (await page.evaluate('document.querySelectorAll("#steps-body .steps-row").length')) ===
+          countBeforeSteps,
+      `${await page.evaluate('document.querySelectorAll("#steps-body .steps-row").length')} rows against ${countBeforeSteps}`
+    )
+    check(
+      `${expected.lang}: the list comes first, and the look waits for somebody`,
+      (await page.evaluate('document.querySelector("#steps-body .steps-tab.active").dataset.step')) === '0' &&
+        (await page.evaluate('document.querySelectorAll("#steps-body .steps-tab")[1].disabled')) === true
+    )
+    // One new farmer, and the window goes on to the look by itself.
+    await page.evaluate('document.querySelector("#steps-body .steps-kinds [data-kind=\'farmer\']").click()')
+    await sleep(800)
+    check(
+      `${expected.lang}: choosing a kind adds one and moves on to the look`,
+      (await characterCount()) === countBeforeSteps + 1 &&
+        (await page.evaluate('document.querySelector("#steps-body .steps-tab.active").dataset.step')) ===
+          '1' &&
+        (await page.evaluate('document.querySelectorAll("#steps-body .doll-editor select").length')) >= 1 &&
+        String(await page.evaluate('document.querySelector("#card h3 span").textContent')).trim() ===
+          expected.farmer,
+      `${countBeforeSteps} → ${await characterCount()}`
+    )
+    check(
+      `${expected.lang}: the two windows show the same person`,
+      String(await page.evaluate('document.querySelector("#card h3 span").textContent')).trim() ===
+        String(await page.evaluate('document.querySelector("#steps-body .steps-now").textContent')).trim()
+    )
+    // The talk step, and a line typed there is the line of the world.
+    await page.evaluate('document.querySelectorAll("#steps-body .steps-tab")[2].click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: the talk step has the lines and the conversation`,
+      (await page.evaluate('document.querySelectorAll("#steps-body textarea").length')) === 1 &&
+        (await page.evaluate('document.querySelectorAll("#steps-body [data-act=\'open-talk\']").length')) === 1
+    )
+    await page.evaluate(`(() => {
+      const area = document.querySelector('#steps-body textarea')
+      area.focus()
+      area.value = 'Mind the step.'
+      area.dispatchEvent(new Event('input'))
+    })()`)
+    await sleep(900)
+    const typed = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    const made = typed.places[0].characters.find((one) => !idsBefore.includes(one.id))
+    check(
+      `${expected.lang}: what is typed there is written in the scene`,
+      made !== undefined && made.lines.includes('Mind the step.'),
+      made ? made.lines.join(' / ') : 'no new character'
+    )
+    // The last step, the cell, and the way back beside the hero.
+    await page.evaluate('document.querySelectorAll("#steps-body .steps-tab")[3].click()')
+    await sleep(400)
+    const firstSpot = String(
+      await page.evaluate('document.querySelector("#steps-body .steps-spot").textContent')
+    )
+    await page.evaluate('document.querySelector("#steps-body [data-act=\'place-beside-hero\']").click()')
+    await sleep(800)
+    const secondSpot = String(
+      await page.evaluate('document.querySelector("#steps-body .steps-spot").textContent')
+    )
+    check(
+      `${expected.lang}: the last step says the cell, and can move it`,
+      firstSpot.includes(',') && secondSpot.includes(',') && firstSpot !== secondSpot,
+      `${firstSpot.trim()} → ${secondSpot.trim()}`
+    )
+    await page.evaluate('document.querySelector("#steps-body .steps-foot .primary").click()')
+    await sleep(600)
+    check(
+      `${expected.lang}: Done closes the window and the card has caught up`,
+      (await page.evaluate('document.getElementById("steps-overlay").classList.contains("hidden")')) ===
+        true &&
+        (await page.evaluate('document.getElementById("lines").value')).includes('Mind the step.')
+    )
+    // Escape has the same job.
+    await page.evaluate('document.getElementById("character-new").click()')
+    await sleep(500)
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'Escape', key: 'Escape', windowsVirtualKeyCode: 27 })
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Escape', key: 'Escape', windowsVirtualKeyCode: 27 })
+    await sleep(400)
+    check(
+      `${expected.lang}: Escape closes the four steps`,
+      (await page.evaluate('document.getElementById("steps-overlay").classList.contains("hidden")')) === true
+    )
+    // And the scene goes back to what it was.
+    await page.evaluate(
+      '(() => { const node = [...document.querySelectorAll("#card button")].find((entry) => entry.className.includes("danger")); if (node) node.click() })()'
+    )
+    await sleep(700)
+    check(
+      `${expected.lang}: the new character can be taken away again`,
+      (await characterCount()) === countBeforeSteps,
+      `${await characterCount()} against ${countBeforeSteps}`
+    )
+
     // --- Music: four tracks that keep their own time, and the notes in them
     await page.evaluate('document.getElementById("music").click()')
     await sleep(500)

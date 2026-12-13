@@ -1646,7 +1646,7 @@ export function placeCharacter(
  * ground that does not block, and on nobody's feet. The original cell is where
  * the source stands, so the search starts one ring out.
  */
-function freeCellForCharacter(
+export function freeCellNearCharacter(
   project: Project,
   col: number,
   row: number
@@ -1686,7 +1686,7 @@ export function duplicateCharacter(project: Project, id: string): Character | nu
   if (!source) return null
   if (source.kind === 'hero') return null
 
-  const cell = freeCellForCharacter(project, Math.floor(source.x), Math.floor(source.y))
+  const cell = freeCellNearCharacter(project, Math.floor(source.x), Math.floor(source.y))
   // structuredClone keeps every field of the card, including the ones added
   // after this function was written.
   const copy = structuredClone(source) as Character
@@ -1737,6 +1737,18 @@ export function duplicateCharacter(project: Project, id: string): Character | nu
 
   here(project).characters.push(copy)
   return copy
+}
+
+/**
+ * Where somebody new stands: on the first free cell beside the hero, so the
+ * character is on the map from the first second instead of waiting in a list.
+ */
+export function freeCellBesideHero(project: Project): { col: number; row: number } {
+  const map = here(project).map
+  const hero = findHero(project)
+  const col = hero ? Math.floor(hero.x) : Math.floor(map.cols / 2)
+  const row = hero ? Math.floor(hero.y) : Math.floor(map.rows / 2)
+  return freeCellNearCharacter(project, col, row)
 }
 
 export function moveCharacter(

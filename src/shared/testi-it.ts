@@ -68,6 +68,21 @@ export const ITALIAN: Record<string, string> = {
   'One sentence per line, at most {max}.': 'Una frase per riga, al massimo {max}.',
   'Remove from the world': 'Toglilo dal mondo',
   Duplicate: 'Duplica',
+  'Four steps': 'Quattro passi',
+  'A character, in four steps': 'Un personaggio in quattro passi',
+  'New character': 'Nuovo personaggio',
+  'Who is here': "Chi c'è",
+  'The look': 'Aspetto',
+  'The cell': 'La casella',
+  'Nobody in this scene yet.': "In questa scena non c'è ancora nessuno.",
+  'Somebody new stands beside the hero, and you move them afterwards.':
+    "Chi arriva si mette accanto all'eroe, e poi lo sposti tu.",
+  'A doll is drawn by the maker: nothing to import, nothing to keep in step.':
+    'La bambola la disegna il programma: niente da importare, niente da tenere allineato.',
+  'Standing at {col}, {row} in {scene}.': 'Si trova a {col}, {row} in {scene}.',
+  'Put it beside the hero': "Mettilo accanto all'eroe",
+  'Close this window and drag it on the map to put it anywhere else. It is already in the scene.':
+    "Chiudi questa finestra e trascinalo sulla mappa per metterlo altrove. Nella scena c'è già.",
   'Same look and the same talk, to change here.':
     'Stesso aspetto e stessa conversazione, da ritoccare qui.',
   'New empty world. Undo restores the previous one.':
@@ -1324,6 +1339,12 @@ export const ITALIAN: Record<string, string> = {
     'Tre misure, perché titoli, dialoghi e menu restino in proporzione. Le facce pixel restano su pixel interi.',
   'The colour of the text inside the box.':
     'Il colore del testo dentro il riquadro.',
+  'One sentence per line. A few lines are enough for most people; the conversation is for whoever asks something and remembers the answer.':
+    'Una frase per riga. A quasi tutti bastano poche battute; la conversazione serve a chi domanda qualcosa e si ricorda la risposta.',
+  'The cell this character stands on in the scene. Drag it on the map to move it: there is nothing to type.':
+    "La casella su cui sta nella scena. Trascinalo sulla mappa per spostarlo: non c'è niente da scrivere.",
+  'The four steps, in the order they are needed: who is already here, how the new one looks, what they say, and the cell they stand on.':
+    "I quattro passi, nell'ordine in cui servono: chi c'è già, come è fatto quello nuovo, cosa dice, e la casella su cui sta.",
   'The letter that reads this character aloud: M deeper, F lighter, N neutral. Empty follows the body it wears.':
     'La lettera che legge ad alta voce questo personaggio: M più profonda, F più chiara, N neutra. Vuota segue il corpo che indossa.',
   'Whether the game reads the dialogue aloud with the voices of the system. Nothing is downloaded and nothing is exported.':

@@ -96,7 +96,10 @@
         </div>
 
         <div class="group">
-          <h2 data-i18n>Place</h2>
+          <div class="group-head">
+            <h2 data-i18n>Place</h2>
+            <button id="character-new" class="ghost small" data-i18n>New character</button>
+          </div>
           <div id="characters" class="characters"></div>
           <div id="sheets" class="characters sheets"></div>
           <input id="sprite-file" type="file" accept="image/png" class="hidden" />
@@ -234,6 +237,13 @@
       <div class="dialog welcome">
         <h2 data-i18n>Start a world</h2>
         <div id="welcome-body"></div>
+      </div>
+    </div>
+
+    <div id="steps-overlay" class="overlay hidden">
+      <div class="dialog steps">
+        <h2 data-i18n data-field="Steps of a character">A character, in four steps</h2>
+        <div id="steps-body"></div>
       </div>
     </div>
 
