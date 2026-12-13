@@ -2,6 +2,7 @@
 // page, so the two cannot drift apart.
 
 import {
+  here,
   FEET_IN_CELL,
   JOURNAL_STATE_NAMES,
   PHASE_NAMES,
@@ -407,12 +408,12 @@ export function drawCharacterSprite(
 function drawGround(ctx: CanvasRenderingContext2D, project: Project, view: View): void {
   const firstCol = Math.max(0, Math.floor(view.x))
   const firstRow = Math.max(0, Math.floor(view.y))
-  const lastCol = Math.min(project.map.cols - 1, Math.ceil(view.x + view.cols))
-  const lastRow = Math.min(project.map.rows - 1, Math.ceil(view.y + view.rows))
+  const lastCol = Math.min(here(project).map.cols - 1, Math.ceil(view.x + view.cols))
+  const lastRow = Math.min(here(project).map.rows - 1, Math.ceil(view.y + view.rows))
 
   for (let row = firstRow; row <= lastRow; row++) {
     for (let col = firstCol; col <= lastCol; col++) {
-      const image = tileImage(tileAt(project.map, col, row), tileVariantAt(col, row))
+      const image = tileImage(tileAt(here(project).map, col, row), tileVariantAt(col, row))
       ctx.drawImage(image, col * TILE_SIZE, row * TILE_SIZE)
     }
   }
@@ -425,7 +426,7 @@ function drawPortals(
   view: View,
   now: number
 ): void {
-  for (const portal of project.portals) {
+  for (const portal of here(project).portals) {
     if (
       portal.col < view.x - 1 ||
       portal.row < view.y - 1 ||
@@ -466,11 +467,11 @@ function drawCharacters(
   // What the hero is on, if anything: it is drawn under them instead of where
   // the world put it, and the hero is lifted onto its back.
   const mount = state.riding
-    ? project.characters.find((entry) => entry.id === state.riding) ?? null
+    ? here(project).characters.find((entry) => entry.id === state.riding) ?? null
     : null
   const seat = mount ? RIDE_SEAT[mount.kind] : 0
 
-  for (const character of project.characters) {
+  for (const character of here(project).characters) {
     const isHero = character.id === state.heroId
     const actor = actorViewOf(state, character.id)
     // Two ways of not being there: the scene hid it, or its gate is still shut.
@@ -589,7 +590,7 @@ function drawEdgeHints(
 ): void {
   if (state.transition || state.cutscene) return
   if (Math.floor(now / 320) % 2 === 1) return
-  for (const portal of project.portals) {
+  for (const portal of here(project).portals) {
     if (portal.kind !== 'edge') continue
     const dx = portal.col + 0.5 - state.hero.x
     const dy = portal.row + 0.5 - state.hero.y

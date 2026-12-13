@@ -3,6 +3,9 @@
 
 import { LANGUAGE_CHOICES, THEMES, type AppPrefs } from '../../shared/prefs'
 import {
+  here,
+  placeById,
+  type Place,
   ACTOR_EFFECTS,
   BOX_STYLES,
   COMBAT_KINDS,
@@ -227,7 +230,7 @@ export function stepName(kind: SceneStepKind): string {
 }
 
 function characterOptions(project: Project): Array<{ value: string; label: string }> {
-  return project.characters.map((character) => ({
+  return here(project).characters.map((character) => ({
     value: character.id,
     label: `${character.id} · ${t(CHARACTERS[character.kind].name)}`
   }))
@@ -248,8 +251,8 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
   body.replaceChildren()
 
   const size = make('div', 'triple')
-  const cols = numberInput(project.map.cols, 5, 120)
-  const rows = numberInput(project.map.rows, 5, 120)
+  const cols = numberInput(here(project).map.cols, 5, 120)
+  const rows = numberInput(here(project).map.rows, 5, 120)
   const apply = button('ghost small', t('Resize'))
   apply.addEventListener('click', () => handlers.resizeMap(Number(cols.value), Number(rows.value)))
   const sizeRow = make('div', 'triple')
@@ -282,16 +285,16 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
     )
   )
 
-  for (const room of project.rooms) {
+  for (const room of here(project).rooms) {
     const card = make('div', 'room-card')
     const name = textInput(room.name)
     name.addEventListener('change', () => handlers.changeRoom(room.id, { name: name.value.trim() || room.id }))
     const coords = make('div', 'quad')
     const numbers: Array<[keyof Room, number, number]> = [
-      ['col', 0, project.map.cols - 1],
-      ['row', 0, project.map.rows - 1],
-      ['cols', 4, project.map.cols],
-      ['rows', 4, project.map.rows]
+      ['col', 0, here(project).map.cols - 1],
+      ['row', 0, here(project).map.rows - 1],
+      ['cols', 4, here(project).map.cols],
+      ['rows', 4, here(project).map.rows]
     ]
     for (const [key, min, max] of numbers) {
       const input = numberInput(room[key] as number, min, max)
@@ -307,7 +310,7 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
   }
 
   const add = button('ghost small', t('Add a room'))
-  add.disabled = project.rooms.length >= MAX_ROOMS
+  add.disabled = here(project).rooms.length >= MAX_ROOMS
   add.addEventListener('click', handlers.addRoom)
   body.append(add)
 }
@@ -346,7 +349,7 @@ export function currentStep(): { sceneId: string; step: number } | null {
 
 function summary(project: Project, step: SceneStep): string {
   const who = (id: string): string => {
-    const character = project.characters.find((entry) => entry.id === id)
+    const character = here(project).characters.find((entry) => entry.id === id)
     return character ? `${id} · ${t(CHARACTERS[character.kind].name)}` : `${id} (?)`
   }
   switch (step.kind) {
@@ -407,11 +410,11 @@ function stepEditor(
         ? { kind: 'picture', pictureId: project.pictures[0]?.id ?? '', fit: 'contain', duration: 2 }
 
       : chosen === 'face'
-        ? { kind: 'face', characterId: project.characters[0]?.id ?? '', direction: 'down' }
+        ? { kind: 'face', characterId: here(project).characters[0]?.id ?? '', direction: 'down' }
         : chosen === 'move'
-          ? { kind: 'move', characterId: project.characters[0]?.id ?? '', col: 0, row: 0, duration: 0.8 }
+          ? { kind: 'move', characterId: here(project).characters[0]?.id ?? '', col: 0, row: 0, duration: 0.8 }
           : chosen === 'appear' || chosen === 'disappear'
-            ? { kind: chosen, characterId: project.characters[0]?.id ?? '', effect: 'fade', duration: 0.6 }
+            ? { kind: chosen, characterId: here(project).characters[0]?.id ?? '', effect: 'fade', duration: 0.6 }
             : chosen === 'fade'
               ? { kind: 'fade', colour: 'black', alpha: 1, duration: 0.5 }
               : chosen === 'shake'
@@ -532,8 +535,8 @@ function stepEditor(
   }
 
   if (step.kind === 'look') {
-    const col = numberInput(step.col, 0, project.map.cols - 1)
-    const row = numberInput(step.row, 0, project.map.rows - 1)
+    const col = numberInput(step.col, 0, here(project).map.cols - 1)
+    const row = numberInput(step.row, 0, here(project).map.rows - 1)
     const duration = numberInput(step.duration, 0.1, 20)
     duration.step = '0.1'
     col.addEventListener('change', () => change({ ...step, col: Number(col.value) }))
@@ -583,8 +586,8 @@ function stepEditor(
   }
 
   if (step.kind === 'move') {
-    const col = numberInput(step.col, 0, project.map.cols - 1)
-    const row = numberInput(step.row, 0, project.map.rows - 1)
+    const col = numberInput(step.col, 0, here(project).map.cols - 1)
+    const row = numberInput(step.row, 0, here(project).map.rows - 1)
     const duration = numberInput(step.duration, 0.1, 20)
     duration.step = '0.1'
     col.addEventListener('change', () => change({ ...step, col: Number(col.value) }))
@@ -786,6 +789,7 @@ let draft: {
   toDirection: Direction
   transition: TransitionId | null
   sceneId: string | null
+  placeId: string | null
 } | null = null
 
 export interface PortalWizardHandlers {
@@ -809,9 +813,9 @@ function freeCellNear(
       for (let dx = -radius; dx <= radius; dx++) {
         const c = col + dx
         const r = row + dy
-        if (c < 0 || r < 0 || c >= project.map.cols || r >= project.map.rows) continue
+        if (c < 0 || r < 0 || c >= here(project).map.cols || r >= here(project).map.rows) continue
         if (c === col && r === row) continue
-        if (!isSolidTile(tileAt(project.map, c, r))) return { col: c, row: r }
+        if (!isSolidTile(tileAt(here(project).map, c, r))) return { col: c, row: r }
       }
     }
   }
@@ -831,7 +835,8 @@ export function openPortalWizard(
     toRow: free.row,
     toDirection: 'down',
     transition: null,
-    sceneId: null
+    sceneId: null,
+    placeId: null
   }
   drawer = () => drawPortalWizard(project, start, handlers)
   drawer()
@@ -876,7 +881,7 @@ function drawPortalWizard(
     draft.kind = kind.value as PortalKind
     draft.transition = PORTALS[draft.kind].transition
     if (draft.kind === 'edge') {
-      const target = project.rooms.find((room) => room.id !== source?.id) ?? project.rooms[0]
+      const target = here(project).rooms.find((room) => room.id !== source?.id) ?? here(project).rooms[0]
       if (source && target) {
         const dest = edgeDestination(source, start.col, start.row, target)
         draft.toCol = dest.col
@@ -915,7 +920,7 @@ function drawPortalWizard(
         )
       )
     } else {
-      const targets = project.rooms.filter((room) => room.id !== source.id)
+      const targets = here(project).rooms.filter((room) => room.id !== source.id)
       if (!targets.length) {
         body.append(
           make('p', 'muted', t('There is no other room to continue into.'))
@@ -936,7 +941,7 @@ function drawPortalWizard(
         )
         target.addEventListener('change', () => {
           if (!draft) return
-          const room = project.rooms.find((entry) => entry.id === target.value)
+          const room = here(project).rooms.find((entry) => entry.id === target.value)
           if (!room) return
           const dest = edgeDestination(source, start.col, start.row, room)
           draft.toCol = dest.col
@@ -962,8 +967,9 @@ function drawPortalWizard(
     }
   }
 
-  // 3. Where it comes out: a map to click.
-  const preview = mapPreview(project, start, (col, row) => {
+  // 3. Where it comes out: the scene of arrival, and a map to click.
+  const target = placeById(project, draft.placeId)
+  const preview = mapPreview(project, target, start, (col, row) => {
     if (!draft) return
     draft.toCol = col
     draft.toRow = row
@@ -976,8 +982,8 @@ function drawPortalWizard(
   )
 
   const coords = make('div', 'triple')
-  const toCol = numberInput(draft.toCol, 0, project.map.cols - 1)
-  const toRow = numberInput(draft.toRow, 0, project.map.rows - 1)
+  const toCol = numberInput(draft.toCol, 0, target.map.cols - 1)
+  const toRow = numberInput(draft.toRow, 0, target.map.rows - 1)
   toCol.addEventListener('change', () => {
     if (draft) draft.toCol = Number(toCol.value)
     redrawWizard()
@@ -1034,6 +1040,33 @@ function drawPortalWizard(
   }
 
   // 4. How it looks going there, and what happens on arrival.
+  // Which scene: the door of a house opens into the house, and this is where a
+  // maker says so. One scene means one choice, so the field only appears when
+  // there is something to choose.
+  if (project.places.length > 1) {
+    const where = selectOf(
+      [
+        { value: '', label: t('The scene it stands in') },
+        ...project.places
+          .filter((place) => place.id !== project.activePlaceId)
+          .map((place) => ({ value: place.id, label: place.name }))
+      ],
+      draft.placeId ?? ''
+    )
+    where.dataset.field = 'Which scene'
+    where.addEventListener('change', () => {
+      if (!draft) return
+      draft.placeId = where.value || null
+      // The cell of arrival belongs to the scene of arrival: start from its
+      // middle rather than from a coordinate of another map.
+      const target = placeById(project, draft.placeId)
+      draft.toCol = Math.floor(target.map.cols / 2)
+      draft.toRow = Math.floor(target.map.rows / 2)
+      drawer?.()
+    })
+    body.append(field(t('Which scene'), where))
+  }
+
   const transition = selectOf(transitionOptions(), draft.transition ?? '')
   transition.addEventListener('change', () => {
     if (draft) draft.transition = (transition.value || null) as TransitionId | null
@@ -1054,19 +1087,19 @@ function drawPortalWizard(
 
   // 5. What would go wrong, before it goes wrong.
   const problems: string[] = []
-  if (isSolidTile(tileAt(project.map, draft.toCol, draft.toRow))) {
+  if (isSolidTile(tileAt(target.map, draft.toCol, draft.toRow))) {
     problems.push(t('That cell is solid. The hero would arrive inside a wall.'))
   }
   if (draft.toCol === start.col && draft.toRow === start.row) {
     problems.push(t('A portal that comes out where it starts goes nowhere.'))
   }
-  if (project.portals.some((p) => p.col === start.col && p.row === start.row)) {
+  if (here(project).portals.some((p) => p.col === start.col && p.row === start.row)) {
     problems.push(t('There is already a portal on this cell.'))
   }
-  if (definition.indoor && !roomAt(project, draft.toCol, draft.toRow)) {
+  if (definition.indoor && !roomAt(project, draft.toCol, draft.toRow, target)) {
     problems.push(t('A ship needs a room to open into.'))
   }
-  const room = roomAt(project, draft.toCol, draft.toRow)
+  const room = roomAt(project, draft.toCol, draft.toRow, target)
   if (room) body.append(make('p', 'muted', t('Arrives in the room: {name}', { name: room.name })))
   for (const problem of problems) body.append(make('p', 'warning', problem))
 
@@ -1086,32 +1119,34 @@ function drawPortalWizard(
       toDirection: draft.toDirection,
       transition: draft.transition,
       sceneId: draft.sceneId,
-      roomId: roomAt(project, draft.toCol, draft.toRow)?.id ?? null
+      roomId: roomAt(project, draft.toCol, draft.toRow, target)?.id ?? null,
+      placeId: draft.placeId
     })
   })
   row.append(cancel, create)
   body.append(row)
 }
 
-/** The whole map, small enough to click, with both ends marked. */
+/** The whole scene, small enough to click, with both ends marked. */
 function mapPreview(
   project: Project,
+  place: Place,
   start: { col: number; row: number },
   onPick: (col: number, row: number) => void
 ): HTMLCanvasElement {
-  const scale = Math.min(5, Math.max(2, Math.floor(300 / project.map.cols)))
+  const scale = Math.min(5, Math.max(2, Math.floor(300 / place.map.cols)))
   const canvas = make('canvas', 'preview')
-  canvas.width = project.map.cols * scale
-  canvas.height = project.map.rows * scale
+  canvas.width = place.map.cols * scale
+  canvas.height = place.map.rows * scale
   canvas.style.width = `${canvas.width}px`
   canvas.style.height = `${canvas.height}px`
   const ctx = canvas.getContext('2d')
   if (!ctx) return canvas
   ctx.imageSmoothingEnabled = false
-  for (let row = 0; row < project.map.rows; row++) {
-    for (let col = 0; col < project.map.cols; col++) {
+  for (let row = 0; row < place.map.rows; row++) {
+    for (let col = 0; col < place.map.cols; col++) {
       ctx.drawImage(
-        tileImage(tileAt(project.map, col, row), 0),
+        tileImage(tileAt(place.map, col, row), 0),
         col * scale,
         row * scale,
         scale,
@@ -1119,7 +1154,7 @@ function mapPreview(
       )
     }
   }
-  for (const room of project.rooms) {
+  for (const room of here(project).rooms) {
     ctx.strokeStyle = 'rgba(126, 200, 160, 0.8)'
     ctx.lineWidth = 1
     ctx.strokeRect(
@@ -1139,9 +1174,9 @@ function mapPreview(
   if (draft) mark(draft.toCol, draft.toRow, '#7ec8a0')
   canvas.addEventListener('click', (event) => {
     const rect = canvas.getBoundingClientRect()
-    const col = Math.floor(((event.clientX - rect.left) / rect.width) * project.map.cols)
-    const row = Math.floor(((event.clientY - rect.top) / rect.height) * project.map.rows)
-    if (col < 0 || row < 0 || col >= project.map.cols || row >= project.map.rows) return
+    const col = Math.floor(((event.clientX - rect.left) / rect.width) * here(project).map.cols)
+    const row = Math.floor(((event.clientY - rect.top) / rect.height) * here(project).map.rows)
+    if (col < 0 || row < 0 || col >= here(project).map.cols || row >= here(project).map.rows) return
     onPick(col, row)
   })
   return canvas
@@ -2301,7 +2336,7 @@ export function questKindName(kind: QuestKind): string {
 /** The one line that says what an errand wants, for the list and the wizard. */
 export function questTargetName(project: Project, quest: Quest): string {
   const who = (id: string): string => {
-    const found = project.characters.find((character) => character.id === id)
+    const found = here(project).characters.find((character) => character.id === id)
     if (!found) return `${id} (?)`
     return `${id} · ${t(CHARACTERS[found.kind].name)}`
   }
@@ -2374,7 +2409,7 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
     head.append(remove)
     card.append(head)
 
-    const giver = project.characters.find((character) => character.id === quest.giverId)
+    const giver = here(project).characters.find((character) => character.id === quest.giverId)
     const giverLine = make(
       'p',
       'muted',
@@ -2411,10 +2446,10 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
   }
 
   const add = button('ghost small', t('New quest'))
-  add.disabled = project.quests.length >= MAX_QUESTS || project.characters.length < 2
+  add.disabled = project.quests.length >= MAX_QUESTS || here(project).characters.length < 2
   add.addEventListener('click', handlers.openWizard)
   body.append(add)
-  if (project.characters.length < 2) {
+  if (here(project).characters.length < 2) {
     body.append(make('p', 'muted', t('A quest needs someone to give it. Place a character first.')))
   }
 }
@@ -2445,7 +2480,7 @@ let questDraft: QuestDraft | null = null
  * already gives one says so, because only the first errand of a giver is played.
  */
 function giversOf(project: Project): Array<{ value: string; label: string }> {
-  return project.characters
+  return here(project).characters
     .filter((character) => character.kind !== 'hero')
     .map((character) => {
       const busy = project.quests.some((quest) => quest.giverId === character.id)
@@ -2558,8 +2593,8 @@ function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
         target.append(field(t('Which thing'), select), field(t('How many'), count))
         return
       }
-      const col = numberInput(draft.col, 0, project.map.cols - 1)
-      const row = numberInput(draft.row, 0, project.map.rows - 1)
+      const col = numberInput(draft.col, 0, here(project).map.cols - 1)
+      const row = numberInput(draft.row, 0, here(project).map.rows - 1)
       col.addEventListener('change', () => {
         questDraft!.col = Math.max(0, Math.round(Number(col.value)))
       })
@@ -2568,8 +2603,8 @@ function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
       })
       target.append(
         make('p', 'muted', t('Destination cell. The map is {cols} × {rows} cells.', {
-          cols: project.map.cols,
-          rows: project.map.rows
+          cols: here(project).map.cols,
+          rows: here(project).map.rows
         })),
         field(t('Column'), col),
         field(t('Row'), row)

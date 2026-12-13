@@ -285,6 +285,33 @@ async function run(language, port, expected) {
       `name is ${await page.evaluate('document.getElementById("game-name").value')}`
     )
     check(
+      `${expected.lang}: the bar of the scene says which place is in hand`,
+      String(await page.evaluate('document.getElementById("places").value')) !== '' &&
+        (await page.evaluate('document.querySelectorAll("#places option").length')) === 1 &&
+        String(await page.evaluate('document.getElementById("place-name").value')) ===
+          expected.starterPlace
+    )
+    // A second scene is a second place: empty, selected, and back we go.
+    await page.evaluate('document.getElementById("place-add").click()')
+    await sleep(600)
+    check(
+      `${expected.lang}: a new scene is a new, empty place`,
+      (await page.evaluate('document.querySelectorAll("#places option").length')) === 2 &&
+        String(await page.evaluate('document.getElementById("counts").textContent')).includes(
+          '20×15'
+        )
+    )
+    await page.evaluate(`(() => {
+      const select = document.getElementById('places')
+      select.value = select.options[0].value
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(500)
+    check(
+      `${expected.lang}: and switching back brings the village with it`,
+      String(await page.evaluate('document.getElementById("counts").textContent')).includes('60×40')
+    )
+    check(
       `${expected.lang}: it says how big the world is`,
       String(await page.evaluate('document.getElementById("counts").textContent')).includes('60×40')
     )
@@ -835,7 +862,7 @@ async function run(language, port, expected) {
     })()`)
     await sleep(700)
     const withWords = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
-    const placed = withWords.characters.find(
+    const placed = withWords.places[0].characters.find(
       (character) => character.lines && character.lines[1] === 'And a second one'
     )
     check(
@@ -897,7 +924,7 @@ async function run(language, port, expected) {
     check(
       `${expected.lang}: the conversation belongs to the character on the card`,
       writtenTalk !== undefined &&
-        withTalk.characters.some(
+        withTalk.places[0].characters.some(
           (one) => one.id === writtenTalk.ownerId && one.conversationId === writtenTalk.id
         )
     )
@@ -1100,8 +1127,8 @@ async function run(language, port, expected) {
     const withPortal = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
       `${expected.lang}: the wizard made a portal`,
-      withPortal.portals.length === 3,
-      `there are ${withPortal.portals.length}`
+      withPortal.places[0].portals.length === 3,
+      `there are ${withPortal.places[0].portals.length}`
     )
     const cardPortal = String(
       await page.evaluate('document.querySelector("#card h3 span").textContent')
@@ -1111,18 +1138,25 @@ async function run(language, port, expected) {
       cardPortal === expected.door,
       `card says ${cardPortal}`
     )
-    const spelled = withPortal.portals[withPortal.portals.length - 1]
+    const spelled = withPortal.places[0].portals[withPortal.places[0].portals.length - 1]
     check(
       `${expected.lang}: it comes out where the wizard said`,
       spelled.toCol === 12 && spelled.toRow === 9,
       `it points at ${spelled.toCol},${spelled.toRow}`
+    )
+    check(
+      `${expected.lang}: the card of a door says which scene it opens into`,
+      (await page.evaluate(
+        `[...document.querySelectorAll('#card select')].some((node) => [...node.options].some((option) => option.textContent.trim() === '${expected.secondScene}'))`
+      )) === true,
+      'no select names the other scene'
     )
     await page.evaluate('document.querySelector("#card button.danger").click()')
     await sleep(900)
     const withoutPortal = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
       `${expected.lang}: the portal can be removed again`,
-      withoutPortal.portals.length === 2
+      withoutPortal.places[0].portals.length === 2
     )
 
     // --- A ship is a place as well as a way in: the wizard builds its inside
@@ -1150,8 +1184,8 @@ async function run(language, port, expected) {
     const withDeck = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
       `${expected.lang}: the deck is a room, with a door back out`,
-      withDeck.rooms.length === 2 && withDeck.portals.length === 3,
-      `rooms ${withDeck.rooms.length}, portals ${withDeck.portals.length}`
+      withDeck.places[0].rooms.length === 2 && withDeck.places[0].portals.length === 3,
+      `rooms ${withDeck.places[0].rooms.length}, portals ${withDeck.places[0].portals.length}`
     )
     check(
       `${expected.lang}: the ship now opens into it`,
@@ -1160,11 +1194,11 @@ async function run(language, port, expected) {
     await page.evaluate('document.querySelector("#portal-body .row.end button.primary").click()')
     await sleep(700)
     const withShip = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
-    const shipPortal = withShip.portals.find((one) => one.kind === 'ship')
+    const shipPortal = withShip.places[0].portals.find((one) => one.kind === 'ship')
     check(
       `${expected.lang}: the ship lands inside a room, not in a meadow`,
       Boolean(shipPortal) &&
-        withShip.rooms.some(
+        withShip.places[0].rooms.some(
           (room) =>
             shipPortal.toCol >= room.col &&
             shipPortal.toCol < room.col + room.cols &&
@@ -1330,7 +1364,7 @@ async function run(language, port, expected) {
     await sleep(700)
     const draft = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(`${expected.lang}: the work saved itself`, draft.format === 'lazy-rpg-maker')
-    check(`${expected.lang}: the draft has the characters`, draft.characters.length === 7)
+    check(`${expected.lang}: the draft has the characters`, draft.places[0].characters.length === 7)
 
     // --- Picking a character arms the placement tool
     await page.evaluate("document.querySelectorAll('#characters .character')[1].click()")
@@ -1371,7 +1405,7 @@ async function run(language, port, expected) {
     await page.evaluate('document.querySelector("#portal-body .row.end button.primary").click()')
     await sleep(800)
     const withUnderfoot = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
-    const underfoot = withUnderfoot.portals[withUnderfoot.portals.length - 1]
+    const underfoot = withUnderfoot.places[0].portals[withUnderfoot.places[0].portals.length - 1]
     check(
       `${expected.lang}: a portal next to the hero can be pointed anywhere`,
       underfoot.toCol === 45 && underfoot.toRow === 34,
@@ -2045,12 +2079,12 @@ async function run(language, port, expected) {
     const voiced = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
       `${expected.lang}: the chosen letter is saved with the person`,
-      voiced.characters.some((one) => one.voice === 'F'),
-      `voices ${voiced.characters.map((one) => one.voice).join(",")}`
+      voiced.places[0].characters.some((one) => one.voice === 'F'),
+      `voices ${voiced.places[0].characters.map((one) => one.voice).join(",")}`
     )
     await sleep(700)
     const withDoll = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
-    const shaped = withDoll.characters.find((one) => one.doll)
+    const shaped = withDoll.places[0].characters.find((one) => one.doll)
     check(
       `${expected.lang}: the recipe is saved with the world`,
       shaped !== undefined && shaped.doll.hair === 'long',
@@ -2063,7 +2097,7 @@ async function run(language, port, expected) {
     const plain = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
       `${expected.lang}: and it can go back to the drawing that comes with the app`,
-      plain.characters.every((one) => !one.doll)
+      plain.places[0].characters.every((one) => !one.doll)
     )
     // One last doll, so the exported game has a person of layers to draw.
     await page.evaluate(
@@ -2109,7 +2143,7 @@ async function run(language, port, expected) {
     const noRide = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
       `${expected.lang}: the ride can be taken away, and then it only talks`,
-      noRide.characters.some((one) => one.kind === 'horse' && one.ride === null)
+      noRide.places[0].characters.some((one) => one.kind === 'horse' && one.ride === null)
     )
     await page.evaluate(
       '(() => { const node = [...document.querySelectorAll("#card input")].find((entry) => entry.dataset.field === "Ride"); node.checked = true; node.dispatchEvent(new Event("change")) })()'
@@ -2118,7 +2152,7 @@ async function run(language, port, expected) {
     const withRide = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
       `${expected.lang}: and given back, three times a walk`,
-      withRide.characters.some(
+      withRide.places[0].characters.some(
         (one) => one.kind === 'horse' && one.ride && one.ride.speed === 3 && one.ride.floats === false
       )
     )
@@ -2129,7 +2163,7 @@ async function run(language, port, expected) {
     const noHorse = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
       `${expected.lang}: and the horse can be taken out of the world again`,
-      !noHorse.characters.some((one) => one.kind === 'horse')
+      !noHorse.places[0].characters.some((one) => one.kind === 'horse')
     )
 
     // --- Music: four tracks that keep their own time, and the notes in them
@@ -2510,6 +2544,8 @@ await run('en-US', 9341, {
   paint: 'Paint',
   painted: 'painted',
   starterName: 'The lazy village',
+  starterPlace: 'The village',
+  secondScene: 'Scene 2',
   farmer: 'Farmer',
   horse: 'Horse',
   writeTalk: 'Write the conversation',
@@ -2525,6 +2561,8 @@ await run('it-IT', 9342, {
   paint: 'Dipingi',
   painted: 'dipinte',
   starterName: 'Il villaggio dei pigri',
+  starterPlace: 'Il villaggio',
+  secondScene: 'Scena 2',
   farmer: 'Contadino',
   horse: 'Cavallo',
   writeTalk: 'Scrivi la conversazione',

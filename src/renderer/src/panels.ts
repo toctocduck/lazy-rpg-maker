@@ -2,6 +2,8 @@
 // DOM, rebuilt when the project or the selection changes.
 
 import {
+  here,
+  placeById,
   CHARACTERS,
   COMBAT_SYSTEMS,
   DIRECTIONS,
@@ -339,7 +341,7 @@ function renderCharacterCard(
   id: string,
   handlers: PanelHandlers
 ): void {
-  const selected = project.characters.find((character) => character.id === id)
+  const selected = here(project).characters.find((character) => character.id === id)
   if (!selected) return
   const sheet = findSheet(project, selected.sheetId)
 
@@ -646,7 +648,7 @@ function renderPortalCard(
   id: string,
   handlers: PanelHandlers
 ): void {
-  const portal = project.portals.find((entry) => entry.id === id)
+  const portal = here(project).portals.find((entry) => entry.id === id)
   if (!portal) return
 
   heading(
@@ -658,7 +660,30 @@ function renderPortalCard(
     })(),
     t(PORTALS[portal.kind].name)
   )
-  note(container, t('From {from} to {to}.', { from: `${portal.col}, ${portal.row}`, to: `${portal.toCol}, ${portal.toRow}` }))
+  // A door that leaves for another scene is drawn and measured there: the map of
+  // the scene in hand has nothing to say about where it comes out.
+  const arrival = placeById(project, portal.placeId)
+  note(
+    container,
+    t('From {from} to {to}.', {
+      from: `${portal.col}, ${portal.row}`,
+      to: `${portal.toCol}, ${portal.toRow}`
+    })
+  )
+
+  if (project.places.length > 1) {
+    const where = select(
+      [
+        { value: '', label: t('The scene it stands in') },
+        ...project.places
+          .filter((place) => place.id !== project.activePlaceId)
+          .map((place) => ({ value: place.id, label: place.name }))
+      ],
+      portal.placeId ?? ''
+    )
+    where.addEventListener('change', () => handlers.changePortal(portal.id, { placeId: where.value || null }))
+    container.append(label(t('Which scene'), where))
+  }
 
   const transition = select(transitionOptions(), portal.transition ?? '')
   transition.addEventListener('change', () =>
@@ -668,8 +693,8 @@ function renderPortalCard(
 
   const destination = document.createElement('div')
   destination.className = 'triple'
-  const toCol = numberField(portal.toCol, 0, project.map.cols - 1)
-  const toRow = numberField(portal.toRow, 0, project.map.rows - 1)
+  const toCol = numberField(portal.toCol, 0, arrival.map.cols - 1)
+  const toRow = numberField(portal.toRow, 0, arrival.map.rows - 1)
   toCol.addEventListener('change', () => handlers.changePortal(portal.id, { toCol: Number(toCol.value) }))
   toRow.addEventListener('change', () => handlers.changePortal(portal.id, { toRow: Number(toRow.value) }))
   destination.append(label(t('Column'), toCol), label(t('Row'), toRow))
@@ -696,7 +721,7 @@ function renderPortalCard(
   )
   container.append(label(t('Scene on arrival'), scenes))
 
-  const room = roomAt(project, portal.toCol, portal.toRow)
+  const room = roomAt(project, portal.toCol, portal.toRow, arrival)
   if (room) note(container, t('Arrives in the room: {name}', { name: room.name }))
   else note(container, t('Arrives in the open world.'))
 
@@ -729,7 +754,7 @@ export function renderCard(
     renderPortalCard(container, project, selectedPortalId, handlers)
     return
   }
-  if (selectedId && project.characters.some((character) => character.id === selectedId)) {
+  if (selectedId && here(project).characters.some((character) => character.id === selectedId)) {
     renderCharacterCard(container, project, selectedId, handlers)
     return
   }

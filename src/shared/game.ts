@@ -3,6 +3,7 @@
 // the tests and in the exported game.
 
 import {
+  here,
   ACTOR_EFFECTS,
   CHARACTERS,
   TILES,
@@ -190,6 +191,8 @@ export interface TransitionRun {
   toDirection: Direction
   sceneId: string | null
   roomId: string | null
+  /** The place to arrive in, or null for the one the trip started in. */
+  placeId: string | null
   /** A line to write on the black while the trip happens, or null. */
   card: string | null
 }
@@ -215,6 +218,8 @@ export interface PickRun {
 
 export interface GameState {
   hero: Hero
+  /** The place the hero is in. It is the project's active place, kept in step. */
+  placeId: string
   dialogue: Dialogue | null
   /** Which character is the hero: keeps it from bumping into itself. */
   heroId: string | null
@@ -346,9 +351,10 @@ export function createState(
   slots: SaveSlots | null = null
 ): GameState {
   const hero = findHero(project)
-  const x = hero ? hero.x + 0.5 : project.map.cols / 2
-  const y = hero ? hero.y + FEET_IN_CELL : project.map.rows / 2
+  const x = hero ? hero.x + 0.5 : here(project).map.cols / 2
+  const y = hero ? hero.y + FEET_IN_CELL : here(project).map.rows / 2
   return {
+    placeId: project.activePlaceId,
     hero: {
       x,
       y,
@@ -415,7 +421,7 @@ function startingPurse(project: Project): Record<string, number> {
 }
 
 function characterById(project: Project, id: string): Character | null {
-  return project.characters.find((c) => c.id === id) ?? null
+  return here(project).characters.find((c) => c.id === id) ?? null
 }
 
 /**
@@ -469,14 +475,14 @@ export function canStand(
   for (let row = firstRow; row <= lastRow; row++) {
     for (let col = firstCol; col <= lastCol; col++) {
       // Outside the world there is nothing to stand on.
-      if (!inMap(project.map, col, row)) return false
+      if (!inMap(here(project).map, col, row)) return false
 
       const localLeft = left - col * TILE_SIZE
       const localTop = top - row * TILE_SIZE
       const localRight = right - col * TILE_SIZE
       const localBottom = bottom - row * TILE_SIZE
 
-      const ground = tileAt(project.map, col, row)
+      const ground = tileAt(here(project).map, col, row)
       // Water only blocks when the world says so. The rest of the time it is a
       // ground like any other, and what happens in it is the rules' business.
       const water = TILES[ground]?.name === 'Water'
@@ -1186,7 +1192,7 @@ export function startTrip(state: GameState, project: Project, portal: Portal): v
   state.swimming = false
   const transition = transitionOf(project, portal)
   if (transition === 'none') {
-    land(state, project, portal.toCol, portal.toRow, portal.toDirection, portal.roomId)
+    land(state, project, portal.toCol, portal.toRow, portal.toDirection, portal.roomId, portal.placeId)
     if (portal.sceneId) startScene(state, project, portal.sceneId)
     return
   }
@@ -1201,6 +1207,7 @@ export function startTrip(state: GameState, project: Project, portal: Portal): v
     toDirection: portal.toDirection,
     sceneId: portal.sceneId,
     roomId: portal.roomId,
+    placeId: portal.placeId,
     // A train and a ferry say where the player is going without a scene: the
     // line is written while the screen is black.
     card: PORTALS[portal.kind]?.card ? t(PORTALS[portal.kind].card as string) : null
@@ -1213,8 +1220,19 @@ function land(
   toCol: number,
   toRow: number,
   toDirection: Direction,
-  roomId: string | null
+  roomId: string | null,
+  placeId: string | null = null
 ): void {
+  // Another scene is another world: the ground, the people and the rooms this
+  // function asks about further down all belong to the place of arrival, so the
+  // move happens before anything else.
+  if (placeId && placeId !== project.activePlaceId) {
+    project.activePlaceId = placeId
+    state.placeId = placeId
+    // A death sends the hero back to the door they came through, not to a
+    // meadow in a scene they may never see again.
+    state.start = { x: toCol + 0.5, y: toRow + FEET_IN_CELL, direction: toDirection }
+  }
   state.hero.x = toCol + 0.5
   state.hero.y = toRow + FEET_IN_CELL
   state.hero.direction = toDirection
@@ -1240,7 +1258,7 @@ function advanceTrip(state: GameState, project: Project, dt: number): void {
   run.elapsed += dt
   if (run.elapsed < run.half) return
   if (run.phase === 'out') {
-    land(state, project, run.toCol, run.toRow, run.toDirection, run.roomId)
+    land(state, project, run.toCol, run.toRow, run.toDirection, run.roomId, run.placeId)
     run.phase = 'in'
     run.elapsed = 0
     return
@@ -1361,7 +1379,7 @@ function beginStep(state: GameState, project: Project, scene: Scene, index: numb
     // A name written by hand is a name on the map often enough: a line said by
     // the farmer is read in the farmer's voice, and a narrator keeps the neutral
     // one.
-    const who = project.characters.find((one) => CHARACTERS[one.kind].name === step.speaker.trim())
+    const who = here(project).characters.find((one) => CHARACTERS[one.kind].name === step.speaker.trim())
     state.dialogue = {
       speaker: step.speaker.trim(),
       kind: 'scene',
@@ -1957,6 +1975,8 @@ function respawnTo(
     toDirection: target.direction,
     sceneId: null,
     roomId: null,
+    // A respawn never changes the place: it is the same world, a little kinder.
+    placeId: state.placeId,
     card: null
   }
 }
@@ -1993,7 +2013,7 @@ function skipIds(...ids: Array<string | null>): string[] {
 /** What somebody offers to ride, or null. */
 function rideOf(project: Project, id: string | null): Ride | null {
   if (!id) return null
-  return project.characters.find((entry) => entry.id === id)?.ride ?? null
+  return here(project).characters.find((entry) => entry.id === id)?.ride ?? null
 }
 
 /** True while the hero floats: the rules about water have nothing to say. */
@@ -2038,7 +2058,7 @@ function mount(state: GameState, project: Project, who: Character): boolean {
  * that is where they are looking.
  */
 function dismount(state: GameState, project: Project): boolean {
-  const mount = project.characters.find((entry) => entry.id === state.riding) ?? null
+  const mount = here(project).characters.find((entry) => entry.id === state.riding) ?? null
   if (!mount) {
     state.riding = null
     return false
@@ -2079,7 +2099,7 @@ export function inFrontOf(project: Project, hero: Hero, state?: GameState | null
   const [col, row] = cellInFront(hero)
   // Two things can stand in one cell in a broken file: the first one that is
   // really there is the one in front.
-  for (const who of project.characters) {
+  for (const who of here(project).characters) {
     if (Math.floor(who.x) !== col || Math.floor(who.y) !== row) continue
     if (!state || isVisible(state, who)) return who
   }
@@ -2306,7 +2326,7 @@ function takeChoice(state: GameState, project: Project): void {
   if (state.cutscene !== before) return
   state.dialogue = null
   if (!picked.to) return
-  const who = project.characters.find((one) => one.id === found.talk.ownerId)
+  const who = here(project).characters.find((one) => one.id === found.talk.ownerId)
   if (who) enterNode(state, project, who, found.talk, picked.to)
 }
 
@@ -2408,7 +2428,7 @@ export function advanceDialogue(state: GameState, project: Project): void {
       return
     }
     if (found.node.next) {
-      const who = project.characters.find((one) => one.id === found.talk.ownerId)
+      const who = here(project).characters.find((one) => one.id === found.talk.ownerId)
       state.dialogue = null
       if (who) enterNode(state, project, who, found.talk, found.node.next)
       return
@@ -2435,7 +2455,7 @@ export function camera(
   cols: number,
   rows: number
 ): View {
-  const map = project.map
+  const map = here(project).map
   // Inside a room the window never leaves the room: that is what makes a
   // twenty by fourteen room feel like a room and not like a hole in a meadow.
   const areaCols = state.room ? state.room.cols : map.cols

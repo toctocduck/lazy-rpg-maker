@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  here,
   MAX_NODE_LINES,
   normalizeProject,
   type Character,
@@ -57,7 +58,7 @@ function storyWorld(nodes: Array<Record<string, unknown>>): {
     conversations: [{ id: 't1', ownerId: 'npc', nodes }]
   })
   const state = createState(project)
-  const mage = project.characters.find((one) => one.id === 'npc') as Character
+  const mage = here(project).characters.find((one) => one.id === 'npc') as Character
   return { project, state, mage }
 }
 
@@ -456,7 +457,7 @@ describe('reading a conversation from a file', () => {
     }
     const project = normalizeProject(saved)
     expect(project.conversations.map((one) => one.id)).toEqual(['t2'])
-    expect(project.characters.find((one) => one.id === 'npc')?.conversationId).toBe('t2')
+    expect(here(project).characters.find((one) => one.id === 'npc')?.conversationId).toBe('t2')
   })
 
   it('keeps a conversation to the two lines a box can hold', () => {
@@ -496,7 +497,7 @@ describe('the conversation of the starter village', () => {
   it('asks, gives the potion, and remembers the favour', async () => {
     const { createStarterProject } = await import('../src/shared/starter-world')
     const project = createStarterProject()
-    const mage = project.characters.find((one) => one.conversationId) as Character
+    const mage = here(project).characters.find((one) => one.conversationId) as Character
     expect(mage).toBeTruthy()
     const conversation: Conversation | undefined = project.conversations.find(
       (one) => one.id === mage.conversationId
@@ -560,7 +561,7 @@ describe('things that are not there yet', () => {
       flags: [{ id: 'f1', name: 'The chest is open', kind: 'on', start: false }]
     })
     const state = createState(project)
-    const chest = project.characters.find((one) => one.id === 'chest') as Character
+    const chest = here(project).characters.find((one) => one.id === 'chest') as Character
     return { project, state, chest }
   }
 
@@ -579,7 +580,7 @@ describe('things that are not there yet', () => {
   it('keeps a gate about an errand through a file, and drops one that names nothing', () => {
     const { project } = hiddenWorld()
     const again = normalizeProject(JSON.parse(JSON.stringify(project)))
-    const crate = again.characters.find((one) => one.id === 'crate') as Character
+    const crate = here(again).characters.find((one) => one.id === 'crate') as Character
     expect(crate.visibleIf.tests).toEqual([{ kind: 'quest', questId: 'q1', state: 'ready' }])
 
     const broken = normalizeProject({
@@ -603,7 +604,7 @@ describe('things that are not there yet', () => {
         }
       ]
     })
-    const sign = broken.characters.find((one) => one.id === 'sign') as Character
+    const sign = here(broken).characters.find((one) => one.id === 'sign') as Character
     expect(sign.visibleIf.tests).toEqual([])
   })
 

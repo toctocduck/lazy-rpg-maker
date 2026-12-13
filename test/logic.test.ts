@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 
 import { AI_SITES, DEFAULT_AI, findAi } from '../src/shared/ai'
 import {
+  here,
   CHAIN_COLOUR_NAMES,
   CHARACTER_HEIGHT,
   CHARACTERS,
@@ -245,7 +246,7 @@ describe('the map', () => {
 
   it('blocks cells with solid ground and cells with a character', () => {
     const project = testProject()
-    setTile(project.map, 5, 5, 4) // water
+    setTile(here(project).map, 5, 5, 4) // water
     expect(isSolidAt(project, 5, 5)).toBe(true)
     expect(isSolidAt(project, 3, 2)).toBe(true) // the farmer stands there
     expect(isSolidAt(project, 3, 2, 'npc')).toBe(false)
@@ -255,9 +256,9 @@ describe('the map', () => {
 describe('characters', () => {
   it('has only one hero: placing it again moves it', () => {
     const project = testProject()
-    const before = project.characters.length
+    const before = here(project).characters.length
     const hero = placeCharacter(project, 'hero', 7, 7)
-    expect(project.characters).toHaveLength(before)
+    expect(here(project).characters).toHaveLength(before)
     expect(hero.x).toBe(7)
     expect(findHero(project)).toBe(hero)
   })
@@ -279,10 +280,10 @@ describe('characters', () => {
     const copy = cloneProject(project)
     expect(projectsEqual(project, copy)).toBe(true)
 
-    copy.map.ground[0] = 9
-    copy.characters[0].lines.push('Changed')
-    expect(project.map.ground[0]).toBe(0)
-    expect(project.characters[0].lines).toHaveLength(0)
+    here(copy).map.ground[0] = 9
+    here(copy).characters[0].lines.push('Changed')
+    expect(here(project).map.ground[0]).toBe(0)
+    expect(here(project).characters[0].lines).toHaveLength(0)
   })
 })
 
@@ -291,7 +292,7 @@ describe('reading a project file', () => {
     for (const rubbish of [null, undefined, 42, 'nope', [], {}, { map: 3 }]) {
       const project = normalizeProject(rubbish)
       expect(project.format).toBe('lazy-rpg-maker')
-      expect(project.map.ground).toHaveLength(project.map.cols * project.map.rows)
+      expect(here(project).map.ground).toHaveLength(here(project).map.cols * here(project).map.rows)
       expect(findHero(project)).not.toBeNull()
     }
   })
@@ -309,23 +310,23 @@ describe('reading a project file', () => {
     })
 
     expect(project.name).toBe('My game')
-    expect(project.map.cols).toBeLessThanOrEqual(120)
-    expect(project.map.rows).toBeGreaterThanOrEqual(5)
-    expect(project.map.ground.every((value) => value >= 0 && value < TILES.length)).toBe(true)
+    expect(here(project).map.cols).toBeLessThanOrEqual(120)
+    expect(here(project).map.rows).toBeGreaterThanOrEqual(5)
+    expect(here(project).map.ground.every((value) => value >= 0 && value < TILES.length)).toBe(true)
     // Only one hero survives, and the invented kind is dropped.
-    expect(project.characters.filter((c) => c.kind === 'hero')).toHaveLength(1)
-    expect(project.characters.some((c) => String(c.kind) === 'dragon')).toBe(false)
+    expect(here(project).characters.filter((c) => c.kind === 'hero')).toHaveLength(1)
+    expect(here(project).characters.some((c) => String(c.kind) === 'dragon')).toBe(false)
     // Ids are unique.
-    const ids = project.characters.map((c) => c.id)
+    const ids = here(project).characters.map((c) => c.id)
     expect(new Set(ids).size).toBe(ids.length)
     // Empty lines are dropped.
-    expect(project.characters[0].lines).toEqual(['one', 'two'])
+    expect(here(project).characters[0].lines).toEqual(['one', 'two'])
     // Positions stay inside the map.
-    for (const character of project.characters) {
+    for (const character of here(project).characters) {
       expect(character.x).toBeGreaterThanOrEqual(0)
-      expect(character.x).toBeLessThan(project.map.cols)
+      expect(character.x).toBeLessThan(here(project).map.cols)
       expect(character.y).toBeGreaterThanOrEqual(0)
-      expect(character.y).toBeLessThan(project.map.rows)
+      expect(character.y).toBeLessThan(here(project).map.rows)
     }
   })
 
@@ -369,7 +370,7 @@ describe('the hero', () => {
 
   it('does not walk on water', () => {
     const project = testProject()
-    for (let col = 0; col < 10; col++) setTile(project.map, col, 3, 4)
+    for (let col = 0; col < 10; col++) setTile(here(project).map, col, 3, 4)
     const state = createState(project)
     const down = { up: false, down: true, left: false, right: false }
 
@@ -465,7 +466,7 @@ describe('what the hero rides', () => {
 
   it('climbs on what is in front, and stands where it stood', () => {
     const { project, state } = rideWorld()
-    const horse = project.characters[1]
+    const horse = here(project).characters[1]
     expect(talk(state, project)).toBe(true)
     expect(state.riding).toBe(horse.id)
     expect(state.hero.x).toBe(2.5)
@@ -494,12 +495,12 @@ describe('what the hero rides', () => {
     expect(state.hero.x - start).toBeCloseTo(SPEED * 3 * 0.1, 3)
     // And the horse's own cell is not a wall in front of the hero.
     expect(canStand(project, 2.5, 3 + FEET_IN_CELL, ['hero', 'npc'], null, false)).toBe(false)
-    expect(canStand(project, 2.5, 3 + FEET_IN_CELL, ['hero', project.characters[1].id])).toBe(true)
+    expect(canStand(project, 2.5, 3 + FEET_IN_CELL, ['hero', here(project).characters[1].id])).toBe(true)
   })
 
   it('gets off where there is room, and the mount keeps the cell', () => {
     const { project, state } = rideWorld()
-    const horse = project.characters[1]
+    const horse = here(project).characters[1]
     talk(state, project)
     // A second press with nobody in front is the way down.
     expect(talk(state, project)).toBe(true)
@@ -520,7 +521,7 @@ describe('what the hero rides', () => {
     talk(state, project)
     // A ring of trees: the horse is on 2,3, and every neighbour of 2,4 is a wall.
     const tree = TILES.findIndex((tile) => tile.name === 'Tree')
-    for (const [col, row] of [[2, 4], [1, 3], [3, 3], [2, 2]]) setTile(project.map, col, row, tree)
+    for (const [col, row] of [[2, 4], [1, 3], [3, 3], [2, 2]]) setTile(here(project).map, col, row, tree)
     expect(talk(state, project)).toBe(true)
     expect(state.riding).not.toBeNull()
     expect(state.notice?.text).toBe('There is no room to get off here.')
@@ -529,14 +530,14 @@ describe('what the hero rides', () => {
   it('a boat crosses water that would stop the hero on foot', () => {
     const { project, state } = rideWorld('boat')
     project.rules = { ...project.rules, water: 'block' }
-    for (let col = 0; col < 10; col++) setTile(project.map, col, 3, TILE_INDEX.water)
+    for (let col = 0; col < 10; col++) setTile(here(project).map, col, 3, TILE_INDEX.water)
     // The hero is on the bank at 2,2 and the boat is at 2,3, in the water.
     const walker = createState(project)
     expect(canStand(project, 3.5, 3 + FEET_IN_CELL, undefined, null, false)).toBe(false)
     expect(canStand(project, 3.5, 3 + FEET_IN_CELL, undefined, null, true)).toBe(true)
 
     talk(state, project)
-    expect(state.riding).toBe(project.characters[1].id)
+    expect(state.riding).toBe(here(project).characters[1].id)
     advance(state, project, right, 0.2)
     expect(state.hero.x).toBeGreaterThan(3)
     // On foot the same move would never have started.
@@ -547,7 +548,7 @@ describe('what the hero rides', () => {
   it('does not drown while it floats, and drowns on foot', () => {
     const { project, state } = rideWorld('boat')
     project.rules = { ...project.rules, water: 'drown' }
-    for (let col = 0; col < 10; col++) setTile(project.map, col, 3, TILE_INDEX.water)
+    for (let col = 0; col < 10; col++) setTile(here(project).map, col, 3, TILE_INDEX.water)
     talk(state, project)
     for (let i = 0; i < Math.ceil(DROWN_SECONDS / 0.1) + 4; i++) advance(state, project, still, 0.1)
     expect(state.wet).toBe(0)
@@ -557,7 +558,7 @@ describe('what the hero rides', () => {
     // The same water, without a boat under the feet.
     const walker = rideWorld().project
     walker.rules = { ...walker.rules, water: 'drown' }
-    for (let col = 0; col < 10; col++) setTile(walker.map, col, 3, TILE_INDEX.water)
+    for (let col = 0; col < 10; col++) setTile(here(walker).map, col, 3, TILE_INDEX.water)
     const alone = createState(walker)
     alone.hero.x = 2.5
     alone.hero.y = 3 + FEET_IN_CELL
@@ -568,7 +569,7 @@ describe('what the hero rides', () => {
   it('leaves the horse behind when a portal takes the hero', () => {
     const { project, state } = rideWorld()
     talk(state, project)
-    const door = project.portals[0] ?? null
+    const door = here(project).portals[0] ?? null
     expect(door).toBeNull()
     const portal = {
       id: 'way',
@@ -580,7 +581,8 @@ describe('what the hero rides', () => {
       toDirection: 'down' as const,
       transition: 'none' as const,
       sceneId: null,
-      roomId: null
+      roomId: null,
+      placeId: null
     }
     startTrip(state, project, portal)
     expect(state.riding).toBeNull()
@@ -602,7 +604,7 @@ describe('what the hero rides', () => {
 
     // A ride that is gone from the world is not believed.
     const tidied = normalizeProject(JSON.parse(JSON.stringify(project)))
-    tidied.characters = tidied.characters.filter((entry) => entry.ride === null)
+    here(tidied).characters = here(tidied).characters.filter((entry) => entry.ride === null)
     const orphan = createState(tidied)
     expect(resumeFrom(orphan, tidied, store.read())).toBe(true)
     expect(orphan.riding).toBeNull()
@@ -610,7 +612,7 @@ describe('what the hero rides', () => {
 
   it('warns when a ride also holds something, because the climb wins', () => {
     const { project } = rideWorld()
-    const horse = project.characters[1]
+    const horse = here(project).characters[1]
     project.items.push({
       id: 'apple',
       name: 'An apple',
@@ -629,20 +631,20 @@ describe('what the hero rides', () => {
   it('keeps a boat on the water and a horse on the grass', () => {
     const { project } = rideWorld('boat')
     // A hull with nothing under it: sailing out of a meadow is not a thing.
-    expect(canStand(project, 1.5, 4.5, ['hero', project.characters[1].id], null, true)).toBe(false)
+    expect(canStand(project, 1.5, 4.5, ['hero', here(project).characters[1].id], null, true)).toBe(false)
     // Water in the cells the body covers, and the same spot is a road.
-    setTile(project.map, 2, 3, TILE_INDEX.water)
-    setTile(project.map, 2, 4, TILE_INDEX.water)
-    setTile(project.map, 3, 3, TILE_INDEX.water)
-    setTile(project.map, 3, 4, TILE_INDEX.water)
-    expect(canStand(project, 2.5, 4.5, ['hero', project.characters[1].id], null, true)).toBe(true)
+    setTile(here(project).map, 2, 3, TILE_INDEX.water)
+    setTile(here(project).map, 2, 4, TILE_INDEX.water)
+    setTile(here(project).map, 3, 3, TILE_INDEX.water)
+    setTile(here(project).map, 3, 4, TILE_INDEX.water)
+    expect(canStand(project, 2.5, 4.5, ['hero', here(project).characters[1].id], null, true)).toBe(true)
     // The hero on foot still walks on grass, water rule or not.
     expect(canStand(project, 1.5, 6.5, ['hero'], null, false)).toBe(true)
   })
 
   it('will not let anybody board a boat left on dry ground', () => {
     const { project, state } = rideWorld('boat')
-    const boat = project.characters[1]
+    const boat = here(project).characters[1]
     // Right below the boat, looking up at it.
     state.hero.x = boat.x + 0.5
     state.hero.y = boat.y + 1 + FEET_IN_CELL
@@ -652,7 +654,7 @@ describe('what the hero rides', () => {
     expect(state.notice?.text).toBe('This one needs water under it.')
 
     // The same boat in the water is a boat again.
-    setTile(project.map, boat.x, boat.y, TILE_INDEX.water)
+    setTile(here(project).map, boat.x, boat.y, TILE_INDEX.water)
     expect(talk(state, project)).toBe(true)
     expect(state.riding).toBe(boat.id)
   })
@@ -663,7 +665,7 @@ describe('what the hero rides', () => {
     expect(issue?.level).toBe('info')
     expect(issue?.values.name).toBe('Boat')
     // With a lake in the world, the note goes away.
-    setTile(project.map, 8, 8, TILE_INDEX.water)
+    setTile(here(project).map, 8, 8, TILE_INDEX.water)
     expect(checkProject(project).some((entry) => entry.key === 'float-without-water')).toBe(false)
   })
 })
@@ -735,7 +737,7 @@ describe('props and hidden things', () => {
 
   it('says a condition on the hero does nothing, since the hero is always there', () => {
     const project = propWorld()
-    const hero = project.characters[0]
+    const hero = here(project).characters[0]
     hero.visibleIf = {
       mode: 'all',
       tests: [{ kind: 'flag', flagId: 'f1', op: 'is', value: true }]
@@ -747,7 +749,7 @@ describe('props and hidden things', () => {
 
   it('still catches a number asked of a yes-or-no flag behind a prop', () => {
     const project = propWorld()
-    const chest = project.characters[1]
+    const chest = here(project).characters[1]
     chest.visibleIf = {
       mode: 'all',
       tests: [{ kind: 'flag', flagId: 'f1', op: 'atLeast', value: 2 }]
@@ -764,19 +766,19 @@ describe('a project that begins', () => {
   it('is born empty, the size it was asked for, with the hero in the middle', () => {
     const project = createProjectOfSize({ name: '  Isola  ', cols: 20, rows: 15, menu: false })
     expect(project.name).toBe('Isola')
-    expect(project.map.cols).toBe(20)
-    expect(project.map.rows).toBe(15)
-    expect(project.map.ground).toHaveLength(300)
-    expect(project.characters).toHaveLength(1)
-    const hero = project.characters[0]
+    expect(here(project).map.cols).toBe(20)
+    expect(here(project).map.rows).toBe(15)
+    expect(here(project).map.ground).toHaveLength(300)
+    expect(here(project).characters).toHaveLength(1)
+    const hero = here(project).characters[0]
     expect(hero.kind).toBe('hero')
     expect([hero.x, hero.y]).toEqual([10, 7])
     expect(project.title.menu).toBe(false)
     // Nothing of the example village comes along: no errand, no portal, no chest.
     expect(project.quests).toEqual([])
-    expect(project.portals).toEqual([])
+    expect(here(project).portals).toEqual([])
     expect(project.flags).toEqual([])
-    expect(project.characters.some((one) => one.kind === 'chest')).toBe(false)
+    expect(here(project).characters.some((one) => one.kind === 'chest')).toBe(false)
   })
 
   it('never leaves a nameless game', () => {
@@ -857,7 +859,7 @@ describe('collision, pixel by pixel', () => {
     const rock = TILES.findIndex((tile) => tile.name === 'Rock')
     const project = freeProject()
     // A rock right in front of the hero, one cell to the right.
-    setTile(project.map, 4, 2, rock)
+    setTile(here(project).map, 4, 2, rock)
     const state = createState(project)
     const right = { up: false, down: false, left: false, right: true }
     for (let i = 0; i < 30; i++) advance(state, project, right, 0.05)
@@ -953,16 +955,16 @@ describe('undo', () => {
     const history = new History()
 
     history.begin(project)
-    setTile(project.map, 4, 4, 3)
+    setTile(here(project).map, 4, 4, 3)
     expect(history.commit(project)).toBe(true)
     expect(history.canUndo).toBe(true)
 
     const undone = history.undo(project) as Project
-    expect(tileAt(undone.map, 4, 4)).toBe(0)
+    expect(tileAt(here(undone).map, 4, 4)).toBe(0)
     expect(history.canRedo).toBe(true)
 
     const redone = history.redo(undone) as Project
-    expect(tileAt(redone.map, 4, 4)).toBe(3)
+    expect(tileAt(here(redone).map, 4, 4)).toBe(3)
   })
 
   it('does not record a step when nothing changed', () => {
@@ -978,13 +980,13 @@ describe('undo', () => {
     const history = new History()
 
     history.begin(project)
-    setTile(project.map, 1, 1, 2)
+    setTile(here(project).map, 1, 1, 2)
     history.commit(project)
     history.undo(project)
     expect(history.canRedo).toBe(true)
 
     history.begin(project)
-    setTile(project.map, 2, 2, 5)
+    setTile(here(project).map, 2, 2, 5)
     history.commit(project)
     expect(history.canRedo).toBe(false)
   })
@@ -994,7 +996,7 @@ describe('undo', () => {
     const history = new History()
     for (let i = 0; i < 200; i++) {
       history.begin(project)
-      setTile(project.map, i % 10, Math.floor(i / 10) % 10, (i % 5) + 1)
+      setTile(here(project).map, i % 10, Math.floor(i / 10) % 10, (i % 5) + 1)
       history.commit(project)
     }
     expect(history.steps).toBeLessThanOrEqual(80)
@@ -1023,7 +1025,7 @@ describe('the exported game', () => {
     expect(match).not.toBeNull()
     const loaded = JSON.parse((match as RegExpMatchArray)[1])
     expect(loaded.name).toBe('A </script> name')
-    expect(loaded.characters).toHaveLength(2)
+    expect(loaded.places[0].characters).toHaveLength(2)
   })
 
   it('keeps an engine that contains a closing tag from breaking the page', () => {
@@ -1045,13 +1047,13 @@ describe('the worlds you start from', () => {
   it('starter village: everyone has their own cell, the hero can stand', () => {
     const project = createStarterProject()
     expect(findHero(project)).not.toBeNull()
-    expect(project.characters.length).toBeGreaterThanOrEqual(4)
+    expect(here(project).characters.length).toBeGreaterThanOrEqual(4)
 
     const cells = new Set<string>()
-    for (const character of project.characters) {
+    for (const character of here(project).characters) {
       cells.add(`${Math.floor(character.x)},${Math.floor(character.y)}`)
     }
-    expect(cells.size).toBe(project.characters.length)
+    expect(cells.size).toBe(here(project).characters.length)
 
     const hero = findHero(project) as { x: number; y: number; id: string }
     expect(canStand(project, hero.x + 0.5, hero.y + 0.5, hero.id)).toBe(true)
@@ -1063,15 +1065,15 @@ describe('the worlds you start from', () => {
     const bridge = TILES.findIndex((tile) => tile.name === 'Bridge')
     // Column 9 crosses the pond on its way to the bridge.
     for (let row = 17; row <= 19; row++) {
-      expect(tileAt(project.map, 9, row)).not.toBe(water)
-      expect(tileAt(project.map, 9, row)).toBe(bridge)
+      expect(tileAt(here(project).map, 9, row)).not.toBe(water)
+      expect(tileAt(here(project).map, 9, row)).toBe(bridge)
     }
   })
 
   it('empty world: one hero, all grass', () => {
     const project = createEmptyProject()
-    expect(project.characters).toHaveLength(1)
-    expect(project.map.ground.every((value) => value === 0)).toBe(true)
+    expect(here(project).characters).toHaveLength(1)
+    expect(here(project).map.ground.every((value) => value === 0)).toBe(true)
   })
 })
 
@@ -1192,12 +1194,12 @@ describe('languages', () => {
     setLanguage('it')
     const italian = createStarterProject()
     expect(italian.name).toBe('Il villaggio dei pigri')
-    expect(italian.characters.find((c) => c.kind === 'farmer')?.lines[0]).toBe('Bel tempo, oggi.')
+    expect(here(italian).characters.find((c) => c.kind === 'farmer')?.lines[0]).toBe('Bel tempo, oggi.')
 
     setLanguage('en')
     const english = createStarterProject()
     expect(english.name).toBe('The lazy village')
-    expect(english.characters.find((c) => c.kind === 'farmer')?.lines[0]).toBe(
+    expect(here(english).characters.find((c) => c.kind === 'farmer')?.lines[0]).toBe(
       'Nice weather today.'
     )
   })
@@ -1502,7 +1504,7 @@ describe('the sprite sheet format', () => {
 
     // The farmer's own box is wider, and would have blocked.
     const withoutSheet = cloneProject(project)
-    withoutSheet.characters[1].sheetId = null
+    here(withoutSheet).characters[1].sheetId = null
     expect(canStand(withoutSheet, 5.9, 5.75, 'hero')).toBe(false)
   })
 })
@@ -1548,7 +1550,7 @@ describe('portals', () => {
     // A door in, and a door on the very cell you come out on: standing there
     // must not fire the second one, or the two would ping-pong for ever.
     const project = portalProject()
-    project.portals.push({
+    here(project).portals.push({
       id: 'g2',
       kind: 'teleport',
       col: 8,
@@ -1558,10 +1560,11 @@ describe('portals', () => {
       toDirection: 'down',
       transition: 'none',
       sceneId: null,
-      roomId: null
+      roomId: null,
+      placeId: null
     })
     const state = createState(project)
-    startTrip(state, project, project.portals[0])
+    startTrip(state, project, here(project).portals[0])
     expect(state.hero.x).toBeCloseTo(8.5)
     expect(state.ignorePortal).toBe(true)
     const still = { up: false, down: false, left: false, right: false }
@@ -1585,7 +1588,7 @@ describe('portals', () => {
   it('fades out, moves, fades back in', () => {
     const project = portalProject('fade-black')
     const state = createState(project)
-    startTrip(state, project, project.portals[0])
+    startTrip(state, project, here(project).portals[0])
     const run = state.transition as TransitionRun
     expect(run.phase).toBe('out')
     expect(state.hero.x).toBeCloseTo(2.5)
@@ -1610,6 +1613,7 @@ describe('portals', () => {
       toCol: 0,
       toRow: 0,
       toDirection: 'down',
+      placeId: null,
       sceneId: null,
       roomId: null,
       card: null
@@ -1632,19 +1636,158 @@ describe('portals', () => {
 
   it('steps into the room the portal points at', () => {
     const project = portalProject()
-    project.rooms.push({ id: 'r1', name: 'Cellar', col: 6, row: 6, cols: 6, rows: 6 })
-    project.portals[0].roomId = 'r1'
+    here(project).rooms.push({ id: 'r1', name: 'Cellar', col: 6, row: 6, cols: 6, rows: 6 })
+    here(project).portals[0].roomId = 'r1'
     const state = createState(project)
-    startTrip(state, project, project.portals[0])
+    startTrip(state, project, here(project).portals[0])
     expect(state.room?.id).toBe('r1')
   })
 
   it('finds the room by itself when the portal does not name one', () => {
     const project = portalProject()
-    project.rooms.push({ id: 'r1', name: 'Cellar', col: 6, row: 6, cols: 6, rows: 6 })
+    here(project).rooms.push({ id: 'r1', name: 'Cellar', col: 6, row: 6, cols: 6, rows: 6 })
     const state = createState(project)
-    startTrip(state, project, project.portals[0])
+    startTrip(state, project, here(project).portals[0])
     expect(state.room?.id).toBe('r1')
+  })
+})
+
+describe('a world of scenes', () => {
+  /** Two scenes joined by one door: the meadow has the hero, the cave a cat. */
+  function twoPlaces(): Project {
+    return normalizeProject({
+      name: 'Two scenes',
+      places: [
+        {
+          id: 'p1',
+          name: 'The meadow',
+          map: { cols: 12, rows: 12, ground: new Array(144).fill(0) },
+          characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+          portals: [
+            {
+              id: 'g1',
+              kind: 'door',
+              col: 3,
+              row: 2,
+              toCol: 4,
+              toRow: 4,
+              toDirection: 'down',
+              transition: 'none',
+              sceneId: null,
+              roomId: null,
+              placeId: 'p2'
+            }
+          ]
+        },
+        {
+          id: 'p2',
+          name: 'The cave',
+          map: { cols: 12, rows: 12, ground: new Array(144).fill(0) },
+          characters: [{ id: 'cat', kind: 'cat', x: 9, y: 9, lines: [] }]
+        }
+      ],
+      activePlaceId: 'p1'
+    })
+  }
+
+  it('follows a door into another scene, and the whole game goes with it', () => {
+    const project = twoPlaces()
+    const state = createState(project)
+    expect(state.placeId).toBe('p1')
+    startTrip(state, project, here(project).portals[0])
+    expect(project.activePlaceId).toBe('p2')
+    expect(state.placeId).toBe('p2')
+    // The ground and the people in hand are those of the scene we arrived in.
+    expect(here(project).name).toBe('The cave')
+    expect(here(project).characters.map((one) => one.id)).toEqual(['cat'])
+    expect(state.hero.x).toBeCloseTo(4.5)
+    expect(state.hero.y).toBeCloseTo(4 + FEET_IN_CELL)
+    // And a death sends the hero back to the door, not to a meadow elsewhere.
+    expect(state.start.x).toBeCloseTo(4.5)
+    expect(state.start.y).toBeCloseTo(4 + FEET_IN_CELL)
+  })
+
+  it('keeps the people of one scene out of the other', () => {
+    const project = twoPlaces()
+    expect(here(project).characters.map((one) => one.id)).toEqual(['hero'])
+    project.activePlaceId = 'p2'
+    expect(here(project).characters.map((one) => one.id)).toEqual(['cat'])
+    expect(here(project).map.cols).toBe(12)
+    // The scene that is not in hand is still whole.
+    expect(project.places[0].characters.map((one) => one.id)).toEqual(['hero'])
+  })
+
+  it('remembers the scene it was in when the game was saved', () => {
+    const project = twoPlaces()
+    const state = createState(project)
+    startTrip(state, project, here(project).portals[0])
+    state.hero.x = 6.5
+    const data = captureSave(state)
+    expect(data.placeId).toBe('p2')
+
+    // Back to the first scene by hand, then load: the save brings its own.
+    project.activePlaceId = 'p1'
+    const fresh = createState(project)
+    expect(fresh.placeId).toBe('p1')
+    expect(applySave(fresh, project, data)).toBe(true)
+    expect(project.activePlaceId).toBe('p2')
+    expect(fresh.placeId).toBe('p2')
+    expect(fresh.hero.x).toBeCloseTo(6.5)
+  })
+
+  it('opens an old file that never heard of scenes as one scene', () => {
+    const project = normalizeProject({
+      name: 'Old',
+      map: { cols: 10, rows: 8, ground: new Array(80).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] }]
+    })
+    expect(project.places).toHaveLength(1)
+    // The name at the top of an old file is the name of the game, not of a place.
+    expect(project.places[0].name).toBe('A place')
+    expect(project.activePlaceId).toBe(project.places[0].id)
+    expect(here(project).characters).toHaveLength(1)
+  })
+
+  it('checks a door in the scene it arrives in, not only the one it leaves', () => {
+    const project = twoPlaces()
+    // Grass in the meadow, a wall where the door of the cave comes out.
+    expect(checkProject(project).some((one) => one.key === 'portal-in-wall')).toBe(false)
+    setTile(project.places[1].map, 4, 4, TILE_INDEX.wall)
+    expect(checkProject(project).some((one) => one.key === 'portal-in-wall')).toBe(true)
+  })
+
+  it('counts two things in one cell in each scene, and only there', () => {
+    const project = twoPlaces()
+    // The cat of the cave stands where the hero of the meadow stands: no clash,
+    // because a cell is a cell of its own map.
+    project.places[1].characters[0].x = 2
+    project.places[1].characters[0].y = 2
+    expect(checkProject(project).some((one) => one.key === 'two-in-a-cell')).toBe(false)
+    // A second cat on the same cell of the same cave is another story.
+    project.places[1].characters.push({ ...project.places[1].characters[0], id: 'cat2' })
+    expect(checkProject(project).some((one) => one.key === 'two-in-a-cell')).toBe(true)
+  })
+
+  it('notices a boat beached in a scene that is not the one in hand', () => {
+    const project = twoPlaces()
+    const boat = project.places[1].characters[0]
+    boat.kind = 'boat'
+    boat.ride = { speed: 2, floats: true }
+    expect(checkProject(project).some((one) => one.key === 'boat-on-land')).toBe(true)
+    // The same boat on water is exactly where it wants to be.
+    setTile(project.places[1].map, 9, 9, TILE_INDEX.water)
+    expect(checkProject(project).some((one) => one.key === 'boat-on-land')).toBe(false)
+  })
+
+  it('keeps a door as a plain door when the scene behind it is gone', () => {
+    const project = twoPlaces()
+    here(project).portals[0].placeId = 'p9'
+    const again = normalizeProject(JSON.parse(JSON.stringify(project)))
+    expect(here(again).portals[0].placeId).toBeNull()
+    // A door that names its own scene is a stair, and stays in the scene.
+    here(project).portals[0].placeId = 'p1'
+    const same = normalizeProject(JSON.parse(JSON.stringify(project)))
+    expect(here(same).portals[0].placeId).toBeNull()
   })
 })
 
@@ -1775,7 +1918,7 @@ describe('cutscenes', () => {
     const state = createState(project)
     startScene(state, project, 's1')
     const chest = (): { x: number; y: number } => {
-      const found = project.characters.find((entry) => entry.id === 'chest')
+      const found = here(project).characters.find((entry) => entry.id === 'chest')
       if (!found) throw new Error('no chest')
       return found
     }
@@ -1841,16 +1984,16 @@ describe('old projects and new fields', () => {
       ]
     }
     const project = normalizeProject(old)
-    expect(project.version).toBe(12)
+    expect(project.version).toBe(13)
     expect(project.assets).toEqual([])
-    expect(project.rooms).toEqual([])
-    expect(project.portals).toEqual([])
+    expect(here(project).rooms).toEqual([])
+    expect(here(project).portals).toEqual([])
     expect(project.scenes).toEqual([])
     expect(project.transition).toBe('fade-black')
-    expect(tileAt(project.map, 0, 0)).toBe(3)
+    expect(tileAt(here(project).map, 0, 0)).toBe(3)
     expect(findHero(project)?.direction).toBe('down')
     expect(findHero(project)?.sheetId).toBeNull()
-    expect(project.characters[1].direction).toBe('down')
+    expect(here(project).characters[1].direction).toBe('down')
     // A world written before openings existed opens with nothing before it.
     expect(project.title).toEqual({ menu: false, introSceneId: null, logoPictureId: null })
     // And one written before the clock keeps no hours, and shows no journal.
@@ -1876,9 +2019,9 @@ describe('old projects and new fields', () => {
         }
       ]
     })
-    expect(project.portals[0].sceneId).toBe('s1')
+    expect(here(project).portals[0].sceneId).toBe('s1')
     removeScene(project, 's1')
-    expect(project.portals[0].sceneId).toBeNull()
+    expect(here(project).portals[0].sceneId).toBeNull()
   })
 
   it('grows and shrinks a map without losing what was painted', () => {
@@ -1900,7 +2043,7 @@ describe('old projects and new fields', () => {
     const copy = cloneProject(project)
     expect(projectsEqual(project, copy)).toBe(true)
 
-    copy.portals.push({
+    here(copy).portals.push({
       id: 'g1',
       kind: 'door',
       col: 1,
@@ -1910,22 +2053,23 @@ describe('old projects and new fields', () => {
       toDirection: 'down',
       transition: null,
       sceneId: null,
-      roomId: null
+      roomId: null,
+      placeId: null
     })
     expect(projectsEqual(project, copy)).toBe(false)
 
-    copy.portals[0].toCol = 6
+    here(copy).portals[0].toCol = 6
     const after = cloneProject(copy)
     expect(projectsEqual(copy, after)).toBe(true)
-    after.portals[0].toCol = 7
+    here(after).portals[0].toCol = 7
     expect(projectsEqual(copy, after)).toBe(false)
   })
 
   it('carries the new parts through a clone', () => {
     const project = createStarterProject()
     const copy = cloneProject(project)
-    expect(copy.portals).toHaveLength(project.portals.length)
-    expect(copy.rooms).toHaveLength(project.rooms.length)
+    expect(here(copy).portals).toHaveLength(here(project).portals.length)
+    expect(here(copy).rooms).toHaveLength(here(project).rooms.length)
     expect(copy.scenes[0].steps).toHaveLength(project.scenes[0].steps.length)
     expect(projectsEqual(project, copy)).toBe(true)
     // A deep copy: changing the copy does not touch the original.
@@ -1935,14 +2079,14 @@ describe('old projects and new fields', () => {
 
   it('a starter world is already a walking game with a portal', () => {
     const project = createStarterProject()
-    expect(project.portals.length).toBeGreaterThanOrEqual(2)
-    expect(project.rooms.length).toBeGreaterThanOrEqual(1)
+    expect(here(project).portals.length).toBeGreaterThanOrEqual(2)
+    expect(here(project).rooms.length).toBeGreaterThanOrEqual(1)
     expect(project.scenes.length).toBeGreaterThanOrEqual(1)
-    expect(project.characters.some((entry) => entry.kind === 'hero')).toBe(true)
+    expect(here(project).characters.some((entry) => entry.kind === 'hero')).toBe(true)
     // The door in the village really is a portal, and it points inside.
-    const door = project.portals.find((portal) => portal.col === 8 && portal.row === 10)
+    const door = here(project).portals.find((portal) => portal.col === 8 && portal.row === 10)
     expect(door).toBeTruthy()
-    expect(door?.roomId).toBe(project.rooms[0].id)
+    expect(door?.roomId).toBe(here(project).rooms[0].id)
   })
 })
 
@@ -2036,9 +2180,9 @@ describe('the edge of the map', () => {
         }
       ]
     })
-    expect(portalExitDirection(project, project.portals[0])).toBe('right')
+    expect(portalExitDirection(project, here(project).portals[0])).toBe('right')
     // A portal in the open world leaves through the border of the whole map.
-    const loose = { ...project.portals[0], col: 11, row: 3, roomId: null }
+    const loose = { ...here(project).portals[0], col: 11, row: 3, roomId: null }
     expect(portalExitDirection(project, loose)).toBe('right')
   })
 })
@@ -2053,9 +2197,9 @@ describe('water, hearts and coming back', () => {
     // A pond three rows deep, with a wall at the bottom: the hero who walks in
     // has to stand in the water, which is what drowning is about.
     for (let row = 4; row <= 6; row++) {
-      for (let col = 0; col < 10; col++) setTile(project.map, col, row, 4)
+      for (let col = 0; col < 10; col++) setTile(here(project).map, col, row, 4)
     }
-    for (let col = 0; col < 10; col++) setTile(project.map, col, 7, 6)
+    for (let col = 0; col < 10; col++) setTile(here(project).map, col, 7, 6)
     return project
   }
 
@@ -2250,9 +2394,9 @@ describe('the kind of fight a world has', () => {
         }
       ]
     })
-    project.characters[1].battleSceneId = 's1'
+    here(project).characters[1].battleSceneId = 's1'
     // The mage is on the right: the hero has to be looking that way.
-    project.characters[0].direction = 'right'
+    here(project).characters[0].direction = 'right'
     const state = createState(project)
     expect(talk(state, project)).toBe(true)
     expect(state.cutscene?.sceneId).toBe('s1')
@@ -2260,7 +2404,7 @@ describe('the kind of fight a world has', () => {
     expect(state.dialogue?.lines).toEqual(['It begins.'])
 
     // Without a fight scene the same neighbour is back to talking.
-    project.characters[1].battleSceneId = null
+    here(project).characters[1].battleSceneId = null
     const again = createState(project)
     expect(talk(again, project)).toBe(true)
     expect(again.dialogue?.lines).toEqual(['Careful.'])
@@ -2301,9 +2445,9 @@ describe('the kind of fight a world has', () => {
     }
     const unarmed = fightProject({ combat: { kind: 'turn-types' }, scenes: [staged] })
     unarmed.rules.health = 'hearts'
-    unarmed.characters[1].battleSceneId = 's1'
+    here(unarmed).characters[1].battleSceneId = 's1'
     expect(keys(unarmed)).toContain('battle-sprite-missing')
-    unarmed.characters[1].combatSheetId = 'sheet-1'
+    here(unarmed).characters[1].combatSheetId = 'sheet-1'
     expect(keys(unarmed)).not.toContain('battle-sprite-missing')
   })
 
@@ -2320,9 +2464,9 @@ describe('the kind of fight a world has', () => {
         }
       ]
     })
-    project.characters[1].battleSceneId = 's1'
+    here(project).characters[1].battleSceneId = 's1'
     expect(removeScene(project, 's1')).toBe(true)
-    expect(project.characters[1].battleSceneId).toBeNull()
+    expect(here(project).characters[1].battleSceneId).toBeNull()
   })
 })
 
@@ -2390,7 +2534,7 @@ describe('the errands of a world', () => {
 
     // The mage is two cells away: a word with them makes the errand ready.
     state.dialogue = null
-    const mage = project.characters.find((one) => one.id === 'neighbour')
+    const mage = here(project).characters.find((one) => one.id === 'neighbour')
     expect(mage).toBeDefined()
     expect(state.quests['q1']).toBe('active')
     state.hero.x = mage!.x + 0.5
@@ -2401,8 +2545,8 @@ describe('the errands of a world', () => {
 
     // Back to the giver: the thanks and the thing in the bag.
     state.dialogue = null
-    state.hero.x = project.characters[1].x + 0.5
-    state.hero.y = project.characters[1].y + 1 + FEET_IN_CELL
+    state.hero.x = here(project).characters[1].x + 0.5
+    state.hero.y = here(project).characters[1].y + 1 + FEET_IN_CELL
     state.hero.direction = 'up'
     expect(talk(state, project)).toBe(true)
     expect(linesOf(state)).toEqual(['You did it.'])
@@ -2598,8 +2742,8 @@ describe('the errands of a world', () => {
     expect(checkProject(project)).toEqual([])
     const quest = project.quests[0]
     expect(quest.kind).toBe('fetch')
-    expect(project.characters.some((c) => c.id === quest.giverId)).toBe(true)
-    expect(project.characters.some((c) => c.gives?.itemId === quest.itemId)).toBe(true)
+    expect(here(project).characters.some((c) => c.id === quest.giverId)).toBe(true)
+    expect(here(project).characters.some((c) => c.gives?.itemId === quest.itemId)).toBe(true)
   })
 })
 
@@ -2877,7 +3021,8 @@ describe('the opening, the menu and the saves', () => {
           toDirection: 'down',
           transition: 'none',
           sceneId: null,
-          roomId: null
+          roomId: null,
+          placeId: null
         }
       ]
     })
@@ -2925,7 +3070,7 @@ describe('the opening, the menu and the saves', () => {
     expect(applySave(again, project, resumed)).toBe(true)
     // The chest is empty in this game too: the gift was already taken.
     expect(again.opened).toContain('box')
-    const box = project.characters.find((character) => character.id === 'box')
+    const box = here(project).characters.find((character) => character.id === 'box')
     expect(box).toBeDefined()
     expect(takeGift(again, project, box!)).toBe(false)
     expect(again.bag).toEqual([{ id: 'i1', count: 1 }])
@@ -2985,11 +3130,12 @@ describe('the checks', () => {
         toDirection: 'down',
         transition: 'none',
         sceneId: null,
-        roomId: null
+        roomId: null,
+        placeId: null
       }
     ])
     expect(keys(project)).toEqual([])
-    setTile(project.map, 5, 5, 6)
+    setTile(here(project).map, 5, 5, 6)
     const issues = checkProject(project)
     expect(issues.map((issue) => issue.key)).toEqual(['portal-in-wall'])
     expect(issues[0].level).toBe('error')
@@ -3017,7 +3163,7 @@ describe('the checks', () => {
 
   it('flags the combinations that produce a game nobody can play', () => {
     const project = projectWithPortals([])
-    setTile(project.map, 1, 1, 4)
+    setTile(here(project).map, 1, 1, 4)
     project.rules.water = 'walk'
     expect(keys(project)).toContain('water-walk')
 
@@ -3173,7 +3319,7 @@ describe('the bag and the money', () => {
     expect(addItem(state, project, 'leaf', 1)).toBe('full')
 
     // The chest holds the leaf now, so it cannot be taken.
-    project.characters[1].gives = { itemId: 'leaf', currencyId: null, count: 1 }
+    here(project).characters[1].gives = { itemId: 'leaf', currencyId: null, count: 1 }
     state.hero.x = 2.5
     state.hero.y = 2.75
     state.hero.direction = 'right'
@@ -3354,7 +3500,7 @@ describe('the bag and the money', () => {
       items: [{ id: 'potion', name: 'Potion', icon: 'potion' }],
       coins: { enabled: true, currencies: [{ id: 'gold', name: 'Gold', symbol: 'G' }] }
     })
-    const gift = project.characters[1].gives
+    const gift = here(project).characters[1].gives
     expect(gift?.currencyId).toBeNull()
     expect(gift?.count).toBe(1)
   })
@@ -3679,7 +3825,7 @@ describe('ways of travelling', () => {
       ]
     })
     const state = createState(project)
-    const portal = project.portals[0]
+    const portal = here(project).portals[0]
     startTrip(state, project, portal)
     expect(state.transition).not.toBeNull()
     expect(state.transition?.card).toBe(
@@ -3698,7 +3844,7 @@ describe('ways of travelling', () => {
     })
     const spot = buildInterior(project, { col: 4, row: 4 }, 'The deck')
     expect(spot).not.toBeNull()
-    const room = project.rooms[0]
+    const room = here(project).rooms[0]
     expect(room.name).toBe('The deck')
     // The hero lands inside the room, on the cell in front of the door.
     expect(spot?.col).toBeGreaterThanOrEqual(room.col)
@@ -3706,20 +3852,20 @@ describe('ways of travelling', () => {
     expect(spot?.row).toBe(room.row + room.rows - 2)
     expect(roomAt(project, spot?.col ?? 0, spot?.row ?? 0)?.id).toBe(room.id)
     // A wall around, a deck inside, and a door through the bottom wall.
-    expect(tileAt(project.map, room.col, room.row)).toBe(TILE_INDEX.wall)
-    expect(tileAt(project.map, room.col + 1, room.row + 1)).toBe(TILE_INDEX.stone)
-    const door = project.portals[0]
+    expect(tileAt(here(project).map, room.col, room.row)).toBe(TILE_INDEX.wall)
+    expect(tileAt(here(project).map, room.col + 1, room.row + 1)).toBe(TILE_INDEX.stone)
+    const door = here(project).portals[0]
     expect(door.kind).toBe('door')
     expect(door.col).toBe(room.col + Math.floor(room.cols / 2))
     expect(door.row).toBe(room.row + room.rows - 1)
     expect(door.toCol).toBe(4)
     expect(door.toRow).toBe(4)
-    expect(tileAt(project.map, door.col, door.row)).toBe(TILE_INDEX.stone)
+    expect(tileAt(here(project).map, door.col, door.row)).toBe(TILE_INDEX.stone)
     // Twice would stack a second deck somewhere else, not on the first.
     const again = buildInterior(project, { col: 4, row: 4 }, 'The deck')
     expect(again).not.toBeNull()
-    expect(project.rooms).toHaveLength(2)
-    expect(project.rooms[0].col === project.rooms[1].col && project.rooms[0].row === project.rooms[1].row).toBe(false)
+    expect(here(project).rooms).toHaveLength(2)
+    expect(here(project).rooms[0].col === here(project).rooms[1].col && here(project).rooms[0].row === here(project).rooms[1].row).toBe(false)
   })
 
   it('refuses to build an inside where there is no room left', () => {
@@ -3730,8 +3876,8 @@ describe('ways of travelling', () => {
     })
     expect(findRoomSpot(tiny, 8, 6)).toBeNull()
     expect(buildInterior(tiny, { col: 2, row: 2 }, 'The deck')).toBeNull()
-    expect(tiny.rooms).toHaveLength(0)
-    expect(tiny.portals).toHaveLength(0)
+    expect(here(tiny).rooms).toHaveLength(0)
+    expect(here(tiny).portals).toHaveLength(0)
   })
 
   it('says when a ship has nowhere to open into', () => {
@@ -3758,14 +3904,14 @@ describe('ways of travelling', () => {
     expect(issues.map((issue) => issue.key)).toContain('portal-no-interior')
     // Build the deck and point the gangway at it: the complaint is gone.
     const spot = buildInterior(project, { col: 3, row: 3 }, 'The deck')
-    project.portals[0].toCol = spot?.col ?? 0
-    project.portals[0].toRow = spot?.row ?? 0
+    here(project).portals[0].toCol = spot?.col ?? 0
+    here(project).portals[0].toRow = spot?.row ?? 0
     expect(checkProject(project).map((issue) => issue.key)).not.toContain('portal-no-interior')
     // A train to the open world is fine: it carries you, it does not open into
     // anything.
-    project.portals[0].kind = 'train'
-    project.portals[0].toCol = 1
-    project.portals[0].toRow = 1
+    here(project).portals[0].kind = 'train'
+    here(project).portals[0].toCol = 1
+    here(project).portals[0].toRow = 1
     expect(checkProject(project).map((issue) => issue.key)).not.toContain('portal-no-interior')
   })
 })
@@ -4122,7 +4268,7 @@ describe('the voices', () => {
         { id: 'd', kind: 'farmer', x: 5, y: 1, lines: [], voice: 'X' }
       ]
     })
-    const [hero, a, b, cat, odd] = project.characters
+    const [hero, a, b, cat, odd] = here(project).characters
     // A person without a doll speaks as a person; a cat has no throat at all.
     expect(voiceOf(hero)).toBe('M')
     expect(voiceOf(a)).toBe('F')

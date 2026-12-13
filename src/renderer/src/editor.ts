@@ -4,6 +4,7 @@
 // stays in doc.ts and knows nothing about mice.
 
 import {
+  here,
   FEET_IN_CELL,
   GRASS,
   TILE_SIZE,
@@ -93,8 +94,8 @@ export class MapEditor {
     const project = this.host.project()
     const width = this.canvas.clientWidth || 800
     const height = this.canvas.clientHeight || 600
-    const worldWidth = project.map.cols * TILE_SIZE
-    const worldHeight = project.map.rows * TILE_SIZE
+    const worldWidth = here(project).map.cols * TILE_SIZE
+    const worldHeight = here(project).map.rows * TILE_SIZE
     const margin = 28
     const zoom = Math.min(
       (width - margin) / worldWidth,
@@ -157,8 +158,8 @@ export class MapEditor {
     ctx.fillStyle = '#0b0d11'
     ctx.fillRect(0, 0, width, height)
 
-    const worldWidth = project.map.cols * TILE_SIZE
-    const worldHeight = project.map.rows * TILE_SIZE
+    const worldWidth = here(project).map.cols * TILE_SIZE
+    const worldHeight = here(project).map.rows * TILE_SIZE
 
     ctx.save()
     ctx.scale(this.zoom, this.zoom)
@@ -171,17 +172,17 @@ export class MapEditor {
     const firstCol = Math.max(0, Math.floor(this.offsetX / TILE_SIZE))
     const firstRow = Math.max(0, Math.floor(this.offsetY / TILE_SIZE))
     const lastCol = Math.min(
-      project.map.cols - 1,
+      here(project).map.cols - 1,
       Math.ceil((this.offsetX + width / this.zoom) / TILE_SIZE)
     )
     const lastRow = Math.min(
-      project.map.rows - 1,
+      here(project).map.rows - 1,
       Math.ceil((this.offsetY + height / this.zoom) / TILE_SIZE)
     )
 
     for (let row = firstRow; row <= lastRow; row++) {
       for (let col = firstCol; col <= lastCol; col++) {
-        const image = tileImage(tileAt(project.map, col, row), tileVariantAt(col, row))
+        const image = tileImage(tileAt(here(project).map, col, row), tileVariantAt(col, row))
         ctx.drawImage(image, col * TILE_SIZE, row * TILE_SIZE)
       }
     }
@@ -203,11 +204,11 @@ export class MapEditor {
       ctx.stroke()
     }
 
-    for (const portal of project.portals) {
+    for (const portal of here(project).portals) {
       ctx.drawImage(portalImage(portal.kind, 0), portal.col * TILE_SIZE, portal.row * TILE_SIZE)
     }
 
-    const ordered = [...project.characters].sort((a, b) => a.y - b.y)
+    const ordered = [...here(project).characters].sort((a, b) => a.y - b.y)
     // The world as it is before anybody plays: a prop that waits for the story
     // is drawn faint, with a dotted cell, so it is not mistaken for a thing the
     // player will see at once.
@@ -239,7 +240,7 @@ export class MapEditor {
     }
 
     // Portals are triggers, not decoration: a ring says "you can step here".
-    for (const portal of project.portals) {
+    for (const portal of here(project).portals) {
       const selected = portal.id === this.host.selectedPortalId()
       ctx.strokeStyle = selected ? '#7ec8a0' : 'rgba(232, 196, 81, 0.85)'
       ctx.lineWidth = (selected ? 2 : 1.5) / this.zoom
@@ -259,7 +260,7 @@ export class MapEditor {
     }
 
     // The rooms, so you can see where the camera will stop.
-    for (const room of project.rooms) {
+    for (const room of here(project).rooms) {
       ctx.strokeStyle = 'rgba(126, 200, 160, 0.55)'
       ctx.lineWidth = 1.5 / this.zoom
       ctx.setLineDash([6 / this.zoom, 4 / this.zoom])
@@ -284,7 +285,7 @@ export class MapEditor {
       ctx.setLineDash([5 / this.zoom, 3 / this.zoom])
       ctx.strokeRect(start.col * TILE_SIZE, start.row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
       ctx.setLineDash([])
-      if (this.hover && inMap(project.map, this.hover.col, this.hover.row)) {
+      if (this.hover && inMap(here(project).map, this.hover.col, this.hover.row)) {
         ctx.strokeStyle = 'rgba(232, 196, 81, 0.7)'
         ctx.beginPath()
         ctx.moveTo((start.col + 0.5) * TILE_SIZE, (start.row + 0.5) * TILE_SIZE)
@@ -296,7 +297,7 @@ export class MapEditor {
     // The selected character gets a ring around its feet.
     const selectedId = this.host.selectedId()
     const selected = selectedId
-      ? project.characters.find((c) => c.id === selectedId)
+      ? here(project).characters.find((c) => c.id === selectedId)
       : undefined
     if (selected) {
       ctx.strokeStyle = '#7ec8a0'
@@ -326,7 +327,7 @@ export class MapEditor {
     }
 
     // The cell under the mouse.
-    if (this.hover && inMap(project.map, this.hover.col, this.hover.row)) {
+    if (this.hover && inMap(here(project).map, this.hover.col, this.hover.row)) {
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)'
       ctx.lineWidth = 1.5 / this.zoom
       ctx.strokeRect(
@@ -360,7 +361,7 @@ export class MapEditor {
     this.canvas.setPointerCapture(event.pointerId)
     const cell = this.cellFromEvent(event)
     const project = this.host.project()
-    const inside = inMap(project.map, cell.col, cell.row)
+    const inside = inMap(here(project).map, cell.col, cell.row)
 
     // Middle button: move the view around.
     if (event.button === 1) {
@@ -469,7 +470,7 @@ export class MapEditor {
     }
 
     if (this.dragging === 'character' && this.draggingId) {
-      if (inMap(project.map, this.hover.col, this.hover.row)) {
+      if (inMap(here(project).map, this.hover.col, this.hover.row)) {
         if (moveCharacter(project, this.draggingId, this.hover.col, this.hover.row)) {
           this.host.changed()
         }
@@ -522,8 +523,8 @@ export class MapEditor {
   setCursor(col: number, row: number): void {
     const project = this.host.project()
     this.keyboardCell = {
-      col: Math.min(Math.max(col, 0), project.map.cols - 1),
-      row: Math.min(Math.max(row, 0), project.map.rows - 1)
+      col: Math.min(Math.max(col, 0), here(project).map.cols - 1),
+      row: Math.min(Math.max(row, 0), here(project).map.rows - 1)
     }
     this.ensureVisible(this.keyboardCell)
     this.requestDraw()
@@ -571,7 +572,7 @@ export class MapEditor {
   paintCell(col: number, row: number, value: number): void {
     this.host.begin()
     const project = this.host.project()
-    setTile(project.map, col, row, value)
+    setTile(here(project).map, col, row, value)
     this.host.end()
     this.host.changed()
     this.requestDraw()
@@ -633,7 +634,7 @@ export class MapEditor {
       const ratio = steps === 0 ? 0 : i / steps
       const col = Math.round(from.col + (cell.col - from.col) * ratio)
       const row = Math.round(from.row + (cell.row - from.row) * ratio)
-      setTile(project.map, col, row, this.paintValue)
+      setTile(here(project).map, col, row, this.paintValue)
     }
     this.lastPainted = cell
     this.requestDraw()
@@ -642,22 +643,22 @@ export class MapEditor {
   /** Fills the connected area that has the same ground. */
   private floodFill(start: Cell, value: number): void {
     const project = this.host.project()
-    const target = tileAt(project.map, start.col, start.row)
+    const target = tileAt(here(project).map, start.col, start.row)
     if (target === value) return
 
     const queue: Cell[] = [start]
     const seen = new Set<number>()
-    const limit = project.map.cols * project.map.rows
+    const limit = here(project).map.cols * here(project).map.rows
 
     while (queue.length && seen.size <= limit) {
       const cell = queue.pop() as Cell
-      const key = cell.row * project.map.cols + cell.col
+      const key = cell.row * here(project).map.cols + cell.col
       if (seen.has(key)) continue
-      if (!inMap(project.map, cell.col, cell.row)) continue
-      if (tileAt(project.map, cell.col, cell.row) !== target) continue
+      if (!inMap(here(project).map, cell.col, cell.row)) continue
+      if (tileAt(here(project).map, cell.col, cell.row) !== target) continue
 
       seen.add(key)
-      setTile(project.map, cell.col, cell.row, value)
+      setTile(here(project).map, cell.col, cell.row, value)
       queue.push({ col: cell.col + 1, row: cell.row })
       queue.push({ col: cell.col - 1, row: cell.row })
       queue.push({ col: cell.col, row: cell.row + 1 })

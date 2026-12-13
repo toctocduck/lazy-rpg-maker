@@ -5,6 +5,7 @@
 // exported page, in Play mode and in a test.
 
 import {
+  here,
   DIRECTIONS,
   roomAt,
   portalAt,
@@ -30,6 +31,8 @@ export interface SaveData {
   /** When it was written, in milliseconds. Kept for the day a menu shows it. */
   at: number
   hero: SavedPlace
+  /** The place the hero was in, when the world has more than one. */
+  placeId?: string | null
   /** Where a death sends the hero back to. */
   start: SavedPlace
   hp: number
@@ -362,6 +365,7 @@ export function captureSave(state: GameState): SaveData {
       y: state.hero.y,
       direction: state.hero.direction
     },
+    placeId: state.placeId,
     start: { ...state.start },
     hp: state.hp,
     bag: state.bag.map((entry) => ({ ...entry })),
@@ -401,20 +405,29 @@ function clamp(value: number, low: number, high: number): number {
 export function applySave(state: GameState, project: Project, data: SaveData | null): boolean {
   if (!data) return false
 
+  // The place comes first: the ground the hero is clamped to is that one.
+  const place = data.placeId
+    ? project.places.find((one) => one.id === data.placeId)
+    : null
+  if (place) {
+    project.activePlaceId = place.id
+    state.placeId = place.id
+  }
+
   // The hero the player made comes back with the game, and a save written
   // before there was such a thing simply brings the world's hero back.
   state.heroDoll = data.heroDoll ? normalizeDoll(data.heroDoll) : null
 
-  const x = clamp(data.hero.x, 0.5, project.map.cols - 0.5)
-  const y = clamp(data.hero.y, 0.5, project.map.rows - 0.5)
+  const x = clamp(data.hero.x, 0.5, here(project).map.cols - 0.5)
+  const y = clamp(data.hero.y, 0.5, here(project).map.rows - 0.5)
   state.hero.x = x
   state.hero.y = y
   state.hero.direction = data.hero.direction
   state.hero.steps = 0
 
   state.start = {
-    x: clamp(data.start.x, 0.5, project.map.cols - 0.5),
-    y: clamp(data.start.y, 0.5, project.map.rows - 0.5),
+    x: clamp(data.start.x, 0.5, here(project).map.cols - 0.5),
+    y: clamp(data.start.y, 0.5, here(project).map.rows - 0.5),
     direction: data.start.direction
   }
 
@@ -442,7 +455,7 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
   state.purse = purse
 
   state.opened = data.opened.filter((id) =>
-    project.characters.some((character) => character.id === id && character.gives !== null)
+    here(project).characters.some((character) => character.id === id && character.gives !== null)
   )
 
   const quests: Record<string, QuestState> = {}
@@ -486,7 +499,7 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
   // A save can be taken on a horse: it is remembered only if that thing is still
   // in this world and still rideable.
   state.riding =
-    data.riding && project.characters.some((c) => c.id === data.riding && c.ride)
+    data.riding && here(project).characters.some((c) => c.id === data.riding && c.ride)
       ? data.riding
       : null
   state.notice = null

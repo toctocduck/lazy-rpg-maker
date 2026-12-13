@@ -14,7 +14,7 @@ document and those files ever disagree, the files are right.
 
 ```json
 {
-  "version": 12,
+  "version": 13,
   "flags": [
     { "id": "f1", "name": "A favour from the mage", "kind": "on", "start": false },
     { "id": "f2", "name": "Coins counted", "kind": "number", "start": 0 },
@@ -208,15 +208,64 @@ cell, so it stays editable; and the story map gives it a card of kind `prop`, wi
 the gate it waits for drawn as a `read` arrow and the card closed by the walk when
 the gate is shut.
 
+## Scenes are places
+
+A game is a list of scenes, and each scene is a place: its ground, its people, its
+doors and its rooms. The editor paints one at a time and keeps the id of that one in
+`activePlaceId`; the game keeps the id of the one the hero is in, in the save and in
+the live state, which is why a door can leave for another scene.
+
+```json
+{
+  "activePlaceId": "p1",
+  "places": [
+    {
+      "id": "p1",
+      "name": "The village",
+      "map": { "cols": 20, "rows": 15, "ground": [0, 0, 0] },
+      "characters": [{ "id": "hero", "kind": "hero", "x": 6, "y": 8 }],
+      "portals": [{ "id": "g1", "kind": "door", "col": 4, "row": 2, "toCol": 1, "toRow": 3, "placeId": "p2" }],
+      "rooms": []
+    },
+    { "id": "p2", "name": "The cave", "map": { "cols": 12, "rows": 10, "ground": [0, 0, 0] }, "characters": [] }
+  ]
+}
+```
+
+Three rules are worth knowing before writing one by hand:
+
+- **An id is a fact.** `p1`, `p7` and so on are what doors, saves and `activePlaceId`
+  point at. A name is only ever read by a person and can change whenever.
+- **A portal that stays puts `null`** in `placeId`: a stair, a trapdoor, a corridor of
+  the house it stands in. A portal that leaves names the scene it opens into, and a
+  `placeId` that names a scene the file does not have — or the scene the door stands
+  in — is turned back into `null` when the file is read. A door that leads nowhere is
+  a door that stays, which is the harmless reading of a broken line.
+- **A file written before scenes existed still opens.** If there is no `places` list,
+  the `map`, `characters`, `portals` and `rooms` at the top of the file become the
+  first scene, named "A place", and `activePlaceId` is filled in. Nothing is lost, and
+  saving the file again writes it in the new shape.
+
+A room is **not** a scene: it is a rectangle of one scene's map the camera stays
+inside, and it is the cheap way of cutting a house out of a meadow without a second
+map to keep in step.
+
 ## What the save remembers
 
 ```json
 {
   "version": 2,
+  "placeId": "p1",
+  "hero": { "x": 6.5, "y": 8.75, "direction": "down" },
   "flags": { "f1": true, "f2": 3, "f3": "Ada" },
   "usedChoices": ["c1"]
 }
 ```
+
+The scene comes first: a save that names a scene sends the game there before
+anything else is measured, because the ground the hero is clamped to is that one. A
+save from before scenes existed has no `placeId` and simply keeps the scene the game
+is already in.
 
 On load every flag goes back to the value it was born with, and only then takes
 what the save remembers — and only when the type still matches. A flag of a version
@@ -226,8 +275,8 @@ which is more answers than a game of this size has.
 
 ## The map of the story
 
-Nothing in the file describes the map: it is derived, every time, from what is
-already written. `src/shared/trame.ts` builds it and `src/shared/graph.ts` places
+Nothing in the file describes the story map: it is derived, every time, from what
+is already written. `src/shared/trame.ts` builds it and `src/shared/graph.ts` places
 it, and both are pure functions with tests of their own.
 
 The cards are the people who speak or give an errand (`c:<characterId>`), the nodes

@@ -7,6 +7,8 @@
 
 import { t } from './i18n'
 import {
+  here,
+  createPlace,
   CHAIN_COLOURS,
   DEFAULT_BAG,
   DEFAULT_COMBAT,
@@ -248,21 +250,28 @@ export function createStarterProject(): Project {
     transition: DEFAULT_TRANSITION,
     rules: { ...DEFAULT_RULES },
     style: { ...DEFAULT_STYLE },
-    map: createStarterMap(),
-    characters: [],
-    assets: [],
-    pictures: [],
-    rooms: [
+    places: [
       {
-        id: 'room1',
-        name: t('The storeroom'),
-        col: STOREROOM.col,
-        row: STOREROOM.row,
-        cols: STOREROOM.cols,
-        rows: STOREROOM.rows
+        id: 'p1',
+        name: t('The village'),
+        map: createStarterMap(),
+        characters: [],
+        rooms: [
+          {
+            id: 'room1',
+            name: t('The storeroom'),
+            col: STOREROOM.col,
+            row: STOREROOM.row,
+            cols: STOREROOM.cols,
+            rows: STOREROOM.rows
+          }
+        ],
+        portals: []
       }
     ],
-    portals: [],
+    activePlaceId: 'p1',
+    assets: [],
+    pictures: [],
     scenes: [],
     items: [
       {
@@ -440,7 +449,7 @@ export function createStarterProject(): Project {
 
   // The front door of the west house takes you into the storeroom, and the door
   // of the storeroom takes you back out. Two portals, one room, one cutscene.
-  project.portals.push(
+  here(project).portals.push(
     {
       id: 'portal1',
       kind: 'door',
@@ -451,7 +460,8 @@ export function createStarterProject(): Project {
       toDirection: 'up',
       transition: 'fade-black',
       sceneId: chest ? 'scene1' : null,
-      roomId: 'room1'
+      roomId: 'room1',
+      placeId: null
     },
     {
       id: 'portal2',
@@ -463,7 +473,8 @@ export function createStarterProject(): Project {
       toDirection: 'down',
       transition: 'fade-black',
       sceneId: null,
-      roomId: null
+      roomId: null,
+      placeId: null
     }
   )
 
@@ -501,9 +512,9 @@ export function createProjectOfSize(options: {
 }): Project {
   const project = createEmptyProject()
   project.name = options.name.trim() || t('My game')
-  project.map = createMap(options.cols, options.rows)
+  here(project).map = createMap(options.cols, options.rows)
   project.title = { ...DEFAULT_TITLE, menu: options.menu }
-  const hero = project.characters.find((one) => one.kind === 'hero')
+  const hero = here(project).characters.find((one) => one.kind === 'hero')
   if (hero) {
     hero.x = Math.floor(options.cols / 2)
     hero.y = Math.floor(options.rows / 2)
@@ -520,12 +531,10 @@ export function createEmptyProject(): Project {
     transition: DEFAULT_TRANSITION,
     rules: { ...DEFAULT_RULES },
     style: { ...DEFAULT_STYLE },
-    map: createMap(),
-    characters: [],
+    places: [createPlace(t('A place'))],
+    activePlaceId: 'p1',
     assets: [],
     pictures: [],
-    rooms: [],
-    portals: [],
     scenes: [],
     items: [],
     bag: { ...DEFAULT_BAG },
@@ -541,6 +550,6 @@ export function createEmptyProject(): Project {
     quests: [],
     chains: []
   }
-  placeCharacter(project, 'hero', Math.floor(project.map.cols / 2), Math.floor(project.map.rows / 2))
+  placeCharacter(project, 'hero', Math.floor(here(project).map.cols / 2), Math.floor(here(project).map.rows / 2))
   return project
 }

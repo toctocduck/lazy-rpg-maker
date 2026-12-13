@@ -4,6 +4,10 @@
 // that can be tested on its own lives in src/shared.
 
 import {
+  here,
+  placeById,
+  createPlace,
+  nextPlaceId,
   GRASS,
   MAX_LINES,
   TILES,
@@ -326,7 +330,7 @@ const bagHandlers: BagHandlers = {
     state.history.begin(state.project)
     state.project.items = state.project.items.filter((item) => item.id !== id)
     // A chest that held it must not point into the void.
-    for (const character of state.project.characters) {
+    for (const character of here(state.project).characters) {
       if (character.gives?.itemId === id) character.gives = null
     }
     state.history.commit(state.project)
@@ -379,7 +383,7 @@ const bagHandlers: BagHandlers = {
     state.project.coins.currencies = state.project.coins.currencies.filter(
       (entry) => entry.id !== id
     )
-    for (const character of state.project.characters) {
+    for (const character of here(state.project).characters) {
       if (character.gives?.currencyId === id) character.gives = null
     }
     state.history.commit(state.project)
@@ -418,7 +422,7 @@ const questHandlers: QuestHandlers = {
     state.history.begin(project)
     project.quests = project.quests.filter((quest) => quest.id !== id)
     // An errand that is gone takes its gates and its effects with it.
-    for (const who of project.characters) {
+    for (const who of here(project).characters) {
       who.visibleIf.tests = who.visibleIf.tests.filter(
         (test) => !(test.kind === 'quest' && test.questId === id)
       )
@@ -580,7 +584,7 @@ const handlers: PanelHandlers = {
   askAi: () => openAiPicker(),
   openTalk: (id) => openConversation(id),
   setGives(id, gives) {
-    const character = state.project.characters.find((entry) => entry.id === id)
+    const character = here(state.project).characters.find((entry) => entry.id === id)
     if (!character) return
     state.history.begin(state.project)
     character.gives = gives
@@ -589,7 +593,7 @@ const handlers: PanelHandlers = {
     scheduleSave()
   },
   setRide(id, ride) {
-    const character = state.project.characters.find((entry) => entry.id === id)
+    const character = here(state.project).characters.find((entry) => entry.id === id)
     if (!character) return
     state.history.begin(state.project)
     character.ride = ride
@@ -598,7 +602,7 @@ const handlers: PanelHandlers = {
     scheduleSave()
   },
   setVisibleIf(id, condition) {
-    const character = state.project.characters.find((entry) => entry.id === id)
+    const character = here(state.project).characters.find((entry) => entry.id === id)
     if (!character) return
     state.history.begin(state.project)
     character.visibleIf = condition
@@ -639,7 +643,7 @@ const handlers: PanelHandlers = {
     editor.requestDraw()
   },
   setLines(id, text) {
-    const character = state.project.characters.find((c) => c.id === id)
+    const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
     state.history.begin(state.project)
     character.lines = text
@@ -652,7 +656,7 @@ const handlers: PanelHandlers = {
     syncStatus()
   },
   setFacing(id, direction) {
-    const character = state.project.characters.find((c) => c.id === id)
+    const character = here(state.project).characters.find((c) => c.id === id)
     if (!character || character.direction === direction) return
     state.history.begin(state.project)
     character.direction = direction
@@ -661,7 +665,7 @@ const handlers: PanelHandlers = {
     scheduleSave()
   },
   setCharacterSheet(id, sheetId) {
-    const character = state.project.characters.find((c) => c.id === id)
+    const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
     state.history.begin(state.project)
     character.sheetId = sheetId
@@ -671,7 +675,7 @@ const handlers: PanelHandlers = {
     scheduleSave()
   },
   setDoll(id, doll) {
-    const character = state.project.characters.find((c) => c.id === id)
+    const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
     state.history.begin(state.project)
     character.doll = doll
@@ -681,7 +685,7 @@ const handlers: PanelHandlers = {
     scheduleSave()
   },
   setVoice(id, voice) {
-    const character = state.project.characters.find((c) => c.id === id)
+    const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
     state.history.begin(state.project)
     character.voice = voice
@@ -690,7 +694,7 @@ const handlers: PanelHandlers = {
     scheduleSave()
   },
   setCombatSheet(id, sheetId) {
-    const character = state.project.characters.find((c) => c.id === id)
+    const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
     state.history.begin(state.project)
     character.combatSheetId = sheetId
@@ -698,7 +702,7 @@ const handlers: PanelHandlers = {
     scheduleSave()
   },
   setBattleScene(id, sceneId) {
-    const character = state.project.characters.find((c) => c.id === id)
+    const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
     state.history.begin(state.project)
     character.battleSceneId = sceneId
@@ -716,7 +720,7 @@ const handlers: PanelHandlers = {
     }
   },
   removePortal(id) {
-    if (!state.project.portals.some((portal) => portal.id === id)) return
+    if (!here(state.project).portals.some((portal) => portal.id === id)) return
     state.history.begin(state.project)
     if (removePortal(state.project, id)) {
       state.history.commit(state.project)
@@ -727,10 +731,18 @@ const handlers: PanelHandlers = {
     }
   },
   changePortal(id, patch) {
-    const portal = state.project.portals.find((entry) => entry.id === id)
+    const portal = here(state.project).portals.find((entry) => entry.id === id)
     if (!portal) return
     state.history.begin(state.project)
     Object.assign(portal, patch)
+    // A door that changes scene lands in the middle of the new one: the cell it
+    // was pointing at belongs to a map that is no longer the one it arrives in.
+    if (patch.placeId !== undefined) {
+      const arrival = placeById(state.project, portal.placeId)
+      portal.toCol = Math.floor(arrival.map.cols / 2)
+      portal.toRow = Math.floor(arrival.map.rows / 2)
+      portal.roomId = null
+    }
     state.history.commit(state.project)
     renderCardNow()
     editor.requestDraw()
@@ -880,8 +892,8 @@ const sceneHandlers: SceneHandlers = {
 
 const worldHandlers: WorldHandlers = {
   resizeMap(cols, rows) {
-    if (cols === state.project.map.cols && rows === state.project.map.rows) return
-    const map = resizeMap(state.project.map, cols, rows)
+    if (cols === here(state.project).map.cols && rows === here(state.project).map.rows) return
+    const map = resizeMap(here(state.project).map, cols, rows)
     applyProject(normalizeProject({ ...state.project, map }))
     buildWorld(state.project, worldHandlers)
     showToast(t('The world is now {cols}×{rows} tiles.', { cols, rows }))
@@ -895,21 +907,21 @@ const worldHandlers: WorldHandlers = {
   },
   addRoom() {
     const project = state.project
-    const cols = Math.min(12, project.map.cols)
-    const rows = Math.min(10, project.map.rows)
+    const cols = Math.min(12, here(project).map.cols)
+    const rows = Math.min(10, here(project).map.rows)
     const box = clampRoom(
       {
-        col: Math.max(0, project.map.cols - cols - 3),
-        row: Math.max(0, project.map.rows - rows - 3),
+        col: Math.max(0, here(project).map.cols - cols - 3),
+        row: Math.max(0, here(project).map.rows - rows - 3),
         cols,
         rows
       },
-      project.map
+      here(project).map
     )
     state.history.begin(project)
-    project.rooms.push({
+    here(project).rooms.push({
       id: nextRoomId(project),
-      name: t('Room {n}', { n: project.rooms.length + 1 }),
+      name: t('Room {n}', { n: here(project).rooms.length + 1 }),
       ...box
     })
     state.history.commit(project)
@@ -918,10 +930,10 @@ const worldHandlers: WorldHandlers = {
     scheduleSave()
   },
   changeRoom(id, patch) {
-    const room = state.project.rooms.find((entry) => entry.id === id)
+    const room = here(state.project).rooms.find((entry) => entry.id === id)
     if (!room) return
     state.history.begin(state.project)
-    Object.assign(room, clampRoom({ ...room, ...patch }, state.project.map))
+    Object.assign(room, clampRoom({ ...room, ...patch }, here(state.project).map))
     state.history.commit(state.project)
     editor.requestDraw()
     scheduleSave()
@@ -1056,7 +1068,7 @@ const rulesHandlers: RulesHandlers = {
     project.flags = project.flags.filter((flag) => flag.id !== id)
     // Every gate and every effect that named it goes with it, rather than
     // keeping a name that answers nothing.
-    for (const who of project.characters) {
+    for (const who of here(project).characters) {
       who.visibleIf.tests = who.visibleIf.tests.filter(
         (test) => !(test.kind === 'flag' && test.flagId === id)
       )
@@ -1151,7 +1163,7 @@ function openStoryPlace(place: StoryPlace): void {
   // A prop has no window of its own: it is a thing on the map, and its card is
   // where it is written. So the map is brought to it and the card opened.
   if (place.characterId) {
-    const character = state.project.characters.find((one) => one.id === place.characterId)
+    const character = here(state.project).characters.find((one) => one.id === place.characterId)
     if (character) {
       select(character.id)
       editor.focusCell(character.x, character.y)
@@ -1294,7 +1306,57 @@ function cancelPortal(): void {
   editor.requestDraw()
 }
 
+/**
+ * The bar above the map: which scene is in hand, what it is called, and the
+ * button that makes another. One line, because a scene is a place and not a
+ * window.
+ */
+function syncPlaces(): void {
+  const select = element<HTMLSelectElement>('places')
+  const project = state.project
+  select.replaceChildren()
+  for (const place of project.places) {
+    const option = document.createElement('option')
+    option.value = place.id
+    option.textContent = place.name
+    select.append(option)
+  }
+  select.value = project.activePlaceId
+  const name = element<HTMLInputElement>('place-name')
+  if (document.activeElement !== name) name.value = here(project).name
+}
+
+function switchPlace(id: string): void {
+  if (!state.project.places.some((place) => place.id === id)) return
+  if (state.project.activePlaceId === id) return
+  state.history.begin(state.project)
+  state.project.activePlaceId = id
+  state.history.commit(state.project)
+  // The card in hand belongs to the scene that is no longer open.
+  state.selectedId = null
+  state.selectedPortalId = null
+  projectReplaced()
+}
+
+/** A new scene, empty and of the size a room likes, with a name to change. */
+function addPlace(): void {
+  const project = state.project
+  state.history.begin(project)
+  const id = nextPlaceId(project)
+  const place = createPlace(t('Scene {n}', { n: String(project.places.length + 1) }), 20, 15)
+  place.id = id
+  project.places.push(place)
+  project.activePlaceId = id
+  state.history.commit(project)
+  state.selectedId = null
+  state.selectedPortalId = null
+  projectReplaced()
+  element<HTMLSelectElement>('places').focus()
+  showToast(t('{name} is a new scene: paint it, then a door to reach it.', { name: place.name }))
+}
+
 function syncPanels(): void {
+  syncPlaces()
   markTiles(element('tiles'), state.tile, state.tool)
   markCharacters(element('characters'), state.kind, state.tool)
   markSheets(element('sheets'), state.sheet)
@@ -1309,12 +1371,12 @@ function syncPanels(): void {
 }
 
 function syncStatus(): void {
-  const { map, characters } = state.project
+  const { map, characters } = here(state.project)
   const painted = map.ground.filter((value) => value !== 0).length
-  const portals = state.project.portals.length
+  const portals = here(state.project).portals.length
   const scenes = state.project.scenes.length
   countsLabel.textContent = t(
-    '{cols}×{rows} tiles · {painted} painted · {characters} characters · portals {portals} · scenes {scenes}',
+    '{cols}×{rows} tiles · {painted} painted · {characters} characters · portals {portals} · cutscenes {scenes}',
     {
       cols: map.cols,
       rows: map.rows,
@@ -1554,7 +1616,7 @@ function undo(): void {
   const previous = state.history.undo(state.project)
   if (!previous) return
   state.project = previous
-  state.selectedId = state.project.characters.some((c) => c.id === state.selectedId)
+  state.selectedId = here(state.project).characters.some((c) => c.id === state.selectedId)
     ? state.selectedId
     : null
   renderCardNow()
@@ -1572,7 +1634,7 @@ function redo(): void {
   const next = state.history.redo(state.project)
   if (!next) return
   state.project = next
-  state.selectedId = state.project.characters.some((c) => c.id === state.selectedId)
+  state.selectedId = here(state.project).characters.some((c) => c.id === state.selectedId)
     ? state.selectedId
     : null
   renderCardNow()
@@ -1630,9 +1692,9 @@ function onMenu(action: MenuAction): void {
 function ensureCursor(): { col: number; row: number } {
   const existing = editor.cursor
   if (existing) return existing
-  const hero = state.project.characters.find((character) => character.kind === 'hero')
-  const col = hero ? Math.floor(hero.x) : Math.floor(state.project.map.cols / 2)
-  const row = hero ? Math.floor(hero.y) : Math.floor(state.project.map.rows / 2)
+  const hero = here(state.project).characters.find((character) => character.kind === 'hero')
+  const col = hero ? Math.floor(hero.x) : Math.floor(here(state.project).map.cols / 2)
+  const row = hero ? Math.floor(hero.y) : Math.floor(here(state.project).map.rows / 2)
   editor.setCursor(col, row)
   return { col, row }
 }
@@ -1905,7 +1967,7 @@ async function boot(): Promise<void> {
         create(portal) {
           state.history.begin(state.project)
           const created: Portal = { ...portal, id: nextPortalId(state.project) }
-          state.project.portals.push(created)
+          here(state.project).portals.push(created)
           state.history.commit(state.project)
           state.selectedPortalId = created.id
           state.selectedId = null
@@ -1954,7 +2016,7 @@ async function boot(): Promise<void> {
       scheduleSave()
     },
     cursor: (col, row) => {
-      const { cols, rows } = state.project.map
+      const { cols, rows } = here(state.project).map
       const inside = col >= 0 && row >= 0 && col < cols && row < rows
       cursorLabel.textContent = inside ? `${col}, ${row}` : ''
     }
@@ -1973,6 +2035,22 @@ async function boot(): Promise<void> {
   syncPanels()
   syncStatus()
   setSaved(restoredFromDraft ? t('Work in progress restored') : t('Saved'))
+
+  const placesSelect = element<HTMLSelectElement>('places')
+  placesSelect.addEventListener('change', () => switchPlace(placesSelect.value))
+  element('place-add').addEventListener('click', () => addPlace())
+  const placeName = element<HTMLInputElement>('place-name')
+  placeName.addEventListener('change', () => {
+    const place = here(state.project)
+    const name = placeName.value.trim().slice(0, 40) || place.name
+    if (name === place.name) return
+    state.history.begin(state.project)
+    place.name = name
+    state.history.commit(state.project)
+    syncPlaces()
+    renderCardNow()
+    scheduleSave()
+  })
 
   bindButtons()
   bindKeys()

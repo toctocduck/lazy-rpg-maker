@@ -107,6 +107,22 @@
       </aside>
 
       <main class="stage">
+        <div class="place-bar">
+          <span class="place-label" data-i18n>The scene</span>
+          <select id="places" aria-label="The scene"></select>
+          <span class="place-label" data-i18n>The name</span>
+          <input
+            id="place-name"
+            type="text"
+            maxlength="40"
+            spellcheck="false"
+            autocomplete="off"
+            aria-label="The name of the scene"
+          />
+          <button id="place-add" class="ghost small" data-i18n-title title="A new scene" data-i18n>
+            + New scene
+          </button>
+        </div>
         <canvas id="map" aria-label="The map: click and drag to paint"></canvas>
         <div class="hint">
           <span data-i18n>Drag to paint</span>

@@ -16,17 +16,16 @@ export interface PlaceSize {
   rows: number
 }
 
-/** The three sizes a first place can have, said in words and not in numbers. */
 export const PLACE_SIZES: PlaceSize[] = [
   { id: 'small', cols: 20, rows: 15 },
   { id: 'classic', cols: 32, rows: 22 },
   { id: 'large', cols: 60, rows: 40 }
 ]
 
+/** "Small · 20 × 15": one word for the kind, the numbers for the size. */
 export function placeSizeName(size: PlaceSize): string {
-  if (size.id === 'small') return t('One screen: a room, a cave, a shop')
-  if (size.id === 'large') return t('A wide place: a village, a wood, a field')
-  return t('A place to walk about in')
+  const name = size.id === 'small' ? t('Small') : size.id === 'large' ? t('Large') : t('Classic')
+  return `${name} · ${size.cols} × ${size.rows}`
 }
 
 export interface WelcomeHandlers {
@@ -96,13 +95,6 @@ export function openWelcome(
   }
   sizes.value = 'classic'
   body.append(field(t('The first place'), sizes))
-  body.append(
-    make(
-      'p',
-      'muted small-text',
-      t('Small is one screen with no camera to move, which is what a room wants. Large is a place you walk across.')
-    )
-  )
 
   const menu = make('input')
   menu.type = 'checkbox'
@@ -112,18 +104,11 @@ export function openWelcome(
   const menuField = make('label', 'check')
   menuField.append(menu, make('span', '', t('The game starts with a menu: new game, and continue')))
   body.append(menuField)
-  body.append(
-    make(
-      'p',
-      'muted small-text',
-      t('On, playing opens on the title with new game and continue. Off, it drops the player straight into the world.')
-    )
-  )
 
   const row = make('div', 'row end')
   const example = make('button', 'ghost', t('The example village'))
   example.id = 'welcome-example'
-  example.title = t('The village that comes with the app: a map, a mage, an errand and a chest.')
+  example.title = t('The village that comes with the app: a mage, an errand and a chest.')
   example.addEventListener('click', () => {
     closeDialog('welcome-overlay')
     handlers.example()

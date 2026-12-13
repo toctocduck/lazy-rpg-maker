@@ -6,6 +6,7 @@
 // goes, what it changes and when it is offered, in that order.
 
 import {
+  here,
   CHARACTERS,
   MAX_CHOICES,
   MAX_EFFECTS,
@@ -114,7 +115,7 @@ function current(): Project | null {
 function owner(): Character | null {
   const project = current()
   if (!project || !ownerId) return null
-  return project.characters.find((one) => one.id === ownerId) ?? null
+  return here(project).characters.find((one) => one.id === ownerId) ?? null
 }
 
 function talkOf(project: Project, who: Character): Conversation | null {
@@ -145,7 +146,7 @@ export function openTalk(project: Project, who: string, next: TalkHandlers): voi
   shown = project
   handlers = next
   ownerId = who
-  const person = project.characters.find((one) => one.id === who)
+  const person = here(project).characters.find((one) => one.id === who)
   const talk = person ? talkOf(project, person) : null
   openNode = talk?.nodes[0]?.id ?? null
   draw()

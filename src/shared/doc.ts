@@ -1271,6 +1271,11 @@ export interface Portal {
   sceneId: string | null
   /** The room you land in, or null for the open world. */
   roomId: string | null
+  /**
+   * The place it opens into, or null for the place it stands in. A door in a
+   * house goes to the house's own place; a stair inside a tower stays here.
+   */
+  placeId: string | null
 }
 
 // ---------------------------------- Scenes -----------------------------------
@@ -1352,17 +1357,36 @@ export interface Scene {
   chainId: string | null
 }
 
+/**
+ * A place: a meadow, a wood, a room, the deck of a ship. It has its own ground,
+ * its own people, its own doors and its own rooms, and it is edited on its own.
+ * A world with one place is the smallest game there is; a world with twenty is a
+ * country.
+ */
+export interface Place {
+  id: string
+  name: string
+  /** The ground, cell by cell. */
+  map: GameMap
+  /** Who is here: the hero, the neighbours, the chests, the boats. */
+  characters: Character[]
+  /** The doors that leave this place, or move inside it. */
+  portals: Portal[]
+  /** The rectangles where the camera stops: an interior, a clearing. */
+  rooms: Room[]
+}
+
 export interface Project {
   format: 'lazy-rpg-maker'
   version: number
   name: string
-  map: GameMap
-  characters: Character[]
+  /** The places of the world, in the order a person wants to see them. */
+  places: Place[]
+  /** Which place is in hand: the one the editor paints, the one the game is in. */
+  activePlaceId: string
   assets: Sheet[]
   /** PNG pictures for the scenes and the title: measured, carried, fitted. */
   pictures: Picture[]
-  rooms: Room[]
-  portals: Portal[]
   scenes: Scene[]
   /** The default transition of the world: portals and scenes can override it. */
   transition: TransitionId
@@ -1399,7 +1423,36 @@ export interface Project {
 }
 
 export const FORMAT = 'lazy-rpg-maker'
-export const FORMAT_VERSION = 12
+
+/**
+ * The place in hand: the one the editor paints and the one the game is in. Every
+ * window that used to say `here(project).map` says `here(project).map` now, and one
+ * line changes the scene for all of them.
+ */
+export function here(project: Project): Place {
+  const found = project.places.find((place) => place.id === project.activePlaceId)
+  return found ?? project.places[0]
+}
+
+/** A place by name, or the one in hand when the name is not there any more. */
+export function placeById(project: Project, id: string | null | undefined): Place {
+  if (!id) return here(project)
+  return project.places.find((place) => place.id === id) ?? here(project)
+}
+
+/** A new place of the given size, named after what it is. */
+export function createPlace(name: string, cols = DEFAULT_COLS, rows = DEFAULT_ROWS): Place {
+  return { id: 'p1', name, map: createMap(cols, rows), characters: [], portals: [], rooms: [] }
+}
+
+/** The first free id for a place: p2, p3, and so on. */
+export function nextPlaceId(project: Project): string {
+  let index = project.places.length + 1
+  while (project.places.some((place) => place.id === `p${index}`)) index += 1
+  return `p${index}`
+}
+
+export const FORMAT_VERSION = 13
 
 /** An empty world: all grass, hero in the middle. */
 export function createMap(cols = DEFAULT_COLS, rows = DEFAULT_ROWS): GameMap {
@@ -1462,7 +1515,7 @@ export function characterAt(
   ignore?: string | string[]
 ): Character | null {
   const skip = ignore === undefined ? [] : Array.isArray(ignore) ? ignore : [ignore]
-  for (const character of project.characters) {
+  for (const character of here(project).characters) {
     if (skip.includes(character.id)) continue
     if (Math.floor(character.x) === col && Math.floor(character.y) === row) return character
   }
@@ -1476,15 +1529,21 @@ export function isSolidAt(
   row: number,
   ignore?: string
 ): boolean {
-  if (!inMap(project.map, col, row)) return true
-  if (isSolidTile(tileAt(project.map, col, row))) return true
+  if (!inMap(here(project).map, col, row)) return true
+  if (isSolidTile(tileAt(here(project).map, col, row))) return true
   const character = characterAt(project, col, row, ignore)
   return character !== null && CHARACTERS[character.kind].solid
 }
 
 /** True when that cell is water, whatever the water rule says about it. */
-export function isWaterAt(project: Project, col: number, row: number): boolean {
-  return TILES[tileAt(project.map, col, row)]?.name === 'Water'
+export function isWaterAt(
+  project: Project,
+  col: number,
+  row: number,
+  /** The place to look in, or the one in hand. */
+  place: Place = here(project)
+): boolean {
+  return TILES[tileAt(place.map, col, row)]?.name === 'Water'
 }
 
 /** Which way a path leaves the picture, at an edge portal. */
@@ -1495,20 +1554,20 @@ export function portalExitDirection(project: Project, portal: Portal): Direction
     name: '',
     col: room ? room.col : 0,
     row: room ? room.row : 0,
-    cols: room ? room.cols : project.map.cols,
-    rows: room ? room.rows : project.map.rows
+    cols: room ? room.cols : here(project).map.cols,
+    rows: room ? room.rows : here(project).map.rows
   }
   return sideDirection(edgeSideOf(bounds, portal.col, portal.row))
 }
 
 export function findHero(project: Project): Character | null {
-  return project.characters.find((c) => c.kind === 'hero') ?? null
+  return here(project).characters.find((c) => c.kind === 'hero') ?? null
 }
 
 /** A name never used before, so two characters never share an id. */
 export function nextId(project: Project): string {
   let n = 1
-  const used = new Set(project.characters.map((c) => c.id))
+  const used = new Set(here(project).characters.map((c) => c.id))
   while (used.has(`p${n}`)) n += 1
   return `p${n}`
 }
@@ -1520,7 +1579,7 @@ function nextFreeId(used: Set<string>, prefix: string): string {
 }
 
 export function nextPortalId(project: Project): string {
-  return nextFreeId(new Set(project.portals.map((p) => p.id)), 'g')
+  return nextFreeId(new Set(here(project).portals.map((p) => p.id)), 'g')
 }
 
 export function nextSceneId(project: Project): string {
@@ -1566,7 +1625,7 @@ export function placeCharacter(
     combatSheetId: null,
     ride: defaultRide(kind)
   }
-  project.characters.push(created)
+  here(project).characters.push(created)
   return created
 }
 
@@ -1576,7 +1635,7 @@ export function moveCharacter(
   col: number,
   row: number
 ): boolean {
-  const character = project.characters.find((c) => c.id === id)
+  const character = here(project).characters.find((c) => c.id === id)
   if (!character) return false
   if (character.x === col && character.y === row) return false
   character.x = col
@@ -1585,21 +1644,21 @@ export function moveCharacter(
 }
 
 export function removeCharacter(project: Project, id: string): boolean {
-  const before = project.characters.length
-  project.characters = project.characters.filter((c) => c.id !== id)
-  return project.characters.length !== before
+  const before = here(project).characters.length
+  here(project).characters = here(project).characters.filter((c) => c.id !== id)
+  return here(project).characters.length !== before
 }
 
 /** The portal you are standing on, or null. */
 export function portalAt(project: Project, col: number, row: number): Portal | null {
-  for (const portal of project.portals) {
+  for (const portal of here(project).portals) {
     if (portal.col === col && portal.row === row) return portal
   }
   return null
 }
 
 export function findPortal(project: Project, id: string): Portal | null {
-  return project.portals.find((p) => p.id === id) ?? null
+  return here(project).portals.find((p) => p.id === id) ?? null
 }
 
 export function findScene(project: Project, id: string | null): Scene | null {
@@ -1629,12 +1688,18 @@ export function findSheet(project: Project, id: string | null): Sheet | null {
 
 export function findRoom(project: Project, id: string | null): Room | null {
   if (!id) return null
-  return project.rooms.find((room) => room.id === id) ?? null
+  return here(project).rooms.find((room) => room.id === id) ?? null
 }
 
 /** The room a cell belongs to, or null for the open world. */
-export function roomAt(project: Project, col: number, row: number): Room | null {
-  for (const room of project.rooms) {
+export function roomAt(
+  project: Project,
+  col: number,
+  row: number,
+  /** The place to look in, or the one in hand. */
+  place: Place = here(project)
+): Room | null {
+  for (const room of place.rooms) {
     if (col < room.col || row < room.row) continue
     if (col >= room.col + room.cols || row >= room.row + room.rows) continue
     return room
@@ -1643,7 +1708,7 @@ export function roomAt(project: Project, col: number, row: number): Room | null 
 }
 
 export function nextRoomId(project: Project): string {
-  return nextFreeId(new Set(project.rooms.map((r) => r.id)), 'r')
+  return nextFreeId(new Set(here(project).rooms.map((r) => r.id)), 'r')
 }
 
 /** The tiles the maker itself paints with, by index into TILES. */
@@ -1664,11 +1729,11 @@ export function findRoomSpot(
   rows: number,
   avoid: { col: number; row: number } | null = null
 ): Pick<Room, 'col' | 'row' | 'cols' | 'rows'> | null {
-  const width = Math.min(cols, project.map.cols)
-  const height = Math.min(rows, project.map.rows)
+  const width = Math.min(cols, here(project).map.cols)
+  const height = Math.min(rows, here(project).map.rows)
   if (width < 4 || height < 4) return null
-  for (let row = 1; row + height < project.map.rows; row += 1) {
-    for (let col = 1; col + width < project.map.cols; col += 1) {
+  for (let row = 1; row + height < here(project).map.rows; row += 1) {
+    for (let col = 1; col + width < here(project).map.cols; col += 1) {
       if (
         avoid &&
         avoid.col >= col &&
@@ -1681,14 +1746,14 @@ export function findRoomSpot(
       let free = true
       for (let y = row; y < row + height && free; y += 1) {
         for (let x = col; x < col + width; x += 1) {
-          if (isSolidTile(tileAt(project.map, x, y))) {
+          if (isSolidTile(tileAt(here(project).map, x, y))) {
             free = false
             break
           }
         }
       }
       if (!free) continue
-      const overlaps = project.rooms.some(
+      const overlaps = here(project).rooms.some(
         (room) =>
           col < room.col + room.cols &&
           col + width > room.col &&
@@ -1719,7 +1784,7 @@ export function buildInterior(
 ): { col: number; row: number } | null {
   const spot = findRoomSpot(project, 8, 6, start)
   if (!spot) return null
-  project.rooms.push({ id: nextRoomId(project), name, ...spot })
+  here(project).rooms.push({ id: nextRoomId(project), name, ...spot })
   for (let y = spot.row; y < spot.row + spot.rows; y += 1) {
     for (let x = spot.col; x < spot.col + spot.cols; x += 1) {
       const rim =
@@ -1727,14 +1792,14 @@ export function buildInterior(
         y === spot.row + spot.rows - 1 ||
         x === spot.col ||
         x === spot.col + spot.cols - 1
-      setTile(project.map, x, y, rim ? TILE_INDEX.wall : TILE_INDEX.stone)
+      setTile(here(project).map, x, y, rim ? TILE_INDEX.wall : TILE_INDEX.stone)
     }
   }
   const doorCol = spot.col + Math.floor(spot.cols / 2)
   const doorRow = spot.row + spot.rows - 1
   // The door itself is a hole in the wall, or the sailor could not leave.
-  setTile(project.map, doorCol, doorRow, TILE_INDEX.stone)
-  project.portals.push({
+  setTile(here(project).map, doorCol, doorRow, TILE_INDEX.stone)
+  here(project).portals.push({
     id: nextPortalId(project),
     kind: 'door',
     col: doorCol,
@@ -1744,7 +1809,8 @@ export function buildInterior(
     toDirection: 'down',
     transition: null,
     sceneId: null,
-    roomId: roomAt(project, start.col, start.row)?.id ?? null
+    roomId: roomAt(project, start.col, start.row)?.id ?? null,
+    placeId: null
   })
   return { col: doorCol, row: doorRow - 1 }
 }
@@ -1861,18 +1927,18 @@ export function edgeDestination(
 }
 
 export function removeRoom(project: Project, id: string): boolean {
-  const before = project.rooms.length
-  project.rooms = project.rooms.filter((room) => room.id !== id)
-  for (const portal of project.portals) {
+  const before = here(project).rooms.length
+  here(project).rooms = here(project).rooms.filter((room) => room.id !== id)
+  for (const portal of here(project).portals) {
     if (portal.roomId === id) portal.roomId = null
   }
-  return project.rooms.length !== before
+  return here(project).rooms.length !== before
 }
 
 export function removePortal(project: Project, id: string): boolean {
-  const before = project.portals.length
-  project.portals = project.portals.filter((p) => p.id !== id)
-  return project.portals.length !== before
+  const before = here(project).portals.length
+  here(project).portals = here(project).portals.filter((p) => p.id !== id)
+  return here(project).portals.length !== before
 }
 
 export function removeScene(project: Project, id: string): boolean {
@@ -1880,10 +1946,10 @@ export function removeScene(project: Project, id: string): boolean {
   project.scenes = project.scenes.filter((s) => s.id !== id)
   // A portal pointing at a scene that is gone must not point into the void,
   // and neither must a foe whose fight has just been deleted.
-  for (const portal of project.portals) {
+  for (const portal of here(project).portals) {
     if (portal.sceneId === id) portal.sceneId = null
   }
-  for (const character of project.characters) {
+  for (const character of here(project).characters) {
     if (character.battleSceneId === id) character.battleSceneId = null
   }
   return project.scenes.length !== before
@@ -1898,21 +1964,10 @@ export function cloneProject(project: Project): Project {
     transition: project.transition,
     rules: { ...project.rules },
     style: { ...project.style },
-    map: {
-      cols: project.map.cols,
-      rows: project.map.rows,
-      ground: [...project.map.ground]
-    },
-    characters: project.characters.map((c) => ({
-      ...c,
-      lines: [...c.lines],
-      gives: c.gives ? { ...c.gives } : null,
-      visibleIf: cloneCondition(c.visibleIf)
-    })),
+    places: project.places.map((place) => clonePlace(place)),
+    activePlaceId: project.activePlaceId,
     assets: project.assets.map((s) => ({ ...s, feet: { ...s.feet } })),
     pictures: project.pictures.map((picture) => ({ ...picture })),
-    rooms: project.rooms.map((room) => ({ ...room })),
-    portals: project.portals.map((p) => ({ ...p })),
     scenes: project.scenes.map((s) => ({ ...s, steps: s.steps.map(cloneStep) })),
     items: project.items.map((item) => ({ ...item, lines: [...item.lines] })),
     bag: { ...project.bag },
@@ -1954,6 +2009,24 @@ export function cloneProject(project: Project): Project {
   }
 }
 
+/** One place, copied to the last cell and the last character. */
+export function clonePlace(place: Place): Place {
+  return {
+    id: place.id,
+    name: place.name,
+    map: { cols: place.map.cols, rows: place.map.rows, ground: [...place.map.ground] },
+    characters: place.characters.map((c) => ({
+      ...c,
+      lines: [...c.lines],
+      gives: c.gives ? { ...c.gives } : null,
+      ride: c.ride ? { ...c.ride } : null,
+      visibleIf: cloneCondition(c.visibleIf)
+    })),
+    rooms: place.rooms.map((room) => ({ ...room })),
+    portals: place.portals.map((portal) => ({ ...portal }))
+  }
+}
+
 /** An independent copy of a gate: a test carries a value, and values are shared. */
 export function cloneCondition(condition: Condition): Condition {
   return { mode: condition.mode, tests: condition.tests.map((test) => ({ ...test })) }
@@ -1984,30 +2057,13 @@ export function projectsEqual(a: Project, b: Project): boolean {
   if (a.transition !== b.transition) return false
   if (canonical(a.rules) !== canonical(b.rules)) return false
   if (canonical(a.style) !== canonical(b.style)) return false
-  if (a.map.cols !== b.map.cols || a.map.rows !== b.map.rows) return false
-  if (a.map.ground.length !== b.map.ground.length) return false
-  for (let i = 0; i < a.map.ground.length; i++) {
-    if (a.map.ground[i] !== b.map.ground[i]) return false
-  }
-  if (a.characters.length !== b.characters.length) return false
-  for (let i = 0; i < a.characters.length; i++) {
-    const x = a.characters[i]
-    const y = b.characters[i]
-    if (x.id !== y.id || x.kind !== y.kind || x.x !== y.x || x.y !== y.y) return false
-    if (x.direction !== y.direction || x.sheetId !== y.sheetId) return false
-    if (x.lines.length !== y.lines.length) return false
-    for (let j = 0; j < x.lines.length; j++) {
-      if (x.lines[j] !== y.lines[j]) return false
-    }
-    if (canonical(x.gives) !== canonical(y.gives)) return false
-    if (canonical(x.visibleIf) !== canonical(y.visibleIf)) return false
-    if (x.battleSceneId !== y.battleSceneId || x.combatSheetId !== y.combatSheetId) return false
-  }
+  // The places hold the ground, the people, the doors and the rooms: one
+  // comparison, and a stroke in the scene in hand is a step of history.
+  if (a.activePlaceId !== b.activePlaceId) return false
+  if (canonical(a.places) !== canonical(b.places)) return false
   return (
     canonical(a.assets) === canonical(b.assets) &&
     canonical(a.pictures) === canonical(b.pictures) &&
-    canonical(a.rooms) === canonical(b.rooms) &&
-    canonical(a.portals) === canonical(b.portals) &&
     canonical(a.scenes) === canonical(b.scenes) &&
     // The music is a part of the project like the map is: a note added to a
     // song is a step of history, and a reason to write the file.
@@ -2043,7 +2099,7 @@ export function battleSceneSteps(project: Project, kind: CombatKind): SceneStep[
   const system = COMBAT_SYSTEMS[kind]
   if (!system.scene) return []
   const hero = findHero(project)
-  const foe = project.characters.find((c) => c.kind !== 'hero') ?? null
+  const foe = here(project).characters.find((c) => c.kind !== 'hero') ?? null
   const steps: SceneStep[] = []
 
   if (system.family === 'turns') {
@@ -2131,45 +2187,53 @@ export interface Issue {
 /** Everything that could quietly produce a broken or pointless game. */
 export function checkProject(project: Project): Issue[] {
   const issues: Issue[] = []
+  // The people of every scene, because a fight, an errand or a gate can name
+  // somebody who lives in another one.
+  const everybody = project.places.flatMap((place) => place.characters)
 
-  const seen = new Map<string, string>()
-  for (const portal of project.portals) {
-    const cell = `${portal.col},${portal.row}`
-    if (seen.has(cell)) {
-      issues.push({
-        level: 'error',
-        key: 'portal-twice',
-        values: { first: seen.get(cell) ?? '', second: portal.id, cell }
-      })
-    }
-    seen.set(cell, portal.id)
-
-    const target = tileAt(project.map, portal.toCol, portal.toRow)
-    if (isSolidTile(target)) {
-      issues.push({
-        level: 'error',
-        key: 'portal-in-wall',
-        values: { id: portal.id, col: portal.toCol, row: portal.toRow }
-      })
-    }
-    if (portal.col === portal.toCol && portal.row === portal.toRow) {
-      issues.push({ level: 'error', key: 'portal-same-cell', values: { id: portal.id } })
-    }
-    if (portal.kind === 'edge') {
-      const room = roomAt(project, portal.col, portal.row)
-      if (!room || !onRoomBorder(room, portal.col, portal.row)) {
-        issues.push({ level: 'info', key: 'edge-not-on-border', values: { id: portal.id } })
+  // A door is checked in two scenes at once: the one it stands in and the one it
+  // opens into, which is a different map as soon as the game has more than one.
+  for (const place of project.places) {
+    const seen = new Map<string, string>()
+    for (const portal of place.portals) {
+      const cell = `${portal.col},${portal.row}`
+      if (seen.has(cell)) {
+        issues.push({
+          level: 'error',
+          key: 'portal-twice',
+          values: { first: seen.get(cell) ?? '', second: portal.id, cell }
+        })
       }
-    }
-    // A ship opens into its own rooms. Landed in the open world it is a door
-    // that happens to look like a ship, and the author should know.
-    if (PORTALS[portal.kind]?.indoor && !roomAt(project, portal.toCol, portal.toRow)) {
-      issues.push({ level: 'error', key: 'portal-no-interior', values: { id: portal.id } })
+      seen.set(cell, portal.id)
+
+      const arrival = placeById(project, portal.placeId)
+      const target = tileAt(arrival.map, portal.toCol, portal.toRow)
+      if (isSolidTile(target)) {
+        issues.push({
+          level: 'error',
+          key: 'portal-in-wall',
+          values: { id: portal.id, col: portal.toCol, row: portal.toRow }
+        })
+      }
+      if (portal.placeId === null && portal.col === portal.toCol && portal.row === portal.toRow) {
+        issues.push({ level: 'error', key: 'portal-same-cell', values: { id: portal.id } })
+      }
+      if (portal.kind === 'edge') {
+        const room = roomAt(project, portal.col, portal.row, place)
+        if (!room || !onRoomBorder(room, portal.col, portal.row)) {
+          issues.push({ level: 'info', key: 'edge-not-on-border', values: { id: portal.id } })
+        }
+      }
+      // A ship opens into its own rooms. Landed in the open world it is a door
+      // that happens to look like a ship, and the author should know.
+      if (PORTALS[portal.kind]?.indoor && !roomAt(project, portal.toCol, portal.toRow, arrival)) {
+        issues.push({ level: 'error', key: 'portal-no-interior', values: { id: portal.id } })
+      }
     }
   }
 
-  const hasWater = project.map.ground.some(
-    (value) => TILES[value]?.name === 'Water'
+  const hasWater = project.places.some((place) =>
+    place.map.ground.some((value) => TILES[value]?.name === 'Water')
   )
   if (hasWater && project.rules.water === 'walk') {
     issues.push({ level: 'info', key: 'water-walk', values: {} })
@@ -2210,7 +2274,7 @@ export function checkProject(project: Project): Issue[] {
     }
     if (system.sprite === 'none') continue
     for (const id of cast) {
-      const character = project.characters.find((entry) => entry.id === id)
+      const character = everybody.find((entry) => entry.id === id)
       if (character && !character.combatSheetId) {
         issues.push({
           level: 'info',
@@ -2246,7 +2310,7 @@ export function checkProject(project: Project): Issue[] {
       givers.set(quest.giverId, quest.name)
     }
     if (quest.kind === 'fight') {
-      const target = project.characters.find((one) => one.id === quest.targetId)
+      const target = everybody.find((one) => one.id === quest.targetId)
       if (!target || !target.battleSceneId) {
         issues.push({
           level: 'info',
@@ -2258,7 +2322,7 @@ export function checkProject(project: Project): Issue[] {
     if (quest.itemId && (quest.kind === 'fetch' || quest.kind === 'find')) {
       // Where could it come from? A container, the starting bag, or a reward.
       const item = project.items.find((one) => one.id === quest.itemId)
-      const fromContainer = project.characters.some((c) => c.gives?.itemId === quest.itemId)
+      const fromContainer = everybody.some((c) => c.gives?.itemId === quest.itemId)
       const fromStart = (item?.start ?? 0) >= quest.count
       const fromReward = project.quests.some(
         (other) => other.id !== quest.id && other.reward?.itemId === quest.itemId
@@ -2273,7 +2337,9 @@ export function checkProject(project: Project): Issue[] {
     }
   }
 
-  const used = new Set(project.portals.map((portal) => portal.sceneId))
+  const used = new Set(
+    project.places.flatMap((place) => place.portals.map((portal) => portal.sceneId))
+  )
   for (const scene of project.scenes) {
     if (!used.has(scene.id)) {
       issues.push({ level: 'info', key: 'scene-unused', values: { name: scene.name } })
@@ -2296,7 +2362,7 @@ export function checkProject(project: Project): Issue[] {
 
   // A thing you can climb on answers the action key before anything else, so
   // what it holds can never come out: one of the two has to go.
-  for (const character of project.characters) {
+  for (const place of project.places) for (const character of place.characters) {
     if (!character.ride) continue
     if (character.gives) {
       issues.push({
@@ -2307,7 +2373,7 @@ export function checkProject(project: Project): Issue[] {
     }
     // A hull needs water: on grass it is a bench with a sail, and the game will
     // not let anybody aboard.
-    if (character.ride.floats && !isWaterAt(project, character.x, character.y)) {
+    if (character.ride.floats && !isWaterAt(project, character.x, character.y, place)) {
       issues.push({
         level: 'info',
         key: 'boat-on-land',
@@ -2329,8 +2395,8 @@ export function checkProject(project: Project): Issue[] {
   // that is already taken, or one waiting for a condition the hero itself would
   // have to open.
   const occupied = new Map<string, Character>()
-  for (const character of project.characters) {
-    const cell = `${character.x},${character.y}`
+  for (const place of project.places) for (const character of place.characters) {
+    const cell = `${place.id}:${character.x},${character.y}`
     const first = occupied.get(cell)
     if (first) {
       issues.push({
@@ -2364,7 +2430,7 @@ export function checkProject(project: Project): Issue[] {
       for (const choice of node.choices) gates.push(choice.when)
     }
   }
-  for (const character of project.characters) gates.push(character.visibleIf)
+  for (const character of everybody) gates.push(character.visibleIf)
 
   const readFlags = new Set<string>()
   const writtenFlags = new Set<string>()
@@ -2411,7 +2477,7 @@ export function checkProject(project: Project): Issue[] {
       if (node.next) reached.add(node.next)
       for (const choice of node.choices) if (choice.to) reached.add(choice.to)
     }
-    const owner = project.characters.find((one) => one.id === talk.ownerId)
+    const owner = here(project).characters.find((one) => one.id === talk.ownerId)
     const ownerName = owner ? nameOf(project, owner) : talk.ownerId
     for (const node of talk.nodes) {
       if (reached.has(node.id)) continue
@@ -2717,7 +2783,7 @@ function pruneGates(project: Project): void {
   const quests = new Set(project.quests.map((one) => one.id))
   const keep = (test: Test): boolean =>
     test.kind === 'quest' ? quests.has(test.questId) : flags.has(test.flagId)
-  for (const who of project.characters) who.visibleIf.tests = who.visibleIf.tests.filter(keep)
+  for (const who of here(project).characters) who.visibleIf.tests = who.visibleIf.tests.filter(keep)
   for (const talk of project.conversations) {
     for (const node of talk.nodes) {
       for (const choice of node.choices) choice.when.tests = choice.when.tests.filter(keep)
@@ -3058,7 +3124,10 @@ function normalizePortals(
       transition: isTransition(raw.transition) ? raw.transition : null,
       sceneId:
         typeof raw.sceneId === 'string' && sceneIds.has(raw.sceneId) ? raw.sceneId : null,
-      roomId: typeof raw.roomId === 'string' && roomIds.has(raw.roomId) ? raw.roomId : null
+      roomId: typeof raw.roomId === 'string' && roomIds.has(raw.roomId) ? raw.roomId : null,
+      // The place is checked once every place has an id: a door to nowhere is
+      // read as a door that stays here.
+      placeId: typeof raw.placeId === 'string' ? raw.placeId : null
     })
     if (portals.length >= MAX_PORTALS) break
   }
@@ -3479,8 +3548,7 @@ function normalizeCoins(data: unknown): Coins {
 
 /** Turns any data into a valid project. It never fails. */
 export function normalizeProject(data: unknown): Project {
-  const raw = (data ?? {}) as Partial<Project>
-  const map = normalizeMap(raw.map)
+  const raw = (data ?? {}) as Partial<Project> & Record<string, unknown>
   // The chains come first: a scene, a quest and a talk all name one, and a name
   // that is not there has to be dropped rather than kept as a promise.
   const chains = normalizeChains(raw.chains)
@@ -3489,44 +3557,78 @@ export function normalizeProject(data: unknown): Project {
   // and checked against the real ones at the end.
   const gateIds: GateIds = { flags: rawIds(raw.flags), quests: rawIds(raw.quests) }
   const assets = normalizeAssets(raw.assets)
+  const assetIds = new Set(assets.map((sheet) => sheet.id))
   const pictures = normalizePictures(raw.pictures)
   const pictureIds = new Set(pictures.map((picture) => picture.id))
-  const rooms = normalizeRooms(raw.rooms, map)
   const music = normalizeMusic(raw.music)
+
+  // The places. A file written before places existed keeps the ground, the
+  // people, the doors and the rooms at the top: it becomes the first place, and
+  // nothing of it is lost.
+  const rawPlaces = Array.isArray(raw.places) ? (raw.places as Array<Partial<Place>>) : []
+  const legacy = rawPlaces.length === 0
+  const sources: Array<Partial<Place> & Record<string, unknown>> = legacy
+    ? [raw as Partial<Place> & Record<string, unknown>]
+    : (rawPlaces as Array<Partial<Place> & Record<string, unknown>>)
+  const maps = sources.map((source) => normalizeMap(source.map))
+  const first = maps[0] ?? normalizeMap(null)
+
   const scenes = normalizeScenes(
     raw.scenes,
-    map,
+    first,
     pictureIds,
     new Set(music.songs.map((song) => song.id)),
     chains
   )
-  const characters = normalizeCharacters(
-    raw.characters,
-    map,
-    new Set(assets.map((s) => s.id)),
-    new Set(scenes.map((s) => s.id)),
-    gateIds
-  )
-  const items = normalizeItems(raw.items)
-  const coins = normalizeCoins(raw.coins)
-  const portals = normalizePortals(
-    raw.portals,
-    map,
-    new Set(scenes.map((s) => s.id)),
-    new Set(rooms.map((r) => r.id))
-  )
-  const name =
-    typeof raw.name === 'string' && raw.name.trim()
-      ? raw.name.trim().slice(0, 60)
-      : 'My game'
+  const sceneIds = new Set(scenes.map((scene) => scene.id))
 
-  // Without a hero there is nothing to play: put one in the middle.
-  if (!characters.some((c) => c.kind === 'hero')) {
-    characters.unshift({
+  const places: Place[] = []
+  const placeIds = new Set<string>()
+  sources.forEach((source, index) => {
+    const map = maps[index]
+    let id =
+      typeof source.id === 'string' && source.id.trim() ? source.id.trim().slice(0, 12) : ''
+    if (!id) id = `p${index + 1}`
+    if (placeIds.has(id)) id = `${id}-${index + 1}`
+    placeIds.add(id)
+    // A file from before places has no name of its own for the ground: the name
+    // at the top is the name of the game, and a place called after the game
+    // would be nonsense. Such a file gets a plain "A place".
+    const name =
+      !legacy && typeof source.name === 'string' && source.name.trim()
+        ? source.name.trim().slice(0, 40)
+        : t('A place')
+    const rooms = normalizeRooms(source.rooms, map)
+    const characters = normalizeCharacters(source.characters, map, assetIds, sceneIds, gateIds)
+    const portals = normalizePortals(
+      source.portals,
+      map,
+      sceneIds,
+      new Set(rooms.map((room) => room.id))
+    )
+    places.push({ id, name, map, characters, rooms, portals })
+  })
+  if (!places.length) places.push(createPlace(t('A place')))
+
+  // A door that names a place nobody has stays where it is, and a door into its
+  // own place is a stair: no id, so the game knows it is the same scene.
+  for (const place of places) {
+    for (const portal of place.portals) {
+      if (portal.placeId && !placeIds.has(portal.placeId)) portal.placeId = null
+      if (portal.placeId === place.id) portal.placeId = null
+    }
+  }
+
+  // Without a hero there is nothing to play: one appears in the middle of the
+  // first place, which is where a new game begins.
+  const everybody = places.flatMap((place) => place.characters)
+  if (!everybody.some((one) => one.kind === 'hero')) {
+    const home = places[0]
+    home.characters.unshift({
       id: 'hero',
       kind: 'hero',
-      x: Math.floor(map.cols / 2),
-      y: Math.floor(map.rows / 2),
+      x: Math.floor(home.map.cols / 2),
+      y: Math.floor(home.map.rows / 2),
       lines: [],
       conversationId: null,
       direction: 'down',
@@ -3541,11 +3643,19 @@ export function normalizeProject(data: unknown): Project {
     })
   }
 
+  const name =
+    typeof raw.name === 'string' && raw.name.trim()
+      ? raw.name.trim().slice(0, 60)
+      : 'My game'
+
+  const items = normalizeItems(raw.items)
+  const coins = normalizeCoins(raw.coins)
   // The story comes last, because a choice can name anything at all: a quest, a
-  // scene, an item, a coin. The lists are known only here.
-  const quests = normalizeQuests(raw.quests, characters, items, coins, map, chains)
+  // scene, an item, a coin. The lists are known only here, and the people of
+  // every place count: a giver can live in another scene.
+  const quests = normalizeQuests(raw.quests, everybody, items, coins, first, chains)
   const flags = normalizeFlags(raw.flags, chains)
-  const conversations = normalizeConversations(raw.conversations, characters, chains, {
+  const conversations = normalizeConversations(raw.conversations, everybody, chains, {
     flags: new Set(flags.map((flag) => flag.id)),
     items: new Set(items.map((item) => item.id)),
     quests: new Set(quests.map((quest) => quest.id)),
@@ -3553,21 +3663,24 @@ export function normalizeProject(data: unknown): Project {
     currencies: new Set(coins.currencies.map((coin) => coin.id))
   })
 
+  const activePlaceId =
+    typeof raw.activePlaceId === 'string' && places.some((place) => place.id === raw.activePlaceId)
+      ? raw.activePlaceId
+      : places[0].id
+
   const project: Project = {
     format: FORMAT,
     version: FORMAT_VERSION,
     name,
+    places,
+    activePlaceId,
     transition: isTransition(raw.transition) ? raw.transition : DEFAULT_TRANSITION,
     rules: normalizeRules(raw.rules),
     style: normalizeStyle(raw.style),
-    map,
-    characters,
     assets,
     pictures,
-    rooms,
-    portals,
     scenes,
-    items: items,
+    items,
     bag: normalizeBag(raw.bag),
     coins,
     combat: normalizeCombat(raw.combat),

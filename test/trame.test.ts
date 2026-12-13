@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  here,
   CHAIN_COLOURS,
   UNCHAINED_COLOUR,
   cloneProject,
@@ -151,7 +152,7 @@ describe('the map of the story', () => {
 
   it('names people by their sheet when they have one, and by their kind when not', () => {
     const project = storyProject()
-    const mage = project.characters.find((one) => one.id === 'mage')
+    const mage = here(project).characters.find((one) => one.id === 'mage')
     expect(personName(project, mage!)).toBe('Mage')
   })
 })
@@ -340,7 +341,7 @@ describe('the chains of a world', () => {
     expect(graph.nodes.find((node) => node.id === `${QUEST}q1`)?.chainId).toBe('k1')
     expect(graph.nodes.find((node) => node.id === `${SCENE}scene1`)?.chainId).toBe('k1')
     expect(graph.nodes.find((node) => node.id === `${FLAG}f1`)?.chainId).toBe('k2')
-    expect(graph.nodes.find((node) => node.id === `${TALK}${project.characters[2].id}`)?.chainId).toBe(
+    expect(graph.nodes.find((node) => node.id === `${TALK}${here(project).characters[2].id}`)?.chainId).toBe(
       'k2'
     )
   })

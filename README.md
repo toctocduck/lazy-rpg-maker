@@ -14,6 +14,11 @@ want your own art, there is one format to respect and no metadata to fill in.
 
 ## What it does
 
+- **Scenes as places**: a game is a list of scenes, the way GB Studio keeps them —
+  each with its own ground, its own people and its own doors. The bar over the
+  canvas says which one you are painting, renames it, and adds another. A door can
+  stay inside its scene or open into another one, and the wizard places the far end
+  on a small map of the scene of arrival.
 - **13 grounds** to paint with a brush or a bucket, from grass to water, roofs
   and boulders.
 - **6 characters** to place: a hero, a farmer, a mage, a cat, a sign and a
@@ -194,21 +199,41 @@ for a boulder, a bush, a sign post. The shapes live in `collision.ts` and
 block like another. The hero collides with its feet, which is what lets you stand
 with your head over the tile in front of you, like the games of that era.
 
-## Portals, rooms and cutscenes
+## Scenes, portals and cutscenes
 
-**One map, many places.** There is one map, and a room is a rectangle of it the
-camera stays inside (`Rooms`, in the World window). Walk through a door and the
-hero is moved to another cell of the same map, with the screen fading in
-between; the camera is then locked to the room, so the meadow outside is not
-visible. This is how the games of that era often did it: one big table, a camera
-that follows a rule, and no loading at all. It also means a portal is a jump and
-not a change of world, and nothing can ever be "missing".
+**One scene, one place.** A game is a list of scenes, the way GB Studio keeps them:
+the village, the meadow, the cave, the deck of a ship. Each one has its own map,
+its own people, its own doors and its own rooms, and the editor paints one at a
+time. The bar over the canvas says which scene is in hand, lets you rename it, and
+adds a new one — a new scene is an empty twenty by fifteen place with nothing in it
+but its own ground. Nothing is decided by where a scene sits on some larger picture,
+because there is no larger picture: the world *is* the list.
+
+**A door either stays or leaves.** The wizard asks where the way in is, where it
+comes out, and — once the game has more than one scene — **which scene**. Name the
+scene the door is standing in and it is a stair, a cellar, a corridor of the house
+you are already in. Name another one and it is a road between two places: the
+ground, the people and the rooms all change, and a save remembers which scene the
+hero was standing in. The far end is placed on a small map of the scene of arrival,
+so the other side of a door is always chosen by hand and never guessed.
+
+**Rooms are not scenes.** A room is a rectangle of one scene's map that the camera
+stays inside (`Rooms`, in the World window). That is how a house is four walls
+around a borrowed corner of the same ground, with no second map to keep in step; a
+door that leaves for another scene drops the room and lets the camera follow the
+hero again.
+
+**An open world, if you want one,** is a wide scene with roads in it and doors on
+its edges that lead to the narrow ones. The maker does not insist either way: twenty
+small scenes are a game, and so is one open field.
 
 A portal has a kind (which decides its art, its animation and how long the trip
 takes), a way in, a way out, a direction to face on arrival, an optional
-transition of its own, and an optional scene to play when you arrive. A portal
-does not fire twice in a row: after you land on one, it stays quiet until you
-step off it, or two doors facing each other would bounce you for ever.
+transition of its own, and an optional scene to play when you arrive. Its card on
+the right says which scene it opens into and lets you change it; the arrival cell
+is then measured on that scene's map, and the door starts pointing at its middle.
+A portal does not fire twice in a row: after you land on one, it stays quiet until
+you step off it, or two doors facing each other would bounce you for ever.
 
 There are **thirteen kinds**, and they are not all the same sort of thing:
 
@@ -972,11 +997,12 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 345 unit tests
+npm test             # 353 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
-The end-to-end run opens the app, paints, fills, undoes, places a character,
+The end-to-end run opens the app, adds a scene, renames it, goes back to the
+village, paints, fills, undoes, places a character,
 writes its lines, types `wasd` in the name of the game to watch the letters land
 instead of the camera moving, opens the AI picker and closes it, places a portal through the
 wizard and checks where it comes out, takes it away again, adds a step to the
@@ -995,11 +1021,13 @@ rules and on again, picks the tune of a new game from a list, gives a scene a st
 that changes the music and the scene a song of its own, then builds a game file from
 the export
 and plays *that* — so the promise "one file that works" is checked, not assumed.
-There are 428 checks, in English and in Italian. Screenshots land in
+There are 436 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
-refusals, the PNG header reader, a portal trip and its no-bounce rule, the road
+refusals, the PNG header reader, a portal trip and its no-bounce rule, a door that
+leaves for another scene and the save that remembers which one, an old file that
+opens as a single scene, the road
 that leaves one room and comes back from the far side of the next one, every
 water rule and the drowning clock, the hearts and the two ways back, the horse you
 climb on and the boat that floats over water the rules would not let a walker

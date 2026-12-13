@@ -15,6 +15,11 @@ metadati da riempire.
 
 ## Cosa c'è
 
+- **Scene come posti**: un gioco è un elenco di scene, come le tiene GB Studio —
+  ognuna col suo terreno, la sua gente e le sue porte. La barra sopra il disegno
+  dice quale stai dipingendo, te la fa rinominare e ne aggiunge un'altra. Una porta
+  può restare nella sua scena o aprirsi in un'altra, e la procedura guidata posa
+  l'altro capo su una piccola mappa della scena d'arrivo.
 - **13 terreni** da dipingere con pennello o secchio, dall'erba all'acqua, dai
   tetti ai sassi.
 - **6 personaggi** da posare: eroe, contadino, maga, gatto, cartello e tesoro.
@@ -202,22 +207,41 @@ sembrare una cosa e bloccarne un'altra. L'eroe collide con i piedi: è quello ch
 permette di stare con la testa sopra la casella davanti, come nei giochi di
 quell'epoca.
 
-## Portali, stanze e cutscene
+## Scene, portali e cutscene
 
-**Una mappa, tanti posti.** La mappa è una sola, e una stanza è un rettangolo di
-quella mappa in cui la telecamera resta (`Stanze`, nella finestra Mondo). Attraversi
-una porta e l'eroe viene spostato in un'altra casella della stessa mappa, con lo
-schermo che sfuma nel mezzo; poi la telecamera si blocca sulla stanza, quindi il
-prato fuori non si vede. È così che quei giochi lo facevano spesso: un tavolo
-grande, una telecamera con una regola, e nessun caricamento. Vuol dire anche che un
-portale è un salto e non un cambio di mondo, e che non può mancare niente.
+**Una scena, un posto.** Un gioco è un elenco di scene, come le tiene GB Studio: il
+villaggio, il prato, la grotta, il ponte di una nave. Ognuna ha la sua mappa, la sua
+gente, le sue porte e le sue stanze, e l'editor ne dipinge una alla volta. La barra
+sopra il disegno dice quale scena hai in mano, te la fa rinominare e ne aggiunge una
+nuova — una scena nuova è un posto vuoto venti per quindici, con nient'altro che il
+suo terreno. Niente dipende da dove la scena sta in un quadro più grande, perché un
+quadro più grande non c'è: il mondo *è* l'elenco.
 
-Un portale ha un tipo (che decide disegno, animazione e durata del viaggio), un
-punto di entrata, uno di uscita, una direzione in cui guardare all'arrivo, una
-transizione propria se vuoi, e una scena da suonare quando arrivi. Un portale non
-scatta due volte di fila: appena sei arrivato su uno resta zitto finché non ne
-scendi, altrimenti due porte una davanti all'altra ti farebbero rimbalzare per
-sempre.
+**Una porta o resta o se ne va.** La procedura guidata chiede dov'è l'entrata, dove si
+esce e — quando il gioco ha più di una scena — **in quale scena**. Se nomini la scena
+in cui la porta si trova, è una scala, una cantina, un corridoio della casa in cui sei
+già. Se ne nomini un'altra, è una strada fra due posti: cambiano terreno, gente e
+stanze, e il salvataggio ricorda in quale scena stava l'eroe. L'altro capo si
+posiziona su una piccola mappa della scena d'arrivo, quindi il là di una porta lo
+scegli sempre tu.
+
+**Le stanze non sono scene.** Una stanza è un rettangolo della mappa di una scena in
+cui la telecamera resta (`Stanze`, nella finestra Mondo). È così che una casa sono
+quattro muri intorno a un angolo preso in prestito dallo stesso terreno, senza una
+seconda mappa da tenere allineata; una porta che parte per un'altra scena lascia la
+stanza e ridà la telecamera all'eroe.
+
+**Un mondo aperto, se lo vuoi,** è una scena larga con le strade dentro e le porte ai
+suoi bordi che portano a quelle strette. Il maker non obbliga in nessuno dei due
+sensi: venti scene piccole sono un gioco, e un campo aperto solo anche.
+
+Un portale ha un tipo (che decide disegno, animazione e durata del viaggio), un punto
+di entrata, uno di uscita, una direzione in cui guardare all'arrivo, una transizione
+propria se vuoi, e una scena da suonare quando arrivi. La sua scheda a destra dice in
+quale scena si apre e te la fa cambiare; la casella d'arrivo viene poi misurata sulla
+mappa di quella scena, e la porta ricomincia a puntare al suo centro. Un portale non
+scatta due volte di fila: appena sei arrivato su uno resta zitto finché non ne scendi,
+altrimenti due porte una davanti all'altra ti farebbero rimbalzare per sempre.
 
 I tipi sono **tredici**, e non sono tutti la stessa cosa:
 
@@ -1002,11 +1026,12 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 345 test automatici
+npm test             # 353 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
-Il giro end-to-end apre l'app, dipinge, riempie, annulla, posa un personaggio,
+Il giro end-to-end apre l'app, aggiunge una scena, la rinomina, torna al villaggio,
+dipinge, riempie, annulla, posa un personaggio,
 scrive cosa dice, scrive `wasd` nel nome del gioco per vedere arrivare le lettere
 invece della telecamera che si sposta, apre l'elenco delle AI e lo chiude, posa un portale con la
 procedura guidata e controlla dove esce, lo toglie, aggiunge un passo alla cutscene
@@ -1026,12 +1051,13 @@ una nota per ogni campo di quella finestra, fa suonare il brano e lo ferma, speg
 riaccende la musica
 nelle regole, dà a una scena un passo che cambia il motivo, poi costruisce un file
 di gioco dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 428 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 436 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
 di sprite e i rifiuti, la lettura dell'intestazione PNG, un viaggio fra portali e
-la regola che evita il rimbalzo, il sentiero che esce da una stanza e rientra dal
+la regola che evita il rimbalzo, una porta che parte per un'altra scena e il
+salvataggio che ricorda quale, un file vecchio che si apre come una scena sola, il sentiero che esce da una stanza e rientra dal
 lato opposto della successiva, ogni regola dell'acqua e l'orologio
 dell'annegamento, i cuori e i due ritorni, il cavallo su cui si sale e la barca che
 galleggia dove le regole non farebbero passare chi va a piedi, lo scendere che vuole

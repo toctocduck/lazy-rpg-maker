@@ -13,6 +13,7 @@
 // there for anybody to see.
 
 import {
+  here,
   CHARACTERS,
   UNCHAINED_COLOUR,
   type Character,
@@ -131,7 +132,7 @@ export function buildStoryGraph(project: Project): StoryGraph {
 
   // Who speaks, who hands out an errand, who holds something, and who is only
   // there when a gate opens: a card for each one that does anything at all.
-  const speakers = project.characters.filter(
+  const speakers = here(project).characters.filter(
     (who) =>
       who.conversationId ||
       project.quests.some((quest) => quest.giverId === who.id) ||
@@ -178,7 +179,7 @@ export function buildStoryGraph(project: Project): StoryGraph {
 
   // The nodes of every conversation, and their arrows.
   for (const talk of project.conversations) {
-    const owner = project.characters.find((one) => one.id === talk.ownerId)
+    const owner = here(project).characters.find((one) => one.id === talk.ownerId)
     if (!owner) continue
     talk.nodes.forEach((node, index) => {
       const said = node.lines.filter((line) => line.trim())
@@ -276,7 +277,7 @@ export function buildStoryGraph(project: Project): StoryGraph {
 
   // The errands, and the person who starts them.
   for (const quest of project.quests) {
-    const giver = project.characters.find((one) => one.id === quest.giverId)
+    const giver = here(project).characters.find((one) => one.id === quest.giverId)
     add({
       id: `${QUEST}${quest.id}`,
       kind: 'quest',

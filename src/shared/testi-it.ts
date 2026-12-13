@@ -74,8 +74,8 @@ export const ITALIAN: Record<string, string> = {
   'That file does not look like a project.': 'Quel file non sembra un progetto.',
 
   // Barra di stato e salvataggio
-  '{cols}×{rows} tiles · {painted} painted · {characters} characters · portals {portals} · scenes {scenes}':
-    '{cols}×{rows} caselle · {painted} dipinte · {characters} personaggi · portali {portals} · scene {scenes}',
+  '{cols}×{rows} tiles · {painted} painted · {characters} characters · portals {portals} · cutscenes {scenes}':
+    '{cols}×{rows} caselle · {painted} dipinte · {characters} personaggi · portali {portals} · cutscene {scenes}',
   'Saving…': 'Sto salvando…',
   Saved: 'Salvato',
   'Could not save': 'Non riesco a salvare',
@@ -1060,23 +1060,27 @@ export const ITALIAN: Record<string, string> = {
   'Load the example village': 'Carica il villaggio d\'esempio',
   '{name}: a world to fill.': '{name}: un mondo da riempire.',
   'The example village is open.': 'Il villaggio d\'esempio è aperto.',
-  'One screen: a room, a cave, a shop': 'Una schermata: una stanza, una grotta, un negozio',
-  'A wide place: a village, a wood, a field': 'Un posto largo: un villaggio, un bosco, un campo',
-  'A place to walk about in': 'Un posto in cui camminare',
+  Classic: 'Classico',
   'An empty world, and the first place to fill. You can change all of this later, and nothing here is forever.':
     'Un mondo vuoto, e il primo posto da riempire. Tutto si può cambiare dopo, e niente qui è per sempre.',
   'This replaces what is open now. The autosave follows the new project, so keep what you like before you go on.':
     'Questo sostituisce quello che è aperto adesso. Il salvataggio automatico segue il progetto nuovo, quindi tieni da parte quello che ti piace prima di andare avanti.',
   'The first place': 'Il primo posto',
-  'Small is one screen with no camera to move, which is what a room wants. Large is a place you walk across.':
-    'Piccolo è una schermata senza telecamera da muovere, che è quello che vuole una stanza. Grande è un posto che si attraversa camminando.',
   'The game starts with a menu: new game, and continue':
     'Il gioco comincia da un menu: nuova partita, e continua',
-  'On, playing opens on the title with new game and continue. Off, it drops the player straight into the world.':
-    'Acceso, Gioca apre il titolo con nuova partita e continua. Spento, butta chi gioca dritto nel mondo.',
   'The example village': 'Il villaggio d\'esempio',
-  'The village that comes with the app: a map, a mage, an errand and a chest.':
-    'Il villaggio che arriva con il programma: una mappa, una maga, un incarico e un tesoro.',
+  'A place': 'Un posto',
+  'The scene': 'La scena',
+  'The name': 'Il nome',
+  '+ New scene': '+ Nuova scena',
+  'A new scene': 'Una scena nuova',
+  'Which scene': 'In quale scena',
+  'The scene it stands in': 'La scena in cui si trova',
+  '{name} is a new scene: paint it, then a door to reach it.':
+    '{name} è una scena nuova: dipingila, poi mettici una porta per arrivarci.',
+  'The village': 'Il villaggio',
+  'The village that comes with the app: a mage, an errand and a chest.':
+    'Il villaggio che arriva con il programma: una maga, un incarico e un tesoro.',
   Start: 'Comincia',
   'Until then it is not on the map: it cannot be seen, walked into or talked to.':
     'Fino ad allora non è sulla mappa: non si vede, non blocca il passo e non ci si parla.',
