@@ -1063,6 +1063,15 @@ export const ITALIAN: Record<string, string> = {
   'Pattern {n}': 'Frase {n}',
   'Bars in this pattern': 'Battute di questa frase',
   'Copy the pattern': 'Copia la frase',
+  'Paste it here': 'Incolla qui',
+  'Copied from channel {n}.': 'Copiato dal canale {n}.',
+  'Bars: {n}': 'Battute: {n}',
+  'Drag to make this pattern longer or shorter':
+    'Trascina per allungare o accorciare questa frase',
+  'The pattern starts here: the strip begins where the one before it ends.':
+    'La frase comincia qui: la striscia parte da dove finisce quella prima.',
+  'The strip over the grid is the pattern: drag its right end to make it longer.':
+    'La striscia sopra la griglia è la frase: trascina la sua estremità destra per allungarla.',
   'Remove the pattern': 'Togli la frase',
   'Another pattern for this channel': "Un'altra frase per questo canale",
   'Eight drums': 'Otto tamburi',

@@ -33,9 +33,11 @@ import {
   MEDIAS,
   MOTIONS,
   TONES,
+  clipOf,
   drumName,
   emptyPattern,
   fitNotes,
+  pasteInto,
   inScale,
   instrumentName,
   nextPatternId,
@@ -57,6 +59,7 @@ import {
   type MotionId,
   type Note,
   type Pattern,
+  type PatternClip,
   type ScaleId,
   type SignatureId,
   type Song,
@@ -105,6 +108,9 @@ let brush = 1
 let bases = [...BASES]
 let animation = 0
 let dragging: { note: Note; pattern: Pattern; rows: number } | null = null
+/** The pattern taken with "Copy", and the channel it came from. */
+let clipboard: PatternClip | null = null
+let clipboardFrom = 0
 /** The clock readings of the tempo knob, for tapping a speed in. */
 let taps: number[] = []
 
@@ -584,17 +590,22 @@ function trackPanel(song: Song): HTMLElement {
   box.append(field(t('Bars in this pattern'), bars))
 
   const patternActions = make('div', 'row')
+  // Copy and paste are two steps on purpose: a pattern copied from one channel
+  // can be written into another one, and that is the whole point of having both.
   const copyPattern = button('ghost small', t('Copy the pattern'))
-  copyPattern.disabled = track.patterns.length >= MAX_PATTERNS
+  copyPattern.dataset.act = 'copy-pattern'
   copyPattern.addEventListener('click', () => {
+    clipboard = clipOf(track, pattern)
+    clipboardFrom = trackIndex
+    draw()
+  })
+  const pastePattern = button('ghost small', t('Paste it here'))
+  pastePattern.dataset.act = 'paste-pattern'
+  pastePattern.disabled = clipboard === null
+  pastePattern.addEventListener('click', () => {
+    if (!clipboard) return
     handlers?.begin()
-    const copy: Pattern = {
-      id: nextPatternId(track),
-      bars: pattern.bars,
-      notes: pattern.notes.map((note) => ({ ...note }))
-    }
-    track.patterns.push(copy)
-    shownPattern[trackIndex] = track.patterns.length - 1
+    pasteInto(track, pattern, clipboard)
     handlers?.commit()
     draw()
   })
@@ -607,8 +618,18 @@ function trackPanel(song: Song): HTMLElement {
     handlers?.commit()
     draw()
   })
-  patternActions.append(copyPattern, removePattern)
+  patternActions.append(copyPattern, pastePattern, removePattern)
   box.append(patternActions)
+  if (clipboard) {
+    box.append(make('p', 'muted small-text', t('Copied from channel {n}.', { n: clipboardFrom + 1 })))
+  }
+  box.append(
+    make(
+      'p',
+      'muted small-text',
+      t('The strip over the grid is the pattern: drag its right end to make it longer.')
+    )
+  )
   return box
 }
 
@@ -740,6 +761,7 @@ function laneBox(track: Track, index: number): HTMLElement {
   const pattern = shownOf(track, index)
   const rows = patternRows(track, pattern)
   const step = laneStep(track)
+  box.append(rulerRow(track, pattern))
   const rowsBox = make('div', 'lane-rows')
   const keys = make('div', 'lane-keys')
   keys.style.gridAutoRows = `${step}px`
@@ -792,6 +814,64 @@ function laneBox(track: Track, index: number): HTMLElement {
   roll.addEventListener('pointerup', () => endDrag())
   roll.addEventListener('pointercancel', () => endDrag())
   return box
+}
+
+/**
+ * The strip over a grid: the pattern itself, as long as it plays.
+ *
+ * The right end is a grip, and dragging it is the quick way to make a pattern
+ * longer or shorter without going to a number field. The left end is a marker
+ * and not a grip: a pattern starts where the one before it ends, or at the top
+ * of the song, so there is nothing there to move.
+ */
+function rulerRow(track: Track, pattern: Pattern): HTMLElement {
+  const row = make('div', 'lane-ruler-row')
+  row.append(make('div', 'lane-ruler-pad', ''))
+  const ruler = make('div', 'lane-ruler')
+  ruler.dataset.ruler = String(trackIndex)
+  ruler.style.backgroundSize = `calc(100% / ${Math.max(1, pattern.bars)}) 100%`
+
+  const start = make('div', 'ruler-start')
+  start.title = t('The pattern starts here: the strip begins where the one before it ends.')
+  const count = make('span', 'ruler-count', t('Bars: {n}', { n: pattern.bars }))
+  const end = make('div', 'ruler-end')
+  end.dataset.act = 'resize-pattern'
+  end.title = t('Drag to make this pattern longer or shorter')
+  end.addEventListener('pointerdown', (event) => {
+    event.preventDefault()
+    end.setPointerCapture(event.pointerId)
+    const width = Math.max(1, ruler.clientWidth)
+    // The pixels of a bar as the strip is now: the strip does not move while a
+    // person drags, it would lose the pointer halfway.
+    const perBar = width / Math.max(1, pattern.bars)
+    const left = ruler.getBoundingClientRect().left
+    let want = pattern.bars
+    const move = (moving: PointerEvent): void => {
+      const bars = Math.max(1, Math.min(MAX_BARS, Math.round((moving.clientX - left) / perBar)))
+      if (bars === want) return
+      want = bars
+      count.textContent = t('Bars: {n}', { n: bars })
+      end.style.left = `${Math.min(width, bars * perBar)}px`
+    }
+    const finish = (): void => {
+      end.removeEventListener('pointermove', move)
+      end.removeEventListener('pointerup', finish)
+      end.removeEventListener('pointercancel', finish)
+      if (want === pattern.bars) return
+      handlers?.begin()
+      pattern.bars = want
+      pattern.notes = fitNotes(pattern.notes, patternRows(track, pattern))
+      handlers?.commit()
+      draw()
+    }
+    end.addEventListener('pointermove', move)
+    end.addEventListener('pointerup', finish)
+    end.addEventListener('pointercancel', finish)
+  })
+
+  ruler.append(start, count, end)
+  row.append(ruler)
+  return row
 }
 
 /** How many rows a bar of this track takes, for the bar lines of the grid. */

@@ -496,6 +496,40 @@ export function stretchedLength(note: Note, toRow: number, rows: number): number
   return Math.max(1, Math.min(rows - note.row, Math.round(toRow) - note.row))
 }
 
+/** A pattern taken out of a track, ready to be written into another one. */
+export interface PatternClip {
+  /** How long it was, in rows of the track it came from. */
+  rows: number
+  notes: Note[]
+}
+
+/**
+ * Takes a pattern away: its notes and its length in rows, not in bars, because
+ * a bar means a different number of rows in a track in three four.
+ */
+export function clipOf(track: Track, pattern: Pattern): PatternClip {
+  return { rows: patternRows(track, pattern), notes: pattern.notes.map((note) => ({ ...note })) }
+}
+
+/**
+ * Writes a pattern taken elsewhere into this one.
+ *
+ * The notes keep their place in time — a sixteenth is a sixteenth in every
+ * metre — and the bars are rounded up to hold them, because a pattern is a
+ * whole number of bars of the track it now lives in. Notes that would fall past
+ * the longest pattern the app allows are cut, not kept as a promise.
+ */
+export function pasteInto(track: Track, pattern: Pattern, clip: PatternClip): Pattern {
+  const bar = rowsPerBar(track.signature)
+  const notes = fitNotes(clip.notes, MAX_BARS * bar)
+  const last = notes.reduce((end, note) => Math.max(end, note.row + note.length), 0)
+  const bars = Math.max(1, Math.min(MAX_BARS, Math.ceil(Math.max(clip.rows, last) / bar)))
+  const rows = bars * bar
+  pattern.bars = bars
+  pattern.notes = fitNotes(notes, rows)
+  return pattern
+}
+
 // -------------------------------- building -----------------------------------
 
 export function emptyPattern(id: string, bars = 2): Pattern {

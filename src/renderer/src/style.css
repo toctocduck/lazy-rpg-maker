@@ -1695,6 +1695,67 @@ button.wide {
   margin-bottom: 3px;
 }
 
+/* The strip over a channel: the length of the pattern, and the grip that changes it. */
+
+.lane-ruler-row {
+  display: flex;
+}
+
+.lane-ruler-pad {
+  width: 92px;
+  flex: 0 0 92px;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.lane-ruler {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 20px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background-color: rgba(0, 0, 0, 0.12);
+  background-image: linear-gradient(to right, rgba(255, 255, 255, 0.1) 0 1px, transparent 1px);
+  background-repeat: no-repeat;
+}
+
+.ruler-start {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--mint);
+  opacity: 0.55;
+}
+
+.ruler-count {
+  position: absolute;
+  left: 8px;
+  top: 3px;
+  font-size: 10.5px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.ruler-end {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: 10px;
+  transform: translateX(-100%);
+  cursor: col-resize;
+  border-right: 2px solid var(--mint);
+  background: linear-gradient(to right, transparent, rgba(126, 200, 160, 0.28));
+  touch-action: none;
+}
+
+.ruler-end:hover {
+  background: linear-gradient(to right, transparent, rgba(126, 200, 160, 0.5));
+}
+
 .lane-rows {
   display: flex;
 }

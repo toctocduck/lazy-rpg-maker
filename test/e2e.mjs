@@ -2733,6 +2733,70 @@ async function run(language, port, expected) {
       `${gridBefore} ← ${await laneNotes()}`
     )
 
+    // --- The strip over a lane: its end is a grip, and the pattern grows
+    check(
+      `${expected.lang}: every lane shows how long its pattern is`,
+      (await page.evaluate('document.querySelectorAll("#music-body .lane-ruler").length')) === 4
+    )
+    const barsBefore = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8')).music
+      .songs[0].tracks[2].patterns[0].bars
+    const grip = await page.evaluate(`(() => {
+      const strips = document.querySelectorAll('.lane-ruler')
+      const strip = strips[2].getBoundingClientRect()
+      const end = strips[2].querySelector('.ruler-end').getBoundingClientRect()
+      return {
+        x: end.left + end.width / 2,
+        y: end.top + end.height / 2,
+        bar: strip.width / ${barsBefore}
+      }
+    })()`)
+    await mouse('mousePressed', grip.x, grip.y)
+    await mouse('mouseMoved', grip.x + grip.bar * 0.8, grip.y)
+    await mouse('mouseMoved', grip.x + grip.bar, grip.y)
+    await mouse('mouseReleased', grip.x + grip.bar, grip.y)
+    await sleep(800)
+    const withBars = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    const barsAfter = withBars.music.songs[0].tracks[2].patterns[0].bars
+    check(
+      `${expected.lang}: dragging the end of the strip makes the pattern longer`,
+      barsAfter === barsBefore + 1,
+      `${barsBefore} → ${barsAfter}`
+    )
+
+    // --- A pattern copied out of one lane and written into another one
+    await page.evaluate('document.querySelector(\'[data-track="1"] .lane-name\').click()')
+    await sleep(300)
+    const carry = await page.evaluate(`(() => {
+      const r = document.querySelector('[data-roll="1"]').getBoundingClientRect()
+      return { x: r.left + r.width * 0.3, y: r.top + r.height * 0.45 }
+    })()`)
+    await mouse('mousePressed', carry.x, carry.y)
+    await mouse('mouseReleased', carry.x, carry.y)
+    await sleep(500)
+    await page.evaluate('document.querySelector(\'[data-act="copy-pattern"]\').click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: copying a pattern says which channel it came from`,
+      /2/.test(String(await page.evaluate('document.querySelector("#music-body").textContent')))
+    )
+    await page.evaluate('document.querySelector(\'[data-track="2"] .lane-name\').click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: and paste is offered only once something is in hand`,
+      (await page.evaluate('document.querySelector(\'[data-act="paste-pattern"]\').disabled')) === false
+    )
+    await page.evaluate('document.querySelector(\'[data-act="paste-pattern"]\').click()')
+    await sleep(800)
+    const pasted = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: the pattern lands in the other channel`,
+      pasted.music.songs[0].tracks[2].patterns[0].notes.length > 0,
+      `notes ${pasted.music.songs[0].tracks[2].patterns[0].notes.length}`
+    )
+    // Back to the first lane: the checks after this one look at it.
+    await page.evaluate('document.querySelector(\'[data-track="0"] .lane-name\').click()')
+    await sleep(400)
+
     // A second pattern on a track: the tab appears, and the world keeps it.
     await page.evaluate('document.querySelector(\'[data-track="0"] [data-act="add-pattern"]\').click()')
     await sleep(500)

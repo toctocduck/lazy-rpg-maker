@@ -62,6 +62,12 @@ Each track holds one to four **patterns**, and plays them in order, then starts
 again. Patterns may be of different lengths: a two-bar phrase against a four-bar
 one meets itself every four bars, which is polymeter and not a mistake.
 
+`bars` is set by dragging the right end of the strip over a lane; the editor writes
+whole bars and clamps to `1..8`. A pattern starts where the previous one ends, so its
+left edge is a marker, not a grip. Copying a pattern puts its `rows` and `notes` on a
+clipboard that is editor state and never saved; pasting writes those rows into the
+lane you are on, rounded up to whole bars of that lane's metre.
+
 ```json
 {
   "id": "m1",

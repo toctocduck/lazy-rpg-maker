@@ -852,7 +852,17 @@ tutto il brano, battiti al minuto, con la durata di una riga scritta sotto in
 secondi; **Batti** ricava il tempo da quattro colpi del dito. Una traccia tiene fino
 a quattro frasi da una a otto battute, le suona in ordine e ricomincia, quindi una
 frase di due battute contro una di quattro si ritrova ogni quattro battute:
-polimetria, e per scelta non un errore.
+polimetria, e per scelta non un errore. **La striscia sopra la griglia è la frase**:
+trascina la sua estremità destra e la frase si allunga o si accorcia di una battuta
+alla volta, le note oltre il nuovo fondo messe da parte invece che buttate via, e la
+striscia dice quante battute tiene. Una frase comincia dove finisce la precedente,
+quindi solo il lato destro è una presa.
+
+**Copia prende la frase della corsia su cui sei, incolla la scrive nella corsia su
+cui sei** — è così che una figura di batteria diventa una melodia, o che una frase
+sale di un'ottava. Viaggiano le righe, il tempo, non le battute: una battuta è lunga
+diversa in ogni misura, quindi una figura in tre quarti incollata in quattro quarti
+tiene il suo ritmo e guadagna una battuta.
 
 Le scale sono le dodici che si usano davvero — maggiore, minore, i modi, le due
 pentatoniche, il blues, e tutte e dodici le note per chi non vuole aiuti. La griglia

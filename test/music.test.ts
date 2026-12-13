@@ -13,6 +13,7 @@ import {
   MAX_SONGS,
   SCALES,
   SIGNATURES,
+  clipOf,
   cloneSong,
   drumAt,
   emptySong,
@@ -26,6 +27,7 @@ import {
   noteOn,
   normalizeMusic,
   normalizeSong,
+  pasteInto,
   patternEvents,
   patternRows,
   pitchFrequency,
@@ -142,6 +144,63 @@ describe('the notes of a track', () => {
     expect(stretchedLength(note, 10, 32)).toBe(6)
     expect(stretchedLength(note, 2, 32)).toBe(1)
     expect(stretchedLength(note, 99, 12)).toBe(8)
+  })
+})
+
+describe('copying a pattern into another channel', () => {
+  it('takes the notes and the length in rows, not in bars', () => {
+    const song = tune(2)
+    const track = song.tracks[0]
+    const pattern = track.patterns[0]
+    placeNote(pattern, { row: 4, pitch: 60, length: 2 }, patternRows(track, pattern))
+    const clip = clipOf(track, pattern)
+    expect(clip.rows).toBe(patternRows(track, pattern))
+    expect(clip.notes).toHaveLength(1)
+    // A copy, not a hand on the notes it came from.
+    clip.notes[0].pitch = 72
+    expect(pattern.notes[0].pitch).toBe(60)
+  })
+
+  it('writes into another channel, keeping every note where it was in time', () => {
+    const song = tune(2)
+    const source = song.tracks[0]
+    placeNote(source.patterns[0], { row: 6, pitch: 64, length: 3 }, patternRows(source, source.patterns[0]))
+    const clip = clipOf(source, source.patterns[0])
+    const target = song.tracks[1]
+    const there = target.patterns[0]
+    pasteInto(target, there, clip)
+    expect(there.notes).toEqual([{ row: 6, pitch: 64, length: 3, drum: null }])
+    // Two bars of four four are two bars of four four.
+    expect(there.bars).toBe(2)
+  })
+
+  it('rounds the bars up when the metre of the target is shorter', () => {
+    const song = tune(2)
+    const source = song.tracks[0]
+    const clip = clipOf(source, source.patterns[0])
+    const target = song.tracks[1]
+    // A bar of three four is twelve rows, so two bars of four four need three.
+    target.signature = '3/4'
+    const there = target.patterns[0]
+    pasteInto(target, there, clip)
+    expect(rowsPerBar('3/4')).toBe(12)
+    expect(there.bars).toBe(Math.ceil(clip.rows / 12))
+  })
+
+  it('cuts what does not fit the longest pattern the app allows', () => {
+    const song = tune(MAX_BARS)
+    const source = song.tracks[0]
+    const rows = patternRows(source, source.patterns[0])
+    placeNote(source.patterns[0], { row: rows - 1, pitch: 60, length: 1 }, rows)
+    const clip = clipOf(source, source.patterns[0])
+    const target = song.tracks[1]
+    target.signature = '12/8'
+    const there = target.patterns[0]
+    pasteInto(target, there, clip)
+    expect(there.bars).toBeLessThanOrEqual(MAX_BARS)
+    // Nothing sits past the end of the pattern it landed in.
+    const end = patternRows(target, there)
+    for (const note of there.notes) expect(note.row + note.length).toBeLessThanOrEqual(end)
   })
 })
 

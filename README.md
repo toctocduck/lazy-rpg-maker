@@ -822,7 +822,16 @@ minute, with the length of a row written under it in seconds; **Tap** reads the
 tempo out of four taps of your finger. A track holds up to four patterns of one to
 eight bars, plays them in order and starts again, so a two-bar phrase against a
 four-bar one meets itself every four bars: polymeter, and deliberately not a
-mistake.
+mistake. **The strip over the grid is the pattern**: drag its right end and the
+pattern grows or shrinks a bar at a time, the notes beyond the new end set aside
+rather than thrown away, and the strip says how many bars it holds. A pattern
+starts where the previous one stops, so only the right end is a grip.
+
+**Copy takes the pattern of the lane you are on, paste writes it into the lane you
+are on** — that is how a drum figure becomes a melody, or a phrase moves up an
+octave. What travels is the rows, the time, not the bars: a bar is a different
+length in every metre, so a three-four figure pasted into four-four keeps its
+rhythm and gains a bar.
 
 The example village ships **silent**: the window opens with no song at all and a
 single *New song* button, so nothing plays over a project before its maker has
