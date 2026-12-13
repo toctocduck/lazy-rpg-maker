@@ -46,97 +46,97 @@ export interface MascotHandlers {
 /** What each field is for, keyed by the English label the field was built with. */
 const FIELD_HELP: Record<string, () => string> = {
 
-  'Game name': () => t('The title of the game. It appears on the window, in the introduction and in the name of the exported file.'),
-  'When the hero walks into water': () => t('What water does to the hero. It is one rule for the whole game: paint water anywhere and this is what happens.'),
-  'After a drowning or a death': () => t('Where the hero comes back after drowning or dying. One place for the whole game.'),
-  'Fighting style': () => t('The mechanic of every fight. It decides what the player does and which sprites the battle scenes need.'),
-  'Music in the game': () => t('Turns music on or off for the whole game. Off, no song plays, not even in a scene that names one.'),
-  'The song a new game starts with': () => t('The song a new game plays, and the one a loaded save returns to. A scene can change it with a step.'),
+  'Game name': () => t('The title of the game. It appears in the window, in the introduction and in the name of the exported file.'),
+  'When the hero walks into water': () => t('What happens when the hero walks into water. The rule covers the whole game: every water tile behaves this way.'),
+  'After a drowning or a death': () => t('Where the hero reappears after drowning or dying. One place for the whole game.'),
+  'Fighting style': () => t('The mechanic used in every fight. It decides what the player does in battle and which battle sprites the scenes need.'),
+  'Music in the game': () => t('Turns music on or off for the whole game. Off: no song plays, not even in a scene that names one.'),
+  'The song a new game starts with': () => t('The song a new game plays and the one a loaded save comes back to. A cutscene step can change it.'),
   'Song name': () => t('The name of this song in the lists, and the one a scene shows when it picks its music.'),
-  'Song speed': () => t('The tempo in beats a minute, a beat being a quarter note. One row of the grid is a sixteenth, so 4/4 is sixteen rows. Tap counts it from four taps.'),
+  'Song speed': () => t('Tempo in beats per minute, one beat being a quarter note. A row of the grid is a sixteenth, so 4/4 is sixteen rows. Tap counts from four taps.'),
   'Loop': () => t('On: the song starts again from the first bar. Off: it plays once and stops.'),
-  'Colour of the mix': () => t('A finish for the whole song: warm, driven or crushed. Off leaves it clean.'),
+  'Colour of the mix': () => t('A finish applied to the whole song: warm, driven or crushed. Off leaves it clean.'),
   'Medium of the mix': () => t('What the song sounds recorded on: tape, radio or vinyl. It adds wobble and hiss.'),
-  'This channel is': () => t('What this track plays: a melody from a scale, drums on eight lines, or nothing. A silent track keeps the notes written on it.'),
-  'Instrument': () => t('The voice of a melody: pulse, triangle, saw, sine or noise. A triangle is rounder and suits a bass; a saw is sharp.'),
-  'The shape of the wave': () => t('The duty of a pulse wave: thinner is more nasal, fifty percent is hollow. Two melodies with different duties stay apart in the mix.'),
+  'This channel is': () => t('What this track plays: a melody from a scale, drums on eight lines, or nothing. A silent track keeps the notes already written on it.'),
+  'Instrument': () => t('The voice of a melody: pulse, triangle, saw, sine or noise. Triangle is rounder and suits a bass; saw is sharper.'),
+  'The shape of the wave': () => t('The duty of a pulse wave: narrower sounds more nasal, fifty percent is hollow. Two melodies with different duties stay apart in the mix.'),
   'Key of the scale': () => t('The note the melody is built on. Changing it moves the whole grid, the dimmed notes included.'),
-  'Scale': () => t('The notes this melody may use. The others are dimmed, and a click outside lands on the nearest note inside.'),
-  'Signature': () => t('The metre of this track. Tracks may differ: a waltz in three four over drums in four four is polymeter, not an error.'),
-  'Volume': () => t('How loud this track is against the others, from 0 to 15. Two melodies at the same volume fight: give one 10 and the other 12.'),
-  'Tone': () => t('A filter on this track: warm, bright or thin. Off leaves it untouched.'),
-  'Movement': () => t('A small movement on this track: vibrato on the pitch, tremolo on the volume, chorus doubling it slightly late.'),
-  'Echo': () => t('How much of this track goes to the echo. A little for a lead, more for a cave, none for a bass.'),
-  'Bars in this pattern': () => t('The length of this pattern, in bars of the metre of this track. A track plays its patterns in order and starts again.'),
-  'Music of the scene': () => t('The song this scene brings in. Empty leaves the song already playing. Every song can be heard before it is chosen.'),
+  'Scale': () => t('The notes this melody may use. The others are dimmed; a click outside lands on the nearest note inside.'),
+  'Signature': () => t('The metre of this track. Tracks can differ: 3/4 over drums in 4/4 is polymeter.'),
+  'Volume': () => t('Level of this track against the others, from 0 to 15. Two melodies at the same level tend to cover each other.'),
+  'Tone': () => t('A filter on this track: warm, bright or thin. Off leaves it unchanged.'),
+  'Movement': () => t('A modulation on this track: vibrato on pitch, tremolo on volume, chorus doubling it slightly late.'),
+  'Echo': () => t('How much of this track goes to the echo. Little for a lead, more for a cave, none for a bass.'),
+  'Bars in this pattern': () => t('Length of this pattern in bars, counted in the metre of this track. A track plays its patterns in order and then starts again.'),
+  'Music of the scene': () => t('The song this scene brings in. Empty keeps the song already playing. Every song can be listened to before it is chosen.'),
   'The journal': () => t('A page of quests, opened with J in the game. It is built from the quests of the project.'),
-  'How the menu opens': () => t('The menu of the game: bag, journal, save. A panel at the side, or the whole screen.'),
-  'Where it can walk': () => t('Where this one may walk. Land: water is a wall for it. Water: dry ground is a wall. Wherever the world allows: the water rule decides, as it always did. It never moves: it is furniture, not a character.'),
-  'The name on screen': () => t('A small panel at the top of the screen with the name of the zone the hero has just walked into. Off, the world is never announced. The zones themselves are drawn with the Zone tool.'),
-  'Name of the zone': () => t('The name of this zone, written on the map in its colour. It comes up on screen when the hero walks in, if the rule for that is on.'),
-  'Seconds on screen': () => t('How long the name of a zone stays up. One second is a glance; five is a caption, and long enough to read from across the room.'),
-  'Dialogue box': () => t('The frame around every line of dialogue in the game. The maker draws it, so a change here reaches every scene.'),
-  'Font': () => t('The typeface of the game. The pixel faces are drawn by the maker: no font file, no licence to respect.'),
-  'Text size': () => t('Three sizes, so titles, dialogues and menus stay in proportion. The pixel faces stay on whole pixels.'),
-  'Text colour': () => t('The colour of the letters inside the box. A dark box wants a light ink: the pixel faces have no outline to lean on.'),
-  'Voice': () => t('The letter that reads this character aloud: M deeper, F lighter, N neutral. Empty follows the body it wears.'),
-  'What they say': () => t('One sentence per line. A few lines are enough for most people; the conversation is for whoever asks something and remembers the answer.'),
-  'Where': () => t('The cell this character stands on in the scene. Drag it on the map to move it: there is nothing to type.'),
-  'Steps of a character': () => t('The four steps, in the order they are needed: who is already here, how the new one looks, what they say, and the cell they stand on.'),
-  'Voices in the game': () => t('Whether the game reads the dialogue aloud with the voices of the system. Nothing is downloaded and nothing is exported.'),
+  'How the menu opens': () => t('The menu of the game: bag, journal, save. A panel at the side or the whole screen.'),
+  'Where it can walk': () => t('Where this one can walk: land (water is impassable), water (dry ground is impassable), wherever the world allows (the water rule decides), or nowhere (it is scenery, not a character).'),
+  'The name on screen': () => t('A panel at the top of the screen showing the name of the zone the hero has just entered. Off: names are never shown. Zones are drawn with the Zone tool.'),
+  'Name of the zone': () => t('The name of this zone, written on the map in its colour. It comes up on screen when the hero enters, if that rule is on.'),
+  'Seconds on screen': () => t('How long the name of a zone stays on screen, from 1 to 5 seconds.'),
+  'Dialogue box': () => t('The frame around every line of dialogue. A change here reaches every scene of the game.'),
+  'Font': () => t('The typeface of the game. The pixel faces are drawn by the maker: no font file and no licence to observe.'),
+  'Text size': () => t('Three sizes, so titles, dialogues and menus stay in proportion. Pixel faces stay on whole pixels.'),
+  'Text colour': () => t('Colour of the letters inside the box. Pixel faces have no outline, so a dark box needs a light colour.'),
+  'Voice': () => t('The letter that reads this character aloud: M deeper, F lighter, N neutral. Empty follows its body.'),
+  'What they say': () => t('One sentence per line. A few lines are enough for most characters; the conversation window is for whoever asks questions and remembers the answers.'),
+  'Where': () => t('The cell this character stands on. Drag it on the map to move it.'),
+  'Steps of a character': () => t('The four steps in order: who is already here, how the new one looks, what they say, and the cell they stand on.'),
+  'Voices in the game': () => t('Whether the game reads dialogue aloud with the voices of the system. Nothing is downloaded and nothing is exported.'),
   'Its tone': () => t('The letter the helper speaks with: M deeper, F lighter, N in the middle.'),
   'Its button': () => t('Shows or hides the small button that opens the helper.'),
-  'Its voice': () => t('The voice of the system the helper speaks with. The list is what this computer has.'),
-  'Speaking': () => t('Whether the helper reads its notes aloud when it is opened.'),
+  'Its voice': () => t('The voice of the system the helper speaks with. The list shows the voices installed on this computer.'),
+  'Speaking': () => t('Whether the helper reads its notes aloud when it opens.'),
   'Language': () => t('The language of the editor. The game has its own language for its texts.'),
-  'Theme': () => t('The colours of the window you work in. Palettes never reach the game.'),
-  'The helper in the corner': () => t('The helper itself. Hide it and the corner is free; hide its button too and it comes back only from here.'),
+  'Theme': () => t('The colours of the editor window. Palettes do not reach the game.'),
+  'The helper in the corner': () => t('The helper. Hide it and the corner is free; hide its button too and it can be brought back only from here.'),
   'Read it aloud': () => t('Reads this note with a voice of the system. Nothing is downloaded.'),
-  'Ask an AI instead': () => t('Opens the panel of the assistants, when the note is not enough. The helper never calls a server.'),
-  'Flag name': () => t('The name of the flag in the windows that read it. Name it after what happened: the mage owes you a favour will still mean something in a month.'),
-  'Holds': () => t('What the flag keeps: yes or no, a number, a word. Changing the kind keeps the values already written.'),
-  'Starts as': () => t('The value a new game begins with. A flag born true says that something happened before the first screen.'),
-  'The flag': () => t('What the condition asks about: a flag, or a quest in one of its states.'),
-  'The state': () => t('The state the quest must be in. Not offered yet is the state before anybody hands it out.'),
-  'How it compares': () => t('Equal, different, at least, at most. The last two want a number.'),
-  'How it changes': () => t('Set writes over the value, add counts up and down, clear wipes it.'),
-  'The value': () => t('The value compared or written, typed the way the flag holds it. Two words that differ by a capital letter are two words.'),
-  'All or any': () => t('With more than one test: all of them must hold, or one is enough.'),
+  'Ask an AI instead': () => t('Opens the list of web assistants, when the note is not enough. The helper never calls a server.'),
+  'Flag name': () => t('The name of the flag in the windows that read it. Name it after what happened (the mage owes you a favour), so it still means something later.'),
+  'Holds': () => t('What the flag holds: yes or no, a number, a word. Changing the kind keeps the values already written.'),
+  'Starts as': () => t('The value a new game begins with. A flag that starts true records something that happened before the first screen.'),
+  'The flag': () => t('What the condition tests: a flag, or a quest in one of its states.'),
+  'The state': () => t('The state the quest must be in. Not offered yet comes before anyone hands it out.'),
+  'How it compares': () => t('Equal, different, at least, at most. The last two need a number.'),
+  'How it changes': () => t('Set overwrites the value, add counts up and down, clear resets it.'),
+  'The value': () => t('The value compared or written, typed as the flag holds it. Words that differ by a capital letter are different words.'),
+  'All or any': () => t('With more than one test: all must hold, or one is enough.'),
   'The answer': () => t('What the player says. Keep it short: three answers share the width of the box.'),
   'The answer goes to': () => t('The node this answer jumps to. Empty closes the conversation.'),
-  'Then it goes to': () => t('Where the conversation goes when there is nothing to answer. Empty closes it. A node that goes nowhere and asks nothing is a dead end.'),
-  'Only once': () => t('The answer disappears once it has been taken. Use it when an answer gives something.'),
+  'Then it goes to': () => t('Where the conversation goes when there is nothing to answer. Empty closes it. A node that goes nowhere and asks nothing interrupts the flow.'),
+  'Only once': () => t('The answer disappears once it has been chosen. Use it when the answer gives something.'),
   'The step': () => t('What happens to the quest: offer it, tick its next step, close it.'),
   'What changes': () => t('The kind of change: a flag, an item, a quest, a cutscene, money. With nothing here the answer only moves the conversation on.'),
-  'The item': () => t('Which item of the world. The list is the bag, and the bag is written in the window of the items.'),
-  'How many': () => t('How many of it. One is usual; more is a stack, for what a shop would sell.'),
+  'The item': () => t('Which item of the world. The list is the bag, written in the items window.'),
+  'How many': () => t('How many of it: one is usual, more is a stack, for what a shop would sell.'),
   'The quest': () => t('The quest this answer touches. It must already have its giver and its steps.'),
-  'The cutscene': () => t('The cutscene that plays here. It takes the screen for a moment: use it for something worth stopping the conversation for.'),
-  'The coin': () => t('Which purse. With two currencies the game never mixes them.'),
+  'The cutscene': () => t('The cutscene that plays here. It takes the screen for a moment.'),
+  'The coin': () => t('Which currency. With two currencies the game never mixes them.'),
   'How much': () => t('How many coins appear or vanish. A purse never goes below zero, so a price that cannot be paid does not go through.'),
-  'The chain': () => t('The thread of the story this card belongs to. A thread is a name and a colour.'),
-  'Only what changes something': () => t('Hides the cards where nothing happens, to leave the choices that matter.'),
+  'The thread': () => t('The thread of the story this card belongs to. A thread is a name and a colour.'),
+  'Only what changes something': () => t('Hides the cards where nothing happens, leaving the choices that matter.'),
   'Show what a player could still reach': () => t('A value to pretend a flag has. The map then fades every card a player could no longer reach.'),
-  'The name of the thread': () => t('The name of this thread on the map and on the cards. Two threads want colours that stay apart.'),
-  'Columns': () => t('How wide the map is, in cells. A cell is sixteen pixels.'),
-  'Rows': () => t('How tall the map is, in cells, from the top edge down. A cell is sixteen pixels, the size of one tile.'),
+  'The name of the thread': () => t('The name of this thread on the map and on the cards. Two threads need colours that stay apart.'),
+  'Columns': () => t('Width of the map in cells, sixteen pixels each.'),
+  'Rows': () => t('Height of the map in cells from the top edge down, sixteen pixels each.'),
   'Default transition': () => t('The transition a scene uses when it does not choose one. A portal can choose its own.'),
-  'Which scene': () => t('The scene a portal opens into. The scene it stands in makes a stair or a corridor.'),
-  'The game starts with a menu': () => t('Whether a new game opens on a menu with new game and continue. Off, Play drops the player straight into the world.'),
+  'Which scene': () => t('The scene a portal opens into. Staying in the same scene makes a stair or a corridor.'),
+  'The game starts with a menu': () => t('Whether a new game opens on a menu with new game and continue. Off: Play drops the player straight into the world.'),
   'The size of the first scene': () => t('How big the first scene is: one screen, a scene to walk about in, or a wide one. It can be resized later.'),
-  'Doll': () => t('The recipe of a body: sex, skin, hair, clothes and colours. The maker draws it, so it weighs nothing in the project.'),
-  'Hero builder': () => t('Whether the player builds the hero before the game begins. Off, the hero of the world is used.'),
+  'Doll': () => t('The recipe of a body: sex, skin, hair, clothes and colours. The maker draws it, so it adds nothing to the size of the project.'),
+  'Hero builder': () => t('Whether the player builds the hero before the game begins. Off: the hero of the world is used.'),
   'Picture': () => t('A PNG from the folder of the project, fitted into the box. A big picture is reduced, not stretched.'),
-  'Title logo': () => t('A picture to wear instead of the written name. Empty uses the name of the game.'),
+  'Title logo': () => t('A picture shown instead of the written name. Empty uses the name of the game.'),
   'Finish of the screen': () => t('The palette and the dithering of the whole picture. It changes what a player sees, not what the game does.'),
   'Fit': () => t('Frames the notes this track already holds, so nothing stays outside the window.'),
   'Ride': () => t('Whether the hero can get on this one with the action key. A mount is a character of its own.'),
   'Ride speed': () => t('How fast the hero moves on it, in walking paces: two is twice as fast.'),
   'Ride floats': () => t('Whether it goes on water and nowhere else: a boat yes, a horse no.'),
   'Appearance': () =>
-    t('Where the look of this person comes from: the drawing that ships with the maker, or a body built here from parts.'),
+    t('Where the look of this person comes from: the drawing provided with the program, or a body built here from parts.'),
   'Body': () =>
-    t('The frame of the body: shoulders, hips, or neither. The letter travels with the project; the drawing is what it means.'),
+    t('The frame of the body: shoulders, hips, or neither. The letter is saved with the project; the drawing is what the letter means.'),
   'Skin': () =>
     t('The colour of the skin, from the palette of the project. At this size a face is one flat colour.'),
   'Hair': () =>
@@ -156,9 +156,9 @@ const FIELD_HELP: Record<string, () => string> = {
   'After a new game': () =>
     t('The scene that plays after New game and before the world: the logos, the story, the setup. Empty goes straight in.'),
   'The title of the menu': () =>
-    t('What the title screen wears: the name typed in the font of the game, or a PNG from the pictures of the project.'),
+    t('What the title screen shows: the name typed in the font of the game, or a PNG from the pictures of the project.'),
   'The first scene': () =>
-    t('How big the first scene of a new project is. One screen is a room; the wide ones are for a village. Any scene can be resized later.'),
+    t('How big the first scene of a new project is. One screen is a room; the wide ones suit a village. Any scene can be resized later.'),
   'How the day goes by': () =>
     t('What the hour follows: nothing (always day), the clock of the machine, or a clock of the game that turns a whole day in the seconds you choose.'),
   'The hour a new game starts at': () =>
@@ -168,25 +168,25 @@ const FIELD_HELP: Record<string, () => string> = {
   'Change the light with the hour': () =>
     t('Whether the screen takes the colour of the hour: a cold blue at night, a warm one at dusk.'),
   'Health': () =>
-    t('Whether the hero can be hurt. Without hearts nothing kills, and a fight is something to win, not to survive.'),
+    t('Whether the hero can be hurt. Without hearts nothing can kill the hero: there are no hit points.'),
   'How many hearts': () =>
-    t('How much the hero takes before falling. Three is the classic; nine is a long game.'),
+    t('How much damage the hero takes before falling. Three is the usual value; nine suits a long game.'),
   'What happens': () =>
     t('The kind of step: words, a card, a picture, a fade, a shake, a person moving or appearing, a song, a pause. The fields under it change with it.'),
   'Name on the box': () =>
     t('The name on the dialogue box while these lines are up. Empty shows the lines with no name on them.'),
   'What is said': () =>
-    t('The lines of this step, one per line. The box wraps a long line, but a short one reads better in a game.'),
+    t('The lines of this step, one per line. The box wraps long lines; shorter lines read better.'),
   'The words on the card': () =>
-    t('The words of this card, drawn in the title font. A few words: it is a title, not a paragraph.'),
+    t('The words of this card, drawn in the title font. Keep it short: it is a title, not a paragraph.'),
   'Seconds': () =>
-    t('How long this step lasts. A tenth of a second is the smallest the window writes.'),
+    t('How long this step lasts. A tenth of a second is the smallest value the window accepts.'),
   'How it fills the frame': () =>
-    t('Contain keeps the whole picture inside the frame; cover fills the frame and cuts the edges. A logo wants contain.'),
+    t('Contain keeps the whole picture inside the frame; cover fills the frame and cuts the edges. A logo usually wants contain.'),
   'Colour': () =>
     t('The colour the screen goes to: black for a cut, white for a flash.'),
   'How dark': () =>
-    t('From 0 to 10. Ten is a solid screen; five is a wash you can still see through.'),
+    t('From 0 to 10. Ten is a solid screen; five leaves the picture visible.'),
   'Strength': () =>
     t('How hard the screen shakes, one to eight. Past four the picture stops being readable.'),
   'Effect': () =>
@@ -198,11 +198,11 @@ const FIELD_HELP: Record<string, () => string> = {
   'Row': () =>
     t('The row of the cell, counted from the top of the scene: 0 is the first.'),
   'Who': () =>
-    t('The person this step is about. Only the people of the open scene are offered: a step cannot reach into another scene.'),
+    t('The person this step is about. Only characters of the open scene are offered: a step cannot act on another scene.'),
   'Which song': () =>
     t('The song this step starts. Silence stops whatever is playing.'),
   'Looking': () =>
-    t('The direction the arrival faces. A door that puts you facing a wall reads wrong.'),
+    t('The direction the arrival faces. A door should not leave the hero facing a wall.'),
   'What kind of scene': () =>
     t('What the scene is for: a place to walk in, a title, a cutscene, a battle. The fields under it change with it.'),
   'Transition of the scene': () =>
@@ -210,11 +210,11 @@ const FIELD_HELP: Record<string, () => string> = {
   'Transition': () =>
     t('How the change looks: a fade, a wipe, a curtain, nothing. Empty uses the default of the project.'),
   'Scene on arrival': () =>
-    t('The cutscene that plays when the player arrives, before they can move. Empty arrives straight into the walk.'),
+    t('The cutscene that plays when the player arrives, before they can move. Empty: the player arrives and can move at once.'),
   'Kind of way out': () =>
     t('What this door is: a door, a stair, a cave, a tunnel, a lift, a teleport, a train, a ship. Each kind has its own sprite and its own way of working.'),
   'Continues into': () =>
-    t('The room this path continues into. The path comes out of the opposite border, at the same height, so it reads as one road.'),
+    t('The scene this path continues into. The path comes out of the opposite border, at the same distance along it.'),
   'What kind of errand': () =>
     t('The shape of the errand: fetch, find, talk, fight, deliver. The fields below follow it and the checks know what it needs.'),
   'Who gives it': () =>
@@ -225,12 +225,12 @@ const FIELD_HELP: Record<string, () => string> = {
     t('The item the errand asks for. It must already exist in the bag window.'),
   'What they give': () =>
     t('What the giver hands over at the end: an item, some coins, or nothing. Nothing is an errand that only opens a door.'),
-  'Looks like': () =>
+  'Icon': () =>
     t('The drawing of this item in the bag: a potion, a key, a letter, a gem, a leaf, a ring. The maker draws them; nothing to import.'),
   'Where it lives': () =>
     t('The pocket of the bag that holds it. Quest items take no space and cannot be dropped.'),
   'When used': () =>
-    t('What the action key does with it from the bag: heal, say something, or nothing. Nothing here is honest for a key used at a door.'),
+    t('What the action key does with this item from the bag: heal, show a line, or nothing.'),
   'How many at the start': () =>
     t('How many are in the bag when a new game begins. Zero means the world has to give it.'),
   'What it says': () =>
@@ -253,30 +253,24 @@ const FIELD_HELP: Record<string, () => string> = {
 
 const OPTION_HELP: Record<string, () => string> = {
 
-  'When the hero walks into water|walk': () => t('The hero walks over water as over grass. Right for a map that is not about water.'),
+  'When the hero walks into water|walk': () => t('The hero walks over water as over grass. Suits a map where water is only scenery.'),
   'When the hero walks into water|swim': () => t('The hero swims. It needs a second sprite of the hero in the water.'),
   'When the hero walks into water|block': () => t('The hero stops at the shoreline. Nothing is said.'),
   'When the hero walks into water|warn': () => t('The hero stops at the shoreline, and the action key says one line you write.'),
   'When the hero walks into water|drown': () => t('The hero drowns and comes back where the rule says. Pair it with hearts and a place to respawn.'),
   'Health|none': () => t('Nothing can hurt the hero. There can still be fights, but nobody dies.'),
-  'Health|hearts': () => t('Hearts, damage and death. The world needs a place to come back to.'),
+  'Health|hearts': () => t('Hearts, damage and death. The world needs a respawn point.'),
   'After a drowning or a death|start': () => t('A fall sends the hero back to the room where the game began.'),
   'After a drowning or a death|safe': () => t('A fall sends the hero back to the last dry ground.'),
 }
 
 const GENERIC: Record<string, () => string> = {
   select: () =>
-    t('A list of choices. The note below explains the one under the cursor.'),
+    t('A choice from a list.'),
   number: () =>
-    t('A number, between a minimum and a maximum.'),
-  text: () =>
-    t(
-      'A line of text. Keep it short: a box of dialogue on a handheld has room for about forty characters before it has to wrap.'
-    ),
-  button: () =>
-    t(
-      'A button. The helper will not press it for you: it can only take you to the field and tell you what it is for.'
-    )
+    t('A number.'),
+  text: () => t('A line of text.'),
+  button: () => t('A button.'),
 }
 
 let handlers: MascotHandlers | null = null
@@ -336,11 +330,10 @@ function explain(control: HTMLElement): string {
           : control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement
             ? 'text'
             : ''
-  const name = key ? t(key) : t('This field')
+  // No label in front of it: the label is already written beside the field, and
+  // "Starting at: a number" is the kind of line nobody wants to read.
   const generic = kind ? GENERIC[kind]?.() ?? '' : ''
-  return generic
-    ? t('{name}: {what}', { name, what: generic })
-    : t('No note on this one. The checks or an AI may know more.')
+  return generic || t('No note for this field yet.')
 }
 
 /** What it said last, and when: the same line twice in a breath is one line. */
@@ -650,13 +643,13 @@ export function mascotStart(next: MascotHandlers): void {
       .slice()
       .sort((a, b) => Number(b.error) - Number(a.error))
     if (!issues.length) {
-      say(t('Nothing is wrong with this project.'))
+      say(t('No issues found in this project.'))
       return
     }
     say(
       issues.length === 1
-        ? t('One thing to look at.')
-        : t('{count} things to look at.', { count: issues.length })
+        ? t('One issue.')
+        : t('{count} issues.', { count: issues.length })
     )
     const line = (text: string, error: boolean): void => {
       const item = document.createElement('li')
@@ -670,7 +663,7 @@ export function mascotStart(next: MascotHandlers): void {
     }
     for (const issue of issues.slice(0, 3)) line(issue.text, issue.error)
     if (issues.length > 3) {
-      line(t('And {count} more: open the checks.', { count: issues.length - 3 }), false)
+      line(t('{count} more: open Checks.', { count: issues.length - 3 }), false)
     }
   })
 
@@ -679,7 +672,7 @@ export function mascotStart(next: MascotHandlers): void {
     const hits = search(ask.value)
     drawHits(hits)
     if (ask.value.trim() && !hits.length) {
-      say(t('Nothing goes by that name. A shorter word finds more.'))
+      say(t('No match. Try a shorter word.'))
     }
   }
   ask.addEventListener('input', run)
@@ -722,7 +715,7 @@ export function mascotApply(next: AppPrefs): void {
     if (!line.textContent?.trim()) {
       say(
         t(
-          'A field, a scene, a window: say the name and I take you there. Touch a field and I tell you what it is for.'
+          'Type the name of a field or a scene to reach it. Select a field to read what it is for.'
         )
       )
     }

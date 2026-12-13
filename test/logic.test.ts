@@ -1472,7 +1472,7 @@ describe('the helper in the corner', () => {
       'The coin',
       'How much',
       // The map of the story.
-      'The chain',
+      'The thread',
       'Only what changes something',
       'Show what a player could still reach',
       'The name of the thread'
@@ -4411,7 +4411,7 @@ describe('ways of travelling', () => {
     startTrip(state, project, portal)
     expect(state.transition).not.toBeNull()
     expect(state.transition?.card).toBe(
-      'The train carries you away, and the fields go by.'
+      'The train leaves, and the scenery goes by.'
     )
     // And a plain door has nothing to say.
     startTrip(state, project, { ...portal, kind: 'door' })

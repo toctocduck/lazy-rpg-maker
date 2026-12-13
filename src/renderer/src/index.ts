@@ -926,7 +926,7 @@ const sceneHandlers: SceneHandlers = {
     pickSong({
       title: t('Which song does this scene bring in?'),
       note: t(
-        'A scene with no song of its own lets the one playing go on. That is how a tune carries from one scene to the next.'
+        'A scene with no song of its own keeps the one playing. That is how music continues from one scene to the next.'
       ),
       none: t('Let the music play on'),
       current: scene.song,

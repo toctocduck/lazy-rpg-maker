@@ -22,11 +22,20 @@ function noteKeys(): Set<string> {
   return found
 }
 
-/** The English sentences of the notes themselves. */
+/** The English sentences of the notes themselves, without the fallbacks. */
 function noteTexts(): string[] {
+  return sentences(helper.slice(0, helper.indexOf('const GENERIC')))
+}
+
+/** What the helper says when a field has no note of its own: short on purpose. */
+function fallbacks(): string[] {
+  return sentences(helper.slice(helper.indexOf('const GENERIC')))
+}
+
+function sentences(source: string): string[] {
   const texts: string[] = []
   // A note is one line when it is short and two when it is not: both count.
-  for (const match of helper.matchAll(/: \(\) =>\s*t\('((?:[^'\\]|\\.)*)'\),/g)) {
+  for (const match of source.matchAll(/: \(\) =>\s*t\('((?:[^'\\]|\\.)*)'\),/g)) {
     texts.push(match[1].replace(/\\'/g, "'"))
   }
   return texts
@@ -87,9 +96,16 @@ describe('the notes of the helper', () => {
     expect(noteTexts().length).toBeGreaterThan(140)
   })
 
+  // A fallback is one sentence, not a paragraph: it exists so that a field with
+  // no note still says what kind of control it is, and nothing more.
+  it('falls back on a line short enough to read at a glance', () => {
+    expect(fallbacks().length).toBe(4)
+    expect(fallbacks().filter((one) => one.length < 8 || one.length > 60)).toEqual([])
+  })
+
   it('has the Italian of every note', () => {
     const italian = readFileSync(join(here, 'src/shared/testi-it.ts'), 'utf8')
-    const missing = noteTexts().filter((one) => {
+    const missing = [...noteTexts(), ...fallbacks()].filter((one) => {
       const escaped = one.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
       return !italian.includes(`'${escaped}':`) && !italian.includes(`'${one}':`)
     })

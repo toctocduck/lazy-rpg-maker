@@ -2899,18 +2899,8 @@ async function run(language, port, expected) {
     const musicGaps = await page.evaluate(`(async () => {
       const generic = ${JSON.stringify(
         language === 'it'
-          ? [
-              'Un elenco di scelte',
-              'Un numero, fra un minimo e un massimo',
-              'Una riga di testo',
-              "L'aiutante non lo preme per te"
-            ]
-          : [
-              'A list of choices',
-              'A number, between a minimum and a maximum',
-              'A line of text',
-              'The helper will not press it for you'
-            ]
+          ? ['Una scelta da un elenco', 'Un numero.', 'Una riga di testo', 'Un pulsante.']
+          : ['A choice from a list', 'A number.', 'A line of text', 'A button.']
       )}
       const gaps = []
       for (const node of document.querySelectorAll('#music-body [data-field]')) {

@@ -47,7 +47,7 @@ export const ITALIAN: Record<string, string> = {
   Fill: 'Riempi',
   'Brush (B)': 'Pennello (B)',
   'Fill an area (G)': 'Riempi un\'area (G)',
-  Place: 'Posiziona',
+  Characters: 'Personaggi',
   'Drag to paint': 'Trascina per dipingere',
   'Right click to erase': 'Tasto destro per cancellare',
   'Wheel to zoom': 'Rotella per lo zoom',
@@ -74,7 +74,7 @@ export const ITALIAN: Record<string, string> = {
     'M, F o N: le spalle, i fianchi, o nessuno dei due. Non cambia altro.',
   Duplicate: 'Duplica',
   'Four steps': 'Quattro passi',
-  'A character, in four steps': 'Un personaggio in quattro passi',
+  Character: 'Personaggio',
   'New character': 'Nuovo personaggio',
   'Who is here': "Chi c'è",
   'The look': 'Aspetto',
@@ -207,8 +207,8 @@ export const ITALIAN: Record<string, string> = {
   Bus: 'Autobus',
   Taxi: 'Taxi',
   Ship: 'Nave',
-  'The train carries you away, and the fields go by.':
-    'Il treno ti porta via, e i campi scorrono.',
+  'The train leaves, and the scenery goes by.':
+    'Il treno parte e il paesaggio scorre.',
   'The ferry rocks all the way across the water.':
     'Il traghetto dondola per tutta la traversata.',
   'The bus rattles on to the next stop.': "L'autobus sferraglia fino alla fermata dopo.",
@@ -264,8 +264,8 @@ export const ITALIAN: Record<string, string> = {
     'Nessuno ci può salire, e nessuna scena può farlo camminare.',
   'On land and in the water: the rule of the world decides.':
     "Sulla terra e nell'acqua: decide la regola del mondo.",
-  'Where this one may walk. Land: water is a wall for it. Water: dry ground is a wall. Wherever the world allows: the water rule decides, as it always did. It never moves: it is furniture, not a character.':
-    "Dove può camminare. Terra: l'acqua è un muro. Acqua: la terraferma è un muro. Dove lo permette il mondo: decide la regola dell'acqua, come è sempre stato. Non si muove: è arredamento, non un personaggio.",
+  'Where this one can walk: land (water is impassable), water (dry ground is impassable), wherever the world allows (the water rule decides), or nowhere (it is scenery, not a character).':
+    'Dove può camminare: sulla terra (l\'acqua è un ostacolo), sull\'acqua (la terra è un ostacolo), dove permette il mondo (decide la regola dell\'acqua), oppure mai (è scenario, non un personaggio).',
 
   // Il menu del gioco e i salvataggi
   'The menu of the game': 'Il menu del gioco',
@@ -384,7 +384,7 @@ export const ITALIAN: Record<string, string> = {
   'Things you can carry': 'Le cose che puoi portare',
   'An item is a name, a drawing and what happens when it is used. The bag counts kinds, not weight.':
     'Un oggetto è un nome, un disegno e cosa succede quando lo si usa. La borsa conta i tipi, non il peso.',
-  'Looks like': 'Sembra',
+  Icon: 'Icona',
   'Where it lives': 'Dove sta',
   'When used': 'Se lo usi',
   'How many at the start': 'Quanti all\'inizio',
@@ -844,20 +844,20 @@ export const ITALIAN: Record<string, string> = {
     'Le voci sono quelle del sistema: niente viene scaricato o messo nel gioco.',
   'Voices come from the system: nothing is downloaded and nothing leaves the machine.':
     'Le voci sono quelle del sistema: niente viene scaricato e niente esce dalla macchina.',
-  'A list of choices. The note below explains the one under the cursor.':
-    'Un elenco di scelte. La nota sotto spiega quella col cursore.',
-  'A number, between a minimum and a maximum.': 'Un numero, fra un minimo e un massimo.',
-  'A line of text. Keep it short: a box of dialogue on a handheld has room for about forty characters before it has to wrap.':
-    'Una riga di testo. Tienila corta: un riquadro di dialogo da portatile ha spazio per circa quaranta caratteri prima di andare a capo.',
-  'A button. The helper will not press it for you: it can only take you to the field and tell you what it is for.':
-    "Un pulsante. L'aiutante non lo preme per te: può solo portarti al campo e dirti a cosa serve.",
-  '{name}: {what}': '{name}: {what}',
-  'No note on this one. The checks or an AI may know more.':
-    "Su questo non ho una nota. Le verifiche o un'AI possono saperne di più.",
-  'Nothing goes by that name. A shorter word finds more.':
-    'Nessun nome così. Con una parola più corta si trova di più.',
-  'A field, a scene, a window: say the name and I take you there. Touch a field and I tell you what it is for.':
-    'Un campo, una scena, una finestra: dimmi il nome e ti ci porto. Tocca un campo e ti dico a cosa serve.',
+  'A choice from a list.':
+    'Una scelta da un elenco.',
+  'A number.':
+    'Un numero.',
+  'A line of text.':
+    'Una riga di testo.',
+  'A button.':
+    'Un pulsante.',
+  'No note for this field yet.':
+    'Nessuna nota per questo campo.',
+  'No match. Try a shorter word.':
+    'Nessun risultato. Prova una parola più corta.',
+  'Type the name of a field or a scene to reach it. Select a field to read what it is for.':
+    'Scrivi il nome di un campo o di una scena per raggiungerlo. Seleziona un campo per leggere a cosa serve.',
   '×': '×',
   '♪': '♪',
   'Ask an AI instead': "Chiedi piuttosto a un'AI",
@@ -865,7 +865,6 @@ export const ITALIAN: Record<string, string> = {
   'Put it away': 'Mettilo via',
   'Ask about a field': 'Cerca un campo',
   'Search a field': 'Cerca un campo',
-  'This field': 'Questo campo',
   // La bambola: una persona fatta a strati
   'Create an item in the Bag window first.': 'Prima crea un oggetto nella finestra Borsa.',
   Body: 'Corpo',
@@ -1122,8 +1121,8 @@ export const ITALIAN: Record<string, string> = {
   'Browse': 'Sfoglia',
   'Hear the songs before choosing one': 'Ascolta i brani prima di sceglierne uno',
   'Which song does this scene bring in?': 'Quale brano entra con questa scena?',
-  'A scene with no song of its own lets the one playing go on. That is how a tune carries from one scene to the next.':
-    'Una scena senza un brano suo lascia andare quello che sta suonando. È così che un motivo passa da una scena all\'altra.',
+  'A scene with no song of its own keeps the one playing. That is how music continues from one scene to the next.':
+    'Una scena senza un brano proprio lascia suonare quello già in corso. È così che la musica continua da una scena all\'altra.',
   'Let the music play on': 'Lascia suonare la musica',
   'Which song does a new game start with?': 'Con quale brano comincia una partita nuova?',
   'The scene music overrides it, and a scene without music keeps it playing.':
@@ -1152,15 +1151,15 @@ export const ITALIAN: Record<string, string> = {
 
   // La storia: bandiere, scelte e conversazioni
   'The flag {name} is never read, so nothing depends on it.':
-    'La bandiera {name} non viene letta da nessuno, quindi non dipende niente da lei.',
+    'La flag {name} non viene letta da nessuno, quindi niente dipende da lei.',
   '{first} and {second} stand in the same cell, {cell}.':
     '{first} e {second} stanno nella stessa cella, {cell}.',
   'The hero is always on the map: a condition on the hero does nothing.':
     "L'eroe è sempre sulla mappa: una condizione sull'eroe non fa niente.",
-  'The flag {name} is never set, so it keeps the value it was born with.':
-    'La bandiera {name} non viene mai impostata, quindi resta al valore con cui è nata.',
+  'The flag {name} is never set, so it keeps its starting value.':
+    'La flag {name} non viene mai impostata, quindi resta al valore iniziale.',
   'The flag {name} is asked for a number, and it holds yes or no.':
-    'Alla bandiera {name} si chiede un numero, e lei tiene sì o no.',
+    'Alla flag {name} viene chiesto un numero, ma contiene sì o no.',
   '{name} has a node nobody jumps to: {node}.':
     '{name} ha un nodo a cui nessuno salta: {node}.',
   'A favour from the mage': 'Un favore dal mago',
@@ -1207,7 +1206,7 @@ export const ITALIAN: Record<string, string> = {
   'Nothing to check means always offered.': 'Niente da controllare vuol dire sempre offerta.',
   'What it changes': 'Cosa cambia',
   'Nothing to ask yet: a flag or an errand is made in the Rules window.':
-    "Non c'è ancora niente da chiedere: una bandiera o una missione si creano nelle Regole.",
+    "Non c'è ancora niente da chiedere: una flag o una missione si creano nelle Regole.",
   'One more condition': "Un'altra condizione",
   'All of them': 'Tutte quante',
   'Any of them': 'Almeno una',
@@ -1235,7 +1234,7 @@ export const ITALIAN: Record<string, string> = {
     'Dà quello che tiene una volta sola, al primo tocco. Nient\'altro cambia.',
   'Holds {name}': 'Tiene {name}',
   'A prop of the scene': 'Un oggetto della scena',
-  'Sets a flag': 'Imposta una bandiera',
+  'Sets a flag': 'Imposta una flag',
   'Gives an item': 'Dà un oggetto',
   'Takes an item': 'Toglie un oggetto',
   'Moves a quest': 'Muove una missione',
@@ -1243,7 +1242,7 @@ export const ITALIAN: Record<string, string> = {
   'Adds money': 'Aggiunge monete',
   'One more effect': 'Un altro effetto',
   'Nothing to change yet: make a flag, an item or a quest first.':
-    "Non c'è ancora niente da cambiare: prima crea una bandiera, un oggetto o una missione.",
+    "Non c'è ancora niente da cambiare: prima crea una flag, un oggetto o una missione.",
   'An answer can also change nothing at all.': 'Una risposta può anche non cambiare niente.',
   'Remove this effect': 'Togli questo effetto',
   becomes: 'diventa',
@@ -1259,14 +1258,14 @@ export const ITALIAN: Record<string, string> = {
   'Yes or no': 'Sì o no',
   Yes: 'Sì',
   No: 'No',
-  'Remove this flag': 'Togli questa bandiera',
+  'Remove this flag': 'Rimuovi questa flag',
   Holds: 'Tiene',
   'Starts as': 'Parte da',
   'A flag is one thing the game remembers: a door that was opened, a purse that was filled, a name that was learned. Write the questions in the conversation of whoever asks them.':
-    'Una bandiera è una cosa che il gioco ricorda: una porta che è stata aperta, una borsa che è stata riempita, un nome che è stato imparato. Le domande si scrivono nella conversazione di chi le fa.',
-  'Add a flag': 'Aggiungi una bandiera',
+    'Una flag è un valore che il gioco ricorda: una porta aperta, una borsa riempita, un nome imparato. Le condizioni si scrivono nella conversazione di chi le fa.',
+  'Add a flag': 'Aggiungi una flag',
   'No flags yet. A world without flags remembers nothing.':
-    'Ancora nessuna bandiera. Un mondo senza bandiere non ricorda niente.',
+    'Ancora nessuna flag. Un mondo senza flag non ricorda niente.',
   'Flag {n}': 'Bandiera {n}',
 
   // La mappa delle storie
@@ -1305,20 +1304,20 @@ export const ITALIAN: Record<string, string> = {
   'Nobody yet: what depends on it is still to be written.':
     'Ancora nessuno: quello che ne dipende è da scrivere.',
   'this same card': 'questa stessa scheda',
-  'The chain': 'La catena',
+  'The thread': 'Il filone',
   'Open where it is written': 'Apri dove è scritto',
   'There are no flags to try.': 'Non ci sono bandiere da provare.',
   'The threads': 'Le catene',
   'the story goes on': 'la storia va avanti',
   'it writes something': 'scrive qualcosa',
   'it asks about something': 'chiede qualcosa',
-  'A thread is a plot line: a name and a colour. Cards wear the colour of their thread; a card without one is grey.':
-    'Un filo è una linea della storia: un nome e un colore. Le schede portano il colore del loro filo; una scheda senza filo è grigia.',
-  'Remove this thread': 'Togli questa catena',
-  'Add a thread': 'Aggiungi una catena',
+  'A thread is a plot line: a name and a colour. Cards take the colour of their thread; a card without one is grey.':
+    'Un filone è una linea della storia: un nome e un colore. Le schede prendono il colore del loro filone; una scheda senza filone è grigia.',
+  'Remove this thread': 'Rimuovi questo filone',
+  'Add a thread': 'Aggiungi un filone',
   'Thread {n}': 'Catena {n}',
   'Pick a card to see what it changes, and to put it in a thread.':
-    'Scegli una scheda per vedere cosa cambia e per metterla in una catena.',
+    'Scegli una scheda per vedere cosa cambia e per metterla in un filone.',
   Amber: 'Ambra',
   Sky: 'Cielo',
   Moss: 'Muschio',
@@ -1334,194 +1333,194 @@ export const ITALIAN: Record<string, string> = {
   // Le note dell\'assistente sui campi nuovi
 
   // Cosa dice l'assistente quando il cursore entra in un campo della musica
-  'The title of the game. It appears on the window, in the introduction and in the name of the exported file.':
-    'Il titolo del gioco. Compare nella finestra, nell\'apertura e nel nome del file esportato.',
-  'What water does to the hero. It is one rule for the whole game: paint water anywhere and this is what happens.':
-    'Cosa fa l\'acqua all\'eroe. È una regola sola per tutto il gioco: dipingi acqua ovunque e succede questo.',
-  'Where the hero comes back after drowning or dying. One place for the whole game.':
-    'Dove torna l\'eroe dopo un annegamento o una morte. Un posto solo per tutto il gioco.',
-  'The mechanic of every fight. It decides what the player does and which sprites the battle scenes need.':
-    'La meccanica di ogni scontro. Decide cosa fa il giocatore e quali sprite servono alle scene di battaglia.',
-  'Turns music on or off for the whole game. Off, no song plays, not even in a scene that names one.':
-    'Accende o spegne la musica per tutto il gioco. Spenta, nessun brano suona, nemmeno in una scena che ne indica uno.',
-  'The song a new game plays, and the one a loaded save returns to. A scene can change it with a step.':
-    'Il brano di una nuova partita e quello a cui torna un salvataggio caricato. Una scena può cambiarlo con un passo.',
+  'The title of the game. It appears in the window, in the introduction and in the name of the exported file.':
+    'Il titolo del gioco. Compare nella finestra, nell\'introduzione e nel nome del file esportato.',
+  'What happens when the hero walks into water. The rule covers the whole game: every water tile behaves this way.':
+    'Cosa succede quando l\'eroe entra in acqua. La regola vale per tutto il gioco: ogni casella d\'acqua si comporta così.',
+  'Where the hero reappears after drowning or dying. One place for the whole game.':
+    'Dove ricompare l\'eroe dopo un annegamento o una morte. Un solo posto per tutto il gioco.',
+  'The mechanic used in every fight. It decides what the player does in battle and which battle sprites the scenes need.':
+    'La meccanica usata in ogni scontro. Decide cosa fa il giocatore in battaglia e quali sprite di combattimento servono alle scene.',
+  'Turns music on or off for the whole game. Off: no song plays, not even in a scene that names one.':
+    'Accende o spegne la musica per tutto il gioco. Spenta: nessun brano suona, neanche in una scena che ne indica uno.',
+  'The song a new game plays and the one a loaded save comes back to. A cutscene step can change it.':
+    'Il brano che suona a inizio partita e quello a cui torna un salvataggio caricato. Un passo di una scena può cambiarlo.',
   'The name of this song in the lists, and the one a scene shows when it picks its music.':
-    'Il nome di questo brano negli elenchi, e quello che una scena mostra quando sceglie la sua musica.',
-  'The tempo in beats a minute, a beat being a quarter note. One row of the grid is a sixteenth, so 4/4 is sixteen rows. Tap counts it from four taps.':
-    'Il tempo in battiti al minuto, un battito uguale a una semiminima. Una riga della griglia è un sedicesimo, quindi 4/4 sono sedici righe. Tap lo conta da quattro colpi.',
+    'Il nome di questo brano negli elenchi e quello che una scena mostra quando sceglie la musica.',
+  'Tempo in beats per minute, one beat being a quarter note. A row of the grid is a sixteenth, so 4/4 is sixteen rows. Tap counts from four taps.':
+    'Tempo in battiti al minuto, un battito per semiminima. Una riga della griglia è un sedicesimo, quindi 4/4 sono sedici righe. Tap lo conta da quattro battiti.',
   'On: the song starts again from the first bar. Off: it plays once and stops.':
-    'Acceso: il brano riparte dalla prima battuta. Spento: suona una volta e si ferma.',
-  'A finish for the whole song: warm, driven or crushed. Off leaves it clean.':
-    'Una finitura per tutto il brano: calda, spinta o compressa. Spenta lo lascia pulito.',
+    'On: il brano riparte dalla prima battuta. Off: suona una volta e si ferma.',
+  'A finish applied to the whole song: warm, driven or crushed. Off leaves it clean.':
+    'Una finitura applicata a tutto il brano: caldo, spinto o compresso. Off lo lascia pulito.',
   'What the song sounds recorded on: tape, radio or vinyl. It adds wobble and hiss.':
-    'Su cosa sembra registrato il brano: nastro, radio o vinile. Aggiunge ondeggiamento e fruscio.',
-  'What this track plays: a melody from a scale, drums on eight lines, or nothing. A silent track keeps the notes written on it.':
-    'Cosa suona questa traccia: una melodia da una scala, una batteria su otto righe, o niente. Una traccia muta tiene le note scritte.',
-  'The voice of a melody: pulse, triangle, saw, sine or noise. A triangle is rounder and suits a bass; a saw is sharp.':
-    'La voce di una melodia: onda quadra, triangolo, dente di sega, seno o rumore. Il triangolo è più rotondo e sta bene a un basso; il dente di sega è tagliente.',
-  'The duty of a pulse wave: thinner is more nasal, fifty percent is hollow. Two melodies with different duties stay apart in the mix.':
-    'Il duty di un\'onda quadra: più sottile è più nasale, al cinquanta per cento è cava. Due melodie con duty diversi restano distinte nel mix.',
+    'Su cosa sembra inciso il brano: nastro, radio o vinile. Aggiunge ondeggiamento e fruscio.',
+  'What this track plays: a melody from a scale, drums on eight lines, or nothing. A silent track keeps the notes already written on it.':
+    'Cosa suona questa traccia: una melodia da una scala, la batteria su otto righe, oppure niente. Una traccia silenziosa conserva le note già scritte.',
+  'The voice of a melody: pulse, triangle, saw, sine or noise. Triangle is rounder and suits a bass; saw is sharper.':
+    'La voce di una melodia: onda quadra, triangolo, dente di sega, sinusoide o rumore. Il triangolo è più rotondo e adatto al basso, il dente di sega più aspro.',
+  'The duty of a pulse wave: narrower sounds more nasal, fifty percent is hollow. Two melodies with different duties stay apart in the mix.':
+    'Il duty di un\'onda quadra: più stretta suona più nasale, al cinquanta per cento è vuota. Due melodie con duty diversi restano distinte nel mix.',
   'The note the melody is built on. Changing it moves the whole grid, the dimmed notes included.':
-    'La nota su cui è costruita la melodia. Cambiandola si sposta tutta la griglia, note spente comprese.',
-  'The notes this melody may use. The others are dimmed, and a click outside lands on the nearest note inside.':
-    'Le note che questa melodia può usare. Le altre sono spente, e un clic fuori cade sulla nota più vicina dentro.',
-  'The metre of this track. Tracks may differ: a waltz in three four over drums in four four is polymeter, not an error.':
-    'La misura di questa traccia. Le tracce possono differire: un valzer in tre quarti sulle percussioni in quattro quarti è polimetria, non un errore.',
-  'How loud this track is against the others, from 0 to 15. Two melodies at the same volume fight: give one 10 and the other 12.':
-    'Quanto forte sta questa traccia rispetto alle altre, da 0 a 15. Due melodie allo stesso volume si danno battaglia: dà 10 a una e 12 all\'altra.',
-  'A filter on this track: warm, bright or thin. Off leaves it untouched.':
-    'Un filtro su questa traccia: caldo, brillante o sottile. Spento la lascia com\'è.',
-  'A small movement on this track: vibrato on the pitch, tremolo on the volume, chorus doubling it slightly late.':
-    'Un piccolo movimento su questa traccia: vibrato sull\'intonazione, tremolo sul volume, coro che la raddoppia in leggero ritardo.',
-  'How much of this track goes to the echo. A little for a lead, more for a cave, none for a bass.':
-    'Quanta parte di questa traccia finisce nell\'eco. Poca per una voce solista, di più per una caverna, niente per un basso.',
-  'The length of this pattern, in bars of the metre of this track. A track plays its patterns in order and starts again.':
-    'La lunghezza di questa frase, in battute della misura di questa traccia. Una traccia suona le sue frasi in ordine e ricomincia.',
-  'The song this scene brings in. Empty leaves the song already playing. Every song can be heard before it is chosen.':
-    'Il brano che porta questa scena. Vuoto lascia suonare quello già in corso. Ogni brano si può ascoltare prima di sceglierlo.',
+    'La nota su cui è costruita la melodia. Cambiandola si sposta tutta la griglia, comprese le note in grigio.',
+  'The notes this melody may use. The others are dimmed; a click outside lands on the nearest note inside.':
+    'Le note che questa melodia può usare. Le altre sono in grigio; un clic fuori cade sulla nota più vicina.',
+  'The metre of this track. Tracks can differ: 3/4 over drums in 4/4 is polymeter.':
+    'La metrica di questa traccia. Le tracce possono differire: 3/4 su una batteria in 4/4 è polimetria.',
+  'Level of this track against the others, from 0 to 15. Two melodies at the same level tend to cover each other.':
+    'Il livello di questa traccia rispetto alle altre, da 0 a 15. Due melodie allo stesso livello tendono a coprirsi.',
+  'A filter on this track: warm, bright or thin. Off leaves it unchanged.':
+    'Un filtro su questa traccia: caldo, brillante o sottile. Off la lascia com\'è.',
+  'A modulation on this track: vibrato on pitch, tremolo on volume, chorus doubling it slightly late.':
+    'Una modulazione su questa traccia: vibrato sull\'intonazione, tremolo sul volume, chorus che la raddoppia in leggero ritardo.',
+  'How much of this track goes to the echo. Little for a lead, more for a cave, none for a bass.':
+    'Quanta parte di questa traccia va nell\'eco. Poca per una linea melodica, di più per una caverna, nessuna per un basso.',
+  'Length of this pattern in bars, counted in the metre of this track. A track plays its patterns in order and then starts again.':
+    'Lunghezza di questo pattern in battute, contate nella metrica della traccia. Una traccia suona i suoi pattern in ordine e poi riparte.',
+  'The song this scene brings in. Empty keeps the song already playing. Every song can be listened to before it is chosen.':
+    'Il brano che porta questa scena. Vuoto: continua quello già in riproduzione. Ogni brano si può ascoltare prima di sceglierlo.',
   'A page of quests, opened with J in the game. It is built from the quests of the project.':
-    'Una pagina di missioni, che si apre con J nel gioco. Si costruisce dalle missioni del progetto.',
-  'A small panel at the top of the screen with the name of the zone the hero has just walked into. Off, the world is never announced. The zones themselves are drawn with the Zone tool.':
-    "Un riquadro in alto sullo schermo con il nome della zona in cui l'eroe è appena entrato. Spento, il mondo non viene mai annunciato. Le zone si disegnano con lo strumento Zona.",
-  'The name of this zone, written on the map in its colour. It comes up on screen when the hero walks in, if the rule for that is on.':
-    'Il nome di questa zona, scritto sulla mappa nel suo colore. Compare a schermo quando l\'eroe ci entra, se la regola è attiva.',
-  'How long the name of a zone stays up. One second is a glance; five is a caption, and long enough to read from across the room.':
-    'Quanto resta a schermo il nome di una zona. Un secondo è un\'occhiata; cinque sono una didascalia, leggibile anche da lontano.',
-  'The menu of the game: bag, journal, save. A panel at the side, or the whole screen.':
-    'Il menu del gioco: borsa, diario, salvataggio. A pannello laterale o a tutto schermo.',
-  'The frame around every line of dialogue in the game. The maker draws it, so a change here reaches every scene.':
-    'La cornice intorno a ogni battuta di dialogo del gioco. La disegna il programma, quindi un cambio qui arriva in ogni scena.',
-  'The typeface of the game. The pixel faces are drawn by the maker: no font file, no licence to respect.':
-    'Il carattere del gioco. Le facce pixel le disegna il maker: nessun file di font e nessuna licenza da rispettare.',
-  'Three sizes, so titles, dialogues and menus stay in proportion. The pixel faces stay on whole pixels.':
-    'Tre misure, perché titoli, dialoghi e menu restino in proporzione. Le facce pixel restano su pixel interi.',
-  'The colour of the letters inside the box. A dark box wants a light ink: the pixel faces have no outline to lean on.':
-    'Il colore delle lettere dentro il riquadro. Un riquadro scuro vuole inchiostro chiaro: i caratteri a pixel non hanno contorno su cui appoggiarsi.',
-  'One sentence per line. A few lines are enough for most people; the conversation is for whoever asks something and remembers the answer.':
-    'Una frase per riga. A quasi tutti bastano poche battute; la conversazione serve a chi domanda qualcosa e si ricorda la risposta.',
-  'The cell this character stands on in the scene. Drag it on the map to move it: there is nothing to type.':
-    "La casella su cui sta nella scena. Trascinalo sulla mappa per spostarlo: non c'è niente da scrivere.",
-  'The four steps, in the order they are needed: who is already here, how the new one looks, what they say, and the cell they stand on.':
-    "I quattro passi, nell'ordine in cui servono: chi c'è già, come è fatto quello nuovo, cosa dice, e la casella su cui sta.",
-  'The letter that reads this character aloud: M deeper, F lighter, N neutral. Empty follows the body it wears.':
-    'La lettera che legge ad alta voce questo personaggio: M più profonda, F più chiara, N neutra. Vuota segue il corpo che indossa.',
-  'Whether the game reads the dialogue aloud with the voices of the system. Nothing is downloaded and nothing is exported.':
-    'Se il gioco legge il dialogo ad alta voce con le voci del sistema. Non si scarica niente e niente finisce nell\'esportazione.',
+    'Una pagina delle missioni, aperta con J nel gioco. È costruita dalle missioni del progetto.',
+  'A panel at the top of the screen showing the name of the zone the hero has just entered. Off: names are never shown. Zones are drawn with the Zone tool.':
+    'Un pannello in alto con il nome della zona in cui l\'eroe è appena entrato. Off: i nomi non compaiono. Le zone si disegnano con lo strumento Zona.',
+  'The name of this zone, written on the map in its colour. It comes up on screen when the hero enters, if that rule is on.':
+    'Il nome di questa zona, scritto sulla mappa nel suo colore. Compare a video quando l\'eroe entra, se la regola è attiva.',
+  'How long the name of a zone stays on screen, from 1 to 5 seconds.':
+    'Per quanti secondi resta a video il nome della zona, da 1 a 5.',
+  'The menu of the game: bag, journal, save. A panel at the side or the whole screen.':
+    'Il menu del gioco: zaino, diario, salvataggio. Un pannello laterale o tutto lo schermo.',
+  'The frame around every line of dialogue. A change here reaches every scene of the game.':
+    'La cornice di ogni riga di dialogo. Una modifica qui si vede in tutte le scene del gioco.',
+  'The typeface of the game. The pixel faces are drawn by the maker: no font file and no licence to observe.':
+    'Il carattere del gioco. I caratteri pixel sono disegnati dal programma: nessun file di font e nessuna licenza da rispettare.',
+  'Three sizes, so titles, dialogues and menus stay in proportion. Pixel faces stay on whole pixels.':
+    'Tre misure, perché titoli, dialoghi e menu restino proporzionati. I caratteri pixel restano su pixel interi.',
+  'Colour of the letters inside the box. Pixel faces have no outline, so a dark box needs a light colour.':
+    'Colore delle lettere dentro il riquadro. I caratteri pixel non hanno contorno: su un riquadro scuro serve un colore chiaro.',
+  'One sentence per line. A few lines are enough for most characters; the conversation window is for whoever asks questions and remembers the answers.':
+    'Una frase per riga. Per la maggior parte dei personaggi bastano poche righe; la finestra conversazione serve a chi fa domande e ricorda le risposte.',
+  'The cell this character stands on. Drag it on the map to move it.':
+    'La casella su cui sta il personaggio. Trascinalo sulla mappa per spostarlo.',
+  'The four steps in order: who is already here, how the new one looks, what they say, and the cell they stand on.':
+    'I quattro passi in ordine: chi c\'è già, che aspetto ha il nuovo, cosa dice e su quale casella sta.',
+  'The letter that reads this character aloud: M deeper, F lighter, N neutral. Empty follows its body.':
+    'La lettera con cui questo personaggio viene letto ad alta voce: M più grave, F più acuta, N neutra. Vuoto segue il corpo del personaggio.',
+  'Whether the game reads dialogue aloud with the voices of the system. Nothing is downloaded and nothing is exported.':
+    'Se il gioco legge i dialoghi ad alta voce con le voci del sistema. Non si scarica e non si esporta nulla.',
   'The letter the helper speaks with: M deeper, F lighter, N in the middle.':
-    'La lettera con cui parla l\'aiutante: M più profonda, F più chiara, N nel mezzo.',
+    'La lettera con cui parla l\'assistente: M più grave, F più acuta, N intermedia.',
   'Shows or hides the small button that opens the helper.':
-    'Mostra o nasconde il piccolo pulsante che apre l\'aiutante.',
-  'The voice of the system the helper speaks with. The list is what this computer has.':
-    'La voce del sistema con cui parla l\'aiutante. L\'elenco è quello che ha questo computer.',
-  'Whether the helper reads its notes aloud when it is opened.':
-    'Se l\'aiutante legge le sue note ad alta voce quando lo apri.',
+    'Mostra o nasconde il pulsante che apre l\'assistente.',
+  'The voice of the system the helper speaks with. The list shows the voices installed on this computer.':
+    'La voce del sistema con cui parla l\'assistente. L\'elenco mostra le voci installate su questo computer.',
+  'Whether the helper reads its notes aloud when it opens.':
+    'Se l\'assistente legge ad alta voce le sue note quando si apre.',
   'The language of the editor. The game has its own language for its texts.':
-    'La lingua dell\'editor. Il gioco ha una lingua sua per i suoi testi.',
-  'The colours of the window you work in. Palettes never reach the game.':
-    'I colori della finestra in cui lavori. Le palette non arrivano al gioco.',
-  'The helper itself. Hide it and the corner is free; hide its button too and it comes back only from here.':
-    'L\'aiutante stesso. Nascondilo e l\'angolo resta libero; nascondi anche il suo pulsante e torna solo da qui.',
+    'La lingua dell\'editor. Il gioco ha una lingua propria per i suoi testi.',
+  'The colours of the editor window. Palettes do not reach the game.':
+    'I colori della finestra dell\'editor. Le palette non arrivano al gioco.',
+  'The helper. Hide it and the corner is free; hide its button too and it can be brought back only from here.':
+    'L\'assistente. Nascondilo e l\'angolo resta libero; nascondi anche il suo pulsante e si può riaprire solo da qui.',
   'Reads this note with a voice of the system. Nothing is downloaded.':
-    'Legge questa nota con una voce del sistema. Non si scarica niente.',
-  'Opens the panel of the assistants, when the note is not enough. The helper never calls a server.':
-    'Apre il pannello degli assistenti, quando la nota non basta. L\'aiutante non chiama mai un server.',
-  'The name of the flag in the windows that read it. Name it after what happened: the mage owes you a favour will still mean something in a month.':
-    'Il nome della bandiera nelle finestre che la leggono. Nominala da quello che è successo: la maga ti deve un favore vorrà dire qualcosa anche fra un mese.',
-  'What the flag keeps: yes or no, a number, a word. Changing the kind keeps the values already written.':
-    'Cosa tiene la bandiera: sì o no, un numero, una parola. Cambiando tipo, i valori già scritti restano.',
-  'The value a new game begins with. A flag born true says that something happened before the first screen.':
-    'Il valore con cui comincia una nuova partita. Una bandiera che nasce vera dice che qualcosa è successo prima della prima schermata.',
-  'What the condition asks about: a flag, or a quest in one of its states.':
-    'Cosa chiede la condizione: una bandiera, o una missione in uno dei suoi stati.',
-  'The state the quest must be in. Not offered yet is the state before anybody hands it out.':
-    'Lo stato in cui deve stare la missione. Non ancora offerta è lo stato prima che qualcuno la dia.',
-  'Equal, different, at least, at most. The last two want a number.':
-    'Uguale, diverso, almeno, al massimo. Gli ultimi due vogliono un numero.',
-  'Set writes over the value, add counts up and down, clear wipes it.':
-    'Imposta scrive sopra il valore, somma conta in su e in giù, azzera lo cancella.',
-  'The value compared or written, typed the way the flag holds it. Two words that differ by a capital letter are two words.':
-    'Il valore confrontato o scritto, battuto come lo tiene la bandiera. Due parole che differiscono per una maiuscola sono due parole.',
-  'With more than one test: all of them must hold, or one is enough.':
-    'Con più di una prova: devono reggere tutte, oppure ne basta una.',
+    'Legge questa nota con una voce del sistema. Non si scarica nulla.',
+  'Opens the list of web assistants, when the note is not enough. The helper never calls a server.':
+    'Apre l\'elenco degli assistenti web, quando la nota non basta. L\'assistente non chiama nessun server.',
+  'The name of the flag in the windows that read it. Name it after what happened (the mage owes you a favour), so it still means something later.':
+    'Il nome della flag nelle finestre che la leggono. Nominala secondo l\'evento (il mago ti deve un favore), perché significhi ancora qualcosa più avanti.',
+  'What the flag holds: yes or no, a number, a word. Changing the kind keeps the values already written.':
+    'Cosa contiene la flag: sì o no, un numero, una parola. Cambiando il tipo, i valori già scritti restano.',
+  'The value a new game begins with. A flag that starts true records something that happened before the first screen.':
+    'Il valore con cui inizia una nuova partita. Una flag che parte vera registra qualcosa accaduto prima della prima schermata.',
+  'What the condition tests: a flag, or a quest in one of its states.':
+    'Cosa verifica la condizione: una flag, oppure una missione in uno dei suoi stati.',
+  'The state the quest must be in. Not offered yet comes before anyone hands it out.':
+    'Lo stato in cui deve essere la missione. Non ancora proposta viene prima che qualcuno la assegni.',
+  'Equal, different, at least, at most. The last two need a number.':
+    'Uguale, diverso, almeno, al massimo. Gli ultimi due richiedono un numero.',
+  'Set overwrites the value, add counts up and down, clear resets it.':
+    'Imposta sovrascrive il valore, somma conta in su e in giù, azzera lo riporta a zero.',
+  'The value compared or written, typed as the flag holds it. Words that differ by a capital letter are different words.':
+    'Il valore confrontato o scritto, digitato come lo contiene la flag. Parole che differiscono per una maiuscola sono parole diverse.',
+  'With more than one test: all must hold, or one is enough.':
+    'Con più di una prova: devono valere tutte, oppure ne basta una.',
   'What the player says. Keep it short: three answers share the width of the box.':
-    'Cosa dice il giocatore. Tienila corta: tre risposte si dividono la larghezza del riquadro.',
+    'Cosa dice il giocatore. Tienila breve: tre risposte si dividono la larghezza del riquadro.',
   'The node this answer jumps to. Empty closes the conversation.':
     'Il nodo a cui salta questa risposta. Vuoto chiude la conversazione.',
-  'Where the conversation goes when there is nothing to answer. Empty closes it. A node that goes nowhere and asks nothing is a dead end.':
-    'Dove va la conversazione quando non c\'è niente da rispondere. Vuoto la chiude. Un nodo che non va da nessuna parte e non chiede niente è un vicolo cieco.',
-  'The answer disappears once it has been taken. Use it when an answer gives something.':
-    'La risposta sparisce dopo essere stata presa. Usala quando una risposta dà qualcosa.',
+  'Where the conversation goes when there is nothing to answer. Empty closes it. A node that goes nowhere and asks nothing interrupts the flow.':
+    'Dove va la conversazione quando non c\'è nulla a cui rispondere. Vuoto la chiude. Un nodo che non porta da nessuna parte e non chiede nulla interrompe il flusso.',
+  'The answer disappears once it has been chosen. Use it when the answer gives something.':
+    'La risposta sparisce dopo essere stata scelta. Usalo quando la risposta dà qualcosa.',
   'What happens to the quest: offer it, tick its next step, close it.':
-    'Cosa succede alla missione: offrila, segna il passo successivo, chiudila.',
+    'Cosa succede alla missione: proporla, segnare il passo successivo, chiuderla.',
   'The kind of change: a flag, an item, a quest, a cutscene, money. With nothing here the answer only moves the conversation on.':
-    'Il tipo di cambiamento: una bandiera, un oggetto, una missione, una cutscene, soldi. Senza niente qui la risposta fa solo andare avanti la conversazione.',
-  'Which item of the world. The list is the bag, and the bag is written in the window of the items.':
-    'Quale oggetto del mondo. L\'elenco è la borsa, e la borsa si scrive nella finestra degli oggetti.',
-  'How many of it. One is usual; more is a stack, for what a shop would sell.':
-    'Quanti. Uno è il caso normale; di più è una pila, per quello che venderebbe un negozio.',
+    'Il tipo di cambiamento: una flag, un oggetto, una missione, una scena, denaro. Con niente qui la risposta fa solo proseguire la conversazione.',
+  'Which item of the world. The list is the bag, written in the items window.':
+    'Quale oggetto del mondo. L\'elenco è lo zaino, descritto nella finestra degli oggetti.',
+  'How many of it: one is usual, more is a stack, for what a shop would sell.':
+    'Quanti: uno è la norma, di più è una pila, per quello che venderebbe un negozio.',
   'The quest this answer touches. It must already have its giver and its steps.':
-    'La missione che tocca questa risposta. Deve già avere chi la dà e i suoi passi.',
-  'The cutscene that plays here. It takes the screen for a moment: use it for something worth stopping the conversation for.':
-    'La cutscene che va in onda qui. Prende lo schermo per un momento: usala per qualcosa che valga la pena di fermare la conversazione.',
-  'Which purse. With two currencies the game never mixes them.':
-    'Quale portamonete. Con due valute il gioco non le mescola mai.',
+    'La missione toccata da questa risposta. Deve già avere chi la assegna e i suoi passi.',
+  'The cutscene that plays here. It takes the screen for a moment.':
+    'La scena che viene riprodotta qui. Prende lo schermo per un momento.',
+  'Which currency. With two currencies the game never mixes them.':
+    'Quale valuta. Con due valute il gioco non le mescola mai.',
   'How many coins appear or vanish. A purse never goes below zero, so a price that cannot be paid does not go through.':
-    'Quante monete compaiono o spariscono. Il portamonete non scende sotto zero, quindi un prezzo che non si può pagare non passa.',
+    'Quante monete compaiono o spariscono. La borsa non scende sotto zero: un prezzo che non si può pagare non viene addebitato.',
   'The thread of the story this card belongs to. A thread is a name and a colour.':
-    'Il filo della storia a cui appartiene questa scheda. Un filo è un nome e un colore.',
-  'Hides the cards where nothing happens, to leave the choices that matter.':
-    'Nasconde le schede dove non succede niente, per lasciare le scelte che contano.',
+    'Il filone della storia a cui appartiene questa scheda. Un filone è un nome e un colore.',
+  'Hides the cards where nothing happens, leaving the choices that matter.':
+    'Nasconde le schede in cui non succede nulla e lascia le scelte che contano.',
   'A value to pretend a flag has. The map then fades every card a player could no longer reach.':
-    'Un valore da far finta che una bandiera abbia. La mappa poi spegne ogni scheda che il giocatore non potrebbe più raggiungere.',
-  'The name of this thread on the map and on the cards. Two threads want colours that stay apart.':
-    'Il nome di questo filo sulla mappa e sulle schede. Due fili vogliono colori che restino distinti.',
-  'The hero walks over water as over grass. Right for a map that is not about water.':
-    'L\'eroe cammina sull\'acqua come sull\'erba. Giusto per una mappa in cui l\'acqua non è il tema.',
+    'Un valore da dare temporaneamente a una flag. La mappa attenua le schede che il giocatore non potrebbe più raggiungere.',
+  'The name of this thread on the map and on the cards. Two threads need colours that stay apart.':
+    'Il nome di questo filone sulla mappa e sulle schede. Due filoni hanno bisogno di colori ben distinti.',
+  'The hero walks over water as over grass. Suits a map where water is only scenery.':
+    'L\'eroe cammina sull\'acqua come sull\'erba. Adatto a una mappa in cui l\'acqua è solo paesaggio.',
   'The hero swims. It needs a second sprite of the hero in the water.':
     'L\'eroe nuota. Serve un secondo sprite dell\'eroe in acqua.',
   'The hero stops at the shoreline. Nothing is said.':
-    'L\'eroe si ferma sulla riva. Non viene detto niente.',
+    'L\'eroe si ferma sulla riva e non viene detto nulla.',
   'The hero stops at the shoreline, and the action key says one line you write.':
-    'L\'eroe si ferma sulla riva, e il tasto azione dice una riga che scrivi tu.',
+    'L\'eroe si ferma sulla riva e il tasto azione mostra una riga scritta da te.',
   'The hero drowns and comes back where the rule says. Pair it with hearts and a place to respawn.':
-    'L\'eroe affoga e torna dove dice la regola. Abbinala ai cuori e a un posto dove tornare.',
+    'L\'eroe affoga e torna dove dice la regola. Da abbinare ai cuori e a un punto di ritorno.',
   'Nothing can hurt the hero. There can still be fights, but nobody dies.':
-    'Niente può ferire l\'eroe. Ci possono essere scontri, ma nessuno muore.',
-  'Hearts, damage and death. The world needs a place to come back to.':
-    'Cuori, danni e morte. Il mondo ha bisogno di un posto dove tornare.',
+    'Nulla può ferire l\'eroe. Ci possono essere comunque scontri, ma nessuno muore.',
+  'Hearts, damage and death. The world needs a respawn point.':
+    'Cuori, danni e morte. Il mondo ha bisogno di un punto di ritorno.',
   'A fall sends the hero back to the room where the game began.':
-    'Una caduta riporta l\'eroe nella stanza dove è cominciata la partita.',
+    'L\'eroe torna alla scena in cui è iniziato il gioco.',
   'A fall sends the hero back to the last dry ground.':
-    'Una caduta riporta l\'eroe sull\'ultimo terreno asciutto.',
-  'How wide the map is, in cells. A cell is sixteen pixels.':
-    'Quanto è larga la mappa, in caselle. Una casella è sedici pixel.',
-  'How tall the map is, in cells, from the top edge down. A cell is sixteen pixels, the size of one tile.':
-    'Quanto è alta la mappa, in caselle, dal bordo alto in giù. Una casella è sedici pixel, la misura di una piastrella.',
+    'L\'eroe torna all\'ultimo terreno asciutto.',
+  'Width of the map in cells, sixteen pixels each.':
+    'Larghezza della mappa in caselle, sedici pixel ciascuna.',
+  'Height of the map in cells from the top edge down, sixteen pixels each.':
+    'Altezza della mappa in caselle dall\'alto verso il basso, sedici pixel ciascuna.',
   'The transition a scene uses when it does not choose one. A portal can choose its own.':
-    'La transizione che usa una scena quando non ne sceglie una. Un portale può sceglierne una sua.',
-  'The scene a portal opens into. The scene it stands in makes a stair or a corridor.':
-    'La scena in cui si apre il portale. La scena in cui si trova fa una scala o un corridoio.',
-  'Whether a new game opens on a menu with new game and continue. Off, Play drops the player straight into the world.':
-    'Se una nuova partita si apre su un menu con nuova partita e continua. Spento, Gioca mette il giocatore dritto nel mondo.',
+    'La transizione usata da una scena che non ne sceglie una. Un portale può sceglierne una propria.',
+  'The scene a portal opens into. Staying in the same scene makes a stair or a corridor.':
+    'La scena in cui si apre il portale. Restare nella stessa scena crea una scala o un corridoio.',
+  'Whether a new game opens on a menu with new game and continue. Off: Play drops the player straight into the world.':
+    'Se una nuova partita si apre su un menu con nuova partita e continua. Off: Gioca porta il giocatore direttamente nel mondo.',
   'How big the first scene is: one screen, a scene to walk about in, or a wide one. It can be resized later.':
-    'Quanto è grande il primo scenario: una schermata, uno scenario in cui camminare, o uno largo. Si può ridimensionare dopo.',
-  'The recipe of a body: sex, skin, hair, clothes and colours. The maker draws it, so it weighs nothing in the project.':
-    'La ricetta di un corpo: sesso, carnagione, capelli, vestiti e colori. La disegna il maker, quindi non pesa nel progetto.',
-  'Whether the player builds the hero before the game begins. Off, the hero of the world is used.':
-    'Se chi gioca costruisce l\'eroe prima che la partita cominci. Spento, si usa l\'eroe del mondo.',
+    'Quanto è grande la prima scena: una schermata, una scena in cui camminare, oppure ampia. Si può ridimensionare dopo.',
+  'The recipe of a body: sex, skin, hair, clothes and colours. The maker draws it, so it adds nothing to the size of the project.':
+    'La ricetta di un corpo: sesso, carnagione, capelli, vestiti e colori. La disegna il programma, quindi non pesa sul progetto.',
+  'Whether the player builds the hero before the game begins. Off: the hero of the world is used.':
+    'Se il giocatore crea l\'eroe prima dell\'inizio. Off: si usa l\'eroe del mondo.',
   'A PNG from the folder of the project, fitted into the box. A big picture is reduced, not stretched.':
-    'Un PNG dalla cartella del progetto, adattato al riquadro. Un\'immagine grande si riduce, non si stira.',
-  'A picture to wear instead of the written name. Empty uses the name of the game.':
-    'Un\'immagine da mostrare al posto del nome scritto. Vuoto usa il nome del gioco.',
+    'Un PNG dalla cartella del progetto, adattato al riquadro. Un\'immagine grande viene ridotta, non allungata.',
+  'A picture shown instead of the written name. Empty uses the name of the game.':
+    'Un\'immagine mostrata al posto del nome scritto. Vuoto usa il nome del gioco.',
   'The palette and the dithering of the whole picture. It changes what a player sees, not what the game does.':
-    'La palette e il dithering di tutta l\'immagine. Cambia quello che il giocatore vede, non quello che il gioco fa.',
+    'La palette e il dithering di tutta l\'immagine. Cambia ciò che il giocatore vede, non ciò che il gioco fa.',
   'Frames the notes this track already holds, so nothing stays outside the window.':
-    'Inquadra le note che questa traccia ha già, così niente resta fuori dalla finestra.',
+    'Inquadra le note già presenti in questa traccia, perché nulla resti fuori dalla finestra.',
   'Whether the hero can get on this one with the action key. A mount is a character of its own.':
     'Se l\'eroe può salirci con il tasto azione. Una cavalcatura è un personaggio a sé.',
   'How fast the hero moves on it, in walking paces: two is twice as fast.':
-    'Quanto va veloce l\'eroe sopra, in passi d\'uomo: due è il doppio.',
+    'Quanto veloce va l\'eroe sopra, in passi: due significa il doppio.',
   'Whether it goes on water and nowhere else: a boat yes, a horse no.':
     'Se va sull\'acqua e da nessun\'altra parte: una barca sì, un cavallo no.',
   Combat: 'Combattimento',
@@ -1551,8 +1550,8 @@ export const ITALIAN: Record<string, string> = {
     'The Legend of Zelda: Link\'s Awakening — Game Boy, 1993',
   'No transition: the enemy walks the same map as the hero.':
     'Nessuna transizione: il nemico cammina sulla stessa mappa dell\'eroe.',
-  'Two buttons hold two items; a foe that is immune to one wants the other.':
-    'Due pulsanti tengono due oggetti; un nemico immune a uno vuole l\'altro.',
+  'Two buttons hold two items; a foe that is immune to one needs the other.':
+    'Due pulsanti tengono due oggetti; un nemico immune a uno ha bisogno dell\'altro.',
   'The shield stops a blow; a swing leaves the hero open for a moment.':
     'Lo scudo ferma un colpo; un fendente lascia l\'eroe scoperto per un istante.',
   'There is no enemy: the clock and the fatigue are the challenge, and the day ends when the hero is spent.':
@@ -1609,129 +1608,133 @@ export const ITALIAN: Record<string, string> = {
     'Un cursore attraversa il nemico: premi quando è sul bersaglio.',
   'The closer to the middle the harder the hit; pressing at the wrong time costs the turn.':
     'Più vicino al centro, più forte il colpo; premere al momento sbagliato costa il turno.',
-  'Where the look of this person comes from: the drawing that ships with the maker, or a body built here from parts.':
-    'Da dove viene l\'aspetto di questa persona: il disegno che il programma porta con sé, oppure un corpo composto qui, pezzo per pezzo.',
-  'The frame of the body: shoulders, hips, or neither. The letter travels with the project; the drawing is what it means.':
-    'La struttura del corpo: spalle, fianchi, o né gli uni né gli altri. La lettera viaggia col progetto, il disegno è ciò che significa.',
+  'Where the look of this person comes from: the drawing provided with the program, or a body built here from parts.':
+    'Da dove viene l\'aspetto di questa persona: il disegno fornito con il programma, oppure un corpo composto qui da più parti.',
+  'The frame of the body: shoulders, hips, or neither. The letter is saved with the project; the drawing is what the letter means.':
+    'La struttura del corpo: spalle, fianchi o nessuno dei due. La lettera viene salvata nel progetto; il disegno è ciò che la lettera significa.',
   'The colour of the skin, from the palette of the project. At this size a face is one flat colour.':
-    'Il colore della pelle, preso dalla tavolozza del progetto. A questa dimensione una faccia è un colore solo.',
+    'Il colore della pelle, dalla palette del progetto. A questa dimensione il viso è un colore piatto.',
   'The shape of the hair, drawn on the head pixel by pixel, so it turns with the person.':
-    'La forma dei capelli, disegnata sulla testa pixel per pixel, quindi gira insieme alla persona.',
+    'La forma dei capelli, disegnata pixel per pixel sulla testa, così ruota insieme alla persona.',
   'The colour of the hair. Two people with the same head are told apart by this and by what they wear.':
-    'Il colore dei capelli. Due persone con la stessa testa si distinguono da questo e da come sono vestite.',
+    'Il colore dei capelli. Due persone con la stessa testa si distinguono per questo e per i vestiti.',
   'The top: a shirt, a robe, a jacket, nothing. It is drawn on the body, so the arms move under it.':
-    'Il capo: camicia, veste, giacca, niente. È disegnato sul corpo, quindi le braccia si muovono sotto.',
+    'Il capo sopra: camicia, tunica, giacca, niente. È disegnato sul corpo, quindi le braccia si muovono sotto.',
   'The legs: trousers, a skirt, a robe. The walk is drawn frame by frame, so the cloth moves with the steps.':
-    'Le gambe: pantaloni, gonna, veste. Il cammino è disegnato fotogramma per fotogramma, quindi la stoffa segue i passi.',
+    'Le gambe: pantaloni, gonna, tunica. Il cammino è disegnato fotogramma per fotogramma, quindi il tessuto segue i passi.',
   'The colour of the top, from the palette of the project.':
-    'Il colore del capo, preso dalla tavolozza del progetto.',
+    'Il colore del capo sopra, dalla palette del progetto.',
   'The colour of the legs, from the palette of the project.':
-    'Il colore delle gambe, preso dalla tavolozza del progetto.',
+    'Il colore delle gambe, dalla palette del progetto.',
   'The scene a new game opens on: the title with its logo and its menu. Empty drops the player straight into the world.':
-    'La scena su cui si apre una partita nuova: il titolo con il logo e il menu. Vuoto butta il giocatore direttamente nel mondo.',
+    'La scena su cui si apre una nuova partita: il titolo con il logo e il menu. Vuoto porta il giocatore direttamente nel mondo.',
   'The scene that plays after New game and before the world: the logos, the story, the setup. Empty goes straight in.':
-    'La scena che va dopo Nuova partita e prima del mondo: i loghi, la storia, le premesse. Vuoto entra subito.',
-  'What the title screen wears: the name typed in the font of the game, or a PNG from the pictures of the project.':
-    'Cosa porta la schermata del titolo: il nome scritto col carattere del gioco, oppure un PNG fra le immagini del progetto.',
-  'How big the first scene of a new project is. One screen is a room; the wide ones are for a village. Any scene can be resized later.':
-    'Quanto è grande la prima scena di un progetto nuovo. Uno schermo è una stanza; le misure larghe sono per un villaggio. Ogni scena si può ridimensionare dopo.',
+    'La scena che parte dopo Nuova partita e prima del mondo: loghi, storia, preparazione. Vuoto entra subito.',
+  'What the title screen shows: the name typed in the font of the game, or a PNG from the pictures of the project.':
+    'Cosa mostra la schermata del titolo: il nome scritto nel carattere del gioco, oppure un PNG dalle immagini del progetto.',
+  'How big the first scene of a new project is. One screen is a room; the wide ones suit a village. Any scene can be resized later.':
+    'Quanto è grande la prima scena di un nuovo progetto. Una schermata è una stanza; le più ampie vanno bene per un villaggio. Ogni scena si può ridimensionare dopo.',
   'What the hour follows: nothing (always day), the clock of the machine, or a clock of the game that turns a whole day in the seconds you choose.':
-    'Cosa segue l\'ora: niente (sempre giorno), l\'orologio della macchina, oppure un orologio del gioco che compie un giorno intero nei secondi che scegli.',
+    'Cosa segue l\'ora: niente (sempre giorno), l\'orologio del computer, oppure un orologio del gioco che compie un giorno intero nei secondi scelti.',
   'The hour of the first morning. With a clock on, the light and the phase of the day start from here.':
-    'L\'ora del primo mattino. Con un orologio acceso, la luce e la fase del giorno partono da qui.',
+    'L\'ora del primo mattino. Con l\'orologio attivo, la luce e la fase del giorno partono da qui.',
   'How long a whole day lasts on the clock of the game. Ninety seconds is a short day; ten minutes is a slow one.':
-    'Quanto dura un giorno intero sull\'orologio del gioco. Novanta secondi è un giorno corto; dieci minuti sono una giornata lenta.',
+    'Quanto dura un giorno intero sull\'orologio del gioco. Novanta secondi è un giorno corto, dieci minuti uno lento.',
   'Whether the screen takes the colour of the hour: a cold blue at night, a warm one at dusk.':
-    'Se lo schermo prende il colore dell\'ora: un blu freddo di notte, un caldo al tramonto.',
-  'Whether the hero can be hurt. Without hearts nothing kills, and a fight is something to win, not to survive.':
-    'Se l\'eroe può essere ferito. Senza cuori niente uccide, e uno scontro è da vincere, non da sopravvivere.',
-  'How much the hero takes before falling. Three is the classic; nine is a long game.':
-    'Quanto incassa l\'eroe prima di cadere. Tre è il classico; nove è una partita lunga.',
+    'Se lo schermo prende il colore dell\'ora: blu freddo di notte, caldo al tramonto.',
+  'Whether the hero can be hurt. Without hearts nothing can kill the hero: there are no hit points.':
+    'Se l\'eroe può subire danni. Senza cuori nulla può ucciderlo: non ci sono punti vita.',
+  'How much damage the hero takes before falling. Three is the usual value; nine suits a long game.':
+    'Quanti danni sopporta l\'eroe prima di cadere. Tre è il valore abituale, nove vanno bene per una partita lunga.',
   'The kind of step: words, a card, a picture, a fade, a shake, a person moving or appearing, a song, a pause. The fields under it change with it.':
-    'Il tipo di passo: parole, una card, un\'immagine, una dissolvenza, uno scossone, una persona che si muove o compare, un brano, una pausa. I campi sotto cambiano con lui.',
+    'Il tipo di passo: parole, una scheda, un\'immagine, una dissolvenza, una scossa, una persona che si muove o compare, un brano, una pausa. I campi sotto cambiano di conseguenza.',
   'The name on the dialogue box while these lines are up. Empty shows the lines with no name on them.':
-    'Il nome sul riquadro del testo mentre queste righe sono a video. Vuoto mostra le righe senza nome.',
-  'The lines of this step, one per line. The box wraps a long line, but a short one reads better in a game.':
-    'Le righe di questo passo, una per riga. Il riquadro manda a capo una riga lunga, ma una corta si legge meglio in un gioco.',
-  'The words of this card, drawn in the title font. A few words: it is a title, not a paragraph.':
-    'Le parole di questa card, disegnate col carattere dei titoli. Poche parole: è un titolo, non un paragrafo.',
-  'How long this step lasts. A tenth of a second is the smallest the window writes.':
-    'Quanto dura questo passo. Un decimo di secondo è la misura più piccola che la finestra scrive.',
-  'Contain keeps the whole picture inside the frame; cover fills the frame and cuts the edges. A logo wants contain.':
-    'Contieni tiene tutta l\'immagine dentro il riquadro; Riempi riempie il riquadro e taglia i bordi. Un logo vuole Contieni.',
+    'Il nome mostrato sul riquadro del dialogo mentre ci sono queste righe. Vuoto mostra le righe senza nome.',
+  'The lines of this step, one per line. The box wraps long lines; shorter lines read better.':
+    'Le righe di questo passo, una per riga. Il riquadro manda a capo le righe lunghe; le righe brevi si leggono meglio.',
+  'The words of this card, drawn in the title font. Keep it short: it is a title, not a paragraph.':
+    'Le parole di questa scheda, disegnate nel carattere dei titoli. Tienile brevi: è un titolo, non un paragrafo.',
+  'How long this step lasts. A tenth of a second is the smallest value the window accepts.':
+    'Quanto dura questo passo. Un decimo di secondo è il valore minimo accettato dalla finestra.',
+  'Contain keeps the whole picture inside the frame; cover fills the frame and cuts the edges. A logo usually wants contain.':
+    'Contain tiene tutta l\'immagine dentro il riquadro; cover riempie il riquadro e taglia i bordi. Un logo di solito vuole contain.',
   'The colour the screen goes to: black for a cut, white for a flash.':
     'Il colore verso cui va lo schermo: nero per uno stacco, bianco per un lampo.',
-  'From 0 to 10. Ten is a solid screen; five is a wash you can still see through.':
-    'Da 0 a 10. Dieci è uno schermo pieno; cinque è una velatura attraverso cui si vede ancora.',
+  'From 0 to 10. Ten is a solid screen; five leaves the picture visible.':
+    'Da 0 a 10. Dieci è uno schermo pieno, cinque lascia visibile l\'immagine.',
   'How hard the screen shakes, one to eight. Past four the picture stops being readable.':
-    'Quanto forte trema lo schermo, da uno a otto. Oltre quattro l\'immagine non si legge più.',
+    'Quanto forte trema lo schermo, da uno a otto. Oltre quattro l\'immagine diventa difficile da leggere.',
   'How the person arrives or leaves: a fade, a slide from one side, a grow, a shrink. It is a step of the cutscene, not a sprite.':
-    'Come arriva o se ne va la persona: dissolvenza, scorrimento da un lato, ingrandimento, rimpicciolimento. È un passo della cutscene, non uno sprite.',
+    'Come la persona entra o esce: dissolvenza, scorrimento da un lato, ingrandimento, rimpicciolimento. È un passo della scena, non uno sprite.',
   'The direction the person faces when the step ends.':
-    'La direzione in cui guarda la persona quando il passo finisce.',
+    'La direzione in cui guarda la persona alla fine del passo.',
   'The column of the cell, counted from the left of the scene: 0 is the first.':
-    'La colonna della casella, contata dal bordo sinistro della scena: 0 è la prima.',
+    'La colonna della casella, contata da sinistra della scena: 0 è la prima.',
   'The row of the cell, counted from the top of the scene: 0 is the first.':
-    'La riga della casella, contata dal bordo alto della scena: 0 è la prima.',
-  'The person this step is about. Only the people of the open scene are offered: a step cannot reach into another scene.':
-    'La persona di cui parla questo passo. Vengono offerte solo le persone della scena aperta: un passo non arriva in un\'altra scena.',
+    'La riga della casella, contata dall\'alto della scena: 0 è la prima.',
+  'The person this step is about. Only characters of the open scene are offered: a step cannot act on another scene.':
+    'La persona a cui si riferisce questo passo. Si offrono solo i personaggi della scena aperta: un passo non può agire in un\'altra scena.',
   'The song this step starts. Silence stops whatever is playing.':
-    'Il brano che questo passo fa partire. Silenzio ferma quello che sta suonando.',
-  'The direction the arrival faces. A door that puts you facing a wall reads wrong.':
-    'La direzione in cui guarda chi arriva. Una porta che ti mette davanti a un muro non si capisce.',
+    'Il brano che avvia questo passo. Silenzio ferma quello in riproduzione.',
+  'The direction the arrival faces. A door should not leave the hero facing a wall.':
+    'La direzione in cui guarda chi arriva. Una porta non dovrebbe lasciare l\'eroe rivolto verso un muro.',
   'What the scene is for: a place to walk in, a title, a cutscene, a battle. The fields under it change with it.':
-    'A cosa serve la scena: un luogo in cui camminare, un titolo, una cutscene, uno scontro. I campi sotto cambiano con lei.',
+    'A cosa serve la scena: un luogo in cui camminare, un titolo, una scena filmata, una battaglia. I campi sotto cambiano di conseguenza.',
   'How this scene comes in from the one before. Empty uses the default of the project; a portal can choose its own.':
-    'Come entra questa scena da quella prima. Vuoto usa il valore predefinito del progetto; un portale può sceglierne uno suo.',
+    'Come entra questa scena rispetto alla precedente. Vuoto usa il valore predefinito del progetto; un portale può sceglierne una propria.',
   'How the change looks: a fade, a wipe, a curtain, nothing. Empty uses the default of the project.':
-    'Come appare il cambio: dissolvenza, tendina, sipario, niente. Vuoto usa il valore predefinito del progetto.',
-  'The cutscene that plays when the player arrives, before they can move. Empty arrives straight into the walk.':
-    'La cutscene che va quando il giocatore arriva, prima che possa muoversi. Vuoto arriva direttamente camminando.',
+    'Che aspetto ha il cambio: dissolvenza, tendina, sipario, niente. Vuoto usa il valore predefinito del progetto.',
+  'The cutscene that plays when the player arrives, before they can move. Empty: the player arrives and can move at once.':
+    'La scena che parte all\'arrivo del giocatore, prima che possa muoversi. Vuoto: il giocatore arriva e si muove subito.',
   'What this door is: a door, a stair, a cave, a tunnel, a lift, a teleport, a train, a ship. Each kind has its own sprite and its own way of working.':
-    'Cos\'è questa uscita: porta, scala, grotta, tunnel, ascensore, teletrasporto, treno, nave. Ogni tipo ha il suo sprite e il suo modo di funzionare.',
-  'The room this path continues into. The path comes out of the opposite border, at the same height, so it reads as one road.':
-    'La stanza in cui continua questo sentiero. Il sentiero esce dal bordo opposto, alla stessa altezza, così si legge come una strada sola.',
+    'Che cosa è questo passaggio: porta, scala, grotta, tunnel, ascensore, teletrasporto, treno, nave. Ogni tipo ha il suo sprite e il suo comportamento.',
+  'The scene this path continues into. The path comes out of the opposite border, at the same distance along it.':
+    'La scena in cui continua questo sentiero. Esce dal bordo opposto, alla stessa distanza lungo il bordo.',
   'The shape of the errand: fetch, find, talk, fight, deliver. The fields below follow it and the checks know what it needs.':
-    'La forma della commissione: portare, trovare, parlare, combattere, consegnare. I campi sotto la seguono e le verifiche sanno cosa le serve.',
+    'La forma della missione: recupera, trova, parla, combatti, consegna. I campi sotto la seguono e le verifiche sanno cosa serve.',
   'The person who hands out the quest. The offer is written in their conversation.':
-    'La persona che assegna la missione. L\'offerta sta scritta nella sua conversazione.',
+    'Il personaggio che assegna la missione. L\'offerta si scrive nella sua conversazione.',
   'Who the errand is about: who to find, to talk to, or to beat. It cannot be the giver.':
-    'Di chi parla la commissione: chi trovare, con chi parlare, chi battere. Non può essere chi la assegna.',
+    'Di chi parla la missione: chi trovare, con chi parlare o chi battere. Non può essere chi la assegna.',
   'The item the errand asks for. It must already exist in the bag window.':
-    'L\'oggetto che la commissione chiede. Deve già esistere nella finestra della borsa.',
+    'L\'oggetto richiesto dalla missione. Deve già esistere nella finestra degli oggetti.',
   'What the giver hands over at the end: an item, some coins, or nothing. Nothing is an errand that only opens a door.':
-    'Cosa consegna chi l\'ha assegnata alla fine: un oggetto, delle monete, o niente. Niente è una commissione che apre solo una porta.',
+    'Cosa consegna chi assegna alla fine: un oggetto, monete o niente. Niente significa che la missione apre solo una strada.',
   'The drawing of this item in the bag: a potion, a key, a letter, a gem, a leaf, a ring. The maker draws them; nothing to import.':
-    'Il disegno di questo oggetto nella borsa: pozione, chiave, lettera, gemma, foglia, anello. Li disegna il programma; non c\'è niente da importare.',
+    'Il disegno di questo oggetto nello zaino: pozione, chiave, lettera, gemma, foglia, anello. Li disegna il programma: non c\'è nulla da importare.',
   'The pocket of the bag that holds it. Quest items take no space and cannot be dropped.':
-    'La tasca della borsa che lo tiene. Gli oggetti di missione non occupano posto e non si possono buttare.',
-  'What the action key does with it from the bag: heal, say something, or nothing. Nothing here is honest for a key used at a door.':
-    'Cosa fa il tasto azione con lui dalla borsa: cura, dice qualcosa, o niente. Niente qui è onesto per una chiave che si usa a una porta.',
+    'La tasca dello zaino che lo contiene. Gli oggetti di missione non occupano spazio e non si possono buttare.',
+  'What the action key does with this item from the bag: heal, show a line, or nothing.':
+    'Cosa fa il tasto azione con questo oggetto dallo zaino: cura, mostra una riga, oppure niente.',
   'How many are in the bag when a new game begins. Zero means the world has to give it.':
-    'Quanti ce ne sono in borsa quando comincia una partita nuova. Zero significa che deve dartelo il mondo.',
+    'Quanti ce ne sono nello zaino all\'inizio di una nuova partita. Zero significa che deve arrivare dal mondo.',
   'What the hero says when the item is used. One line, and a second one for what happens next.':
-    'Cosa dice l\'eroe quando l\'oggetto viene usato. Una riga, e una seconda per quello che succede dopo.',
+    'Cosa dice l\'eroe quando usa l\'oggetto: una riga, e una seconda per quello che succede dopo.',
   'The sign beside the amount, one or two characters: a coin, a gem, a ticket.':
     'Il segno accanto alla cifra, uno o due caratteri: una moneta, una gemma, un gettone.',
   'The shape of the bag: a plain list, a shelf of boxes, or pockets with a count on each.':
-    'La forma della borsa: un elenco semplice, uno scaffale di caselle, o tasche con il conto su ognuna.',
+    'La forma dello zaino: elenco semplice, ripiano a caselle, oppure tasche con il conteggio.',
   'How many kinds of thing the bag holds, not how many of each. Quest items have a pocket of their own.':
-    'Quante qualità di roba tiene la borsa, non quante di ognuna. Gli oggetti di missione hanno una tasca loro.',
+    'Quanti tipi di oggetto entrano nello zaino, non quante copie. Gli oggetti di missione hanno una tasca propria.',
   'The name in the bar above the map, in the lists of portals and in the checks.':
-    'Il nome nella barra sopra la mappa, negli elenchi dei portali e nelle verifiche.',
+    'Il nome mostrato sopra la mappa, negli elenchi dei portali e nelle verifiche.',
   'The name of this currency in the bag, in the checks and in what an answer gives.':
-    'Il nome di questa moneta nella borsa, nelle verifiche e in ciò che dà una risposta.',
+    'Il nome di questa valuta nello zaino, nelle verifiche e in ciò che dà una risposta.',
   'The name in the journal and in the quest list: what the giver calls it.':
     'Il nome nel diario e nell\'elenco delle missioni: come la chiama chi la assegna.',
   'How many of these the purse holds when a new game begins.':
-    'Quante di queste la borsa tiene quando comincia una partita nuova.',
+    'Quante di queste monete ci sono nella borsa all\'inizio di una nuova partita.',
   'What is wrong': 'Cosa non va',
   'View': 'Vista',
   'Opened: {name}.': 'Aperta: {name}.',
-  'Nothing is wrong with this project.': 'Non c\'è niente di storto in questo progetto.',
-  'One thing to look at.': 'Una cosa da guardare.',
-  '{count} things to look at.': '{count} cose da guardare.',
-  'And {count} more: open the checks.': 'E altre {count}: apri le verifiche.',
+  'No issues found in this project.':
+    'Nessun problema trovato nel progetto.',
+  'One issue.':
+    'Un problema.',
+  '{count} issues.':
+    '{count} problemi.',
+  '{count} more: open Checks.':
+    'Altri {count}: apri Verifiche.',
   'From {col},{row} of {scene}': 'Da {col},{row} di {scene}',
   'A path leaves the picture at the edge of the scene. This cell is inside it.': 'Un sentiero esce dal bordo dello scenario. Questa casella è all\'interno.',
   'It comes out at the opposite border, at the same distance along it, facing back into the scene.': 'Esce dal bordo opposto, alla stessa distanza lungo il bordo, guardando dentro lo scenario.',

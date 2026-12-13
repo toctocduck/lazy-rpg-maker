@@ -711,7 +711,7 @@ export const COMBAT_SYSTEMS: Record<CombatKind, CombatSystem> = {
     game: "The Legend of Zelda: Link's Awakening — Game Boy, 1993",
     how: [
       'No transition: the enemy walks the same map as the hero.',
-      'Two buttons hold two items; a foe that is immune to one wants the other.',
+      'Two buttons hold two items; a foe that is immune to one needs the other.',
       'The shield stops a blow; a swing leaves the hero open for a moment.'
     ],
     parts: ['A shield', 'Two items on two keys', 'A tool for each kind of foe'],
@@ -1311,7 +1311,7 @@ export const PORTALS: Record<PortalKind, PortalDefinition> = {
     name: 'Train',
     duration: 1.6,
     transition: 'fade-black',
-    card: 'The train carries you away, and the fields go by.',
+    card: 'The train leaves, and the scenery goes by.',
     indoor: false
   },
   ferry: {

@@ -477,7 +477,7 @@ function drawSide(): void {
   const world = project
   if (node.place.conversationId || node.place.questId || node.place.sceneId || node.place.flagId) {
     const select = make('select')
-    select.dataset.field = 'The chain'
+    select.dataset.field = 'The thread'
     const none = make('option', '', t('On its own'))
     none.value = ''
     select.append(none)
@@ -501,7 +501,7 @@ function drawSide(): void {
       })
     )
     const label = make('label', 'field')
-    label.append(make('span', '', t('The chain')), select)
+    label.append(make('span', '', t('The thread')), select)
     side.append(label)
   }
 
@@ -602,7 +602,7 @@ function chainPanel(): HTMLElement {
     make(
       'p',
       'muted small-text',
-      t('A thread is a plot line: a name and a colour. Cards wear the colour of their thread; a card without one is grey.')
+      t('A thread is a plot line: a name and a colour. Cards take the colour of their thread; a card without one is grey.')
     )
   )
   if (!project) return box

@@ -907,7 +907,12 @@ interruption. From your first click it follows what you touch — every field of
 every window has a note of its own, one sentence about what it is for and one
 about the choice you have selected, so it never falls back on "a line of text".
 A unit test reads the source of the interface and fails when a field is added
-without one. It says a line once, not twice, and the voice reads it once. Type in
+without one. The notes are written the way a manual is written: what the field is
+for, the range it takes, and what changes elsewhere when it is touched. No
+metaphors, no headline pretending to be prose, no line that sounds like somebody
+talking to you; a field without a note of its own says what kind of control it is
+("A number.", "A line of text.") and stops there. It says a line once, not twice,
+and the voice reads it once. Type in
 its box and it searches the window: it names the fields that match, opens the
 window and the tab that holds them, and puts the cursor there. It never presses a button for you
 — that is how a search stays safe — and it never talks to a server. When a note is

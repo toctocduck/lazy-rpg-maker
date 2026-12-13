@@ -1588,7 +1588,7 @@ export function issueText(issue: Issue): string {
     case 'flag-unread':
       return t('The flag {name} is never read, so nothing depends on it.', issue.values)
     case 'flag-unwritten':
-      return t('The flag {name} is never set, so it keeps the value it was born with.', issue.values)
+      return t('The flag {name} is never set, so it keeps its starting value.', issue.values)
     case 'flag-not-number':
       return t('The flag {name} is asked for a number, and it holds yes or no.', issue.values)
     case 'node-unreachable':
@@ -2540,7 +2540,7 @@ export function buildBag(project: Project, handlers: BagHandlers): void {
       handlers.changeItem(item.id, { effect: effect.value as UseEffect })
     )
     row.append(
-      field(t('Looks like'), icon),
+      field(t('Icon'), icon),
       field(t('Where it lives'), pocket),
       field(t('When used'), effect)
     )
