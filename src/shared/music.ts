@@ -13,6 +13,7 @@
 // A row is a sixteenth of a beat, as in every tracker of the trade.
 
 import { t } from './i18n'
+import { voiceOf } from './banks'
 
 /** Rows per beat: four, so a row is a sixteenth. */
 export const ROWS_PER_BEAT = 4
@@ -165,6 +166,11 @@ export interface Track {
   role: TrackRole
   /** Melody only. */
   instrument: InstrumentId
+  /**
+   * Melody only: a voice of a bank, such as the ocarina or the strings. Null
+   * means the plain oscillator named above.
+   */
+  voice: string | null
   duty: Duty
   /** Zero to fifteen. Zero is a silent track. */
   volume: number
@@ -540,6 +546,7 @@ export function emptyTrack(role: TrackRole, volume = 12): Track {
   return {
     role,
     instrument: role === 'rhythm' ? 'noise' : 'pulse',
+    voice: null,
     duty: 50,
     volume,
     scaleRoot: 0,
@@ -656,6 +663,9 @@ export function normalizeTrack(data: unknown, index: number, legacyRows = 0): Tr
   return {
     role,
     instrument: pick(raw.instrument, INSTRUMENTS, role === 'rhythm' ? 'noise' : 'pulse'),
+    // A voice the project names and this maker no longer knows — a bank that was
+    // taken away — falls back on the plain oscillator instead of going silent.
+    voice: role === 'rhythm' ? null : voiceOf(String(raw.voice ?? ''))?.id ?? null,
     duty: isDuty(raw.duty) ? raw.duty : 50,
     volume: wholeNumber(raw.volume, index === 0 ? 12 : 10, 0, MAX_VOLUME),
     scaleRoot: wholeNumber(raw.scaleRoot, 0, 0, 11),

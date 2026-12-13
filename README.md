@@ -888,6 +888,24 @@ written by hand, as it was on the machines this maker looks like. The shape of a
 song inside the project file is written down in
 [docs/MUSIC-FORMAT.md](docs/MUSIC-FORMAT.md).
 
+## The banks of sounds
+
+A melody track does not have to be a bare oscillator. The instrument list of a
+lane is grouped: the four plain waves first, then the voices of a **bank**. The
+one that ships with the maker is the **N64 palette** — an ocarina, strings, a
+harp, timpani, brass, a choir, a flute, a bell, an organ and a pluck — and none of
+it is sampled: each voice is a recipe of two oscillators, an envelope, a breath of
+noise and a wobble, written in `src/shared/banks.ts` and read by the same
+scheduler that plays a pulse wave. A bank of recipes weighs a few hundred bytes,
+so it travels inside the exported game without making the file any heavier, and
+one note of it costs one more oscillator than a plain wave costs.
+
+The sampled banks are the other road, and they arrive with a download: the bank
+is listed in the same list with the megabytes it needs, and a project that names a
+voice of a bank nobody downloaded falls back on the oscillator under it instead of
+going silent. A voice is written in the project by its name, so a song keeps its
+instrument when the window is closed and opened again.
+
 ## The preferences of the workshop, and the helper in the corner
 
 The Preferences window (the gear in the corner) holds what belongs to **you** and

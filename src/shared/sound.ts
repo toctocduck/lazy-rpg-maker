@@ -14,6 +14,7 @@
 // Nothing here decides anything: music.ts says what a song is, game.ts says
 // which song should be playing, and this file makes the sound.
 
+import { voiceOf, type VoiceShape } from './banks'
 import type { Project } from './doc'
 import type { GameState } from './game'
 import {
@@ -302,7 +303,8 @@ function scheduleMelody(
   pitch: number,
   volume: number,
   duty: Duty,
-  vibrato: AudioNode | null
+  vibrato: AudioNode | null,
+  voice: VoiceShape | null = null
 ): void {
   if (at < 0 || duration <= 0 || volume <= 0) return
   const level = gainOf(volume) * 0.7
@@ -310,10 +312,13 @@ function scheduleMelody(
   gain.connect(out)
   const end = at + duration
   const release = instrument === 'noise' ? 0.01 : 0.03
+  const attack = voice ? Math.min(voice.attack, Math.max(0.004, duration * 0.8)) : 0.004
+  const fall = voice ? Math.min(voice.fall, Math.max(0.01, duration - attack)) : 0
+  const held = voice ? voice.hold : instrument === 'noise' ? 0.4 : 0.72
   gain.gain.setValueAtTime(0, at)
-  gain.gain.linearRampToValueAtTime(level, at + 0.004)
-  // A held note falls away a little, the way a battery-powered envelope did.
-  gain.gain.linearRampToValueAtTime(level * (instrument === 'noise' ? 0.4 : 0.72), end)
+  gain.gain.linearRampToValueAtTime(level, at + attack)
+  if (fall > 0) gain.gain.linearRampToValueAtTime(level * held, at + attack + fall)
+  else gain.gain.linearRampToValueAtTime(level * held, end)
   gain.gain.linearRampToValueAtTime(0, end + release)
 
   if (instrument === 'noise') {
@@ -326,14 +331,59 @@ function scheduleMelody(
     source.stop(end + release + 0.01)
     return
   }
-  const osc = ctx.createOscillator()
-  if (instrument === 'pulse') osc.setPeriodicWave(pulseWave(ctx, duty))
-  else if (instrument === 'saw') osc.type = 'sawtooth'
-  else if (instrument === 'sine') osc.type = 'sine'
-  else osc.type = 'triangle'
-  osc.frequency.value = pitchFrequency(pitch)
+  const frequency = pitchFrequency(pitch)
+  const clean = (): OscillatorNode => {
+    const osc = ctx.createOscillator()
+    const wave = voice?.wave ?? instrument
+    if (wave === 'pulse') osc.setPeriodicWave(pulseWave(ctx, voice?.duty ?? duty))
+    else if (wave === 'saw') osc.type = 'sawtooth'
+    else if (wave === 'sine') osc.type = 'sine'
+    else osc.type = 'triangle'
+    osc.frequency.value = frequency
+    return osc
+  }
+
+  const osc = clean()
   if (vibrato) vibrato.connect(osc.detune)
   osc.connect(gain)
+  // A second oscillator a few cents away, quieter, is what turns one saw into a
+  // section of strings and one sine into two flutes playing together.
+  const doubler = voice?.detune ? clean() : null
+  if (doubler && voice?.detune) {
+    doubler.detune.value = voice.detune
+    const half = ctx.createGain()
+    half.gain.value = 0.45
+    doubler.connect(half)
+    half.connect(gain)
+    doubler.start(at)
+    doubler.stop(end + release + 0.01)
+  }
+  // A breath of noise under the note: the air an ocarina or a flute carries.
+  if (voice?.breath) {
+    const air = ctx.createBufferSource()
+    air.buffer = noiseBuffer(ctx)
+    air.loop = true
+    air.playbackRate.value = noisePlaybackRate(pitch + 12)
+    const hush = ctx.createGain()
+    hush.gain.value = voice.breath * 0.35
+    air.connect(hush)
+    hush.connect(gain)
+    air.start(at)
+    air.stop(end + release + 0.01)
+  }
+  // The wobble of a voice that is held: a small LFO of its own, on the note and
+  // not on the track, so two voices on one track can breathe at different speeds.
+  if (voice?.vibrato) {
+    const lfo = ctx.createOscillator()
+    const depth = ctx.createGain()
+    lfo.frequency.value = voice.vibrato.rate
+    depth.gain.value = voice.vibrato.cents
+    lfo.connect(depth)
+    depth.connect(osc.detune)
+    if (doubler) depth.connect(doubler.detune)
+    lfo.start(at)
+    lfo.stop(end + release + 0.01)
+  }
   osc.start(at)
   osc.stop(end + release + 0.01)
 }
@@ -366,7 +416,8 @@ export function schedulePattern(
       event.pitch,
       event.volume,
       event.duty,
-      vibrato
+      vibrato,
+      voiceOf(track.voice)?.shape ?? null
     )
   }
   return patternRows(track, pattern) * rowSeconds(song)
@@ -752,12 +803,24 @@ export function auditionNote(
   instrument: InstrumentId,
   pitch: number,
   volume = 12,
-  duty: Duty = 50
+  duty: Duty = 50,
+  voiceId: string | null = null
 ): void {
   const ctx = audio()
   if (!ctx || !bus) return
   if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined)
-  scheduleMelody(ctx, bus, instrument, ctx.currentTime + 0.02, 0.18, pitch, volume, duty, null)
+  scheduleMelody(
+    ctx,
+    bus,
+    instrument,
+    ctx.currentTime + 0.02,
+    0.18,
+    pitch,
+    volume,
+    duty,
+    null,
+    voiceOf(voiceId)?.shape ?? null
+  )
 }
 
 /** A single drum, for the same reason. */

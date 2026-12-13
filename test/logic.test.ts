@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 import { AI_SITES, DEFAULT_AI, findAi } from '../src/shared/ai'
+import { BANKS } from '../src/shared/banks'
 import {
   here,
   CHAIN_COLOUR_NAMES,
@@ -1529,6 +1530,12 @@ function allPhrases(): Set<string> {
   for (const errand of Object.values(QUEST_KINDS)) {
     phrases.add(errand.name)
     phrases.add(errand.pitch)
+  }
+  // The banks of sounds are data: the window offers the name of each bank and
+  // the name of each of its voices, and both travel through t().
+  for (const bank of BANKS) {
+    phrases.add(bank.name)
+    for (const voice of bank.voices) phrases.add(voice.name)
   }
   // The clock and the journal choose their words at run time, so the test has
   // to be told about them.

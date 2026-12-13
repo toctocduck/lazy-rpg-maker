@@ -67,6 +67,7 @@ import {
   type Track,
   type TrackRole
 } from '../../shared/music'
+import { BANKS, voiceName, voiceOf } from '../../shared/banks'
 import {
   auditionDrum,
   auditionNote,
@@ -160,14 +161,28 @@ function numberInput(value: number, min: number, max: number): HTMLInputElement 
 }
 
 function selectOf(
-  options: Array<{ value: string; label: string }>,
+  options: Array<{ value: string; label: string; group?: string }>,
   value: string
 ): HTMLSelectElement {
   const select = make('select')
+  const groups = new Map<string, HTMLOptGroupElement>()
   for (const option of options) {
     const node = make('option', '', option.label)
     node.value = option.value
-    select.append(node)
+    if (!option.group) {
+      select.append(node)
+      continue
+    }
+    // One heading per bank, so a list of fifteen voices reads as two lists of a
+    // few, and the plain oscillators keep their own place at the top.
+    let group = groups.get(option.group)
+    if (!group) {
+      group = document.createElement('optgroup')
+      group.label = option.group
+      groups.set(option.group, group)
+      select.append(group)
+    }
+    group.append(node)
   }
   select.value = value
   return select
@@ -201,7 +216,12 @@ function isBlack(pitch: number): boolean {
 function trackSummary(track: Track): string {
   if (track.role === 'silent') return t('Silent')
   const notes = track.patterns.reduce((total, pattern) => total + pattern.notes.length, 0)
-  const label = track.role === 'rhythm' ? t('Drums') : instrumentName(track.instrument)
+  const label =
+    track.role === 'rhythm'
+      ? t('Drums')
+      : track.voice
+        ? t(voiceName(track.voice))
+        : instrumentName(track.instrument)
   if (!notes) return `${label} · ${t('No notes')}`
   return `${label} · ${notes === 1 ? t('1 note') : t('{count} notes', { count: notes })}`
 }
@@ -449,14 +469,36 @@ function trackPanel(song: Song): HTMLElement {
   box.append(field(t('This channel is'), role))
 
   if (track.role === 'melody') {
+    // The plain oscillators first, then a group for every bank: an ocarina is a
+    // choice of the same weight as a pulse wave, and the list says where it comes
+    // from without a second window.
+    const options: Array<{ value: string; label: string; group?: string }> = INSTRUMENTS.filter(
+      (id) => id !== 'noise'
+    ).map((id) => ({ value: `osc:${id}`, label: instrumentName(id), group: t('Oscillators') }))
+    for (const bank of BANKS) {
+      if (!bank.downloaded) continue
+      for (const voice of bank.voices) {
+        options.push({ value: `bank:${voice.id}`, label: t(voice.name), group: t(bank.name) })
+      }
+    }
     const instrument = selectOf(
-      INSTRUMENTS.map((id) => ({ value: id, label: instrumentName(id) })),
-      track.instrument
+      options,
+      track.voice ? `bank:${track.voice}` : `osc:${track.instrument}`
     )
     instrument.dataset.field = 'Instrument'
     instrument.addEventListener('change', () => {
       handlers?.begin()
-      track.instrument = instrument.value as InstrumentId
+      const chosen = instrument.value
+      if (chosen.startsWith('bank:')) {
+        const voice = voiceOf(chosen.slice(5))
+        track.voice = voice?.id ?? null
+        // The oscillator under the voice is what the drums, the noise channel and
+        // an export without the bank would fall back on: keep it honest.
+        if (voice && voice.shape.wave !== 'noise') track.instrument = voice.shape.wave
+      } else {
+        track.voice = null
+        track.instrument = chosen.slice(4) as InstrumentId
+      }
       handlers?.commit()
       draw()
     })
@@ -951,7 +993,7 @@ function startDrag(
       // works, it simply stops at the window's edge.
     }
     if (spot.drum !== null) auditionDrum(spot.drum, track.volume)
-    else auditionNote(track.instrument, pitch, track.volume, track.duty)
+    else auditionNote(track.instrument, pitch, track.volume, track.duty, track.voice)
   }
   drawNotes()
 }
@@ -1122,7 +1164,7 @@ export function musicKeys(event: KeyboardEvent, target: HTMLElement): boolean {
       } else {
         const pitch = snapToScale(cursorPitch, track.scale, track.scaleRoot)
         placeNote(pattern, { row: cursorRow, pitch, drum: null, length: brush }, rows)
-        auditionNote(track.instrument, pitch, track.volume, track.duty)
+        auditionNote(track.instrument, pitch, track.volume, track.duty, track.voice)
       }
       handlers?.commit()
       break

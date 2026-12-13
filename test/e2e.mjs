@@ -2925,6 +2925,35 @@ async function run(language, port, expected) {
       `${expected.lang}: the notes outside the scale are dimmed`,
       (await page.evaluate('document.querySelectorAll(\'[data-roll="0"] .grid-row.outside\').length')) === 5
     )
+    // The banks: the instrument of a melody lane is a list of oscillators and,
+    // under its own heading, the voices of the palette.
+    check(
+      `${expected.lang}: the instrument list has a group for the oscillators and one for the palette`,
+      (await page.evaluate(`(() => {
+        const select = [...document.querySelectorAll('#music-body select')].find((one) => one.dataset.field === 'Instrument')
+        if (!select) return false
+        const groups = [...select.querySelectorAll('optgroup')].map((one) => one.label)
+        return groups.length === 2
+      })()`)) === true
+    )
+    const wornVoice = await page.evaluate(`(() => {
+      const select = [...document.querySelectorAll('#music-body select')].find((one) => one.dataset.field === 'Instrument')
+      const ocarina = [...select.options].find((one) => /ocarina/i.test(one.value))
+      if (!ocarina) return null
+      select.value = ocarina.value
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+      return ocarina.textContent
+    })()`)
+    await sleep(900)
+    const withVoice = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    // The panel shows one lane at a time, so the voice belongs to whichever
+    // track was in hand: the check asks the song, not the first track of it.
+    const wornLane = withVoice.music?.songs?.[0]?.tracks?.find((one) => one.voice)
+    check(
+      `${expected.lang}: a voice of the palette can be given to a lane`,
+      wornVoice !== null && wornLane?.voice === 'ocarina',
+      `${String(wornVoice)} / ${String(wornLane?.voice)}`
+    )
     await page.screenshot(`${language}-music.png`)
 
     // The helper is on the ball: every field of this window has a note of its

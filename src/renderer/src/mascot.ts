@@ -512,6 +512,9 @@ function drawHits(hits: Hit[]): void {
       button.append(hint)
     }
     button.addEventListener('click', () => {
+      // A click on a result is the maker working: from here on the helper follows
+      // what is focused, and the note of the field it just opened is read.
+      markTouched()
       if (hit.placeId) {
         handlers?.goPlace(hit.placeId)
         say(t('Opened: {name}.', { name: hit.label }))

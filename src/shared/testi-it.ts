@@ -548,6 +548,21 @@ export const ITALIAN: Record<string, string> = {
   'Fable, England':
     'Fable, Inghilterra',
 
+
+  // Le banche di suoni
+  'Oscillators': 'Oscillatori',
+  'N64 palette': 'Palette N64',
+  'Ocarina': 'Ocarina',
+  'Strings': 'Archi',
+  'Harp': 'Arpa',
+  'Timpani': 'Timpani',
+  'Brass': 'Ottoni',
+  'Choir': 'Coro',
+  'Flute': 'Flauto',
+  'Bell': 'Campana',
+  'Organ': 'Organo',
+  'Pluck': 'Pizzicato',
+
   // Le regole del mondo
   Rules: 'Regole',
   'When the hero walks into water': 'Quando l\'eroe entra in acqua',
