@@ -1006,7 +1006,7 @@ una nota per ogni campo di quella finestra, fa suonare il brano e lo ferma, speg
 riaccende la musica
 nelle regole, dà a una scena un passo che cambia il motivo, poi costruisce un file
 di gioco dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 412 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 416 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli

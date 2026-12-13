@@ -892,6 +892,32 @@ async function run(language, port, expected) {
     await sleep(300)
     await page.evaluate('document.getElementById("trame").click()')
     await sleep(500)
+    // A prop has no window of its own: opening it brings the map to the thing
+    // and shows the card where it is written.
+    await page.evaluate('document.getElementById("trame").click()')
+    await sleep(500)
+    check(
+      `${expected.lang}: the map draws the props of the world`,
+      (await page.evaluate('document.querySelectorAll(".trame-card.prop").length')) >= 2
+    )
+    await page.evaluate(`(() => {
+      const one = document.querySelectorAll('.trame-card.prop')[0]
+      one.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })()`)
+    await sleep(350)
+    await page.evaluate('document.querySelector("[data-act=open-place]").click()')
+    await sleep(450)
+    const propCard = String(
+      await page.evaluate('document.querySelector("#card h3 span").textContent')
+    ).trim()
+    check(
+      `${expected.lang}: opening a prop brings the map to its card`,
+      propCard.length > 0,
+      `card says ${propCard}`
+    )
+    await page.evaluate('document.getElementById("trame").click()')
+    await sleep(500)
+
     // Only what changes something, and the flags that could have been.
     const beforeFilter = await page.evaluate('document.querySelectorAll(".trame-card").length')
     await page.evaluate(`(() => {

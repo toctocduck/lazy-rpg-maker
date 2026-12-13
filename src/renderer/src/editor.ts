@@ -118,6 +118,15 @@ export class MapEditor {
     this.requestDraw()
   }
 
+  /** Puts a cell in the middle of the window, at the zoom it has. */
+  focusCell(col: number, row: number): void {
+    const width = this.canvas.clientWidth || 800
+    const height = this.canvas.clientHeight || 600
+    this.offsetX = (col + 0.5) * TILE_SIZE - width / (2 * this.zoom)
+    this.offsetY = (row + 0.5) * TILE_SIZE - height / (2 * this.zoom)
+    this.requestDraw()
+  }
+
   /** Asks for a repaint on the next frame, so dragging stays smooth. */
   requestDraw(): void {
     if (this.frame) return

@@ -1147,6 +1147,16 @@ function openStoryPlace(place: StoryPlace): void {
     openConversation(place.characterId)
     return
   }
+  // A prop has no window of its own: it is a thing on the map, and its card is
+  // where it is written. So the map is brought to it and the card opened.
+  if (place.characterId) {
+    const character = state.project.characters.find((one) => one.id === place.characterId)
+    if (character) {
+      select(character.id)
+      editor.focusCell(character.x, character.y)
+      return
+    }
+  }
   if (place.flagId) {
     showRulesTab('story')
     openRulesWindow()
