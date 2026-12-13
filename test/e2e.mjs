@@ -513,6 +513,20 @@ async function run(language, port, expected) {
         'document.documentElement.style.getPropertyValue("--bg")'
       )) === '#282828'
     )
+    check(
+      `${expected.lang}: the dots of the palettes sit under the list, not on it`,
+      (await page.evaluate(`(() => {
+        const select = [...document.querySelectorAll('#prefs-body select')].find(
+          (node) => node.dataset.field === 'Theme'
+        )
+        const dots = document.querySelector('#prefs-body .theme-swatch')
+        if (!select || !dots) return false
+        const box = select.getBoundingClientRect()
+        const strip = dots.getBoundingClientRect()
+        // Under the bottom of the list, and never over the field itself.
+        return strip.top >= box.bottom - 1
+      })()`)) === true
+    )
     const written = JSON.parse(readFileSync(join(app.userData, 'prefs.json'), 'utf8'))
     check(
       `${expected.lang}: the preference is written beside the draft`,

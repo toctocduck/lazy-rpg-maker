@@ -995,7 +995,7 @@ rules and on again, picks the tune of a new game from a list, gives a scene a st
 that changes the music and the scene a song of its own, then builds a game file from
 the export
 and plays *that* — so the promise "one file that works" is checked, not assumed.
-There are 426 checks, in English and in Italian. Screenshots land in
+There are 428 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
