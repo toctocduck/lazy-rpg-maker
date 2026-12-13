@@ -2886,6 +2886,24 @@ button.wide {
 
 /* Last rule on purpose: it has to win over every display set above, or a hidden
    toast would still sit in the corner as an empty box. */
+/* The bar of the model arriving: it takes the width it is given, and nothing
+   moves under it while the bytes come in. */
+.voice-bar {
+  width: 100%;
+  height: 10px;
+  appearance: none;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--ink-soft);
+  overflow: hidden;
+}
+.voice-bar::-webkit-progress-bar {
+  background: var(--ink-soft);
+}
+.voice-bar::-webkit-progress-value {
+  background: var(--mint);
+}
+
 .hidden {
   display: none;
 }

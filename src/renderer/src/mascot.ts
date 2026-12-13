@@ -87,6 +87,11 @@ const FIELD_HELP: Record<string, () => string> = {
   'Its tone': () => t('The letter the helper speaks with: M deeper, F lighter, N in the middle.'),
   'Its button': () => t('Shows or hides the small button that opens the helper.'),
   'Its voice': () => t('The voice of the system the helper speaks with. The list shows the voices installed on this computer.'),
+  'Voice engine': () =>
+    t('The engine that reads a line aloud. The voices of the system are already here; Kokoro is one model, downloaded once, and reads English.'),
+  'Voice for F characters': () => t('The Kokoro voice for a character marked F: a woman of England.'),
+  'Voice for M characters': () =>
+    t('The Kokoro voice for a character marked M. The letter N reads with the voice of F.'),
   'Speaking': () => t('Whether the helper reads its notes aloud when it opens.'),
   'Language': () => t('The language of the editor. The game has its own language for its texts.'),
   'Theme': () => t('The colours of the editor window. Palettes do not reach the game.'),

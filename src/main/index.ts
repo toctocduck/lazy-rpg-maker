@@ -7,8 +7,9 @@ import { join } from 'node:path'
 import { buildGameHtml, safeFileName } from '../shared/export-html'
 import { normalizeProject } from '../shared/doc'
 import { normalizePrefs, prefsLanguage, type AppPrefs } from '../shared/prefs'
+import { kokoroLoad, kokoroQuiet, kokoroRemove, kokoroSay, kokoroStatus, kokoroUnload } from './kokoro'
 import { setLanguage, t } from '../shared/i18n'
-import type { FileResult, MenuAction, OpenResult, SystemInfo } from '../shared/api'
+import type { FileResult, MenuAction, OpenResult, SystemInfo, VoiceRequest } from '../shared/api'
 
 const APP_NAME = 'Lazy RPG Maker'
 
@@ -276,6 +277,27 @@ function registerHandlers(): void {
     // reach it, or half the app would keep speaking the old one.
     setLanguage(prefsLanguage(prefs, app.getLocale()))
     createMenu()
+  })
+
+  // The voice engine of this computer. Everything stays on the machine: the
+  // model is downloaded once from the page of its authors, and read from the
+  // disk afterwards.
+  ipcMain.handle('voice:status', () => kokoroStatus())
+
+  ipcMain.handle('voice:load', async () => {
+    await kokoroLoad((progress) => {
+      mainWindow?.webContents.send('voice:progress', progress)
+    })
+    return kokoroStatus()
+  })
+
+  ipcMain.handle('voice:say', async (_event, request: VoiceRequest) => kokoroSay(request))
+  ipcMain.handle('voice:quiet', () => kokoroQuiet())
+  ipcMain.handle('voice:unload', () => kokoroUnload())
+
+  ipcMain.handle('voice:remove', async () => {
+    await kokoroRemove()
+    return kokoroStatus()
   })
 
   ipcMain.handle('system:showFile', async (_event, path: string) => {

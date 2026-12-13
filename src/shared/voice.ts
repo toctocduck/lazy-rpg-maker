@@ -29,6 +29,22 @@ export const VOICE_RATE: Record<DollBody, number> = {
   N: 1.1
 }
 
+/**
+ * The voices of the model this application can read with: the British ones,
+ * because the game is written in English first and an English game should sound
+ * English. They are the names of the files in the model, not names to show.
+ */
+export const KOKORO_VOICES = [
+  'bf_emma',
+  'bm_george',
+  'bf_isabella',
+  'bm_lewis',
+  'bf_alice',
+  'bm_fable'
+] as const
+
+export type KokoroVoice = (typeof KOKORO_VOICES)[number]
+
 export function voicePitch(body: DollBody): number {
   return VOICE_PITCH[body] ?? 1
 }
@@ -83,8 +99,12 @@ function hasSpeech(): boolean {
 
 /** Stops whatever is being read, so a new line is not read over an old one. */
 export function stopVoice(): void {
-  if (!hasSpeech()) return
-  window.speechSynthesis.cancel()
+  askedFor++
+  if (playing) {
+    playing.pause()
+    playing = null
+  }
+  if (hasSpeech()) window.speechSynthesis.cancel()
 }
 
 export interface SpeakRequest {
@@ -95,14 +115,93 @@ export interface SpeakRequest {
   voiceName?: string | null
 }
 
+/** The half of the bridge that reads with Kokoro, when there is one. */
+interface KokoroBridge {
+  say(request: {
+    text: string
+    voice: string
+    speed?: number
+    language?: string
+  }): Promise<string | null>
+  quiet(): Promise<void>
+}
+
+function kokoro(): KokoroBridge | null {
+  if (typeof window === 'undefined') return null
+  const api = (window as unknown as { lazy?: { voice?: KokoroBridge } }).lazy
+  return api?.voice ? api.voice : null
+}
+
+/** Whether the engine can read this language: English, and only English. */
+export function kokoroSpeaks(language: string): boolean {
+  return language.toLowerCase().startsWith('en')
+}
+
+/**
+ * What the window chose: the engine and the two voices. A page that never sets
+ * this — the exported game — keeps the voices of the system, which is the only
+ * thing an HTML file can be sure of.
+ */
+let chosen: { engine: 'system' | 'kokoro'; voice: string; voiceM: string } = {
+  engine: 'system',
+  voice: 'bf_emma',
+  voiceM: 'bm_george'
+}
+
+/** Tells the reader which engine reads from now on. */
+export function setVoiceEngine(next: {
+  engine: 'system' | 'kokoro'
+  voice: string
+  voiceM: string
+}): void {
+  chosen = next
+}
+
+/** The one line being played, so a new one does not speak over an old one. */
+let playing: HTMLAudioElement | null = null
+let askedFor = 0
+
+/**
+ * Reads a line with the model, which takes a moment: the audio arrives later and
+ * is played then. A line that has been overtaken by a newer one stays unplayed.
+ */
+async function speakWithKokoro(line: string, request: SpeakRequest, engine: KokoroBridge): Promise<void> {
+  const mine = ++askedFor
+  await engine.quiet().catch(() => undefined)
+  try {
+    const wav = await engine.say({
+      text: line,
+      voice: request.body === 'M' ? chosen.voiceM : chosen.voice,
+      speed: voiceRate(request.body),
+      language: request.language ?? voiceLanguage()
+    })
+    if (!wav || mine !== askedFor) return
+    playing?.pause()
+    playing = new Audio(`data:audio/wav;base64,${wav}`)
+    await playing.play().catch(() => undefined)
+  } catch {
+    // A model that cannot read the line is a model that says nothing: the window
+    // has a voice of the system to fall back on, and the next line will use it.
+  }
+}
+
 /** Reads a line aloud. Returns false when there is no speech engine at all. */
 export function speakLine(text: string, request: SpeakRequest): boolean {
   const line = text.replace(/\s+/g, ' ').trim()
-  if (!line || !hasSpeech()) return false
+  if (!line) return false
+  const language = request.language ?? voiceLanguage()
+  if (chosen.engine === 'kokoro' && kokoroSpeaks(language)) {
+    const engine = kokoro()
+    if (engine) {
+      stopVoice()
+      void speakWithKokoro(line, request, engine)
+      return true
+    }
+  }
+  if (!hasSpeech()) return false
   const synth = window.speechSynthesis
   synth.cancel()
   const utterance = new SpeechSynthesisUtterance(line)
-  const language = request.language ?? voiceLanguage()
   const pick = pickSystemVoice(synth.getVoices(), language, request.voiceName)
   if (pick) utterance.voice = pick
   utterance.lang = pick?.lang ?? (language.toLowerCase().startsWith('it') ? 'it-IT' : 'en-US')

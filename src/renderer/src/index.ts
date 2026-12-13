@@ -86,6 +86,7 @@ import {
   type PanelHandlers
 } from './panels'
 import { findAi } from '../../shared/ai'
+import { setVoiceEngine } from '../../shared/voice'
 import {
   mascotApply,
   mascotStart,
@@ -1779,6 +1780,7 @@ function bindButtons(): void {
     // The button in the corner is the quick way in and out: it remembers.
     prefs = { ...prefs, mascot: !prefs.mascot }
     mascotApply(prefs)
+    applyVoice()
     buildPrefs(prefs, prefsHandlers, prefsVoices())
     void savePrefs()
   })
@@ -2128,6 +2130,18 @@ async function loadPrefs(): Promise<void> {
   applyTheme()
 }
 
+/**
+ * Tells the reader which engine reads: the voices of the system, always there,
+ * or the model on this computer, which is English only and says so.
+ */
+function applyVoice(): void {
+  setVoiceEngine({
+    engine: prefs.voiceEngine,
+    voice: prefs.kokoroVoice,
+    voiceM: prefs.kokoroVoiceM
+  })
+}
+
 const prefsHandlers: PrefsHandlers = {
   set(key, value) {
     // The language needs every screen rebuilt, and one corner of the app is the
@@ -2137,6 +2151,7 @@ const prefsHandlers: PrefsHandlers = {
     prefs = { ...prefs, [key]: value }
     applyTheme()
     mascotApply(prefs)
+    applyVoice()
     void savePrefs()
     if (wasLanguage) {
       window.location.reload()
@@ -2344,6 +2359,7 @@ async function boot(): Promise<void> {
     }
   })
   mascotApply(prefs)
+  applyVoice()
   // A voice list can arrive a moment after the window opens.
   if ('speechSynthesis' in window) {
     window.speechSynthesis.addEventListener('voiceschanged', () => {

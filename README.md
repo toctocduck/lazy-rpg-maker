@@ -921,7 +921,21 @@ picker the dialogue cards use.
 
 It can read a note aloud with the voices **your operating system already has**:
 nothing is downloaded, nothing leaves the machine, and a system with no voice for
-your language simply stays quiet. On Linux the app asks Chromium for the speech
+your language simply stays quiet. Those voices differ on every computer, though,
+so Preferences also offer a second engine: **Kokoro**, a model of eighty-two
+million parameters that runs on the processor, downloaded once (about ninety
+megabytes, into the folder of the application, never into the project), and then
+read from the disk forever. It is the voice of the game as much as of the helper:
+a character marked F reads with one voice and a character marked M with another,
+both from England, and the letter N reads with the first.
+
+Kokoro reads **English only**, and that is a fact of the model rather than a
+setting: the phonemiser that ships with it carries the English data of espeak, so
+a line in Italian goes back to the voice of the system instead of being read
+badly. The window says so under the choice, and a test keeps the promise honest.
+The model never reaches the exported game: an exported file is one HTML page that
+has to open with a double click, and it keeps the voices of the system, which are
+the only ones a page can count on. On Linux the app asks Chromium for the speech
 dispatcher by name, because speech synthesis is off there by default and a silent
 helper looks broken. A dispatcher built on espeak answers with every language
 crossed with every variant it carries — close to fifteen thousand names, nearly
@@ -1178,11 +1192,21 @@ was taken from each. Naming them costs a paragraph and is the honest thing to do
   with attributes. The layout in `src/shared/graph.ts` is written for this project
   and depends on none of them; they were the map of the ground.
 - The **pixel fonts** are drawn by this maker, one pixel at a time, so they carry
-  no licence and need no credit; the **voices** are the ones already installed on
-  your machine.
+  no licence and need no credit; the **voices** of the system are the ones already
+  installed on your machine.
+- **Kokoro 82M** (Apache License 2.0, hexgrad) with **kokoro-js** (Apache License
+  2.0, Xenova), **transformers.js** (Apache License 2.0, Hugging Face) and
+  **onnxruntime-node** (MIT, Microsoft) under it: the voice engine that can be
+  downloaded from Preferences. The model file itself is fetched at the moment the
+  author asks for it and lives in the folder of the application; the British
+  voices are the ones the model ships with. **phonemizer** (MIT) brings the wasm
+  build of **espeak-ng** (GPL-3.0) — it is loaded as a separate library, never
+  linked into this code, and it is the reason the engine reads English only.
 
-None of that is a dependency: the licence below stays MIT, and the exported game
-carries no borrowed code.
+Those four are the only dependencies of the application, and they are named here
+because their licences ask for it. The licence of this maker stays MIT, and the
+exported game carries none of them: it is one HTML file with the code written for
+it.
 
 ## Licence
 

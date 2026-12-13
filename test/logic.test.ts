@@ -4765,6 +4765,9 @@ describe('the preferences of the editor', () => {
       mascotAt: null,
       speak: false,
       voice: 'Paola',
+      voiceEngine: 'system',
+      kokoroVoice: 'bf_emma',
+      kokoroVoiceM: 'bm_george',
       voiceBody: 'N'
     })
     // The letter of the helper's voice is one of the three, or the neutral one.

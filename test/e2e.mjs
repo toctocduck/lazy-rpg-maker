@@ -403,7 +403,7 @@ async function run(language, port, expected) {
     check(
       `${expected.lang}: the API is exposed`,
       (await page.evaluate('Object.keys(window.lazy).sort().join(",")')) ===
-        'autosave,game,prefs,project,system'
+        'autosave,game,prefs,project,system,voice'
     )
 
     // --- The rules window: tabs, the fonts, the text size, the live preview
@@ -601,6 +601,39 @@ async function run(language, port, expected) {
         '[...document.querySelectorAll("#prefs-body select")].find((node) => node.dataset.field === "Theme").options.length'
       )) === 7
     )
+    // Two engines: the voices of the system, always there, and the model that
+    // has to be downloaded. The section below the choice appears with it.
+    check(
+      `${expected.lang}: there are two voice engines to choose from`,
+      (await page.evaluate(
+        '[...document.querySelectorAll("#prefs-body select")].find((node) => node.dataset.field === "Voice engine").options.length'
+      )) === 2
+    )
+    await page.evaluate(`(() => {
+      const select = [...document.querySelectorAll('#prefs-body select')].find((node) => node.dataset.field === 'Voice engine')
+      select.value = 'kokoro'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(400)
+    check(
+      `${expected.lang}: choosing the model shows its download, its voices and what it cannot read`,
+      (await page.evaluate(`(() => {
+        const fields = [...document.querySelectorAll('#prefs-body select')].map((node) => node.dataset.field)
+        const words = document.getElementById('prefs-body').textContent
+        return (
+          fields.includes('Voice for F characters') &&
+          fields.includes('Voice for M characters') &&
+          /92 MB|Download/.test(words)
+        )
+      })()`)) === true
+    )
+    await page.evaluate(`(() => {
+      const select = [...document.querySelectorAll('#prefs-body select')].find((node) => node.dataset.field === 'Voice engine')
+      select.value = 'system'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(300)
+
     check(
       `${expected.lang}: the helper has its own switches`,
       (await page.evaluate(

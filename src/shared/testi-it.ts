@@ -485,6 +485,69 @@ export const ITALIAN: Record<string, string> = {
   Cancel: 'Annulla',
   'Create the portal': 'Crea il portale',
 
+
+  'The engine that reads a line aloud. The voices of the system are already here; Kokoro is one model, downloaded once, and reads English.':
+    "Il motore che legge una riga ad alta voce. Le voci del sistema ci sono già; Kokoro è un modello, scaricato una volta, e legge l'inglese.",
+  'The Kokoro voice for a character marked F: a woman of England.':
+    'La voce Kokoro per un personaggio marcato F: una donna inglese.',
+  'The Kokoro voice for a character marked M. The letter N reads with the voice of F.':
+    'La voce Kokoro per un personaggio marcato M. La lettera N legge con la voce di F.',
+  // Il motore vocale
+  'Voice engine':
+    'Motore vocale',
+  'The voices of the system':
+    'Le voci del sistema',
+  'Kokoro, on this computer':
+    'Kokoro, su questo computer',
+  'The voices of the system are always there: nothing is downloaded.':
+    'Le voci del sistema ci sono sempre: non si scarica nulla.',
+  'This window has no voice engine to load.':
+    'Questa finestra non ha un motore vocale da caricare.',
+  'Looking for the model...':
+    'Ricerca del modello...',
+  'Download the model':
+    'Scarica il modello',
+  'Remove the model':
+    'Rimuovi il modello',
+  'Hear a sample':
+    'Ascolta un esempio',
+  'The model is loaded: {mb} MB on the disk.':
+    'Modello caricato: {mb} MB su disco.',
+  'The model is on the disk: {mb} MB, not loaded yet.':
+    'Il modello è su disco: {mb} MB, non ancora caricato.',
+  'The model is not here yet: about 92 MB, downloaded once.':
+    'Il modello non c\'è ancora: circa 92 MB, scaricati una volta sola.',
+  'The model cannot be reached on this computer.':
+    'Il modello non è raggiungibile su questo computer.',
+  'Downloading: {percent}%':
+    'Download: {percent}%',
+  'Loading the model...':
+    'Caricamento del modello...',
+  'The model could not be loaded: {message}':
+    'Impossibile caricare il modello: {message}',
+  'The mill stands past the two oaks, and the well is behind it.':
+    'Il mulino sta oltre le due querce, e il pozzo è dietro.',
+  'Voice for F characters':
+    'Voce per i personaggi F',
+  'Voice for M characters':
+    'Voce per i personaggi M',
+  'Kokoro reads English. A line in Italian goes back to the voice of the system.':
+    'Kokoro legge l\'inglese. Una riga in italiano torna alla voce del sistema.',
+  'Nothing here reaches the exported game, which keeps the voices of the system.':
+    'Niente di questo arriva al gioco esportato, che usa le voci del sistema.',
+  'Emma, England':
+    'Emma, Inghilterra',
+  'George, England':
+    'George, Inghilterra',
+  'Isabella, England':
+    'Isabella, Inghilterra',
+  'Lewis, England':
+    'Lewis, Inghilterra',
+  'Alice, England':
+    'Alice, Inghilterra',
+  'Fable, England':
+    'Fable, Inghilterra',
+
   // Le regole del mondo
   Rules: 'Regole',
   'When the hero walks into water': 'Quando l\'eroe entra in acqua',
@@ -842,8 +905,6 @@ export const ITALIAN: Record<string, string> = {
     'Ogni personaggio parla con la voce della sua lettera: M più profonda, F più chiara, N neutra. Chi gioca può spegnere le voci dal menu del gioco.',
   'Voices come from the system: nothing is downloaded or packed into the game.':
     'Le voci sono quelle del sistema: niente viene scaricato o messo nel gioco.',
-  'Voices come from the system: nothing is downloaded and nothing leaves the machine.':
-    'Le voci sono quelle del sistema: niente viene scaricato e niente esce dalla macchina.',
   'A choice from a list.':
     'Una scelta da un elenco.',
   'A number.':

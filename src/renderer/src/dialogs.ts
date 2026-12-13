@@ -106,6 +106,8 @@ import { drawTextPreview } from '../../shared/render'
 /** A cell of the map, the way the map of the rooms talks about it. */
 type Cell = { col: number; row: number }
 import { englishOf, t } from '../../shared/i18n'
+import { KOKORO_VOICES } from '../../shared/voice'
+import type { LazyApi, VoiceStatus } from '../../shared/api'
 import { aiLink, transitionOptions, transitionName } from './panels'
 import { closeContextMenu } from './menu'
 
@@ -2371,17 +2373,158 @@ export function buildPrefs(
     field(t('Its voice'), voice),
     field(t('Its tone'), tone),
     field(t('Speaking'), speak),
-    make(
-      'p',
-      'muted',
-      t('Voices come from the system: nothing is downloaded and nothing leaves the machine.')
-    ),
-    make(
-      'p',
-      'muted',
-      t('The well-known palettes: colours only.')
-    )
+    make('p', 'muted', t('The voices of the system are always there: nothing is downloaded.'))
   )
+
+  // The engine that has to be downloaded: Kokoro, one model, English only. The
+  // section is built here and not in a window of its own, because a preference
+  // that hides half of its own choices behind a button is a preference nobody
+  // finds.
+  const bridge = typeof window === 'undefined' ? undefined : window.lazy?.voice
+  const engine = selectOf(
+    [
+      { value: 'system', label: t('The voices of the system') },
+      { value: 'kokoro', label: t('Kokoro, on this computer') }
+    ],
+    prefs.voiceEngine
+  )
+  engine.addEventListener('change', () =>
+    handlers.set('voiceEngine', engine.value as AppPrefs['voiceEngine'])
+  )
+  body.append(field(t('Voice engine'), engine))
+
+  if (prefs.voiceEngine === 'kokoro') {
+    if (!bridge) {
+      body.append(make('p', 'muted', t('This window has no voice engine to load.')))
+    } else {
+      body.append(...kokoroSection(prefs, handlers, bridge))
+    }
+  }
+
+  body.append(make('p', 'muted', t('The well-known palettes: colours only.')))
+}
+
+/** The names the model gives its voices, in the words of the window. */
+export function kokoroVoiceName(id: string): string {
+  if (id === 'bf_emma') return t('Emma, England')
+  if (id === 'bm_george') return t('George, England')
+  if (id === 'bf_isabella') return t('Isabella, England')
+  if (id === 'bm_lewis') return t('Lewis, England')
+  if (id === 'bf_alice') return t('Alice, England')
+  if (id === 'bm_fable') return t('Fable, England')
+  return id
+}
+
+/**
+ * The model on the disk, the bar while it arrives, the two voices, and a line to
+ * hear. Everything here is local: the window asks the main process, which owns
+ * the file and the engine.
+ */
+function kokoroSection(
+  prefs: AppPrefs,
+  handlers: PrefsHandlers,
+  bridge: NonNullable<LazyApi['voice']>
+): HTMLElement[] {
+  const nodes: HTMLElement[] = []
+  const state = make('p', 'muted', t('Looking for the model...'))
+  nodes.push(state)
+
+  const bar = make('progress', 'voice-bar')
+  bar.max = 1000
+  bar.value = 0
+  bar.classList.add('hidden')
+  nodes.push(bar)
+
+  const download = button('primary', t('Download the model'))
+  const remove = button('ghost', t('Remove the model'))
+  const sample = button('ghost', t('Hear a sample'))
+  const row = make('div', 'row')
+  row.append(download, remove, sample)
+  nodes.push(row)
+
+  const say = (status: VoiceStatus): void => {
+    const mb = Math.round(status.bytes / (1024 * 1024))
+    if (status.ready) state.textContent = t('The model is loaded: {mb} MB on the disk.', { mb })
+    else if (status.cached) state.textContent = t('The model is on the disk: {mb} MB, not loaded yet.', { mb })
+    else state.textContent = t('The model is not here yet: about 92 MB, downloaded once.')
+    download.disabled = status.cached || status.busy
+    remove.disabled = !status.cached
+    sample.disabled = !status.cached
+  }
+
+  void bridge.status().then(say).catch(() => {
+    state.textContent = t('The model cannot be reached on this computer.')
+  })
+
+  let stop: (() => void) | null = null
+  download.addEventListener('click', () => {
+    stop?.()
+    bar.classList.remove('hidden')
+    bar.value = 0
+    stop = bridge.listen((progress) => {
+      if (progress.status === 'download' && progress.total) {
+        bar.value = Math.round((progress.loaded ?? 0) / progress.total * 1000)
+        state.textContent = t('Downloading: {percent}%', {
+          percent: Math.round(((progress.loaded ?? 0) / progress.total) * 100)
+        })
+      } else if (progress.status === 'load') {
+        state.textContent = t('Loading the model...')
+      } else if (progress.status === 'ready') {
+        bar.classList.add('hidden')
+        void bridge.status().then(say)
+      } else if (progress.status === 'error') {
+        bar.classList.add('hidden')
+        state.textContent = t('The model could not be loaded: {message}', {
+          message: progress.message ?? ''
+        })
+      }
+    })
+    download.disabled = true
+    void bridge.load().then(say).catch(() => {
+      download.disabled = false
+    })
+  })
+
+  remove.addEventListener('click', () => {
+    void bridge.remove().then(say)
+  })
+
+  sample.addEventListener('click', () => {
+    void bridge
+      .say({
+        text: t('The mill stands past the two oaks, and the well is behind it.'),
+        voice: prefs.kokoroVoice,
+        language: 'en'
+      })
+      .then((wav) => {
+        if (!wav) return
+        void new Audio(`data:audio/wav;base64,${wav}`).play().catch(() => undefined)
+      })
+  })
+
+  const voiceF = selectOf(
+    KOKORO_VOICES.map((id) => ({ value: id, label: kokoroVoiceName(id) })),
+    prefs.kokoroVoice
+  )
+  voiceF.addEventListener('change', () => handlers.set('kokoroVoice', voiceF.value))
+  nodes.push(field(t('Voice for F characters'), voiceF))
+
+  const voiceM = selectOf(
+    KOKORO_VOICES.map((id) => ({ value: id, label: kokoroVoiceName(id) })),
+    prefs.kokoroVoiceM
+  )
+  voiceM.addEventListener('change', () => handlers.set('kokoroVoiceM', voiceM.value))
+  nodes.push(field(t('Voice for M characters'), voiceM))
+
+  nodes.push(
+    make(
+      'p',
+      'muted',
+      t('Kokoro reads English. A line in Italian goes back to the voice of the system.')
+    ),
+    make('p', 'muted', t('Nothing here reaches the exported game, which keeps the voices of the system.'))
+  )
+  return nodes
 }
 
 export function menuStyleName(style: MenuStyle): string {

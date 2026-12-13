@@ -161,6 +161,16 @@ export interface AppPrefs {
   /** What it says when it speaks. Null means "the system default voice". */
   voice: string | null
   /**
+   * Who reads the lines: the voices of the operating system, which are always
+   * there and differ on every machine, or Kokoro, which sounds the same
+   * everywhere and has to be downloaded once.
+   */
+  voiceEngine: 'system' | 'kokoro'
+  /** The Kokoro voice for a character marked F, by its name in the model. */
+  kokoroVoice: string
+  /** The Kokoro voice for a character marked M. N reads with the first one. */
+  kokoroVoiceM: string
+  /**
    * The letter the helper speaks with, the same three the characters use:
    * M deeper, F lighter, N in the middle. It is a pitch, not a second model.
    */
@@ -175,6 +185,9 @@ export const DEFAULT_PREFS: AppPrefs = {
   mascotAt: null,
   speak: false,
   voice: null,
+  voiceEngine: 'system',
+  kokoroVoice: 'bf_emma',
+  kokoroVoiceM: 'bm_george',
   voiceBody: 'N'
 }
 
@@ -203,6 +216,15 @@ export function normalizePrefs(raw: unknown): AppPrefs {
     mascotAt,
     speak: data.speak === true,
     voice: typeof data.voice === 'string' && data.voice ? data.voice : null,
+    voiceEngine: data.voiceEngine === 'kokoro' ? 'kokoro' : 'system',
+    kokoroVoice:
+      typeof data.kokoroVoice === 'string' && data.kokoroVoice
+        ? data.kokoroVoice
+        : DEFAULT_PREFS.kokoroVoice,
+    kokoroVoiceM:
+      typeof data.kokoroVoiceM === 'string' && data.kokoroVoiceM
+        ? data.kokoroVoiceM
+        : DEFAULT_PREFS.kokoroVoiceM,
     voiceBody: DOLL_BODIES.includes(data.voiceBody as DollBody)
       ? (data.voiceBody as DollBody)
       : DEFAULT_PREFS.voiceBody
