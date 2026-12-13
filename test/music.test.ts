@@ -31,7 +31,6 @@ import {
   pitchFrequency,
   pitchName,
   placeNote,
-  roleName,
   rowSeconds,
   rowsPerBar,
   scaleNotes,
@@ -39,7 +38,6 @@ import {
   snapToScale,
   songSeconds,
   sortNotes,
-  starterSong,
   stretchedLength,
   trackRows,
   trackSeconds
@@ -370,31 +368,20 @@ describe('reading a song out of a file', () => {
   })
 })
 
-describe('the song of the village', () => {
-  it('uses all four tracks, and fits in a song', () => {
-    const song = starterSong()
-    expect(song.bpm).toBe(108)
-    expect(song.tracks).toHaveLength(4)
-    for (const track of song.tracks) {
-      expect(track.patterns[0].notes.length).toBeGreaterThan(0)
-    }
-    expect(song.tracks[3].role).toBe('rhythm')
-    expect(noteCount(song)).toBeGreaterThan(20)
-    const longest = Math.max(...song.tracks.map((track) => trackRows(track)))
-    for (const track of song.tracks) {
-      for (const note of track.patterns[0].notes) {
-        expect(note.row + note.length).toBeLessThanOrEqual(longest)
-      }
-    }
+describe('the example village', () => {
+  it('comes with no song at all', () => {
+    const project = createStarterProject()
+    expect(project.music.songs).toEqual([])
+    expect(project.music.defaultSongId).toBe(null)
+    expect(project.music.enabled).toBe(false)
+    expect(project.scenes.every((scene) => !scene.song)).toBe(true)
   })
 
-  it('travels in the starter world, with music on', () => {
-    const project = createStarterProject()
-    expect(project.music.enabled).toBe(true)
-    expect(project.music.songs).toHaveLength(1)
-    expect(project.music.defaultSongId).toBe('m1')
-    expect(project.scenes[0].song).toBe('m1')
-    expect(roleName(project.music.songs[0].tracks[3].role)).toBe('Drums')
+  it('gives a new song four empty tracks, one of them the drums', () => {
+    const song = emptySong('m1', 'One')
+    expect(song.tracks).toHaveLength(4)
+    expect(song.tracks[3].role).toBe('rhythm')
+    expect(noteCount(song)).toBe(0)
   })
 })
 

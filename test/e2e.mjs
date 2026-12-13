@@ -2243,17 +2243,26 @@ async function run(language, port, expected) {
       (await page.evaluate('document.querySelector(`.view[data-view=music]`).classList.contains("hidden")')) ===
         false
     )
+    // The example village is silent, on purpose: a demo that plays at you
+    // before you have written a note is a demo people mute.
     check(
-      `${expected.lang}: it has a lane for each of the four tracks`,
-      (await page.evaluate('document.querySelectorAll("#music-body [data-roll]").length')) === 4
+      `${expected.lang}: the starter world comes with no song`,
+      (await page.evaluate('document.querySelectorAll("#music-body .song-row").length')) === 0
     )
     check(
-      `${expected.lang}: the starter world comes with a song`,
-      (await page.evaluate('document.querySelectorAll("#music-body .song-row").length')) >= 1
+      `${expected.lang}: and offers to make the first one`,
+      (await page.evaluate('document.querySelectorAll("#music-body [data-act=\'add-song\']").length')) === 1
+    )
+    await page.evaluate('document.querySelector("#music-body [data-act=\'add-song\']").click()')
+    await sleep(600)
+    check(
+      `${expected.lang}: a new song arrives with its four empty tracks`,
+      (await page.evaluate('document.querySelectorAll("#music-body .song-row").length')) === 1 &&
+        (await page.evaluate('document.querySelectorAll("#music-body [data-roll]").length')) === 4
     )
     check(
-      `${expected.lang}: the song opens looking at its notes`,
-      (await page.evaluate('document.querySelectorAll("#music-body .note").length')) > 20
+      `${expected.lang}: and the grid has nothing written on it yet`,
+      (await page.evaluate('document.querySelectorAll("#music-body .note").length')) === 0
     )
     // A drum lane is eight hits on a grid, and its lines say which is which.
     check(
@@ -2388,7 +2397,7 @@ async function run(language, port, expected) {
     await mouse('mouseReleased', blackCell.x, blackCell.y)
     await sleep(600)
     const snapped = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
-    const lastNote = snapped.music.songs[0].tracks[0].patterns[0].notes.at(-1)
+    const lastNote = snapped.music.songs[0].tracks[0].patterns.at(-1).notes.at(-1)
     check(
       `${expected.lang}: a click outside the scale snaps onto it`,
       Boolean(lastNote) && [0, 2, 4, 5, 7, 9, 11].includes(((lastNote.pitch % 12) + 12) % 12),

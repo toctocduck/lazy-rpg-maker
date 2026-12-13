@@ -30,7 +30,7 @@ import {
   type GameMap,
   type Project
 } from './doc'
-import { DEFAULT_MUSIC, starterSong } from './music'
+import { DEFAULT_MUSIC } from './music'
 
 /** Grounds are looked up by name: adding a tile never shifts this world. */
 function indexOf(name: string): number {
@@ -306,11 +306,10 @@ export function createStarterProject(): Project {
     time: { mode: 'off', startHour: 9, daySeconds: 600, tint: true },
     journal: { enabled: true },
     menu: { ...DEFAULT_MENU },
-    music: {
-      enabled: true,
-      songs: [{ ...starterSong(), name: t('The village tune') }],
-      defaultSongId: 'm1'
-    },
+    // No music: the example is a place to look at and to hear nothing in. A song
+    // written here would play from the first step of a new game, and a demo that
+    // plays at you before you have written a note is a demo people mute.
+    music: { ...DEFAULT_MUSIC },
     quests: [],
     // Two threads, so the map of the story shows its colours on the first day.
     chains: [
@@ -484,7 +483,7 @@ export function createStarterProject(): Project {
       name: t('The treasure'),
       transition: null,
       kind: 'story',
-      song: 'm1',
+      song: null,
       chainId: 'k1',
       steps: [
         { kind: 'fade', colour: 'black', alpha: 0.7, duration: 0.18 },

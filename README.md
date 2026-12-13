@@ -807,6 +807,10 @@ eight bars, plays them in order and starts again, so a two-bar phrase against a
 four-bar one meets itself every four bars: polymeter, and deliberately not a
 mistake.
 
+The example village ships **silent**: the window opens with no song at all and a
+single *New song* button, so nothing plays over a project before its maker has
+written a note.
+
 The scales are the twelve a person actually uses — major, minor, the modes, the two
 pentatonics, the blues, and all twelve notes for anybody who wants no help. The
 grid **dims the notes outside the scale** and a click on one lands on the nearest
@@ -1035,15 +1039,15 @@ back, takes the horse out of the world again, puts the scooter and the e-bike of
 courier on the meadow,
 opens the quests window and makes a quest with the wizard, checks the autosave file, sets a clock and a journal and sees the journal
 cover the screen in Play mode, walks into the front door in Play mode to see the
-room and the cutscene, opens the music window, writes a note on the grid with the
-mouse and takes it back, gives a track a second pattern and a metre of its own,
+room and the cutscene, opens the music window, finds the village silent and makes the first
+song, writes a note on the grid with the mouse and takes it back, gives a track a second pattern and a metre of its own,
 watches a click outside the scale land on it, checks that the helper has a note for
 every field of that window, plays the song and stops it, turns music off in the
 rules and on again, picks the tune of a new game from a list, gives a scene a step
 that changes the music and the scene a song of its own, then builds a game file from
 the export
 and plays *that* — so the promise "one file that works" is checked, not assumed.
-There are 438 checks, in English and in Italian. Screenshots land in
+There are 440 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and

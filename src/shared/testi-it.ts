@@ -1099,7 +1099,6 @@ export const ITALIAN: Record<string, string> = {
   // La musica: brani, tracce, e il tempo di ognuna
   'Music': 'Musica',
   'The music': 'La musica',
-  'The village tune': 'Il motivo del villaggio',
   'Songs': 'Brani',
   'Song': 'Brano',
   'Song {n}': 'Brano {n}',

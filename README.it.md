@@ -818,6 +818,10 @@ dal basso verso l'alto**, una corsia per traccia, le quattro corsie impilate cos
 che una battuta si legga in verticale come su un tracker. Una nota è una barretta
 che si clicca, si allunga trascinando e si cancella cliccandola di nuovo.
 
+Il villaggio d'esempio arriva **muto**: la finestra si apre senza nessun brano e con
+un solo pulsante *Nuovo brano*, così niente suona sopra un progetto prima che chi lo
+fa abbia scritto una nota.
+
 Una traccia dice cosa suona: **una melodia, una batteria, o niente**. La melodia
 sceglie uno strumento (la quadra con i suoi quattro duty cycle, il triangolo, il
 dente di sega, la sinusoide, il rumore) e legge le note da una scala; una batteria è
@@ -1068,14 +1072,14 @@ salvataggio, accende un orologio e un diario e guarda il diario coprire lo scher
 modalità Gioca, apre il menu del gioco e salva in uno slot, chiude e ricarica, posa
 un cavallo, legge i campi della cavalcatura sulla sua scheda, toglie il cavalcare e
 lo rimette, toglie il cavallo dal mondo, posa il monopattino e la e-bike del rider, entra dalla porta in modalità Gioca per
-vedere la stanza e la cutscene, apre la finestra Musica, scrive una nota sulla
+vedere la stanza e la cutscene, apre la finestra Musica e la trova senza brani, crea il primo, scrive una nota sulla
 griglia col mouse e la toglie, dà a una traccia una seconda frase e una misura sua,
 guarda un clic fuori scala cadere sulla nota giusta, controlla che l'aiutante abbia
 una nota per ogni campo di quella finestra, fa suonare il brano e lo ferma, spegne e
 riaccende la musica
 nelle regole, dà a una scena un passo che cambia il motivo, poi costruisce un file
 di gioco dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 438 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 440 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
