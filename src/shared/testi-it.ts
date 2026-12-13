@@ -157,7 +157,7 @@ export const ITALIAN: Record<string, string> = {
   'My game': 'Il mio gioco',
   'The lazy village': 'Il villaggio dei pigri',
 
-  // Il mondo, le stanze, le transizioni
+  // Il mondo e le transizioni
   World: 'Mondo',
   'Map size': 'Dimensione della mappa',
   Resize: 'Ridimensiona',
@@ -167,14 +167,6 @@ export const ITALIAN: Record<string, string> = {
   'Default transition': 'Transizione predefinita',
   'A portal or a scene can set its own. This is the default.':
     'Un portale o una scena possono sceglierla. Questa è quella predefinita.',
-  Rooms: 'Stanze',
-  'Add a room': 'Aggiungi una stanza',
-  'Drag on the map to draw a room, and click one to change it. A room is where the camera stops.':
-    'Trascina sulla mappa per disegnare una stanza, e cliccane una per cambiarla. Una stanza è il punto in cui la telecamera si ferma.',
-  'Show it': 'Mostrala',
-  'A map holds forty rooms.':
-    'Una mappa tiene quaranta stanze.',
-  'Room {n}': 'Stanza {n}',
   Name: 'Nome',
   Remove: 'Rimuovi',
   'The world is now {cols}×{rows} tiles.': 'Adesso il mondo è {cols}×{rows} caselle.',
@@ -189,8 +181,6 @@ export const ITALIAN: Record<string, string> = {
   Transition: 'Transizione',
   Column: 'Colonna',
   Row: 'Riga',
-  Width: 'Larghezza',
-  Height: 'Altezza',
   Up: 'Su',
   Down: 'Giù',
   Left: 'Sinistra',
@@ -198,8 +188,6 @@ export const ITALIAN: Record<string, string> = {
   'Looks towards': 'Guarda verso',
   'You come out looking': 'Esci guardando',
   'From {from} to {to}.': 'Da {from} a {to}.',
-  'Arrives in the room: {name}': 'Arriva nella stanza: {name}',
-  'Arrives in the open world.': 'Arriva allo scoperto.',
 
   // I portali che portano soltanto: niente interni, solo il viaggio
   Train: 'Treno',
@@ -249,7 +237,6 @@ export const ITALIAN: Record<string, string> = {
     'Il nome della zona è attivo, e sulla mappa non è segnata nessuna zona.',
   'The village green': 'Il prato del villaggio',
   'The pond': 'Lo stagno',
-  'The east wood': 'Il bosco a est',
 
   // Dove può camminare un personaggio o un veicolo
   'Where it can walk': 'Dove può camminare',
@@ -784,10 +771,11 @@ export const ITALIAN: Record<string, string> = {
 
   // La missione del villaggio iniziale
   'The old key': 'La vecchia chiave',
-  'The old key is in that chest, past the water.':
-    'La vecchia chiave è in quel baule, oltre l\'acqua.',
+  'The old key is in the chest of the storeroom.':
+    'La vecchia chiave è nel baule della dispensa.',
   'Bring me the key and you will be paid.': 'Portami la chiave e sarai pagato.',
-  'The chest is across the bridge.': 'Il baule è oltre il ponte.',
+  'The chest is behind the door of the west house.':
+    'Il baule è dietro la porta della casa a ovest.',
   'That is the key. Here is your payment.': 'È quella giusta. Ecco il pagamento.',
 
   // I cinque tipi di incarico
@@ -1585,8 +1573,8 @@ export const ITALIAN: Record<string, string> = {
     'Altezza della mappa in caselle dall\'alto verso il basso, sedici pixel ciascuna.',
   'The transition a scene uses when it does not choose one. A portal can choose its own.':
     'La transizione usata da una scena che non ne sceglie una. Un portale può sceglierne una propria.',
-  'The scene a portal opens into. Staying in the same scene makes a stair or a corridor.':
-    'La scena in cui si apre il portale. Restare nella stessa scena crea una scala o un corridoio.',
+  'The scene a portal opens into. A door leaves the map it stands in; only the teleport circle can come out in the same scene.':
+    'Lo scenario in cui si apre il portale. Una porta lascia la mappa in cui si trova; solo il cerchio di teletrasporto può uscire nello stesso scenario.',
   'Whether a new game opens on a menu with new game and continue. Off: Play drops the player straight into the world.':
     'Se una nuova partita si apre su un menu con nuova partita e continua. Off: Gioca porta il giocatore direttamente nel mondo.',
   'How big the first scene is: one screen, a scene to walk about in, or a wide one. It can be resized later.':

@@ -210,10 +210,12 @@ the gate is shut.
 
 ## Scenes are places
 
-A game is a list of scenes, and each scene is a place: its ground, its people, its
-doors and its rooms. The editor paints one at a time and keeps the id of that one in
-`activePlaceId`; the game keeps the id of the one the hero is in, in the save and in
-the live state, which is why a door can leave for another scene.
+A game is a list of scenes, and each scene is a place: its map, its people, its
+doors and its named areas. The editor paints one at a time and keeps the id of that
+one in `activePlaceId`; the game keeps the id of the one the hero is in, in the save
+and in the live state, which is why a door can leave for another scene. An interior
+is a place like any other: a house, a cellar, the deck of a ship are scenes of their
+own, and the door that opens onto one carries a `placeId` like any other door.
 
 ```json
 {
@@ -224,8 +226,7 @@ the live state, which is why a door can leave for another scene.
       "name": "The village",
       "map": { "cols": 20, "rows": 15, "ground": [0, 0, 0] },
       "characters": [{ "id": "hero", "kind": "hero", "x": 6, "y": 8 }],
-      "portals": [{ "id": "g1", "kind": "door", "col": 4, "row": 2, "toCol": 1, "toRow": 3, "placeId": "p2" }],
-      "rooms": []
+      "portals": [{ "id": "g1", "kind": "door", "col": 4, "row": 2, "toCol": 1, "toRow": 3, "placeId": "p2" }]
     },
     { "id": "p2", "name": "The cave", "map": { "cols": 12, "rows": 10, "ground": [0, 0, 0] }, "characters": [] }
   ]
@@ -236,19 +237,22 @@ Three rules are worth knowing before writing one by hand:
 
 - **An id is a fact.** `p1`, `p7` and so on are what doors, saves and `activePlaceId`
   point at. A name is only ever read by a person and can change whenever.
-- **A portal that stays puts `null`** in `placeId`: a stair, a trapdoor, a corridor of
-  the house it stands in. A portal that leaves names the scene it opens into, and a
-  `placeId` that names a scene the file does not have — or the scene the door stands
-  in — is turned back into `null` when the file is read. A door that leads nowhere is
-  a door that stays, which is the harmless reading of a broken line.
+- **A portal lands in a scene, at a cell.** `placeId` names the scene it opens into
+  and `toCol`/`toRow` the cell of arrival on that scene's map. The one kind that may
+  name the scene it stands in is the teleport circle, which is how one map gets a
+  second way in; a `placeId` that names no scene of the file, or the scene the portal
+  itself stands in, is read back as `null`, which means the scene it stands in — the
+  harmless reading of a broken line.
 - **A file written before scenes existed still opens.** If there is no `places` list,
-  the `map`, `characters`, `portals` and `rooms` at the top of the file become the
-  first scene, named "A place", and `activePlaceId` is filled in. Nothing is lost, and
-  saving the file again writes it in the new shape.
+  the `map`, `characters` and `portals` at the top of the file become the first scene,
+  named *New scene*, and `activePlaceId` is filled in. Nothing is lost, and saving the
+  file again writes it in the new shape.
 
-A room is **not** a scene: it is a rectangle of one scene's map the camera stays
-inside, and it is the cheap way of cutting a house out of a meadow without a second
-map to keep in step.
+There are no rooms inside a scene. A scene is one map, and the camera follows the
+hero over it without being confined to anything: where the map ends the picture ends,
+and the background shows through, so a narrow scene in a wide window carries a margin
+instead of invented ground. A place with four walls is a scene of its own, reached by
+a door that names it.
 
 ## Areas with a name
 

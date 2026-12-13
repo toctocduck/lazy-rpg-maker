@@ -1698,8 +1698,8 @@ function paintPanel(
 
 /**
  * The light of the hour, over the world and only over the world: it is drawn
- * inside the camera and inside the clip of a room, so the black around a room
- * stays black and the world stays readable.
+ * inside the camera, so the black beyond the map stays black and the world stays
+ * readable.
  *
  * It stops well short of dark: a game you cannot see is not atmospheric, it is
  * broken.
@@ -1892,19 +1892,6 @@ export function drawScene(
     offsetX - view.x * TILE_SIZE + state.screen.shakeX,
     offsetY - view.y * TILE_SIZE + state.screen.shakeY
   )
-  const room = state.room
-  if (room) {
-    // Nothing outside the room is drawn: the black around it is the screen of a
-    // handheld, not a meadow seen through a hole in the wall.
-    ctx.beginPath()
-    ctx.rect(
-      room.col * TILE_SIZE,
-      room.row * TILE_SIZE,
-      room.cols * TILE_SIZE,
-      room.rows * TILE_SIZE
-    )
-    ctx.clip()
-  }
   drawGround(ctx, project, view)
   drawPortals(ctx, project, view, options.now)
   drawCharacters(ctx, project, state, view)

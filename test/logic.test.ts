@@ -18,7 +18,6 @@ import {
   PORTALS,
   TILES,
   characterAt,
-  clampRoom,
   cloneProject,
   createMap,
   defaultLines,
@@ -50,7 +49,6 @@ import {
   removeCharacter,
   removeScene,
   resizeMap,
-  roomAt,
   addZone,
   dragZone,
   removeZone,
@@ -704,7 +702,7 @@ describe('what the hero rides', () => {
     // Three times the walking step: a horse, not a stroll.
     expect(state.hero.x - start).toBeCloseTo(SPEED * 3 * 0.1, 3)
     // And the horse's own cell is not a wall in front of the hero.
-    expect(canStand(project, 2.5, 3 + FEET_IN_CELL, ['hero', 'npc'], null, false)).toBe(false)
+    expect(canStand(project, 2.5, 3 + FEET_IN_CELL, ['hero', 'npc'], false)).toBe(false)
     expect(canStand(project, 2.5, 3 + FEET_IN_CELL, ['hero', here(project).characters[1].id])).toBe(true)
   })
 
@@ -743,8 +741,8 @@ describe('what the hero rides', () => {
     for (let col = 0; col < 10; col++) setTile(here(project).map, col, 3, TILE_INDEX.water)
     // The hero is on the bank at 2,2 and the boat is at 2,3, in the water.
     const walker = createState(project)
-    expect(canStand(project, 3.5, 3 + FEET_IN_CELL, undefined, null, false)).toBe(false)
-    expect(canStand(project, 3.5, 3 + FEET_IN_CELL, undefined, null, true)).toBe(true)
+    expect(canStand(project, 3.5, 3 + FEET_IN_CELL, undefined, false)).toBe(false)
+    expect(canStand(project, 3.5, 3 + FEET_IN_CELL, undefined, true)).toBe(true)
 
     mountUp(state, project)
     expect(state.riding).toBe(here(project).characters[1].id)
@@ -791,7 +789,6 @@ describe('what the hero rides', () => {
       toDirection: 'down' as const,
       transition: 'none' as const,
       sceneId: null,
-      roomId: null,
       placeId: null
     }
     startTrip(state, project, portal)
@@ -841,15 +838,15 @@ describe('what the hero rides', () => {
   it('keeps a boat on the water and a horse on the grass', () => {
     const { project } = rideWorld('boat')
     // A hull with nothing under it: sailing out of a meadow is not a thing.
-    expect(canStand(project, 1.5, 4.5, ['hero', here(project).characters[1].id], null, true)).toBe(false)
+    expect(canStand(project, 1.5, 4.5, ['hero', here(project).characters[1].id], true)).toBe(false)
     // Water in the cells the body covers, and the same spot is a road.
     setTile(here(project).map, 2, 3, TILE_INDEX.water)
     setTile(here(project).map, 2, 4, TILE_INDEX.water)
     setTile(here(project).map, 3, 3, TILE_INDEX.water)
     setTile(here(project).map, 3, 4, TILE_INDEX.water)
-    expect(canStand(project, 2.5, 4.5, ['hero', here(project).characters[1].id], null, true)).toBe(true)
+    expect(canStand(project, 2.5, 4.5, ['hero', here(project).characters[1].id], true)).toBe(true)
     // The hero on foot still walks on grass, water rule or not.
-    expect(canStand(project, 1.5, 6.5, ['hero'], null, false)).toBe(true)
+    expect(canStand(project, 1.5, 6.5, ['hero'], false)).toBe(true)
   })
 
   it('will not let anybody board a boat left on dry ground', () => {
@@ -1116,7 +1113,7 @@ describe('the palette', () => {
 })
 
 describe('the camera', () => {
-  it('centres on the hero and stops at the edges', () => {
+  it('centres on the hero, and lets the map end where it ends', () => {
     const project = createProjectWithSize(20, 10)
     const state = createState(project)
     state.hero.x = 10
@@ -1124,15 +1121,17 @@ describe('the camera', () => {
 
     expect(camera(state, project, 8, 4)).toEqual({ x: 6, y: 3, cols: 8, rows: 4 })
 
+    // At the edge of the map the frame does not stop: the background shows
+    // through, which is the margin of the picture and not invented ground.
     state.hero.x = 0.5
     state.hero.y = 0.5
-    expect(camera(state, project, 8, 4)).toEqual({ x: 0, y: 0, cols: 8, rows: 4 })
+    expect(camera(state, project, 8, 4)).toEqual({ x: -3.5, y: -1.5, cols: 8, rows: 4 })
 
     state.hero.x = 19.5
     state.hero.y = 9.5
     const view = camera(state, project, 8, 4)
-    expect(view.x).toBe(12)
-    expect(view.y).toBe(6)
+    expect(view.x).toBe(15.5)
+    expect(view.y).toBe(7.5)
   })
 
   it('never shows more than the map', () => {
@@ -1743,8 +1742,7 @@ describe('portals', () => {
           toRow: 8,
           toDirection: 'down',
           transition,
-          sceneId: null,
-          roomId: null
+          sceneId: null
         }
       ]
     })
@@ -1778,7 +1776,6 @@ describe('portals', () => {
       toDirection: 'down',
       transition: 'none',
       sceneId: null,
-      roomId: null,
       placeId: null
     })
     const state = createState(project)
@@ -1833,7 +1830,6 @@ describe('portals', () => {
       toDirection: 'down',
       placeId: null,
       sceneId: null,
-      roomId: null,
       card: null
     })
     expect(transitionPaint(make('fade-black'))).toEqual({ tone: 'black', cover: 0.5, wipe: null })
@@ -1852,22 +1848,6 @@ describe('portals', () => {
     expect(transitionPaint(back)?.cover).toBe(0)
   })
 
-  it('steps into the room the portal points at', () => {
-    const project = portalProject()
-    here(project).rooms.push({ id: 'r1', name: 'Cellar', col: 6, row: 6, cols: 6, rows: 6 })
-    here(project).portals[0].roomId = 'r1'
-    const state = createState(project)
-    startTrip(state, project, here(project).portals[0])
-    expect(state.room?.id).toBe('r1')
-  })
-
-  it('finds the room by itself when the portal does not name one', () => {
-    const project = portalProject()
-    here(project).rooms.push({ id: 'r1', name: 'Cellar', col: 6, row: 6, cols: 6, rows: 6 })
-    const state = createState(project)
-    startTrip(state, project, here(project).portals[0])
-    expect(state.room?.id).toBe('r1')
-  })
 })
 
 describe('a world of scenes', () => {
@@ -1892,7 +1872,6 @@ describe('a world of scenes', () => {
               toDirection: 'down',
               transition: 'none',
               sceneId: null,
-              roomId: null,
               placeId: 'p2'
             }
           ]
@@ -2007,55 +1986,6 @@ describe('a world of scenes', () => {
     here(project).portals[0].placeId = 'p1'
     const same = normalizeProject(JSON.parse(JSON.stringify(project)))
     expect(here(same).portals[0].placeId).toBeNull()
-  })
-})
-
-describe('rooms', () => {
-  function roomProject(): Project {
-    return normalizeProject({
-      map: { cols: 30, rows: 20, ground: new Array(600).fill(0) },
-      characters: [{ id: 'hero', kind: 'hero', x: 10, y: 10, lines: [] }],
-      rooms: [{ id: 'r1', name: 'Room', col: 5, row: 4, cols: 8, rows: 6 }]
-    })
-  }
-
-  it('keeps the camera inside, and centres the room when it is small', () => {
-    const project = roomProject()
-    const state = createState(project)
-    expect(state.room).toBeNull()
-    state.room = roomAt(project, 6, 5)
-    // The hero is outside the room, so the view is pushed to the near wall.
-    expect(camera(state, project, 20, 14)).toEqual({ x: 5, y: 4, cols: 8, rows: 6 })
-    // With the hero inside, a small window follows it and still stops at the walls.
-    state.hero.x = 6.5
-    state.hero.y = 5.75
-    expect(camera(state, project, 4, 3)).toEqual({ x: 5, y: 4.25, cols: 4, rows: 3 })
-  })
-
-  it('does not let the hero walk out of the room', () => {
-    const project = roomProject()
-    const room = roomAt(project, 6, 5)
-    expect(canStand(project, 6.5, 5.75, undefined, room)).toBe(true)
-    expect(canStand(project, 13.5, 5.75, undefined, room)).toBe(false)
-    expect(canStand(project, 4.5, 5.75, undefined, room)).toBe(false)
-    // The same spot is fine outside a room: the room is the one being strict.
-    expect(canStand(project, 13.5, 5.75)).toBe(true)
-  })
-
-  it('keeps a room inside the map whatever it is asked for', () => {
-    const map = createMap(20, 15)
-    expect(clampRoom({ col: -5, row: 99, cols: 2, rows: 900 }, map)).toEqual({
-      col: 0,
-      row: 0,
-      cols: 4,
-      rows: 15
-    })
-    expect(clampRoom({ col: 18, row: 13, cols: 9, rows: 9 }, map)).toEqual({
-      col: 11,
-      row: 6,
-      cols: 9,
-      rows: 9
-    })
   })
 })
 
@@ -2205,7 +2135,6 @@ describe('old projects and new fields', () => {
     const project = normalizeProject(old)
     expect(project.version).toBe(13)
     expect(project.assets).toEqual([])
-    expect(here(project).rooms).toEqual([])
     expect(here(project).portals).toEqual([])
     expect(project.scenes).toEqual([])
     expect(project.transition).toBe('fade-black')
@@ -2219,6 +2148,37 @@ describe('old projects and new fields', () => {
     expect(project.time).toEqual({ mode: 'off', startHour: 9, daySeconds: 600, tint: true })
     expect(project.journal).toEqual({ enabled: false })
     expect(project.menu).toEqual({ style: 'sidebar' })
+  })
+
+  it('opens a file written with rooms, and ignores them', () => {
+    const project = normalizeProject({
+      name: 'Old cellar',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] }],
+      rooms: [{ id: 'r1', name: 'Cellar', col: 5, row: 5, cols: 4, rows: 4 }],
+      portals: [
+        {
+          id: 'g1',
+          kind: 'door',
+          col: 2,
+          row: 2,
+          toCol: 6,
+          toRow: 6,
+          toDirection: 'down',
+          transition: 'none',
+          sceneId: null,
+          roomId: 'r1'
+        }
+      ]
+    })
+    // A room is not part of a place any more: the file loads and the field is
+    // simply not there, without a word of complaint.
+    expect('rooms' in here(project)).toBe(false)
+    // The door still works, and it lands on the cell it names.
+    const state = createState(project)
+    startTrip(state, project, here(project).portals[0])
+    expect(Math.floor(state.hero.x)).toBe(6)
+    expect(Math.floor(state.hero.y)).toBe(6)
   })
 
   it('drops a portal that points at a scene that no longer exists', () => {
@@ -2272,7 +2232,6 @@ describe('old projects and new fields', () => {
       toDirection: 'down',
       transition: null,
       sceneId: null,
-      roomId: null,
       placeId: null
     })
     expect(projectsEqual(project, copy)).toBe(false)
@@ -2288,7 +2247,6 @@ describe('old projects and new fields', () => {
     const project = createStarterProject()
     const copy = cloneProject(project)
     expect(here(copy).portals).toHaveLength(here(project).portals.length)
-    expect(here(copy).rooms).toHaveLength(here(project).rooms.length)
     expect(copy.scenes[0].steps).toHaveLength(project.scenes[0].steps.length)
     expect(projectsEqual(project, copy)).toBe(true)
     // A deep copy: changing the copy does not touch the original.
@@ -2298,14 +2256,19 @@ describe('old projects and new fields', () => {
 
   it('a starter world is already a walking game with a portal', () => {
     const project = createStarterProject()
-    expect(here(project).portals.length).toBeGreaterThanOrEqual(2)
-    expect(here(project).rooms.length).toBeGreaterThanOrEqual(1)
+    expect(project.places).toHaveLength(2)
+    // Nothing is cut out of the village: the storeroom is a scene of its own.
+    for (const place of project.places) expect('rooms' in place).toBe(false)
     expect(project.scenes.length).toBeGreaterThanOrEqual(1)
     expect(here(project).characters.some((entry) => entry.kind === 'hero')).toBe(true)
-    // The door in the village really is a portal, and it points inside.
+    // The door of the west house really is a portal, and it points to the scene.
     const door = here(project).portals.find((portal) => portal.col === 8 && portal.row === 10)
     expect(door).toBeTruthy()
-    expect(door?.roomId).toBe(here(project).rooms[0].id)
+    expect(door?.placeId).toBe('p2')
+    const back = project.places[1].portals[0]
+    expect(back.placeId).toBe('p1')
+    expect(project.places[1].map.cols).toBe(15)
+    expect(project.places[1].map.rows).toBe(16)
   })
 })
 
@@ -2333,16 +2296,17 @@ describe('the AI list', () => {
 })
 
 describe('the edge of the map', () => {
-  const room = { id: 'r1', name: 'Left room', col: 0, row: 0, cols: 10, rows: 8 }
-  const next = { id: 'r2', name: 'Right room', col: 10, row: 0, cols: 6, rows: 4 }
+  /** Two boxes side by side: a scene leaving on the left, one arriving at 10. */
+  const left = { col: 0, row: 0, cols: 10, rows: 8 }
+  const next = { col: 10, row: 0, cols: 6, rows: 4 }
 
   it('names the border a cell sits on', () => {
-    expect(edgeSideOf(room, 0, 4)).toBe('left')
-    expect(edgeSideOf(room, 9, 4)).toBe('right')
-    expect(edgeSideOf(room, 4, 0)).toBe('top')
-    expect(edgeSideOf(room, 4, 7)).toBe('bottom')
+    expect(edgeSideOf(left, 0, 4)).toBe('left')
+    expect(edgeSideOf(left, 9, 4)).toBe('right')
+    expect(edgeSideOf(left, 4, 0)).toBe('top')
+    expect(edgeSideOf(left, 4, 7)).toBe('bottom')
     // A corner belongs to whichever border is nearest.
-    expect(edgeSideOf(room, 0, 0)).toBe('left')
+    expect(edgeSideOf(left, 0, 0)).toBe('left')
   })
 
   it('flips a border to the far side', () => {
@@ -2353,27 +2317,27 @@ describe('the edge of the map', () => {
   })
 
   it('walks a fraction along a border and back', () => {
-    expect(edgeCell(room, 'left', 0.5)).toEqual({ col: 0, row: 4 })
-    expect(edgeCell(room, 'right', 0)).toEqual({ col: 9, row: 0 })
-    expect(edgeCell(room, 'top', 1)).toEqual({ col: 9, row: 0 })
+    expect(edgeCell(left, 'left', 0.5)).toEqual({ col: 0, row: 4 })
+    expect(edgeCell(left, 'right', 0)).toEqual({ col: 9, row: 0 })
+    expect(edgeCell(left, 'top', 1)).toEqual({ col: 9, row: 0 })
     const cell = edgeCell(next, 'bottom', 0.4)
     expect(edgeFraction(next, cell.col, cell.row)).toBeCloseTo(0.4, 5)
   })
 
-  it('sends a path out of one room and into the far side of the next', () => {
+  it('sends a path out of one scene and into the far side of the next', () => {
     // Leaving the left border at a quarter of its height.
-    const out = edgeCell(room, 'left', 0.25)
-    const dest = edgeDestination(room, out.col, out.row, next)
+    const out = edgeCell(left, 'left', 0.25)
+    const dest = edgeDestination(left, out.col, out.row, next)
     // It comes back in from the right, at the same relative height, looking left.
     expect(dest).toEqual({ col: 15, row: 1, toDirection: 'left' })
     // And the far end of the path is a cell the hero can stand on.
     expect(onBoxBorder(next, dest.col, dest.row)).toBe(true)
   })
 
-  it('keeps the height when the rooms are different sizes', () => {
-    const tall = { id: 'r3', name: 'Tall', col: 0, row: 0, cols: 20, rows: 20 }
+  it('keeps the height when the two scenes are different sizes', () => {
+    const tall = { col: 0, row: 0, cols: 20, rows: 20 }
     const dest = edgeDestination(tall, 0, 10, next)
-    // Leaving the left border halfway down: in the next room that is the right
+    // Leaving the left border halfway down: in the next scene that is the right
     // border, halfway down, and the hero looks inwards.
     expect(dest).toEqual({ col: 15, row: 2, toDirection: 'left' })
   })
@@ -2383,7 +2347,6 @@ describe('the edge of the map', () => {
       name: 'Edge',
       map: { cols: 12, rows: 10, ground: new Array(120).fill(0) },
       characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
-      rooms: [{ id: 'r1', name: 'Room', col: 4, row: 2, cols: 6, rows: 6 }],
       portals: [
         {
           id: 'e1',
@@ -2394,17 +2357,16 @@ describe('the edge of the map', () => {
           toRow: 5,
           toDirection: 'right',
           transition: 'none',
-          sceneId: null,
-          roomId: 'r1'
+          sceneId: null
         }
       ]
     })
-    // A camera box inside the scene does not decide it: the scene does.
+    // The scene decides it, and nothing else.
     expect(portalExitDirection(project, here(project).portals[0])).toBe('right')
-    const loose = { ...here(project).portals[0], col: 11, row: 3, roomId: null }
+    const loose = { ...here(project).portals[0], col: 11, row: 3 }
     expect(portalExitDirection(project, loose)).toBe('right')
-    const left = { ...here(project).portals[0], col: 0, row: 3 }
-    expect(portalExitDirection(project, left)).toBe('left')
+    const away = { ...here(project).portals[0], col: 0, row: 3 }
+    expect(portalExitDirection(project, away)).toBe('left')
   })
 
   it('moves the far end of a path off a wall, along the same border', () => {
@@ -3332,7 +3294,8 @@ describe('the errands of a world', () => {
     const quest = project.quests[0]
     expect(quest.kind).toBe('fetch')
     expect(here(project).characters.some((c) => c.id === quest.giverId)).toBe(true)
-    expect(here(project).characters.some((c) => c.gives?.itemId === quest.itemId)).toBe(true)
+    const holders = project.places.flatMap((place) => place.characters)
+    expect(holders.some((c) => c.gives?.itemId === quest.itemId)).toBe(true)
   })
 })
 
@@ -3610,7 +3573,6 @@ describe('the opening, the menu and the saves', () => {
           toDirection: 'down',
           transition: 'none',
           sceneId: null,
-          roomId: null,
           placeId: null
         }
       ]
@@ -3719,7 +3681,6 @@ describe('the checks', () => {
         toDirection: 'down',
         transition: 'none',
         sceneId: null,
-        roomId: null,
         placeId: null
       }
     ])
@@ -3741,8 +3702,7 @@ describe('the checks', () => {
       toRow,
       toDirection: 'down',
       transition: 'none',
-      sceneId: null,
-      roomId: null
+      sceneId: null
     })
     expect(keys(projectWithPortals([portal('a', 2, 2, 2, 2)]))).toEqual(['portal-same-cell'])
     expect(
@@ -3778,7 +3738,7 @@ describe('the checks', () => {
     expect(keys(project)).toContain('scene-unused')
   })
 
-  it('wants an edge portal on the border of a room', () => {
+  it('wants an edge portal on the border of the scene', () => {
     const project = projectWithPortals([
       {
         id: 'e1',
@@ -3789,8 +3749,7 @@ describe('the checks', () => {
         toRow: 4,
         toDirection: 'down',
         transition: 'none',
-        sceneId: null,
-        roomId: null
+        sceneId: null
       }
     ])
     expect(keys(project)).toContain('edge-not-on-border')
@@ -4408,8 +4367,7 @@ describe('ways of travelling', () => {
           toRow: 6,
           toDirection: 'down',
           transition: null,
-          sceneId: null,
-          roomId: null
+          sceneId: null
         }
       ]
     })
@@ -4434,11 +4392,10 @@ describe('ways of travelling', () => {
     const harbour = here(project).id
     const spot = buildInsideScene(project, { col: 4, row: 4 }, 'The deck')
     expect(spot).not.toBeNull()
-    // A scene, and not a room carved into the harbour.
+    // A scene of its own, and not a hole bitten out of the harbour.
     expect(project.places).toHaveLength(2)
     const deck = project.places[1]
     expect(deck.name).toBe('The deck')
-    expect(here(project).rooms).toHaveLength(0)
     expect(spot?.placeId).toBe(deck.id)
     // The hero lands on the cell in front of the door.
     expect(spot?.col).toBe(Math.floor(deck.map.cols / 2))
@@ -4477,8 +4434,7 @@ describe('ways of travelling', () => {
           toRow: 8,
           toDirection: 'up',
           transition: null,
-          sceneId: null,
-          roomId: null
+          sceneId: null
         }
       ]
     })

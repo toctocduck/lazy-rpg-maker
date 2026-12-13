@@ -109,17 +109,21 @@ function house(map: GameMap, x: number, y: number, width: number): void {
   fill(map, x, y + 4, x + width - 1, y + 4, WALL)
 }
 
-/** The starter world is wider than the village: the storeroom lives beside it. */
-export const STARTER_COLS = 60
-export const STARTER_ROWS = 40
+/** The village: one scene, forty by twenty-five cells. */
+export const STARTER_COLS = 40
+export const STARTER_ROWS = 25
 
-/** The storeroom, cut out of the meadow on the east side. */
-export const STOREROOM = { col: 43, row: 22, cols: 15, rows: 16 }
-
-/** Where the front door of the west house puts you down, and where it leads. */
+/** Where the front door of the west house stands, in the village. */
 export const DOORSTEP = { col: 8, row: 10 }
-export const STOREROOM_ARRIVAL = { col: 45, row: 34 }
-export const STOREROOM_EXIT = { col: 45, row: 35 }
+
+/**
+ * The storeroom is a scene of its own. The door of the house opens onto it and
+ * its own door takes you back to the street: nothing is cut out of the village.
+ */
+export const STOREROOM_COLS = 15
+export const STOREROOM_ROWS = 16
+export const STOREROOM_ARRIVAL = { col: 7, row: STOREROOM_ROWS - 2 }
+export const STOREROOM_EXIT = { col: 7, row: STOREROOM_ROWS - 1 }
 
 export function createStarterMap(): GameMap {
   const map = createMap(STARTER_COLS, STARTER_ROWS)
@@ -194,50 +198,19 @@ export function createStarterMap(): GameMap {
     put(map, map.cols - 1, row, TREE)
   }
 
-  // The east meadow: a few trees, so the walk from the village to the storeroom
-  // is a walk and not a blank page.
-  for (let i = 0; i < 26; i++) {
-    const x = 42 + Math.floor(random() * 16)
-    const y = 2 + Math.floor(random() * 18)
-    if (map.ground[y * map.cols + x] === GRASS) put(map, x, y, TREE)
-  }
-  for (let i = 0; i < 18; i++) {
-    const x = 41 + Math.floor(random() * 17)
-    const y = 1 + Math.floor(random() * 20)
-    if (map.ground[y * map.cols + x] === GRASS) put(map, x, y, TALL_GRASS)
-  }
+  return map
+}
 
-  // The storeroom: walls all around, stone floor inside, one way out.
-  fill(
-    map,
-    STOREROOM.col,
-    STOREROOM.row,
-    STOREROOM.col + STOREROOM.cols - 1,
-    STOREROOM.row + STOREROOM.rows - 1,
-    WALL
-  )
-  fill(
-    map,
-    STOREROOM.col + 1,
-    STOREROOM.row + 1,
-    STOREROOM.col + STOREROOM.cols - 2,
-    STOREROOM.row + STOREROOM.rows - 2,
-    STONE
-  )
-
-  // A copse around the storeroom. What you are looking at is the inside of a
-  // house: from the meadow you should see trees, not the back of the furniture.
-  for (let row = STOREROOM.row - 2; row < STOREROOM.row + STOREROOM.rows + 2; row++) {
-    for (let col = STOREROOM.col - 2; col < STOREROOM.col + STOREROOM.cols + 2; col++) {
-      const inside =
-        col >= STOREROOM.col &&
-        row >= STOREROOM.row &&
-        col < STOREROOM.col + STOREROOM.cols &&
-        row < STOREROOM.row + STOREROOM.rows
-      if (!inside) put(map, col, row, TREE)
-    }
-  }
-
+/**
+ * The storeroom, behind the door of the west house: four walls, a stone floor
+ * and one-way out at the bottom, where the door is.
+ */
+export function createStoreroomMap(): GameMap {
+  const map = createMap(STOREROOM_COLS, STOREROOM_ROWS)
+  fill(map, 0, 0, STOREROOM_COLS - 1, STOREROOM_ROWS - 1, WALL)
+  fill(map, 1, 1, STOREROOM_COLS - 2, STOREROOM_ROWS - 2, STONE)
+  // The doorway: a hole in the bottom wall, on stone, so you can stand in it.
+  put(map, STOREROOM_EXIT.col, STOREROOM_EXIT.row, STONE)
   return map
 }
 
@@ -258,34 +231,21 @@ export function createStarterProject(): Project {
         name: t('The village'),
         map: createStarterMap(),
         characters: [],
-        rooms: [
-          {
-            id: 'room1',
-            name: t('The storeroom'),
-            col: STOREROOM.col,
-            row: STOREROOM.row,
-            cols: STOREROOM.cols,
-            rows: STOREROOM.rows
-          }
-        ],
-        // Areas with a name on them: the green, the pond inside it, the wood on
-        // the east side and the room at the end of it. The pond is drawn over
-        // the green on purpose, to show that the smallest area is the one that
-        // names where you are.
+        // Areas with a name on them: the green and the pond inside it. The pond
+        // is drawn over the green on purpose, to show that the smallest area is
+        // the one that names where you are.
         zones: [
-          { id: 'z1', name: t('The village green'), col: 1, row: 1, cols: 39, rows: 24, ink: 1 },
-          { id: 'z2', name: t('The pond'), col: 4, row: 17, cols: 11, rows: 5, ink: 0 },
-          { id: 'z3', name: t('The east wood'), col: 40, row: 1, cols: 19, rows: 21, ink: 5 },
-          {
-            id: 'z4',
-            name: t('The storeroom'),
-            col: STOREROOM.col,
-            row: STOREROOM.row,
-            cols: STOREROOM.cols,
-            rows: STOREROOM.rows,
-            ink: 3
-          }
+          { id: 'z1', name: t('The village green'), col: 1, row: 1, cols: 38, rows: 23, ink: 1 },
+          { id: 'z2', name: t('The pond'), col: 4, row: 17, cols: 11, rows: 5, ink: 0 }
         ],
+        portals: []
+      },
+      {
+        id: 'p2',
+        name: t('The storeroom'),
+        map: createStoreroomMap(),
+        characters: [],
+        zones: [],
         portals: []
       }
     ],
@@ -360,7 +320,10 @@ export function createStarterProject(): Project {
   const mage = place('mage', 25, 11)
   place('cat', 11, 15)
   place('sign', 20, 14)
-  const chest = place('chest', 50, 28)
+  // The chest waits in the storeroom, which is a scene of its own.
+  project.activePlaceId = 'p2'
+  const chest = place('chest', 7, 6)
+  project.activePlaceId = 'p1'
   if (chest) chest.gives = { itemId: 'i2', currencyId: null, count: 1 }
 
   // One errand, so the whole chain can be seen working: the farmer wants the key
@@ -378,10 +341,10 @@ export function createStarterProject(): Project {
       col: 0,
       row: 0,
       offer: [
-        t('The old key is in that chest, past the water.'),
+        t('The old key is in the chest of the storeroom.'),
         t('Bring me the key and you will be paid.')
       ],
-      remind: [t('The chest is across the bridge.')],
+      remind: [t('The chest is behind the door of the west house.')],
       done: [t('That is the key. Here is your payment.')],
       reward: { itemId: null, currencyId: 'c1', count: 20 },
       chainId: 'k1'
@@ -466,23 +429,11 @@ export function createStarterProject(): Project {
     }
   }
 
-  // The front door of the west house takes you into the storeroom, and the door
-  // of the storeroom takes you back out. Two portals, one room, one cutscene.
-  here(project).portals.push(
-    {
-      id: 'portal1',
-      kind: 'door',
-      col: DOORSTEP.col,
-      row: DOORSTEP.row,
-      toCol: STOREROOM_ARRIVAL.col,
-      toRow: STOREROOM_ARRIVAL.row,
-      toDirection: 'up',
-      transition: 'fade-black',
-      sceneId: chest ? 'scene1' : null,
-      roomId: 'room1',
-      placeId: null
-    },
-    {
+  // The front door of the west house opens onto the storeroom, and the door of
+  // the storeroom takes you back to the street. Two scenes, two portals.
+  const storeroom = project.places.find((place) => place.id === 'p2')
+  if (storeroom) {
+    storeroom.portals.push({
       id: 'portal2',
       kind: 'door',
       col: STOREROOM_EXIT.col,
@@ -492,10 +443,21 @@ export function createStarterProject(): Project {
       toDirection: 'down',
       transition: 'fade-black',
       sceneId: null,
-      roomId: null,
-      placeId: null
-    }
-  )
+      placeId: 'p1'
+    })
+  }
+  here(project).portals.push({
+    id: 'portal1',
+    kind: 'door',
+    col: DOORSTEP.col,
+    row: DOORSTEP.row,
+    toCol: STOREROOM_ARRIVAL.col,
+    toRow: STOREROOM_ARRIVAL.row,
+    toDirection: 'up',
+    transition: 'fade-black',
+    sceneId: chest ? 'scene1' : null,
+    placeId: 'p2'
+  })
 
   if (chest) {
     project.scenes.push({

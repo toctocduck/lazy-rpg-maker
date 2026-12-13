@@ -497,8 +497,13 @@ button.tool.active {
 .hint {
   position: absolute;
   bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
+  /* Centred by the margins, not by a translate: with `left: 50%` the row can
+     only ever be as wide as half the canvas, and a hint that long wraps even on
+     a wide screen. */
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: fit-content;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -916,21 +921,6 @@ button.danger.small {
   align-items: flex-end;
 }
 
-.quad {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.room-card {
-  display: grid;
-  gap: 8px;
-  margin: 10px 0;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-}
-
 .scene-body {
   display: grid;
   grid-template-columns: 190px minmax(0, 1fr);
@@ -1251,9 +1241,11 @@ button.wide {
 
 .toast {
   position: fixed;
-  left: 50%;
   bottom: 40px;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: fit-content;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -2586,44 +2578,12 @@ button.wide {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #0b0d11;
-  cursor: crosshair;
-  touch-action: none;
-}
-
-.world-map .muted {
-  margin: 0;
-  flex: 0 0 auto;
 }
 
 .world-side {
   min-height: 0;
   overflow-y: auto;
   padding-right: 4px;
-}
-
-.room-card {
-  padding: 12px 14px;
-  margin-bottom: 10px;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-
-.room-card.selected {
-  border-color: var(--mint);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mint) 40%, transparent);
-}
-
-.room-head {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin-bottom: 8px;
-}
-
-.room-head input {
-  flex: 1;
-  min-width: 0;
 }
 
 /* A window that is a view is a sheet, not a box: it fills the space the bar

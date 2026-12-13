@@ -313,24 +313,6 @@ export class MapEditor {
       ctx.fillText(zone.name, zone.col * TILE_SIZE + 3, zone.row * TILE_SIZE + size + 2)
     }
 
-    // The rooms, so you can see where the camera will stop.
-    for (const room of here(project).rooms) {
-      ctx.strokeStyle = 'rgba(126, 200, 160, 0.55)'
-      ctx.lineWidth = 1.5 / this.zoom
-      ctx.setLineDash([6 / this.zoom, 4 / this.zoom])
-      ctx.strokeRect(
-        room.col * TILE_SIZE,
-        room.row * TILE_SIZE,
-        room.cols * TILE_SIZE,
-        room.rows * TILE_SIZE
-      )
-      ctx.setLineDash([])
-      const size = Math.max(9, Math.round(11 / this.zoom))
-      ctx.font = `${size}px system-ui, sans-serif`
-      ctx.fillStyle = 'rgba(126, 200, 160, 0.9)'
-      ctx.fillText(room.name, room.col * TILE_SIZE + 2, room.row * TILE_SIZE + size)
-    }
-
     // The area being dragged: the same gold a portal's first click uses, because
     // it is the same sentence — this is what you are about to make.
     if (this.zoneFrom && this.zoneTo) {

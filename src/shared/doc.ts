@@ -248,7 +248,6 @@ export const MAX_ASSETS = 60
 export const MAX_PORTALS = 200
 export const MAX_SCENES = 60
 export const MAX_STEPS = 120
-export const MAX_ROOMS = 40
 export const MAX_ZONES = 24
 
 /**
@@ -846,9 +845,6 @@ export interface Gift {
   count: number
 }
 
-/** How small and how big a room can be, in tiles. */
-export const MIN_ROOM = 4
-
 /** How big a world can be, in tiles. Bigger than this helps nobody. */
 const MIN_SIDE = 5
 const MAX_SIDE = 120
@@ -863,24 +859,6 @@ export interface GameMap {
   rows: number
   /** One number per tile, row by row: the position in TILES. */
   ground: number[]
-}
-
-/**
- * A room is a rectangle of the map the camera stays inside of.
- *
- * Why not a map of its own: every area of every Game Boy village could have
- * been its own map, but they were often one big table with the camera locked to
- * a window. Doing it that way here means a portal is a jump, not a change of
- * world, and nothing has to be loaded.
- */
-export interface Room {
-  id: string
-  name: string
-  /** Top left corner, in tiles. */
-  col: number
-  row: number
-  cols: number
-  rows: number
 }
 
 /**
@@ -1219,7 +1197,7 @@ export type PortalKind =
   | 'ferry'
   | 'bus'
   | 'taxi'
-  // A place as much as a means of travel: it opens into rooms of its own, the
+  // A place as much as a means of travel: it opens into a scene of its own, the
   // way the S.S. Anne did.
   | 'ship'
 
@@ -1258,7 +1236,7 @@ export interface PortalDefinition {
    */
   card: string | null
   /**
-   * True for the ways in that open into rooms of their own: a ship has an
+   * True for the ways in that open into a scene of their own: a ship has an
    * inside, a bus does not.
    */
   indoor: boolean
@@ -1297,7 +1275,7 @@ export const PORTALS: Record<PortalKind, PortalDefinition> = {
     indoor: false
   },
   // A path that leaves the picture and comes back in from the far side, the way
-  // a road between two rooms used to work.
+  // a road between two scenes works.
   edge: {
     name: 'Edge of the map',
     duration: 0.5,
@@ -1376,8 +1354,6 @@ export interface Portal {
   transition: TransitionId | null
   /** A scene that plays once you arrive, or null. */
   sceneId: string | null
-  /** The room you land in, or null for the open world. */
-  roomId: string | null
   /**
    * The place it opens into, or null for the place it stands in. A door in a
    * house goes to the house's own place; a stair inside a tower stays here.
@@ -1457,7 +1433,7 @@ export interface Scene {
   kind: SceneKind
   /**
    * The song this scene starts, or null to let whatever is playing play on.
-   * A scene with no music of its own is how a tune carries on across rooms.
+   * A scene with no music of its own is how a tune carries on across scenes.
    */
   song: string | null
   /** The plot this scene belongs to, or null. */
@@ -1465,10 +1441,9 @@ export interface Scene {
 }
 
 /**
- * A place: a meadow, a wood, a room, the deck of a ship. It has its own ground,
- * its own people, its own doors and its own rooms, and it is edited on its own.
- * A world with one place is the smallest game there is; a world with twenty is a
- * country.
+ * A place: a meadow, a wood, the deck of a ship. It has its own ground, its own
+ * people and its own doors, and it is edited on its own. A world with one place
+ * is the smallest game there is; a world with twenty is a country.
  */
 export interface Place {
   id: string
@@ -1479,8 +1454,6 @@ export interface Place {
   characters: Character[]
   /** The doors that leave this place, or move inside it. */
   portals: Portal[]
-  /** The rectangles where the camera stops: an interior, a clearing. */
-  rooms: Room[]
   /** The named areas of the map: the road, the wood, the town. */
   zones: Zone[]
 }
@@ -1557,7 +1530,6 @@ export function createPlace(name: string, cols = DEFAULT_COLS, rows = DEFAULT_RO
     map: createMap(cols, rows),
     characters: [],
     portals: [],
-    rooms: [],
     zones: []
   }
 }
@@ -1905,31 +1877,6 @@ export function findSheet(project: Project, id: string | null): Sheet | null {
   return project.assets.find((s) => s.id === id) ?? null
 }
 
-export function findRoom(project: Project, id: string | null): Room | null {
-  if (!id) return null
-  return here(project).rooms.find((room) => room.id === id) ?? null
-}
-
-/** The room a cell belongs to, or null for the open world. */
-export function roomAt(
-  project: Project,
-  col: number,
-  row: number,
-  /** The place to look in, or the one in hand. */
-  place: Place = here(project)
-): Room | null {
-  for (const room of place.rooms) {
-    if (col < room.col || row < room.row) continue
-    if (col >= room.col + room.cols || row >= room.row + room.rows) continue
-    return room
-  }
-  return null
-}
-
-export function nextRoomId(project: Project): string {
-  return nextFreeId(new Set(here(project).rooms.map((r) => r.id)), 'r')
-}
-
 /** The tiles the maker itself paints with, by index into TILES. */
 export const TILE_INDEX = {
   grass: 0,
@@ -1939,104 +1886,8 @@ export const TILE_INDEX = {
 } as const
 
 /**
- * The first rectangle of the map that is free for a room: nothing solid under
- * it and no other room on it, so building an interior never bulldozes a house.
- */
-export function findRoomSpot(
-  project: Project,
-  cols: number,
-  rows: number,
-  avoid: { col: number; row: number } | null = null
-): Pick<Room, 'col' | 'row' | 'cols' | 'rows'> | null {
-  const width = Math.min(cols, here(project).map.cols)
-  const height = Math.min(rows, here(project).map.rows)
-  if (width < 4 || height < 4) return null
-  for (let row = 1; row + height < here(project).map.rows; row += 1) {
-    for (let col = 1; col + width < here(project).map.cols; col += 1) {
-      if (
-        avoid &&
-        avoid.col >= col &&
-        avoid.col < col + width &&
-        avoid.row >= row &&
-        avoid.row < row + height
-      ) {
-        continue
-      }
-      let free = true
-      for (let y = row; y < row + height && free; y += 1) {
-        for (let x = col; x < col + width; x += 1) {
-          if (isSolidTile(tileAt(here(project).map, x, y))) {
-            free = false
-            break
-          }
-        }
-      }
-      if (!free) continue
-      const overlaps = here(project).rooms.some(
-        (room) =>
-          col < room.col + room.cols &&
-          col + width > room.col &&
-          row < room.row + room.rows &&
-          row + height > room.row
-      )
-      if (overlaps) continue
-      return { col, row, cols: width, rows: height }
-    }
-  }
-  return null
-}
-
-/**
- * The inside of a place that is also a way in, a ship, a big enough carriage: a
- * room with a deck floor, a wall around it and a door in its bottom wall that
- * leads back to where the hero came from.
- *
- * The room it builds is an ordinary room: cabins are more rooms with doors in
- * them, so the inside of a ship nests the way the S.S. Anne did.
- *
- * Returns the cell to arrive on, or null when the map has no space left.
- */
-export function buildInterior(
-  project: Project,
-  start: { col: number; row: number },
-  name: string
-): { col: number; row: number } | null {
-  const spot = findRoomSpot(project, 8, 6, start)
-  if (!spot) return null
-  here(project).rooms.push({ id: nextRoomId(project), name, ...spot })
-  for (let y = spot.row; y < spot.row + spot.rows; y += 1) {
-    for (let x = spot.col; x < spot.col + spot.cols; x += 1) {
-      const rim =
-        y === spot.row ||
-        y === spot.row + spot.rows - 1 ||
-        x === spot.col ||
-        x === spot.col + spot.cols - 1
-      setTile(here(project).map, x, y, rim ? TILE_INDEX.wall : TILE_INDEX.stone)
-    }
-  }
-  const doorCol = spot.col + Math.floor(spot.cols / 2)
-  const doorRow = spot.row + spot.rows - 1
-  // The door itself is a hole in the wall, or the sailor could not leave.
-  setTile(here(project).map, doorCol, doorRow, TILE_INDEX.stone)
-  here(project).portals.push({
-    id: nextPortalId(project),
-    kind: 'door',
-    col: doorCol,
-    row: doorRow,
-    toCol: start.col,
-    toRow: start.row,
-    toDirection: 'down',
-    transition: null,
-    sceneId: null,
-    roomId: roomAt(project, start.col, start.row)?.id ?? null,
-    placeId: null
-  })
-  return { col: doorCol, row: doorRow - 1 }
-}
-
-/**
  * The inside of a place that is also a way in — a ship's deck — as a scene of its
- * own: a small room with a wall around it, a door at the bottom, and a door on
+ * own: a small hall with a wall around it, a door at the bottom, and a door on
  * the other side that leads back out. Carving the inside into the same map put a
  * cabin next to the harbour and made a ship a hole in a field.
  */
@@ -2069,26 +1920,10 @@ export function buildInsideScene(
     toDirection: 'down',
     transition: null,
     sceneId: null,
-    roomId: null,
     placeId: here(project).id
   })
   project.places.push(place)
   return { placeId: place.id, col: doorCol, row: doorRow - 1 }
-}
-
-/** A room kept inside the map, whatever was asked for. */
-export function clampRoom(
-  room: Pick<Room, 'col' | 'row' | 'cols' | 'rows'>,
-  map: GameMap
-): Pick<Room, 'col' | 'row' | 'cols' | 'rows'> {
-  const cols = Math.min(Math.max(MIN_ROOM, Math.round(room.cols)), map.cols)
-  const rows = Math.min(Math.max(MIN_ROOM, Math.round(room.rows)), map.rows)
-  return {
-    col: Math.min(Math.max(0, Math.round(room.col)), map.cols - cols),
-    row: Math.min(Math.max(0, Math.round(room.row)), map.rows - rows),
-    cols,
-    rows
-  }
 }
 
 // --------------------------------- Edges ------------------------------------
@@ -2098,9 +1933,8 @@ export type EdgeSide = 'left' | 'right' | 'top' | 'bottom'
 export const EDGE_SIDES: EdgeSide[] = ['left', 'right', 'top', 'bottom']
 
 /**
- * A rectangle of cells: a scene, a camera box, anything with four sides. The
- * helpers below used to take a room, which was the whole map in the old model;
- * a path leaves the picture at the edge of a scene, so they take the box and the
+ * A rectangle of cells: a scene, anything with four sides. A path leaves the
+ * picture at the edge of a scene, so the helpers below take the box and the
  * caller says which box it means.
  */
 export interface EdgeBox {
@@ -2156,8 +1990,8 @@ export function sideDirection(side: EdgeSide): Direction {
 }
 
 /**
- * A cell on one border of a room, at a fraction along that border. It is how a
- * path leaves one room and comes back in through the far side of the next one,
+ * A cell on one border of a box, at a fraction along that border. It is how a
+ * path leaves one scene and comes back in through the far side of the next one,
  * at the same relative height instead of at a random spot.
  */
 export function edgeCell(
@@ -2244,15 +2078,6 @@ export function freeEdgeCell(
     }
   }
   return at(fraction, 0)
-}
-
-export function removeRoom(project: Project, id: string): boolean {
-  const before = here(project).rooms.length
-  here(project).rooms = here(project).rooms.filter((room) => room.id !== id)
-  for (const portal of here(project).portals) {
-    if (portal.roomId === id) portal.roomId = null
-  }
-  return here(project).rooms.length !== before
 }
 
 // ---------------------------------- zones -----------------------------------
@@ -2444,7 +2269,6 @@ export function clonePlace(place: Place): Place {
       ride: c.ride ? { ...c.ride } : null,
       visibleIf: cloneCondition(c.visibleIf)
     })),
-    rooms: place.rooms.map((room) => ({ ...room })),
     zones: place.zones.map((zone) => ({ ...zone })),
     portals: place.portals.map((portal) => ({ ...portal }))
   }
@@ -2480,8 +2304,8 @@ export function projectsEqual(a: Project, b: Project): boolean {
   if (a.transition !== b.transition) return false
   if (canonical(a.rules) !== canonical(b.rules)) return false
   if (canonical(a.style) !== canonical(b.style)) return false
-  // The places hold the ground, the people, the doors and the rooms: one
-  // comparison, and a stroke in the scene in hand is a step of history.
+  // The places hold the ground, the people and the doors: one comparison, and a
+  // stroke in the scene in hand is a step of history.
   if (a.activePlaceId !== b.activePlaceId) return false
   if (canonical(a.places) !== canonical(b.places)) return false
   return (
@@ -3560,42 +3384,13 @@ export function nextPictureId(project: Project): string {
   return `g${n}`
 }
 
-function normalizeRooms(data: unknown, map: GameMap): Room[] {
-  if (!Array.isArray(data)) return []
-  const rooms: Room[] = []
-  const seen = new Set<string>()
-  for (const entry of data) {
-    const raw = (entry ?? {}) as Partial<Room>
-    let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : ''
-    if (!id || seen.has(id)) {
-      let n = rooms.length + 1
-      while (seen.has(`r${n}`)) n += 1
-      id = `r${n}`
-    }
-    seen.add(id)
-    const box = clampRoom(
-      {
-        col: wholeNumber(raw.col, 0, 0, map.cols - 1),
-        row: wholeNumber(raw.row, 0, 0, map.rows - 1),
-        cols: wholeNumber(raw.cols, MIN_ROOM, MIN_ROOM, map.cols),
-        rows: wholeNumber(raw.rows, MIN_ROOM, MIN_ROOM, map.rows)
-      },
-      map
-    )
-    const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : id
-    rooms.push({ id, name: name.slice(0, 40), ...box })
-    if (rooms.length >= MAX_ROOMS) break
-  }
-  return rooms
-}
-
 function normalizeZones(data: unknown, map: GameMap): Zone[] {
   if (!Array.isArray(data)) return []
   const zones: Zone[] = []
   const seen = new Set<string>()
   for (const entry of data) {
-    // An area with no corner is not an area: unlike a room, whose default is a
-    // useful block of the map, a zone of nothing would only be noise in the list.
+    // An area with no corner is not an area: a zone of nothing would only be
+    // noise in the list.
     if (typeof entry !== 'object' || entry === null) continue
     const raw = entry as Partial<Zone>
     if (typeof raw.col !== 'number' || typeof raw.row !== 'number') continue
@@ -3623,12 +3418,7 @@ function normalizeZones(data: unknown, map: GameMap): Zone[] {
   return zones
 }
 
-function normalizePortals(
-  data: unknown,
-  map: GameMap,
-  sceneIds: Set<string>,
-  roomIds: Set<string>
-): Portal[] {
+function normalizePortals(data: unknown, map: GameMap, sceneIds: Set<string>): Portal[] {
   if (!Array.isArray(data)) return []
   const portals: Portal[] = []
   const seen = new Set<string>()
@@ -3653,7 +3443,6 @@ function normalizePortals(
       transition: isTransition(raw.transition) ? raw.transition : null,
       sceneId:
         typeof raw.sceneId === 'string' && sceneIds.has(raw.sceneId) ? raw.sceneId : null,
-      roomId: typeof raw.roomId === 'string' && roomIds.has(raw.roomId) ? raw.roomId : null,
       // The place is checked once every place has an id: a door to nowhere is
       // read as a door that stays here.
       placeId: typeof raw.placeId === 'string' ? raw.placeId : null
@@ -4099,8 +3888,8 @@ export function normalizeProject(data: unknown): Project {
   const music = normalizeMusic(raw.music)
 
   // The places. A file written before places existed keeps the ground, the
-  // people, the doors and the rooms at the top: it becomes the first place, and
-  // nothing of it is lost.
+  // people and the doors at the top: it becomes the first place, and nothing of
+  // it is lost.
   const rawPlaces = Array.isArray(raw.places) ? (raw.places as Array<Partial<Place>>) : []
   const legacy = rawPlaces.length === 0
   const sources: Array<Partial<Place> & Record<string, unknown>> = legacy
@@ -4134,16 +3923,10 @@ export function normalizeProject(data: unknown): Project {
       !legacy && typeof source.name === 'string' && source.name.trim()
         ? source.name.trim().slice(0, 40)
         : t('New scene')
-    const rooms = normalizeRooms(source.rooms, map)
     const zones = normalizeZones(source.zones, map)
     const characters = normalizeCharacters(source.characters, map, assetIds, sceneIds, gateIds)
-    const portals = normalizePortals(
-      source.portals,
-      map,
-      sceneIds,
-      new Set(rooms.map((room) => room.id))
-    )
-    places.push({ id, name, map, characters, rooms, zones, portals })
+    const portals = normalizePortals(source.portals, map, sceneIds)
+    places.push({ id, name, map, characters, zones, portals })
   })
   if (!places.length) places.push(createPlace(t('New scene')))
 

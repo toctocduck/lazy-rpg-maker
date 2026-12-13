@@ -126,7 +126,10 @@ const FIELD_HELP: Record<string, () => string> = {
   'Columns': () => t('Width of the map in cells, sixteen pixels each.'),
   'Rows': () => t('Height of the map in cells from the top edge down, sixteen pixels each.'),
   'Default transition': () => t('The transition a scene uses when it does not choose one. A portal can choose its own.'),
-  'Which scene': () => t('The scene a portal opens into. Staying in the same scene makes a stair or a corridor.'),
+  'Which scene': () =>
+    t(
+      'The scene a portal opens into. A door leaves the map it stands in; only the teleport circle can come out in the same scene.'
+    ),
   'The game starts with a menu': () => t('Whether a new game opens on a menu with new game and continue. Off: Play drops the player straight into the world.'),
   'The size of the first scene': () => t('How big the first scene is: one screen, a scene to walk about in, or a wide one. It can be resized later.'),
   'Doll': () => t('The recipe of a body: sex, skin, hair, clothes and colours. The maker draws it, so it adds nothing to the size of the project.'),

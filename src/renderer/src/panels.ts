@@ -17,7 +17,6 @@ import {
   TILES,
   TRANSITIONS,
   findSheet,
-  roomAt,
   voiceName,
   type CharacterKind,
   type Direction,
@@ -905,7 +904,9 @@ function renderPortalCard(
   if (project.places.length > 1) {
     const where = select(
       [
-        { value: '', label: t('The scene it stands in') },
+        ...(portal.kind === 'teleport'
+          ? [{ value: '', label: t('The scene it stands in') }]
+          : []),
         ...project.places
           .filter((place) => place.id !== project.activePlaceId)
           .map((place) => ({ value: place.id, label: place.name }))
@@ -951,10 +952,6 @@ function renderPortalCard(
     handlers.changePortal(portal.id, { sceneId: scenes.value || null })
   )
   container.append(label(t('Scene on arrival'), scenes))
-
-  const room = roomAt(project, portal.toCol, portal.toRow, arrival)
-  if (room) note(container, t('Arrives in the room: {name}', { name: room.name }))
-  else note(container, t('Arrives in the open world.'))
 
   const editScenes = button('ghost small wide', t('Edit the scenes'))
   editScenes.addEventListener('click', handlers.openScenes)

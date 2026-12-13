@@ -21,13 +21,11 @@ import {
   checkProject,
   duplicateCharacter,
   openingSteps,
-  clampRoom,
   buildInsideScene,
   addZone,
   removeZone,
   findZone,
   nextPortalId,
-  nextRoomId,
   MAX_PICTURES,
   nextPictureId,
   nextSceneId,
@@ -35,7 +33,6 @@ import {
   normalizeProject,
   removeCharacter,
   removePortal,
-  removeRoom,
   removeScene,
   resizeMap,
   retuneFlag,
@@ -111,7 +108,6 @@ import {
   buildScenes,
   currentStep,
   buildWorld,
-  selectRoom,
   closeDialog,
   closePortalWizard,
   closeQuestWizard,
@@ -859,7 +855,6 @@ const handlers: PanelHandlers = {
       const arrival = placeById(state.project, portal.placeId)
       portal.toCol = Math.floor(arrival.map.cols / 2)
       portal.toRow = Math.floor(arrival.map.rows / 2)
-      portal.roomId = null
     }
     state.history.commit(state.project)
     renderCardNow()
@@ -1023,53 +1018,6 @@ const worldHandlers: WorldHandlers = {
     state.history.commit(state.project)
     scheduleSave()
   },
-  addRoom(drawn) {
-    const project = state.project
-    const cols = drawn?.cols ?? Math.min(12, here(project).map.cols)
-    const rows = drawn?.rows ?? Math.min(10, here(project).map.rows)
-    const box = clampRoom(
-      {
-        col: drawn?.col ?? Math.max(0, here(project).map.cols - cols - 3),
-        row: drawn?.row ?? Math.max(0, here(project).map.rows - rows - 3),
-        cols,
-        rows
-      },
-      here(project).map
-    )
-    const id = nextRoomId(project)
-    state.history.begin(project)
-    here(project).rooms.push({
-      id,
-      name: t('Room {n}', { n: here(project).rooms.length + 1 }),
-      ...box
-    })
-    state.history.commit(project)
-    // The room that was just drawn is the one the map points at.
-    selectRoom(id)
-    buildWorld(state.project, worldHandlers)
-    editor.requestDraw()
-    scheduleSave()
-  },
-  changeRoom(id, patch) {
-    const room = here(state.project).rooms.find((entry) => entry.id === id)
-    if (!room) return
-    state.history.begin(state.project)
-    Object.assign(room, clampRoom({ ...room, ...patch }, here(state.project).map))
-    state.history.commit(state.project)
-    // The map shows where the room went: it is the point of the view.
-    buildWorld(state.project, worldHandlers)
-    editor.requestDraw()
-    scheduleSave()
-  },
-  removeRoom(id) {
-    state.history.begin(state.project)
-    if (removeRoom(state.project, id)) {
-      state.history.commit(state.project)
-      editor.requestDraw()
-      scheduleSave()
-    }
-    buildWorld(state.project, worldHandlers)
-  }
 }
 
 const rulesHandlers: RulesHandlers = {
@@ -1487,7 +1435,7 @@ function switchPlace(id: string): void {
   projectReplaced()
 }
 
-/** A new scene, empty and of the size a room likes, with a name to change. */
+/** A new scene, empty and of a size that fits a small house, with a name to change. */
 function addPlace(): void {
   const project = state.project
   state.history.begin(project)

@@ -1,5 +1,7 @@
 # Lazy RPG Maker
 
+**English** · [Italiano](README.it.md)
+
 A tiny top-down role playing game maker that opens on a world you can already
 play. Paint the ground, drop in a few characters, write what they say, press
 Play. When you like it, export the whole game as **one HTML file** you can send
@@ -12,13 +14,48 @@ want your own art, there is one format to respect and no metadata to fill in.
 
 ![The editor, with the starter village](screenshots/editor.png)
 
+## Contents
+
+- [What it does](#what-it-does)
+- [What you see when you open it](#what-you-see-when-you-open-it)
+- [Run it](#run-it)
+- [Controls](#controls)
+- [How it is built](#how-it-is-built)
+- [The two rules that shape everything](#the-two-rules-that-shape-everything)
+- [Scenes, portals and cutscenes](#scenes-portals-and-cutscenes)
+- [What carries you: a horse, a scooter, and anything you draw](#what-carries-you-a-horse-a-scooter-and-anything-you-draw)
+- [Water, hearts and the checks](#water-hearts-and-the-checks)
+- [Errands: somebody asks, the hero does, somebody says thank you](#errands-somebody-asks-the-hero-does-somebody-says-thank-you)
+- [Choices, flags, and what a conversation remembers](#choices-flags-and-what-a-conversation-remembers)
+- [Things that are not there yet](#things-that-are-not-there-yet)
+- [The map of the story](#the-map-of-the-story)
+- [The opening, the menu, and what survives a closed window](#the-opening-the-menu-and-what-survives-a-closed-window)
+- [The hour, the light, and the journal](#the-hour-the-light-and-the-journal)
+- [How a world fights](#how-a-world-fights)
+- [What you carry, and what it is worth](#what-you-carry-and-what-it-is-worth)
+- [The box, the font, and the world outside](#the-box-the-font-and-the-world-outside)
+- [Nothing is ever cut off](#nothing-is-ever-cut-off)
+- [The finish of the picture](#the-finish-of-the-picture)
+- [Four tracks, and each one keeps its own time](#four-tracks-and-each-one-keeps-its-own-time)
+- [The sets of sounds](#the-sets-of-sounds)
+- [The preferences of the workshop, and the helper in the corner](#the-preferences-of-the-workshop-and-the-helper-in-the-corner)
+- [Pictures, and a logo instead of a name](#pictures-and-a-logo-instead-of-a-name)
+- [The player makes the hero](#the-player-makes-the-hero)
+- [Voices, from three letters](#voices-from-three-letters)
+- [People made of layers, like in 1998](#people-made-of-layers-like-in-1998)
+- [Bringing your own sprites](#bringing-your-own-sprites)
+- [Not a fork of RPG Paper Maker](#not-a-fork-of-rpg-paper-maker)
+- [Tests](#tests)
+- [Credits](#credits)
+- [Licence](#licence)
+
 ## What it does
 
 - **Scenes as places**: a game is a list of scenes, the way GB Studio keeps them —
-  each with its own ground, its own people and its own doors. The bar over the
-  canvas says which one you are painting, renames it, and adds another. A door can
-  stay inside its scene or open into another one, and the wizard places the far end
-  on a small map of the scene of arrival.
+  each with its own map, its own people, its own doors and its own named areas. The
+  bar over the canvas says which one you are painting, renames it, and adds another.
+  An interior is a scene of its own, and a door names the scene it opens into and
+  the cell of arrival, chosen on a small map of that scene.
 - **13 grounds** to paint with a brush or a bucket, from grass to water, roofs
   and boulders.
 - **12 characters** to place: a hero, a farmer, a mage, a cat, a sign, a chest, a
@@ -31,8 +68,6 @@ want your own art, there is one format to respect and no metadata to fill in.
   blinking arrow when you are a few steps away. A wizard asks where it comes
   out, with the map in front of you and the problems listed before you create
   it. Every kind has its own art and its own little animation.
-- **Rooms**: a rectangle of the map the camera locks to, so a house interior is
-  really an interior and not a meadow seen through a hole in the wall.
 - **Zones with a name**: a rectangle of the map with a label on it — a road, a
   wood, a square. Walk in and the game announces it on a small panel at the top,
   the way a route card slides in on a handheld. One zone may sit inside another:
@@ -114,7 +149,7 @@ drops the player straight into the world.
 
 **Eight views, one bar.** Everything the maker does is a view of the same game, and
 they are all the same size: **Scene** (the ground, the palette, the card of what you
-picked), **Story** (the map of the threads), **The map** (size, rooms, default
+picked), **Story** (the map of the threads), **The map** (size, default
 transition), **Cutscenes**, **Quests**, **Music**, **Rules** and **Bag**. A click on
 the bar switches, Escape comes back to the scene, and nothing opens a window on top
 of another window any more — only the three wizards (a portal, a quest, a
@@ -156,7 +191,7 @@ other on a sandwich.
 | Move a character | drag it | `Enter` to pick, arrows, `Enter` to drop | — |
 | Place a portal | pick a kind, then click the cell | `P`, then `Enter` | — |
 | Remove a portal | right click it with the portal tool | `Esc` cancels | — |
-| World, rooms, size | the World button | — | — |
+| The size of the map, the transition | the map view | — | — |
 | Scenes | the Scenes button | — | — |
 | Bag, items, coins | the Bag button | — | — |
 | Play | the Play button | `F5` | — |
@@ -177,8 +212,8 @@ the field down. Every shortcut above is asleep until the field is left.
 
 ```
 src/shared/     the whole brain, no windows anywhere
-  doc.ts          the project model: map, grounds, characters, portals, rooms,
-                  scenes, forgiving loading
+  doc.ts          the project model: map, grounds, characters, portals, scenes,
+                  forgiving loading
   assets.ts       the sprite sheet format, as code
   sheets.ts       importing and decoding a PNG
   game.ts         movement, talking, camera, portals, cutscenes, the menu, errands
@@ -219,25 +254,26 @@ with your head over the tile in front of you, like the games of that era.
 
 **One scene, one place.** A game is a list of scenes, the way GB Studio keeps them:
 the village, the meadow, the cave, the deck of a ship. Each one has its own map,
-its own people, its own doors and its own rooms, and the editor paints one at a
-time. The bar over the canvas says which scene is in hand, lets you rename it, and
-adds a new one — a new scene is an empty twenty by fifteen place with nothing in it
-but its own ground. Nothing is decided by where a scene sits on some larger picture,
-because there is no larger picture: the world *is* the list.
+its own people, its own doors and its own named areas, and the editor paints one
+at a time. The bar over the canvas says which scene is in hand, lets you rename
+it, and adds a new one — a new scene is an empty twenty by fifteen place with
+nothing in it but its own ground. Nothing is decided by where a scene sits on some
+larger picture, because there is no larger picture: the world *is* the list.
 
-**A door either stays or leaves.** The wizard asks where the way in is, where it
-comes out, and — once the game has more than one scene — **which scene**. Name the
-scene the door is standing in and it is a stair, a cellar, a corridor of the house
-you are already in. Name another one and it is a road between two places: the
-ground, the people and the rooms all change, and a save remembers which scene the
-hero was standing in. The far end is placed on a small map of the scene of arrival,
-so the other side of a door is always chosen by hand and never guessed.
+**A door names a scene and a cell.** The wizard asks where the way in is, where it
+comes out, and — once the game has more than one scene — **which scene**. That
+scene has its own ground, its own people, its own doors and its own areas, and a
+save remembers which scene the hero was standing in. The far end is placed on a
+small map of the scene of arrival, so the other side of a door is always chosen by
+hand and never guessed. A stair or a cellar is not a corner of the same map any
+more: it is a scene of its own. The one portal that can land in the map it stands
+in is the **teleport circle**, which says so by naming the scene it stands in.
 
-**Rooms are not scenes.** A room is a rectangle of one scene's map that the camera
-stays inside (`Rooms`, in the World window). That is how a house is four walls
-around a borrowed corner of the same ground, with no second map to keep in step; a
-door that leaves for another scene drops the room and lets the camera follow the
-hero again.
+**An interior is a scene.** A house is not a rectangle cut out of the meadow: it is
+a scene with its own map, its own four walls, its own floor and its own people, and
+a door that points back at the doorstep. Nothing confines the camera either: it
+follows the hero, and where the map ends the picture ends — the background shows
+through, so a narrow scene in a wide window has a margin instead of invented ground.
 
 **An open world, if you want one,** is a wide scene with roads in it and doors on
 its edges that lead to the narrow ones. The maker does not insist either way: twenty
@@ -269,16 +305,16 @@ leads back to the harbour, and twenty by sixteen pixels of room to put a cabin i
 opens onto the scene it stands in is reported in the checks, because it would be a
 door that looks like a ship.
 
-**A path** is the other kind that had to be put right: it used to continue into a
-room of the same map, which put a road's other end in the same field. It now
-continues into a scene, and the two ends are the two opposite borders at the same
-distance along them — leave halfway down the right side of a scene and you come in
-halfway down the left side of the next one, facing inwards, whatever the two
-scenes' sizes are. The wizard writes that end for you and offers the scenes of the
-project; the numbers are not a question, because the answer is the definition.
-If that cell is a wall or a lake, the end slides along the same border to the
-nearest cell the hero can stand on, because a path that comes out inside a rock is
-not a choice the maker made.
+**A path** is the other kind that had to be put right: it used to continue inside
+the same map, which put a road's other end in the same field. It now continues
+into a scene, and the two ends are the two opposite borders at the same distance
+along them — leave halfway down the right side of a scene and you come in halfway
+down the left side of the next one, facing inwards, whatever the two scenes' sizes
+are. The wizard writes that end for you and offers the scenes of the project; the
+numbers are not a question, because the answer is the definition. If that cell is a
+wall or a lake, the end slides along the same border to the nearest cell the hero
+can stand on, because a path that comes out inside a rock is not a choice the maker
+made.
 
 **Scenes** are the cutscenes. A scene is a list of steps played in order, each
 with its own length in seconds:
@@ -1124,7 +1160,7 @@ back, takes the horse out of the world again, puts the scooter and the e-bike of
 courier on the meadow,
 opens the quests window and makes a quest with the wizard, checks the autosave file, sets a clock and a journal and sees the journal
 cover the screen in Play mode, walks into the front door in Play mode to see the
-room and the cutscene, opens the music window, finds the village silent and makes the first
+storeroom and its cutscene, opens the music window, finds the village silent and makes the first
 song, writes a note on the grid with the mouse and takes it back, gives a track a second pattern and a metre of its own,
 watches a click outside the scale land on it, checks that the helper has a note for
 every field of that window, plays the song and stops it, turns music off in the
@@ -1139,13 +1175,14 @@ The unit tests cover the things that break quietly: the sprite sheet sizes and
 refusals, the PNG header reader, a portal trip and its no-bounce rule, a door that
 leaves for another scene and the save that remembers which one, an old file that
 opens as a single scene, the road
-that leaves one room and comes back from the far side of the next one, every
+that leaves one scene and comes back from the far side of the next one, every
 water rule and the drowning clock, the hearts and the two ways back, the horse you
 climb on and the boat that floats over water the rules would not let a walker
 cross, the step off that needs room, the save that remembers what you were riding,
 the checks
-themselves, the four box styles and fonts, the room camera and its walls, every
-kind of scene step, the transitions, the map resize, the bag and its two pockets,
+themselves, the four box styles and fonts, the camera that follows the hero and
+lets the map end where it ends, every kind of scene step, the transitions, the map
+resize, the bag and its two pockets,
 the gift a chest gives once, the purse and its currencies, the fifteen combat
 mechanics and the battle scene each family produces, the foe that starts a fight
 instead of a conversation, the five kinds of errand and the three speeches a

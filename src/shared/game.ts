@@ -18,13 +18,11 @@ import {
   findHero,
   findScene,
   findSheet,
-  findRoom,
   inMap,
   zoneAt,
   isWaterAt,
   openingScene,
   portalAt,
-  roomAt,
   tileAt,
   type ActorEffect,
   type Character,
@@ -34,7 +32,6 @@ import {
   type Project,
   type Ride,
   type MovesRule,
-  type Room,
   type Item,
   type Pocket,
   type Quest,
@@ -192,7 +189,6 @@ export interface TransitionRun {
   toRow: number
   toDirection: Direction
   sceneId: string | null
-  roomId: string | null
   /** The place to arrive in, or null for the one the trip started in. */
   placeId: string | null
   /** A line to write on the black while the trip happens, or null. */
@@ -233,8 +229,6 @@ export interface GameState {
   ignorePortal: boolean
   /** Where the camera looks instead of the hero, in tiles. */
   focus: { x: number; y: number } | null
-  /** The room the camera is locked to, or null for the open world. */
-  room: Room | null
   /** The area the hero is in, by id, or null for ground with no name. */
   zone: string | null
   /**
@@ -394,7 +388,6 @@ export function createState(
     // Standing on a portal when the game starts must not fire it at once.
     ignorePortal: portalAt(project, Math.floor(x), Math.floor(y)) !== null,
     focus: null,
-    room: roomAt(project, Math.floor(x), Math.floor(y)),
     flags: startingFlags(project),
     usedChoices: [],
     hp: project.rules.health === 'hearts' ? project.rules.hearts : 0,
@@ -474,7 +467,6 @@ export function canStand(
   x: number,
   y: number,
   ignore?: string | string[],
-  area?: Room | null,
   /** True when the hero is on something that floats: water carries it too. */
   floats = false,
   /** The game as it is, when the question is asked about now: a hidden prop is
@@ -491,13 +483,6 @@ export function canStand(
   const right = (x + BODY_HALF_WIDTH) * TILE_SIZE
   const top = (y - BODY_ABOVE) * TILE_SIZE
   const bottom = (y + BODY_BELOW) * TILE_SIZE
-
-  // A room is a promise: the hero cannot walk out of the picture.
-  if (area) {
-    if (left < area.col * TILE_SIZE || top < area.row * TILE_SIZE) return false
-    if (right > (area.col + area.cols) * TILE_SIZE) return false
-    if (bottom > (area.row + area.rows) * TILE_SIZE) return false
-  }
 
   const firstCol = Math.floor(left / TILE_SIZE)
   const lastCol = Math.floor((right - 0.01) / TILE_SIZE)
@@ -1230,7 +1215,7 @@ export function startTrip(state: GameState, project: Project, portal: Portal): v
   state.swimming = false
   const transition = transitionOf(project, portal)
   if (transition === 'none') {
-    land(state, project, portal.toCol, portal.toRow, portal.toDirection, portal.roomId, portal.placeId)
+    land(state, project, portal.toCol, portal.toRow, portal.toDirection, portal.placeId)
     if (portal.sceneId) startScene(state, project, portal.sceneId)
     return
   }
@@ -1244,7 +1229,6 @@ export function startTrip(state: GameState, project: Project, portal: Portal): v
     toRow: portal.toRow,
     toDirection: portal.toDirection,
     sceneId: portal.sceneId,
-    roomId: portal.roomId,
     placeId: portal.placeId,
     // A train and a ferry say where the player is going without a scene: the
     // line is written while the screen is black.
@@ -1258,12 +1242,11 @@ function land(
   toCol: number,
   toRow: number,
   toDirection: Direction,
-  roomId: string | null,
   placeId: string | null = null
 ): void {
-  // Another scene is another world: the ground, the people and the rooms this
-  // function asks about further down all belong to the place of arrival, so the
-  // move happens before anything else.
+  // Another scene is another world: the ground and the people this function asks
+  // about further down all belong to the place of arrival, so the move happens
+  // before anything else.
   if (placeId && placeId !== project.activePlaceId) {
     project.activePlaceId = placeId
     state.placeId = placeId
@@ -1274,8 +1257,6 @@ function land(
   state.hero.x = toCol + 0.5
   state.hero.y = toRow + FEET_IN_CELL
   state.hero.direction = toDirection
-  // The camera is locked to the room we land in, or let go of the last one.
-  state.room = findRoom(project, roomId) ?? roomAt(project, toCol, toRow)
   state.hero.steps = 0
   state.ignorePortal = true
   state.actors = {}
@@ -1285,7 +1266,7 @@ function land(
   state.screen.fadeAlpha = 0
   state.screen.shakeX = 0
   state.screen.shakeY = 0
-  // A landing is the moment worth remembering: the room the player just walked
+  // A landing is the moment worth remembering: the scene the player just walked
   // into, with everything they are carrying.
   saveNow(state)
 }
@@ -1296,7 +1277,7 @@ function advanceTrip(state: GameState, project: Project, dt: number): void {
   run.elapsed += dt
   if (run.elapsed < run.half) return
   if (run.phase === 'out') {
-    land(state, project, run.toCol, run.toRow, run.toDirection, run.roomId, run.placeId)
+    land(state, project, run.toCol, run.toRow, run.toDirection, run.placeId)
     run.phase = 'in'
     run.elapsed = 0
     return
@@ -1935,9 +1916,7 @@ export function advance(
   const nextX = state.hero.x + dx * step
   const nextY = state.hero.y + dy * step
   const skip = skipIds(state.heroId, state.riding)
-  if (
-    canStand(project, nextX, nextY, skip, state.room, ride?.floats === true, state, walker?.moves)
-  ) {
+  if (canStand(project, nextX, nextY, skip, ride?.floats === true, state, walker?.moves)) {
     state.hero.x = nextX
     state.hero.y = nextY
     state.hero.steps += step
@@ -2066,7 +2045,6 @@ function respawnTo(
     toRow: Math.floor(target.y),
     toDirection: target.direction,
     sceneId: null,
-    roomId: null,
     // A respawn never changes the place: it is the same world, a little kinder.
     placeId: state.placeId,
     card: null
@@ -2218,7 +2196,6 @@ function dismount(state: GameState, project: Project): boolean {
       nextCol + 0.5,
       nextRow + FEET_IN_CELL,
       skip,
-      state.room,
       false,
       state,
       hero?.moves ?? 'both'
@@ -2591,8 +2568,9 @@ export interface View {
 }
 
 /**
- * A frame centred on the hero and pinned to the edges of the world, so you
- * never see the void beyond the map. A scene can borrow the camera with `look`.
+ * A frame centred on the hero. The map is what it is: where it ends, the
+ * background shows through, so the world has a border instead of a wall of
+ * invented ground. A scene can borrow the camera with `look`.
  */
 export function camera(
   state: GameState,
@@ -2601,19 +2579,13 @@ export function camera(
   rows: number
 ): View {
   const map = here(project).map
-  // Inside a room the window never leaves the room: that is what makes a
-  // twenty by fourteen room feel like a room and not like a hole in a meadow.
-  const areaCols = state.room ? state.room.cols : map.cols
-  const areaRows = state.room ? state.room.rows : map.rows
-  const areaX = state.room ? state.room.col : 0
-  const areaY = state.room ? state.room.row : 0
-  const width = Math.min(Math.max(cols, 1), areaCols)
-  const height = Math.min(Math.max(rows, 1), areaRows)
+  // Never more than the map: a window wider than the world would only look at
+  // the background on both sides.
+  const width = Math.min(Math.max(cols, 1), map.cols)
+  const height = Math.min(Math.max(rows, 1), map.rows)
   const focusX = state.focus ? state.focus.x : state.hero.x
   const focusY = state.focus ? state.focus.y : state.hero.y
-  const x = Math.min(Math.max(focusX - width / 2, areaX), areaX + areaCols - width)
-  const y = Math.min(Math.max(focusY - height / 2, areaY), areaY + areaRows - height)
-  return { x, y, cols: width, rows: height }
+  return { x: focusX - width / 2, y: focusY - height / 2, cols: width, rows: height }
 }
 
 /** Which walking frame to draw: 0 still, 1 and 2 mid-step, cycling 0-1-0-2. */

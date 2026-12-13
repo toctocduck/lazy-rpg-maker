@@ -650,9 +650,9 @@ describe('things that are not there yet', () => {
 
   it('leaves out of the way a prop that is not there', () => {
     const { project, state } = hiddenWorld()
-    expect(canStand(project, 5, 5, 'hero', null, false, state)).toBe(true)
+    expect(canStand(project, 5, 5, 'hero', false, state)).toBe(true)
     state.flags.f1 = true
-    expect(canStand(project, 5, 5, 'hero', null, false, state)).toBe(false)
+    expect(canStand(project, 5, 5, 'hero', false, state)).toBe(false)
     // The editor asks without a game in hand, and the prop counts again.
     expect(canStand(project, 5, 5, 'hero')).toBe(false)
   })

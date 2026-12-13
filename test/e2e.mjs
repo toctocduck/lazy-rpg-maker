@@ -372,7 +372,8 @@ async function run(language, port, expected) {
     check(
       `${expected.lang}: the bar of the scene says which place is in hand`,
       String(await page.evaluate('document.getElementById("places").value')) !== '' &&
-        (await page.evaluate('document.querySelectorAll("#places option").length')) === 1 &&
+        // Two scenes from the first day: the village and the storeroom behind the door.
+        (await page.evaluate('document.querySelectorAll("#places option").length')) === 2 &&
         String(await page.evaluate('document.getElementById("place-name").value')) ===
           expected.starterPlace
     )
@@ -381,7 +382,7 @@ async function run(language, port, expected) {
     await sleep(600)
     check(
       `${expected.lang}: a new scene is a new, empty place`,
-      (await page.evaluate('document.querySelectorAll("#places option").length')) === 2 &&
+      (await page.evaluate('document.querySelectorAll("#places option").length')) === 3 &&
         String(await page.evaluate('document.getElementById("counts").textContent')).includes(
           '20×15'
         )
@@ -394,16 +395,16 @@ async function run(language, port, expected) {
     await sleep(500)
     check(
       `${expected.lang}: and switching back brings the village with it`,
-      String(await page.evaluate('document.getElementById("counts").textContent')).includes('60×40')
+      String(await page.evaluate('document.getElementById("counts").textContent')).includes('40×25')
     )
     check(
       `${expected.lang}: it says how big the world is`,
-      String(await page.evaluate('document.getElementById("counts").textContent')).includes('60×40')
+      String(await page.evaluate('document.getElementById("counts").textContent')).includes('40×25')
     )
     check(
       `${expected.lang}: the API is exposed`,
       (await page.evaluate('Object.keys(window.lazy).sort().join(",")')) ===
-        'autosave,game,prefs,project,system,voice'
+        'autosave,bank,game,prefs,project,system,voice'
     )
 
     // --- The rules window: tabs, the fonts, the text size, the live preview
@@ -991,10 +992,10 @@ async function run(language, port, expected) {
       return match ? Number(match[1]) : -1
     }
     const before = await paintedCount()
-    // Water on the meadow: the counter goes up, and that can be measured. What
-    // is under the middle of the window depends on the picture, so the check is
-    // about the change and not about a particular cell.
-    await page.evaluate('document.querySelector(\'[data-index="4"]\').click()')
+    // The empty ground on the middle of the window: whatever is under the
+    // pointer, the counter moves. The check is about the change and not about a
+    // particular cell, so it holds for any scene.
+    await page.evaluate('document.querySelector(\'[data-index="0"]\').click()')
     const box = await page.evaluate(`(() => {
       const r = document.getElementById('map').getBoundingClientRect()
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
@@ -1045,16 +1046,16 @@ async function run(language, port, expected) {
     await mouse('mouseReleased', box.x + 40, box.y)
     await sleep(200)
     const afterBrush = await paintedCount()
-    const brushAdded = afterBrush - before
+    const brushRemoved = before - afterBrush
     check(
       `${expected.lang}: painting changes the world`,
-      brushAdded > 0,
+      brushRemoved > 0,
       `${before} → ${afterBrush}`
     )
     check(
       `${expected.lang}: the brush only touches the cells it crosses`,
-      brushAdded <= 12,
-      `${before} -> ${afterBrush}, added ${brushAdded}`
+      brushRemoved <= 12,
+      `${before} -> ${afterBrush}, removed ${brushRemoved}`
     )
 
     // --- Undo puts it back
@@ -1130,7 +1131,7 @@ async function run(language, port, expected) {
     const zonesMarked = await zoneCount()
     check(
       `${expected.lang}: the zone tool lists the areas of the scene`,
-      zonesMarked === 4,
+      zonesMarked === 2,
       `counted ${zonesMarked}`
     )
     check(
@@ -1150,7 +1151,7 @@ async function run(language, port, expected) {
     const freshZone = String(await page.evaluate('document.querySelector("#card input").value'))
     check(
       `${expected.lang}: dragging on the map marks a new area`,
-      freshZone === `${expected.zoneWord} 5`,
+      freshZone === `${expected.zoneWord} 3`,
       `card says "${freshZone}"`
     )
     await page.screenshot(`${expected.lang}-zones.png`)
@@ -1171,7 +1172,7 @@ async function run(language, port, expected) {
     const five = await zoneCount()
     check(
       `${expected.lang}: the new area is in the list, with its name`,
-      five === 5 &&
+      five === 3 &&
         String(
           await page.evaluate(
             '[...document.querySelectorAll("#card .zone-list button")].map((b) => b.textContent).join("|")'
@@ -1193,7 +1194,7 @@ async function run(language, port, expected) {
     const left = await zoneCount()
     check(
       `${expected.lang}: Delete takes the area away and leaves the ground`,
-      left === 4,
+      left === 2,
       `counted ${left}`
     )
 
@@ -1427,7 +1428,7 @@ async function run(language, port, expected) {
     await sleep(500)
     check(
       `${expected.lang}: the map draws the props of the world`,
-      (await page.evaluate('document.querySelectorAll(".trame-card.prop").length')) >= 2
+      (await page.evaluate('document.querySelectorAll(".trame-card.prop").length')) >= 1
     )
     await page.evaluate(`(() => {
       const one = document.querySelectorAll('.trame-card.prop')[0]
@@ -1481,6 +1482,15 @@ async function run(language, port, expected) {
     )
 
     // --- Asking somebody else
+    // The picker hangs on a card with a conversation: the one in hand before this
+    // point may be a prop, so a talk card is opened first.
+    await page.evaluate(`(() => {
+      const card = [...document.querySelectorAll('.trame-card.talk')][0]
+      if (card) card.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })()`)
+    await sleep(400)
+    await page.evaluate('document.querySelector("[data-act=open-place]").click()')
+    await sleep(450)
     await page.evaluate('document.querySelector("#card button.link").click()')
     await sleep(300)
     check(
@@ -1555,7 +1565,7 @@ async function run(language, port, expected) {
     const withPortal = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
       `${expected.lang}: the wizard made a portal`,
-      withPortal.places[0].portals.length === 3,
+      withPortal.places[0].portals.length === 2,
       `there are ${withPortal.places[0].portals.length}`
     )
     const cardPortal = String(
@@ -1584,7 +1594,7 @@ async function run(language, port, expected) {
     const withoutPortal = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
       `${expected.lang}: the portal can be removed again`,
-      withoutPortal.places[0].portals.length === 2
+      withoutPortal.places[0].portals.length === 1
     )
 
     // --- A ship is a place as well as a way in: the wizard builds its inside
@@ -1610,12 +1620,14 @@ async function run(language, port, expected) {
     )
     await sleep(900)
     const withDeck = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    // The deck is the last scene made: the starter village brought two with it.
+    const deck = withDeck.places[withDeck.places.length - 1]
     check(
       `${expected.lang}: the deck is a scene of its own, with a door back out`,
-      withDeck.places.length === 3 &&
-        withDeck.places[2].portals.length === 1 &&
-        withDeck.places[2].portals[0].placeId === withDeck.places[0].id,
-      `places ${withDeck.places.length}, doors in the deck ${withDeck.places[2]?.portals.length}`
+      withDeck.places.length === 4 &&
+        deck.portals.length === 1 &&
+        deck.portals[0].placeId === withDeck.places[0].id,
+      `places ${withDeck.places.length}, doors in the deck ${deck?.portals.length}`
     )
     check(
       `${expected.lang}: the ship now opens into it`,
@@ -1627,7 +1639,8 @@ async function run(language, port, expected) {
     const shipPortal = withShip.places[0].portals.find((one) => one.kind === 'ship')
     check(
       `${expected.lang}: the ship lands in the deck scene, not in a meadow`,
-      Boolean(shipPortal) && shipPortal.placeId === withShip.places[2].id,
+      Boolean(shipPortal) &&
+        shipPortal.placeId === withShip.places[withShip.places.length - 1].id,
       `ship opens into ${shipPortal?.placeId}`
     )
     await page.screenshot(`${language}-ship.png`)
@@ -1663,12 +1676,14 @@ async function run(language, port, expected) {
     const withPath = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     const path = withPath.places[0].portals.find((one) => one.kind === 'edge')
     const far = withPath.places.find((one) => one.id === path?.placeId)
+    // A scene with a wall round it has solid cells on the border itself, so the
+    // path lands on the first cell the hero can stand on: one cell in.
     const onBorder =
       Boolean(path && far) &&
-      (path.toCol === 0 ||
-        path.toRow === 0 ||
-        path.toCol === far.map.cols - 1 ||
-        path.toRow === far.map.rows - 1)
+      (path.toCol <= 1 ||
+        path.toRow <= 1 ||
+        path.toCol >= far.map.cols - 2 ||
+        path.toRow >= far.map.rows - 2)
     check(
       `${expected.lang}: the path lands on the border of the other scene`,
       Boolean(path) && path.placeId !== withPath.places[0].id && onBorder,
@@ -1791,7 +1806,7 @@ async function run(language, port, expected) {
         true
     )
 
-    // --- The world window: size, transitions, rooms
+    // --- The world window: size and transitions, and no rooms at all
     await page.evaluate('document.getElementById("world").click()')
     await sleep(400)
     check(
@@ -1800,9 +1815,15 @@ async function run(language, port, expected) {
         false
     )
     check(
-      `${expected.lang}: it lists the rooms`,
-      (await page.evaluate('document.querySelectorAll("#world-body .room-card").length')) === 1,
+      `${expected.lang}: it lists no rooms, because a room is a scene`,
+      (await page.evaluate('document.querySelectorAll("#world-body .room-card").length')) === 0,
       `rooms: ${await page.evaluate('document.querySelectorAll("#world-body .room-card").length')}`
+    )
+    check(
+      `${expected.lang}: it still has the map size and the transitions`,
+      (await page.evaluate(
+        '[...document.querySelectorAll("#world-body input")].some((one) => one.dataset.field === "Columns") && [...document.querySelectorAll("#world-body input")].some((one) => one.dataset.field === "Rows") && [...document.querySelectorAll("#world-body select")].some((one) => one.dataset.field === "Default transition")'
+      )) === true
     )
     check(
       `${expected.lang}: it offers the seven transitions`,
@@ -1830,7 +1851,7 @@ async function run(language, port, expected) {
     await sleep(700)
     const draft = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(`${expected.lang}: the work saved itself`, draft.format === 'lazy-rpg-maker')
-    check(`${expected.lang}: the draft has the characters`, draft.places[0].characters.length === 7)
+    check(`${expected.lang}: the draft has the characters`, draft.places[0].characters.length === 6)
 
     // --- Picking a character arms the placement tool
     await page.evaluate("document.querySelectorAll('#characters .character')[1].click()")
@@ -1857,9 +1878,23 @@ async function run(language, port, expected) {
     await sleep(150)
     await press('Enter', 'Enter', 13)
     await sleep(400)
+    // The door opens into the storeroom, which is a scene of its own: the wizard
+    // is told which one, and the cell of arrival belongs to that map.
+    check(
+      `${expected.lang}: a door is pointed at a scene, not at a room`,
+      (await page.evaluate(`(() => {
+        const select = [...document.querySelectorAll('#portal-body select')]
+          .find((one) => one.dataset.field === 'Which scene')
+        if (!select) return false
+        select.value = 'p2'
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+        return true
+      })()`)) === true
+    )
+    await sleep(400)
     for (const [index, value] of [
-      [0, '45'],
-      [1, '34']
+      [0, '7'],
+      [1, '14']
     ]) {
       await page.evaluate(`(() => {
         const input = document.querySelectorAll('#portal-body .triple input[type="number"]')[${index}]
@@ -1873,8 +1908,8 @@ async function run(language, port, expected) {
     const withUnderfoot = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     const underfoot = withUnderfoot.places[0].portals[withUnderfoot.places[0].portals.length - 1]
     check(
-      `${expected.lang}: a portal next to the hero can be pointed anywhere`,
-      underfoot.toCol === 45 && underfoot.toRow === 34,
+      `${expected.lang}: a portal next to the hero points at the storeroom`,
+      underfoot.placeId === 'p2' && underfoot.toCol === 7 && underfoot.toRow === 14,
       `it points at ${underfoot.toCol},${underfoot.toRow}`
     )
 
@@ -2190,6 +2225,23 @@ async function run(language, port, expected) {
         return dark / total
       })()`)
 
+    // The band in the middle of the canvas, which is the part a small scene does
+    // not have to fill: a scene narrower than the window keeps its margins.
+    const litMiddle = async () =>
+      page.evaluate(`(() => {
+        const c = document.getElementById('play-canvas')
+        const ctx = c.getContext('2d')
+        const x = Math.max(0, Math.round(c.width / 2) - 40)
+        const data = ctx.getImageData(x, 0, 80, c.height).data
+        let lit = 0
+        let total = 0
+        for (let i = 0; i < data.length; i += 4) {
+          total += 1
+          if (data[i] + data[i + 1] + data[i + 2] > 90) lit += 1
+        }
+        return lit / total
+      })()`)
+
     // --- Play mode
     await page.front()
     await page.evaluate('window.dispatchEvent(new KeyboardEvent("keydown", { key: "F5" }))')
@@ -2260,11 +2312,11 @@ async function run(language, port, expected) {
     await sleep(200)
     await press('Enter', 'Enter', 13)
     await sleep(900)
-    const afterChoosing = await darkEdge()
+    const afterChoosing = await litMiddle()
     check(
       `${expected.lang}: choosing a new game opens the world`,
-      afterChoosing < 0.2,
-      `dark ${afterChoosing}`
+      afterChoosing > 0.6,
+      `lit ${afterChoosing}`
     )
     // The whole frame went through the eight inks: the grass, the roofs and the
     // skin are colours of the house palette now, not a hundred shades.
@@ -2469,12 +2521,12 @@ async function run(language, port, expected) {
       )) === false
     )
 
-    // --- Walking into the front door: a portal, a fade, and a room
-    const outInTheMeadow = await darkEdge()
+    // --- Walking into the front door: a portal, a fade, and another scene
+    const outInTheMeadow = await litMiddle()
     check(
-      `${expected.lang}: the village fills the window`,
-      outInTheMeadow < 0.2,
-      `dark edge ${outInTheMeadow}`
+      `${expected.lang}: the village is painted in the middle of the window`,
+      outInTheMeadow > 0.6,
+      `lit ${outInTheMeadow}`
     )
     const hold = async (key, code, vk, ms) => {
       await page.send('Input.dispatchKeyEvent', {
@@ -2495,9 +2547,29 @@ async function run(language, port, expected) {
     // the whole trip, and it cannot be missed.
     await hold('ArrowRight', 'ArrowRight', 39, 260)
     await sleep(2400)
+    // The game writes itself down when the hero lands: the place it names is the
+    // scene the door opened into.
+    const arrived = await page.evaluate(`(() => {
+      const key = Object.keys(localStorage).find(
+        (one) => one.startsWith('lazy-rpg-maker/save/') && !one.includes('/slot/')
+      )
+      if (!key) return ''
+      try {
+        return JSON.parse(localStorage.getItem(key) || '{}').placeId || ''
+      } catch {
+        return ''
+      }
+    })()`)
+    check(
+      `${expected.lang}: the front door takes you into the storeroom`,
+      arrived === 'p2',
+      `the hero is in ${arrived || 'no scene'}`
+    )
+    // The storeroom is narrower than the window, so the picture has black margins
+    // on both sides: the map ends where it ends, and nothing is invented there.
     const inside = await darkEdge()
     check(
-      `${expected.lang}: the door takes you into a room, and the camera stays in it`,
+      `${expected.lang}: the margins of the storeroom are black`,
       inside > 0.5,
       `dark edge ${inside}`
     )
@@ -3360,7 +3432,7 @@ if (!only || only === 'en-US')
   duplicate: 'Duplicate',
   starterName: 'The lazy village',
   starterPlace: 'The village',
-  secondScene: 'Scene 2',
+  secondScene: 'Scene 3',
   farmer: 'Farmer',
   hero: 'Hero',
   horse: 'Horse',
@@ -3384,7 +3456,7 @@ if (!only || only === 'it-IT')
   duplicate: 'Duplica',
   starterName: 'Il villaggio dei pigri',
   starterPlace: 'Il villaggio',
-  secondScene: 'Scenario 2',
+  secondScene: 'Scenario 3',
   farmer: 'Contadino',
   hero: 'Eroe',
   horse: 'Cavallo',

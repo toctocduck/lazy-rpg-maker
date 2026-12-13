@@ -1,5 +1,7 @@
 # Lazy RPG Maker
 
+[English](README.md) · **Italiano**
+
 Un piccolo creatore di giochi di ruolo visti dall'alto, che si apre già su un
 mondo giocabile. Dipingi il terreno, posa qualche personaggio, scrivi cosa dice,
 premi Gioca. Quando ti piace, esporti tutto il gioco in **un solo file HTML** da
@@ -15,11 +17,12 @@ metadati da riempire.
 
 ## Cosa c'è
 
-- **Scene come posti**: un gioco è un elenco di scene, come le tiene GB Studio —
-  ognuna col suo terreno, la sua gente e le sue porte. La barra sopra il disegno
-  dice quale stai dipingendo, te la fa rinominare e ne aggiunge un'altra. Una porta
-  può restare nella sua scena o aprirsi in un'altra, e la procedura guidata posa
-  l'altro capo su una piccola mappa della scena d'arrivo.
+- **Scenari come posti**: un gioco è un elenco di scenari, come li tiene GB Studio —
+  ognuno con la sua mappa, la sua gente, le sue porte e le sue aree con un nome. La
+  barra sopra il disegno dice quale stai dipingendo, te lo fa rinominare e ne
+  aggiunge un altro. Un interno è uno scenario a sé, e una porta dice in quale
+  scenario si apre e in quale casella si arriva, scelta su una piccola mappa di
+  quello scenario.
 - **13 terreni** da dipingere con pennello o secchio, dall'erba all'acqua, dai
   tetti ai sassi.
 - **12 personaggi** da posare: eroe, contadino, maga, gatto, cartello, tesoro,
@@ -34,9 +37,6 @@ metadati da riempire.
   freccia lampeggiante quando sei a pochi passi. Una procedura guidata chiede
   dove esce, con la mappa davanti e i problemi elencati prima di crearlo. Ogni
   tipo ha il suo disegno e la sua piccola animazione.
-- **Stanze**: un rettangolo della mappa a cui la telecamera si blocca, così
-  l'interno di una casa è davvero un interno e non un prato visto da un buco nel
-  muro.
 - **Zone con un nome**: un rettangolo della mappa con un'etichetta — una strada, un
   bosco, una piazza. Quando ci si entra il gioco lo annuncia in un riquadro in alto,
   come il cartello di un percorso su una console portatile. Una zona può stare
@@ -123,7 +123,7 @@ chi gioca dritto nel mondo.
 **Otto viste, una barra.** Tutto quello che il maker fa è una vista dello stesso
 gioco, e sono tutte della stessa misura: **Scena** (il terreno, la tavolozza, la
 scheda di quello che hai scelto), **Storia** (la mappa delle trame), **La mappa**
-(misura, stanze, transizione predefinita), **Cutscene**, **Missioni**, **Musica**,
+(misura, transizione predefinita), **Cutscene**, **Missioni**, **Musica**,
 **Regole** e **Borsa**. Si cambia con un clic sulla barra, Escape torna alla scena, e
 nessuna finestra si apre più sopra un'altra — restano finestre solo le tre procedure
 guidate (un portale, una missione, una conversazione), perché sono un lavoro guidato
@@ -163,7 +163,7 @@ l'altra sul panino.
 | Sposta un personaggio | trascinalo | `Invio` per prenderlo, frecce, `Invio` per lasciarlo | — |
 | Posa un portale | scegli il tipo, poi clic sulla casella | `P`, poi `Invio` | — |
 | Togli un portale | tasto destro con lo strumento portale | `Esc` annulla | — |
-| Mondo, stanze, dimensione | il pulsante Mondo | — | — |
+| La misura della mappa, la transizione | la vista della mappa | — | — |
 | Scene | il pulsante Scene | — | — |
 | Borsa, oggetti, monete | il pulsante Borsa | — | — |
 | Gioca | il pulsante Gioca | `F5` | — |
@@ -185,7 +185,7 @@ campo non viene lasciato.
 
 ```
 src/shared/     tutto il cervello, senza finestre
-  doc.ts          il modello: mappa, terreni, personaggi, portali, stanze, scene,
+  doc.ts          il modello: mappa, terreni, personaggi, portali, scene,
                   lettura tollerante
   assets.ts       il formato dei fogli di sprite, come codice
   sheets.ts       importare e decodificare un PNG
@@ -225,65 +225,67 @@ sembrare una cosa e bloccarne un'altra. L'eroe collide con i piedi: è quello ch
 permette di stare con la testa sopra la casella davanti, come nei giochi di
 quell'epoca.
 
-## Scene, portali e cutscene
+## Scenari, portali e cutscene
 
-**Una scena, un posto.** Un gioco è un elenco di scene, come le tiene GB Studio: il
-villaggio, il prato, la grotta, il ponte di una nave. Ognuna ha la sua mappa, la sua
-gente, le sue porte e le sue stanze, e l'editor ne dipinge una alla volta. La barra
-sopra il disegno dice quale scena hai in mano, te la fa rinominare e ne aggiunge una
-nuova — una scena nuova è un posto vuoto venti per quindici, con nient'altro che il
-suo terreno. Niente dipende da dove la scena sta in un quadro più grande, perché un
-quadro più grande non c'è: il mondo *è* l'elenco.
+**Uno scenario, un posto.** Un gioco è un elenco di scenari, come li tiene GB
+Studio: il villaggio, il prato, la grotta, il ponte di una nave. Ognuno ha la sua
+mappa, la sua gente, le sue porte e le sue aree con un nome, e l'editor ne dipinge
+uno alla volta. La barra sopra il disegno dice quale scenario hai in mano, te lo fa
+rinominare e ne aggiunge uno nuovo — uno scenario nuovo è un posto vuoto venti per
+quindici, con nient'altro che il suo terreno. Niente dipende da dove lo scenario sta
+in un quadro più grande, perché un quadro più grande non c'è: il mondo *è* l'elenco.
 
-**Una porta o resta o se ne va.** La procedura guidata chiede dov'è l'entrata, dove si
-esce e — quando il gioco ha più di una scena — **in quale scena**. Se nomini la scena
-in cui la porta si trova, è una scala, una cantina, un corridoio della casa in cui sei
-già. Se ne nomini un'altra, è una strada fra due posti: cambiano terreno, gente e
-stanze, e il salvataggio ricorda in quale scena stava l'eroe. L'altro capo si
-posiziona su una piccola mappa della scena d'arrivo, quindi il là di una porta lo
-scegli sempre tu.
+**Una porta nomina uno scenario e una casella.** La procedura guidata chiede dov'è
+l'entrata, dove si esce e — quando il gioco ha più di uno scenario — **in quale
+scenario**. Quello scenario ha il suo terreno, la sua gente, le sue porte e le sue
+aree, e il salvataggio ricorda in quale scenario stava l'eroe. L'altro capo si
+posiziona su una piccola mappa dello scenario d'arrivo, quindi il là di una porta lo
+scegli sempre tu. Una scala o una cantina non è più un angolo della stessa mappa: è
+uno scenario a sé. L'unico portale che può farti arrivare nella mappa in cui sta è il
+**cerchio di teletrasporto**, che lo fa nominando lo scenario in cui si trova.
 
-**Le stanze non sono scene.** Una stanza è un rettangolo della mappa di una scena in
-cui la telecamera resta (`Stanze`, nella finestra Mondo). È così che una casa sono
-quattro muri intorno a un angolo preso in prestito dallo stesso terreno, senza una
-seconda mappa da tenere allineata; una porta che parte per un'altra scena lascia la
-stanza e ridà la telecamera all'eroe.
+**Un interno è uno scenario.** Una casa non è un rettangolo ritagliato nel prato: è
+uno scenario con la sua mappa, i suoi quattro muri, il suo pavimento e la sua gente, e
+una porta che riporta sulla soglia. E niente tiene più ferma la telecamera: segue
+l'eroe, e dove finisce la mappa finisce il quadro — lo sfondo si vede, quindi uno
+scenario stretto in una finestra larga ha un margine invece di terreno inventato.
 
-**Un mondo aperto, se lo vuoi,** è una scena larga con le strade dentro e le porte ai
-suoi bordi che portano a quelle strette. Il maker non obbliga in nessuno dei due
-sensi: venti scene piccole sono un gioco, e un campo aperto solo anche.
+**Un mondo aperto, se lo vuoi,** è uno scenario largo con le strade dentro e le porte
+ai suoi bordi che portano a quelli stretti. Il maker non obbliga in nessuno dei due
+sensi: venti scenari piccoli sono un gioco, e un campo aperto solo anche.
 
 Un portale ha un tipo (che decide disegno, animazione e durata del viaggio), un punto
 di entrata, uno di uscita, una direzione in cui guardare all'arrivo, una transizione
 propria se vuoi, e una scena da suonare quando arrivi. La sua scheda a destra dice in
-quale scena si apre e te la fa cambiare; la casella d'arrivo viene poi misurata sulla
-mappa di quella scena, e la porta ricomincia a puntare al suo centro. Un portale non
-scatta due volte di fila: appena sei arrivato su uno resta zitto finché non ne scendi,
-altrimenti due porte una davanti all'altra ti farebbero rimbalzare per sempre.
+quale scenario si apre e te lo fa cambiare; la casella d'arrivo viene poi misurata
+sulla mappa di quello scenario, e la porta ricomincia a puntare al suo centro. Un
+portale non scatta due volte di fila: appena sei arrivato su uno resta zitto finché
+non ne scendi, altrimenti due porte una davanti all'altra ti farebbero rimbalzare per
+sempre.
 
 I tipi sono **tredici**, e non sono tutti la stessa cosa:
 
 | Tipo | Cos'è |
 | --- | --- |
 | Porta, scale su, scale giù, grotta, tunnel, ascensore, cerchio di teletrasporto | un modo di entrare, dove la camminata continua subito |
-| Bordo della mappa | un **sentiero verso un'altra scena**: esce dal bordo ed entra dal bordo opposto della scena in cui porta |
+| Bordo della mappa | un **sentiero verso un altro scenario**: esce dal bordo ed entra dal bordo opposto dello scenario in cui porta |
 | Treno, traghetto, autobus, taxi | **solo trasporto**: sali, il viaggio succede, scendi. Il viaggio è una riga scritta sul nero («Il treno ti porta via, e i campi scorrono.») — niente corridoio da percorrere, perché un autobus non ha stanze |
-| Nave | una **cosa e anche un posto**: si apre in una scena sua, con le cabine come porte dentro |
+| Nave | una **cosa e anche un posto**: si apre in uno scenario suo, con le cabine come porte dentro |
 
 La nave è quella che si annida, come la M/N Anna: la passerella si apre su un
-**ponte**, il ponte è una scena sua, e le cabine sono porte dentro quella scena. La
-procedura guidata del portale costruisce il ponte se non c'è — una scena dieci per
-otto con il pavimento di pietra, un muro intorno, una porta nel muro in basso che
+**ponte**, il ponte è uno scenario suo, e le cabine sono porte dentro quello scenario.
+La procedura guidata del portale costruisce il ponte se non c'è — uno scenario dieci
+per otto con il pavimento di pietra, un muro intorno, una porta nel muro in basso che
 riporta al porto e lo spazio per una cabina — quindi la prima costa un clic e il resto
-è normale lavoro sulle scene. Una nave che si apre nella scena in cui si trova finisce
-nei controlli, perché sarebbe una porta travestita da nave.
+è normale lavoro sugli scenari. Una nave che si apre nello scenario in cui si trova
+finisce nei controlli, perché sarebbe una porta travestita da nave.
 
-**Il sentiero** è l'altro tipo che andava messo a posto: continuava in una stanza della
-stessa mappa, e metteva l'altro capo di una strada nello stesso prato. Adesso continua
-in una scena, e i due capi sono i due bordi opposti alla stessa distanza lungo il
-bordo: esci a metà del lato destro di una scena ed entri a metà del lato sinistro della
-successiva, guardando dentro, qualunque sia la misura delle due scene. La procedura
-guidata scrive quel capo da sé e offre le scene del progetto; i numeri non sono una
+**Il sentiero** è l'altro tipo che andava messo a posto: continuava dentro la stessa
+mappa, e metteva l'altro capo di una strada nello stesso prato. Adesso continua in uno
+scenario, e i due capi sono i due bordi opposti alla stessa distanza lungo il bordo:
+esci a metà del lato destro di uno scenario ed entri a metà del lato sinistro del
+successivo, guardando dentro, qualunque sia la misura dei due scenari. La procedura
+guidata scrive quel capo da sé e offre gli scenari del progetto; i numeri non sono una
 domanda, perché la risposta è la definizione. Se quella casella è un muro o un lago,
 il capo scorre lungo lo stesso bordo fino alla casella più vicina dove l'eroe può
 stare, perché un sentiero che sbuca dentro una roccia non è una scelta di chi lo ha
@@ -1126,7 +1128,7 @@ salvataggio, accende un orologio e un diario e guarda il diario coprire lo scher
 modalità Gioca, apre il menu del gioco e salva in uno slot, chiude e ricarica, posa
 un cavallo, legge i campi della cavalcatura sulla sua scheda, toglie il cavalcare e
 lo rimette, toglie il cavallo dal mondo, posa il monopattino e la e-bike del rider, entra dalla porta in modalità Gioca per
-vedere la stanza e la cutscene, apre la finestra Musica e la trova senza brani, crea il primo, scrive una nota sulla
+vedere la dispensa e la cutscene, apre la finestra Musica e la trova senza brani, crea il primo, scrive una nota sulla
 griglia col mouse e la toglie, dà a una traccia una seconda frase e una misura sua,
 guarda un clic fuori scala cadere sulla nota giusta, controlla che l'aiutante abbia
 una nota per ogni campo di quella finestra, fa suonare il brano e lo ferma, spegne e
@@ -1139,13 +1141,13 @@ screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
 di sprite e i rifiuti, la lettura dell'intestazione PNG, un viaggio fra portali e
 la regola che evita il rimbalzo, una porta che parte per un'altra scena e il
-salvataggio che ricorda quale, un file vecchio che si apre come una scena sola, il sentiero che esce da una stanza e rientra dal
-lato opposto della successiva, ogni regola dell'acqua e l'orologio
+salvataggio che ricorda quale, un file vecchio che si apre come una scena sola, il sentiero che esce da uno scenario e rientra dal
+lato opposto del successivo, ogni regola dell'acqua e l'orologio
 dell'annegamento, i cuori e i due ritorni, il cavallo su cui si sale e la barca che
 galleggia dove le regole non farebbero passare chi va a piedi, lo scendere che vuole
 spazio, il salvataggio che ricorda cosa stavi cavalcando, i controlli stessi, i quattro riquadri
 e i sette caratteri, le tre dimensioni del testo e la striscia di anteprima, la
-telecamera della stanza e i suoi muri, ogni tipo di passo
+telecamera che segue l'eroe e lascia finire la mappa dove finisce, ogni tipo di passo
 di una scena, le transizioni, il ridimensionamento della mappa, la borsa e le sue
 due tasche, il dono che un baule fa una volta sola, il portafoglio e le sue monete,
 le quindici meccaniche di combattimento e la scena di battaglia che ogni famiglia
