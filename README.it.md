@@ -266,17 +266,28 @@ I tipi sono **tredici**, e non sono tutti la stessa cosa:
 | Tipo | Cos'è |
 | --- | --- |
 | Porta, scale su, scale giù, grotta, tunnel, ascensore, cerchio di teletrasporto | un modo di entrare, dove la camminata continua subito |
-| Bordo della mappa | un sentiero che esce dall'inquadratura e rientra dal lato opposto |
+| Bordo della mappa | un **sentiero verso un'altra scena**: esce dal bordo ed entra dal bordo opposto della scena in cui porta |
 | Treno, traghetto, autobus, taxi | **solo trasporto**: sali, il viaggio succede, scendi. Il viaggio è una riga scritta sul nero («Il treno ti porta via, e i campi scorrono.») — niente corridoio da percorrere, perché un autobus non ha stanze |
-| Nave | una **cosa e anche un posto**: deve aprirsi in una stanza sua |
+| Nave | una **cosa e anche un posto**: si apre in una scena sua, con le cabine come porte dentro |
 
 La nave è quella che si annida, come la M/N Anna: la passerella si apre su un
-**ponte**, il ponte è una stanza normale, e le cabine sono altre stanze con una porta
-dentro il ponte che punta a loro. La procedura guidata del portale costruisce il ponte
-se non c'è — una stanza otto per sei con il pavimento di pietra, un muro intorno e una
-porta nel muro in basso che riporta al porto — quindi la prima costa un clic e il resto
-è normale lavoro sulle stanze. Una nave che si apre nel mondo aperto finisce nei
-controlli, perché sarebbe una porta travestita da nave.
+**ponte**, il ponte è una scena sua, e le cabine sono porte dentro quella scena. La
+procedura guidata del portale costruisce il ponte se non c'è — una scena dieci per
+otto con il pavimento di pietra, un muro intorno, una porta nel muro in basso che
+riporta al porto e lo spazio per una cabina — quindi la prima costa un clic e il resto
+è normale lavoro sulle scene. Una nave che si apre nella scena in cui si trova finisce
+nei controlli, perché sarebbe una porta travestita da nave.
+
+**Il sentiero** è l'altro tipo che andava messo a posto: continuava in una stanza della
+stessa mappa, e metteva l'altro capo di una strada nello stesso prato. Adesso continua
+in una scena, e i due capi sono i due bordi opposti alla stessa distanza lungo il
+bordo: esci a metà del lato destro di una scena ed entri a metà del lato sinistro della
+successiva, guardando dentro, qualunque sia la misura delle due scene. La procedura
+guidata scrive quel capo da sé e offre le scene del progetto; i numeri non sono una
+domanda, perché la risposta è la definizione. Se quella casella è un muro o un lago,
+il capo scorre lungo lo stesso bordo fino alla casella più vicina dove l'eroe può
+stare, perché un sentiero che sbuca dentro una roccia non è una scelta di chi lo ha
+disegnato.
 
 **Le scene** sono le cutscene. Una scena è un elenco di passi eseguiti in ordine,
 ognuno con la sua durata in secondi:

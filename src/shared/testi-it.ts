@@ -217,13 +217,7 @@ export const ITALIAN: Record<string, string> = {
   'A means of transport: the player boards, the trip plays, the player arrives.':
     'Un mezzo di trasporto: si sale, il viaggio scorre, si arriva.',
   'The inside': "L'interno",
-  'It opens into the room {name}.': 'Si apre nella stanza {name}.',
-  'The cabins are separate rooms. Put a door inside this one and point it at them.':
-    'Le cabine sono stanze a parte. Metti una porta dentro questa e puntala verso di loro.',
-  'The ship opens into its own room. This cell is in the open world.':
-    'La nave si apre in una stanza propria. Questa casella è nel mondo aperto.',
   'Make the inside of the ship': "Crea l'interno della nave",
-  'A ship needs a room to open into.': 'Una nave ha bisogno di una stanza in cui aprirsi.',
   'The deck': 'Il ponte',
 
   // Le zone della mappa: aree con un nome che compare a schermo
@@ -476,18 +470,13 @@ export const ITALIAN: Record<string, string> = {
   'New portal': 'Nuovo portale',
   'Kind of way out': 'Tipo di uscita',
   'Edge of the map': 'Bordo della mappa',
-  'From {col},{row}: {where}': 'Da {col},{row}: {where}',
-  'the open world': 'il mondo aperto',
-  'An edge portal must sit on a room border. This cell is in the open world.':
-    'Un portale di bordo deve stare sul bordo di una stanza. Questa casella è nel mondo aperto.',
-  'There is no other room to continue into.': 'Non c\'è un\'altra stanza in cui continuare.',
   'Continues into': 'Continua in',
   'Where it comes out': 'Dove esce',
   'Click on the map, or type the numbers below.':
     'Clicca sulla mappa, oppure scrivi i numeri qui sotto.',
   'Looking': 'Direzione',
-  'Comes out at {col},{row} of {room}, facing {direction}.':
-    'Esce a {col},{row} di {room}, rivolto a {direction}.',
+  'The path arrives on a solid cell. Paint ground there, or the hero ends up inside a wall.':
+    'Il sentiero arriva su una casella solida. Dipingi il terreno lì, altrimenti l\'eroe finisce dentro un muro.',
   'That cell is solid. The hero would arrive inside a wall.':
     'Quella casella è solida. L\'eroe arriverebbe dentro un muro.',
   'A portal that comes out where it starts goes nowhere.':
@@ -535,8 +524,6 @@ export const ITALIAN: Record<string, string> = {
   'Portal {id} lands where it starts.': 'Il portale {id} esce dove entra.',
   'Two portals share the cell {cell}: {first} and {second}.':
     'Due portali sulla stessa casella ({cell}): {first} e {second}.',
-  'Edge portal {id} is not on a room border.':
-    'Il portale di bordo {id} non è sul bordo di una stanza.',
   'The hero can walk on water.': 'L\'eroe può camminare sull\'acqua.',
   'Nothing in this world can hurt the hero, so hearts never go down.':
     'Niente in questo mondo può ferire l\'eroe, quindi i cuori non scendono mai.',
@@ -1745,4 +1732,13 @@ export const ITALIAN: Record<string, string> = {
   'One thing to look at.': 'Una cosa da guardare.',
   '{count} things to look at.': '{count} cose da guardare.',
   'And {count} more: open the checks.': 'E altre {count}: apri le verifiche.',
+  'From {col},{row} of {scene}': 'Da {col},{row} di {scene}',
+  'A path leaves the picture at the edge of the scene. This cell is inside it.': 'Un sentiero esce dal bordo dello scenario. Questa casella è all\'interno.',
+  'It comes out at the opposite border, at the same distance along it, facing back into the scene.': 'Esce dal bordo opposto, alla stessa distanza lungo il bordo, guardando dentro lo scenario.',
+  'Comes out at {col},{row} of {scene}, facing {direction}.': 'Esce a {col},{row} di {scene}, guardando {direction}.',
+  'It opens into the scene {name}.': 'Si apre nello scenario {name}.',
+  'A ship has an inside of its own. This way in opens onto the scene it stands in.': 'Una nave ha un interno suo. Questa entrata dà sullo scenario in cui si trova.',
+  'A ship needs a scene to open into: its inside.': 'Una nave ha bisogno di uno scenario in cui aprirsi: il suo interno.',
+  'The path {id} does not leave from the edge of the scene.': 'Il sentiero {id} non esce dal bordo dello scenario.',
+  'The ship {id} opens onto the scene it stands in. A ship has an inside of its own.': 'La nave {id} si apre sullo scenario in cui si trova. Una nave ha un interno suo.',
 }

@@ -1562,8 +1562,8 @@ async function run(language, port, expected) {
     await press('Enter', 'Enter', 13)
     await sleep(400)
     check(
-      `${expected.lang}: a ship asks for a room to open into`,
-      await page.evaluate(`(() => /own room|stanza propria/i.test(document.getElementById('portal-body').textContent || ''))()`)
+      `${expected.lang}: a ship asks for an inside of its own`,
+      await page.evaluate(`(() => /inside of its own|interno suo/i.test(document.getElementById('portal-body').textContent || ''))()`)
     )
     check(
       `${expected.lang}: and the wizard can build the deck for you`,
@@ -1578,31 +1578,69 @@ async function run(language, port, expected) {
     await sleep(900)
     const withDeck = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
-      `${expected.lang}: the deck is a room, with a door back out`,
-      withDeck.places[0].rooms.length === 2 && withDeck.places[0].portals.length === 3,
-      `rooms ${withDeck.places[0].rooms.length}, portals ${withDeck.places[0].portals.length}`
+      `${expected.lang}: the deck is a scene of its own, with a door back out`,
+      withDeck.places.length === 3 &&
+        withDeck.places[2].portals.length === 1 &&
+        withDeck.places[2].portals[0].placeId === withDeck.places[0].id,
+      `places ${withDeck.places.length}, doors in the deck ${withDeck.places[2]?.portals.length}`
     )
     check(
       `${expected.lang}: the ship now opens into it`,
-      await page.evaluate(`(() => /opens into the room|si apre nella stanza/i.test(document.getElementById('portal-body').textContent || ''))()`)
+      await page.evaluate(`(() => /opens into the scene|si apre nello scenario/i.test(document.getElementById('portal-body').textContent || ''))()`)
     )
     await page.evaluate('document.querySelector("#portal-body .row.end button.primary").click()')
     await sleep(700)
     const withShip = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     const shipPortal = withShip.places[0].portals.find((one) => one.kind === 'ship')
     check(
-      `${expected.lang}: the ship lands inside a room, not in a meadow`,
-      Boolean(shipPortal) &&
-        withShip.places[0].rooms.some(
-          (room) =>
-            shipPortal.toCol >= room.col &&
-            shipPortal.toCol < room.col + room.cols &&
-            shipPortal.toRow >= room.row &&
-            shipPortal.toRow < room.row + room.rows
-        ),
-      `ship at ${shipPortal?.toCol},${shipPortal?.toRow}`
+      `${expected.lang}: the ship lands in the deck scene, not in a meadow`,
+      Boolean(shipPortal) && shipPortal.placeId === withShip.places[2].id,
+      `ship opens into ${shipPortal?.placeId}`
     )
     await page.screenshot(`${language}-ship.png`)
+    await page.evaluate('document.querySelector("#card button.danger").click()')
+    await sleep(700)
+
+    // --- A path leaves the picture and comes back in through the far side of
+    // another scene, at the same distance along the border.
+    await page.evaluate(`document.querySelector('#portals .portal[data-portal="edge"]').click()`)
+    await sleep(150)
+    await press('ArrowRight', 'ArrowRight', 39)
+    await sleep(120)
+    await press('Enter', 'Enter', 13)
+    await sleep(400)
+    const edgeSaid = await page.evaluate(
+      'document.getElementById("portal-body").textContent || ""'
+    )
+    check(
+      `${expected.lang}: a path says it comes out of the opposite border`,
+      /opposite border|bordo opposto/i.test(edgeSaid),
+      edgeSaid.slice(0, 80)
+    )
+    check(
+      `${expected.lang}: and it offers the scenes to continue into`,
+      (await page.evaluate(
+        '[...document.querySelectorAll("#portal-body select")].some((one) => [...one.options].some((option) => option.textContent.trim() === ' +
+          JSON.stringify(expected.secondScene) +
+          '))'
+      )) === true
+    )
+    await page.evaluate('document.querySelector("#portal-body .row.end button.primary").click()')
+    await sleep(700)
+    const withPath = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    const path = withPath.places[0].portals.find((one) => one.kind === 'edge')
+    const far = withPath.places.find((one) => one.id === path?.placeId)
+    const onBorder =
+      Boolean(path && far) &&
+      (path.toCol === 0 ||
+        path.toRow === 0 ||
+        path.toCol === far.map.cols - 1 ||
+        path.toRow === far.map.rows - 1)
+    check(
+      `${expected.lang}: the path lands on the border of the other scene`,
+      Boolean(path) && path.placeId !== withPath.places[0].id && onBorder,
+      `path to ${path?.placeId} at ${path?.toCol},${path?.toRow}`
+    )
     await page.evaluate('document.querySelector("#card button.danger").click()')
     await sleep(700)
 
@@ -1730,7 +1768,7 @@ async function run(language, port, expected) {
     )
     check(
       `${expected.lang}: it lists the rooms`,
-      (await page.evaluate('document.querySelectorAll("#world-body .room-card").length')) === 2,
+      (await page.evaluate('document.querySelectorAll("#world-body .room-card").length')) === 1,
       `rooms: ${await page.evaluate('document.querySelectorAll("#world-body .room-card").length')}`
     )
     check(

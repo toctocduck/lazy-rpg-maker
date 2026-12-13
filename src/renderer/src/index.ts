@@ -22,7 +22,7 @@ import {
   duplicateCharacter,
   openingSteps,
   clampRoom,
-  buildInterior,
+  buildInsideScene,
   addZone,
   removeZone,
   findZone,
@@ -2211,7 +2211,11 @@ async function boot(): Promise<void> {
         buildInside() {
           const project = state.project
           state.history.begin(project)
-          const spot = buildInterior(project, state.portalStart ?? { col: 0, row: 0 }, t('The deck'))
+          const spot = buildInsideScene(
+            project,
+            state.portalStart ?? { col: 0, row: 0 },
+            t('The deck')
+          )
           if (!spot) return null
           state.history.commit(project)
           buildWorld(state.project, worldHandlers)

@@ -35,11 +35,12 @@ import {
   edgeCell,
   edgeDestination,
   edgeFraction,
+  freeEdgeCell,
   edgeSideOf,
   isSolidAt,
   isWaterAt,
   moveCharacter,
-  onRoomBorder,
+  onBoxBorder,
   oppositeSide,
   portalExitDirection,
   normalizeProject,
@@ -61,9 +62,8 @@ import {
   COMBAT_SYSTEMS,
   PORTAL_KINDS,
   TILE_INDEX,
-  buildInterior,
+  buildInsideScene,
   dayPhase,
-  findRoomSpot,
   JOURNAL_STATE_NAMES,
   PHASE_NAMES,
   phaseLight,
@@ -2360,7 +2360,7 @@ describe('the edge of the map', () => {
     // It comes back in from the right, at the same relative height, looking left.
     expect(dest).toEqual({ col: 15, row: 1, toDirection: 'left' })
     // And the far end of the path is a cell the hero can stand on.
-    expect(onRoomBorder(next, dest.col, dest.row)).toBe(true)
+    expect(onBoxBorder(next, dest.col, dest.row)).toBe(true)
   })
 
   it('keeps the height when the rooms are different sizes', () => {
@@ -2371,7 +2371,7 @@ describe('the edge of the map', () => {
     expect(dest).toEqual({ col: 15, row: 2, toDirection: 'left' })
   })
 
-  it('knows which way the path leaves a room', () => {
+  it('knows which way the path leaves the scene', () => {
     const project = normalizeProject({
       name: 'Edge',
       map: { cols: 12, rows: 10, ground: new Array(120).fill(0) },
@@ -2392,10 +2392,63 @@ describe('the edge of the map', () => {
         }
       ]
     })
+    // A camera box inside the scene does not decide it: the scene does.
     expect(portalExitDirection(project, here(project).portals[0])).toBe('right')
-    // A portal in the open world leaves through the border of the whole map.
     const loose = { ...here(project).portals[0], col: 11, row: 3, roomId: null }
     expect(portalExitDirection(project, loose)).toBe('right')
+    const left = { ...here(project).portals[0], col: 0, row: 3 }
+    expect(portalExitDirection(project, left)).toBe('left')
+  })
+
+  it('moves the far end of a path off a wall, along the same border', () => {
+    const project = normalizeProject({
+      name: 'Wall',
+      map: { cols: 12, rows: 10, ground: new Array(120).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 5, y: 5, lines: [] }]
+    })
+    const place = here(project)
+    // The left border is a wall down to the seventh row: a path coming in at
+    // half its height would land inside it, and there are no numbers to type.
+    for (let y = 0; y <= 6; y += 1) setTile(place.map, 0, y, TILE_INDEX.wall)
+    const cell = freeEdgeCell(place, 'left', 0.5)
+    expect(cell.col).toBe(0)
+    expect(tileAt(place.map, cell.col, cell.row)).not.toBe(TILE_INDEX.wall)
+    expect(cell.row).toBeGreaterThanOrEqual(7)
+    // Ground where it lands stays where it was: no nudge without a reason.
+    setTile(place.map, 0, 5, TILE_INDEX.stone)
+    expect(freeEdgeCell(place, 'left', 0.56)).toEqual({ col: 0, row: 5 })
+  })
+
+  it('steps one cell in when the whole border is a wall', () => {
+    const project = normalizeProject({
+      name: 'Ringed',
+      map: { cols: 12, rows: 10, ground: new Array(120).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 5, y: 5, lines: [] }]
+    })
+    const place = here(project)
+    // A scene ringed with trees, like the village: the border itself has no free
+    // cell anywhere, and a path has to come in one step inside it.
+    for (let x = 0; x < 12; x += 1) {
+      setTile(place.map, x, 0, TILE_INDEX.wall)
+      setTile(place.map, x, 9, TILE_INDEX.wall)
+    }
+    for (let y = 0; y < 10; y += 1) {
+      setTile(place.map, 0, y, TILE_INDEX.wall)
+      setTile(place.map, 11, y, TILE_INDEX.wall)
+    }
+    const cell = freeEdgeCell(place, 'left', 0.5)
+    expect(cell).toEqual({ col: 1, row: 5 })
+    expect(tileAt(place.map, cell.col, cell.row)).not.toBe(TILE_INDEX.wall)
+  })
+
+  it('carries a path into another scene, at the opposite border', () => {
+    const first = { col: 0, row: 0, cols: 20, rows: 10 }
+    const second = { col: 0, row: 0, cols: 12, rows: 16 }
+    // Out of the right border, a quarter of the way down.
+    const out = edgeCell(first, 'right', 0.25)
+    const dest = edgeDestination(first, out.col, out.row, second)
+    expect(dest).toEqual({ col: 0, row: 3, toDirection: 'right' })
+    expect(onBoxBorder(second, dest.col, dest.row)).toBe(true)
   })
 })
 
@@ -4365,48 +4418,41 @@ describe('ways of travelling', () => {
     expect(state.transition?.card).toBeNull()
   })
 
-  it('builds the inside of a ship, with a way back out', () => {
+  it('builds the inside of a ship as a scene of its own, with a way back out', () => {
     const project = normalizeProject({
       name: 'Harbour',
       map: { cols: 24, rows: 20, ground: new Array(480).fill(0) },
       characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }]
     })
-    const spot = buildInterior(project, { col: 4, row: 4 }, 'The deck')
+    const harbour = here(project).id
+    const spot = buildInsideScene(project, { col: 4, row: 4 }, 'The deck')
     expect(spot).not.toBeNull()
-    const room = here(project).rooms[0]
-    expect(room.name).toBe('The deck')
-    // The hero lands inside the room, on the cell in front of the door.
-    expect(spot?.col).toBeGreaterThanOrEqual(room.col)
-    expect(spot?.col).toBeLessThan(room.col + room.cols)
-    expect(spot?.row).toBe(room.row + room.rows - 2)
-    expect(roomAt(project, spot?.col ?? 0, spot?.row ?? 0)?.id).toBe(room.id)
+    // A scene, and not a room carved into the harbour.
+    expect(project.places).toHaveLength(2)
+    const deck = project.places[1]
+    expect(deck.name).toBe('The deck')
+    expect(here(project).rooms).toHaveLength(0)
+    expect(spot?.placeId).toBe(deck.id)
+    // The hero lands on the cell in front of the door.
+    expect(spot?.col).toBe(Math.floor(deck.map.cols / 2))
+    expect(spot?.row).toBe(deck.map.rows - 2)
     // A wall around, a deck inside, and a door through the bottom wall.
-    expect(tileAt(here(project).map, room.col, room.row)).toBe(TILE_INDEX.wall)
-    expect(tileAt(here(project).map, room.col + 1, room.row + 1)).toBe(TILE_INDEX.stone)
-    const door = here(project).portals[0]
+    expect(tileAt(deck.map, 0, 0)).toBe(TILE_INDEX.wall)
+    expect(tileAt(deck.map, 1, 1)).toBe(TILE_INDEX.stone)
+    const door = deck.portals[0]
     expect(door.kind).toBe('door')
-    expect(door.col).toBe(room.col + Math.floor(room.cols / 2))
-    expect(door.row).toBe(room.row + room.rows - 1)
+    expect(door.col).toBe(Math.floor(deck.map.cols / 2))
+    expect(door.row).toBe(deck.map.rows - 1)
+    expect(tileAt(deck.map, door.col, door.row)).toBe(TILE_INDEX.stone)
+    // And the door leads back out, into the harbour, where the gangway is.
+    expect(door.placeId).toBe(harbour)
     expect(door.toCol).toBe(4)
     expect(door.toRow).toBe(4)
-    expect(tileAt(here(project).map, door.col, door.row)).toBe(TILE_INDEX.stone)
-    // Twice would stack a second deck somewhere else, not on the first.
-    const again = buildInterior(project, { col: 4, row: 4 }, 'The deck')
+    // Twice makes two decks, each a scene.
+    const again = buildInsideScene(project, { col: 4, row: 4 }, 'The deck')
     expect(again).not.toBeNull()
-    expect(here(project).rooms).toHaveLength(2)
-    expect(here(project).rooms[0].col === here(project).rooms[1].col && here(project).rooms[0].row === here(project).rooms[1].row).toBe(false)
-  })
-
-  it('refuses to build an inside where there is no room left', () => {
-    const tiny = normalizeProject({
-      name: 'Pea',
-      map: { cols: 6, rows: 6, ground: new Array(36).fill(0) },
-      characters: [{ id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] }]
-    })
-    expect(findRoomSpot(tiny, 8, 6)).toBeNull()
-    expect(buildInterior(tiny, { col: 2, row: 2 }, 'The deck')).toBeNull()
-    expect(here(tiny).rooms).toHaveLength(0)
-    expect(here(tiny).portals).toHaveLength(0)
+    expect(project.places).toHaveLength(3)
+    expect(again?.placeId).not.toBe(spot?.placeId)
   })
 
   it('says when a ship has nowhere to open into', () => {
@@ -4432,7 +4478,8 @@ describe('ways of travelling', () => {
     const issues = checkProject(project)
     expect(issues.map((issue) => issue.key)).toContain('portal-no-interior')
     // Build the deck and point the gangway at it: the complaint is gone.
-    const spot = buildInterior(project, { col: 3, row: 3 }, 'The deck')
+    const spot = buildInsideScene(project, { col: 3, row: 3 }, 'The deck')
+    here(project).portals[0].placeId = spot?.placeId ?? null
     here(project).portals[0].toCol = spot?.col ?? 0
     here(project).portals[0].toRow = spot?.row ?? 0
     expect(checkProject(project).map((issue) => issue.key)).not.toContain('portal-no-interior')

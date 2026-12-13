@@ -38,7 +38,13 @@ import {
   TIME_MODES,
   WATER_RULES,
   checkProject,
-  edgeDestination,
+  edgeFraction,
+  edgeSideOf,
+  freeEdgeCell,
+  mapBox,
+  onBoxBorder,
+  oppositeSide,
+  sideDirection,
   findPicture,
   nextQuestId,
   openingScene,
@@ -1037,10 +1043,30 @@ export interface PortalWizardHandlers {
   create(portal: Omit<Portal, 'id'>): void
   cancel(): void
   /**
-   * Builds the inside of a place that is also a way in, a ship's deck, and
-   * says where the hero lands. Null when the map has no room left for it.
+   * Builds the inside of a place that is also a way in — a ship's deck — as a
+   * scene of its own, and says which scene it is and where the hero lands.
    */
-  buildInside?(kind: PortalKind): { col: number; row: number } | null
+  buildInside?(kind: PortalKind): { placeId: string; col: number; row: number } | null
+}
+
+/**
+ * The other end of a path: the opposite border of another scene, at the same
+ * distance along it, nudged to the nearest cell the hero can stand on.
+ */
+function edgeTarget(
+  project: Project,
+  start: { col: number; row: number },
+  target: Place
+): { placeId: string; col: number; row: number; toDirection: Direction } {
+  const from = mapBox(here(project).map)
+  const side = oppositeSide(edgeSideOf(from, start.col, start.row))
+  const cell = freeEdgeCell(target, side, edgeFraction(from, start.col, start.row))
+  return {
+    placeId: target.id,
+    col: cell.col,
+    row: cell.row,
+    toDirection: sideDirection(oppositeSide(side))
+  }
 }
 
 /** The first free cell around a point, so a new portal is not born in a wall. */
@@ -1079,6 +1105,17 @@ export function openPortalWizard(
     sceneId: null,
     placeId: null
   }
+  // A path has its other end by definition: the opposite border of another
+  // scene, at the same distance along it. The wizard opens with that already
+  // written, so the maker is not asked a question with one answer.
+  if (kind === 'edge') {
+    const next = project.places.find((place) => place.id !== here(project).id) ?? here(project)
+    const dest = edgeTarget(project, start, next)
+    draft.placeId = dest.placeId
+    draft.toCol = dest.col
+    draft.toRow = dest.row
+    draft.toDirection = dest.toDirection
+  }
   drawer = () => drawPortalWizard(project, start, handlers)
   drawer()
   openDialog('portal-overlay')
@@ -1100,14 +1137,13 @@ function drawPortalWizard(
   body.replaceChildren()
   if (!draft) return
 
-  const source = roomAt(project, start.col, start.row)
   const header = make(
     'p',
     'muted',
-    t('From {col},{row}: {where}', {
+    t('From {col},{row} of {scene}', {
       col: start.col,
       row: start.row,
-      where: source ? source.name : t('the open world')
+      scene: here(project).name
     })
   )
   body.append(header)
@@ -1122,13 +1158,14 @@ function drawPortalWizard(
     draft.kind = kind.value as PortalKind
     draft.transition = PORTALS[draft.kind].transition
     if (draft.kind === 'edge') {
-      const target = here(project).rooms.find((room) => room.id !== source?.id) ?? here(project).rooms[0]
-      if (source && target) {
-        const dest = edgeDestination(source, start.col, start.row, target)
-        draft.toCol = dest.col
-        draft.toRow = dest.row
-        draft.toDirection = dest.toDirection
-      }
+      // A path continues into another scene, and the other end is the opposite
+      // border, at the same distance along it.
+      const next = project.places.find((place) => place.id !== here(project).id) ?? here(project)
+      const dest = edgeTarget(project, start, next)
+      draft.placeId = dest.placeId
+      draft.toCol = dest.col
+      draft.toRow = dest.row
+      draft.toDirection = dest.toDirection
     }
     redrawWizard()
   })
@@ -1150,126 +1187,120 @@ function drawPortalWizard(
     )
   }
 
-  // 2. The edge portal has no destination to choose: it is the other side.
+  // 2. A path continues into another scene: the other end is the opposite border,
+  // at the same distance along it, so the road reads as one road.
   if (draft.kind === 'edge') {
-    if (!source) {
+    const from = mapBox(here(project).map)
+    if (!onBoxBorder(from, start.col, start.row)) {
       body.append(
         make(
           'p',
           'muted',
-          t('An edge portal must sit on a room border. This cell is in the open world.')
+          t('A path leaves the picture at the edge of the scene. This cell is inside it.')
         )
       )
-    } else {
-      const targets = here(project).rooms.filter((room) => room.id !== source.id)
-      if (!targets.length) {
-        body.append(
-          make('p', 'muted', t('There is no other room to continue into.'))
-        )
-      } else {
-        const current =
-          targets.find(
-            (room) =>
-              draft?.toCol !== undefined &&
-              draft.toCol >= room.col &&
-              draft.toRow >= room.row &&
-              draft.toCol < room.col + room.cols &&
-              draft.toRow < room.row + room.rows
-          ) ?? targets[0]
-        const target = selectOf(
-          targets.map((room) => ({ value: room.id, label: room.name })),
-          current.id
-        )
-        target.addEventListener('change', () => {
-          if (!draft) return
-          const room = here(project).rooms.find((entry) => entry.id === target.value)
-          if (!room) return
-          const dest = edgeDestination(source, start.col, start.row, room)
-          draft.toCol = dest.col
-          draft.toRow = dest.row
-          draft.toDirection = dest.toDirection
-          redrawWizard()
-        })
-        body.append(field(t('Continues into'), target))
-        const dest = edgeDestination(source, start.col, start.row, current)
-        body.append(
-          make(
-            'p',
-            'muted',
-            t('Comes out at {col},{row} of {room}, facing {direction}.', {
-              col: dest.col,
-              row: dest.row,
-              room: current.name,
-              direction: directionName(dest.toDirection)
-            })
-          )
-        )
-      }
     }
+    const chosen = placeById(project, draft.placeId)
+    const current = chosen ?? here(project)
+    if (!chosen) {
+      const dest = edgeTarget(project, start, current)
+      draft.placeId = dest.placeId
+      draft.toCol = dest.col
+      draft.toRow = dest.row
+      draft.toDirection = dest.toDirection
+    }
+    const target = selectOf(
+      project.places.map((place) => ({ value: place.id, label: place.name })),
+      current.id
+    )
+    target.addEventListener('change', () => {
+      if (!draft) return
+      const place = project.places.find((entry) => entry.id === target.value)
+      if (!place) return
+      const dest = edgeTarget(project, start, place)
+      draft.placeId = dest.placeId
+      draft.toCol = dest.col
+      draft.toRow = dest.row
+      draft.toDirection = dest.toDirection
+      redrawWizard()
+    })
+    body.append(field(t('Continues into'), target))
+    body.append(
+      make(
+        'p',
+        'muted',
+        t('It comes out at the opposite border, at the same distance along it, facing back into the scene.')
+      )
+    )
+    body.append(
+      make(
+        'p',
+        'muted',
+        t('Comes out at {col},{row} of {scene}, facing {direction}.', {
+          col: draft.toCol,
+          row: draft.toRow,
+          scene: current.name,
+          direction: directionName(draft.toDirection)
+        })
+      )
+    )
   }
 
-  // 3. Where it comes out: the scene of arrival, and a map to click.
+  // 3. Where it comes out: the scene of arrival, and a map to click. A path has
+  // no numbers to type: its other end is the opposite border, and it is computed.
   const target = placeById(project, draft.placeId)
-  const preview = mapPreview(project, target, start, (col, row) => {
-    if (!draft) return
-    draft.toCol = col
-    draft.toRow = row
-    redrawWizard()
-  })
-  body.append(
-    make('h3', '', t('Where it comes out')),
-    make('p', 'muted', t('Click on the map, or type the numbers below.')),
-    preview
-  )
+  if (draft.kind !== 'edge') {
+    const preview = mapPreview(project, target, start, (col, row) => {
+      if (!draft) return
+      draft.toCol = col
+      draft.toRow = row
+      redrawWizard()
+    })
+    body.append(
+      make('h3', '', t('Where it comes out')),
+      make('p', 'muted', t('Click on the map, or type the numbers below.')),
+      preview
+    )
 
-  const coords = make('div', 'triple')
-  const toCol = numberInput(draft.toCol, 0, target.map.cols - 1)
-  const toRow = numberInput(draft.toRow, 0, target.map.rows - 1)
-  toCol.addEventListener('change', () => {
-    if (draft) draft.toCol = Number(toCol.value)
-    redrawWizard()
-  })
-  toRow.addEventListener('change', () => {
-    if (draft) draft.toRow = Number(toRow.value)
-    redrawWizard()
-  })
-  const facing = selectOf(
-    DIRECTIONS.map((entry) => ({ value: entry, label: directionName(entry) })),
-    draft.toDirection
-  )
-  facing.addEventListener('change', () => {
-    if (draft) draft.toDirection = facing.value as Direction
-  })
-  coords.append(
-    field(t('Column'), toCol),
-    field(t('Row'), toRow),
-    field(t('Looking'), facing)
-  )
-  body.append(coords)
+    const coords = make('div', 'triple')
+    const toCol = numberInput(draft.toCol, 0, target.map.cols - 1)
+    const toRow = numberInput(draft.toRow, 0, target.map.rows - 1)
+    toCol.addEventListener('change', () => {
+      if (draft) draft.toCol = Number(toCol.value)
+      redrawWizard()
+    })
+    toRow.addEventListener('change', () => {
+      if (draft) draft.toRow = Number(toRow.value)
+      redrawWizard()
+    })
+    const facing = selectOf(
+      DIRECTIONS.map((entry) => ({ value: entry, label: directionName(entry) })),
+      draft.toDirection
+    )
+    facing.addEventListener('change', () => {
+      if (draft) draft.toDirection = facing.value as Direction
+    })
+    coords.append(field(t('Column'), toCol), field(t('Row'), toRow), field(t('Looking'), facing))
+    body.append(coords)
+  }
 
-  // 3b. A way in with an inside: it has to open into a room, and if the map has
-  // none yet the wizard builds the deck for you.
+  // 3b. A way in with an inside: a scene of its own, and if there is none yet the
+  // wizard builds the deck for you.
   if (definition.indoor) {
     body.append(make('h3', '', t('The inside')))
-    const inside = roomAt(project, draft.toCol, draft.toRow)
-    if (inside) {
-      body.append(make('p', 'muted', t('It opens into the room {name}.', { name: inside.name })))
-      body.append(
-        make(
-          'p',
-          'muted',
-          t('The cabins are separate rooms. Put a door inside this one and point it at them.')
-        )
-      )
+    const inside = placeById(project, draft.placeId)
+    if (inside && inside.id !== here(project).id) {
+      body.append(make('p', 'muted', t('It opens into the scene {name}.', { name: inside.name })))
     } else {
       body.append(
-        make('p', 'warning', t('The ship opens into its own room. This cell is in the open world.'))
+        make('p', 'warning', t('A ship has an inside of its own. This way in opens onto the scene it stands in.'))
       )
       if (handlers.buildInside) {
         const build = button('ghost small', t('Make the inside of the ship'))
         build.addEventListener('click', () => {
           const spot = handlers.buildInside?.(draft?.kind ?? 'ship') ?? null
           if (!draft || !spot) return
+          draft.placeId = spot.placeId
           draft.toCol = spot.col
           draft.toRow = spot.row
           draft.toDirection = 'up'
@@ -1284,7 +1315,7 @@ function drawPortalWizard(
   // Which scene: the door of a house opens into the house, and this is where a
   // maker says so. One scene means one choice, so the field only appears when
   // there is something to choose.
-  if (project.places.length > 1) {
+  if (project.places.length > 1 && draft.kind !== 'edge') {
     const where = selectOf(
       [
         { value: '', label: t('The scene it stands in') },
@@ -1329,7 +1360,20 @@ function drawPortalWizard(
   // 5. What would go wrong, before it goes wrong.
   const problems: string[] = []
   if (isSolidTile(tileAt(target.map, draft.toCol, draft.toRow))) {
-    problems.push(t('That cell is solid. The hero would arrive inside a wall.'))
+    if (draft.kind === 'edge') {
+      // The other end of a path is computed, not chosen: a scene whose border is
+      // solid all the way is painted wrong, and the maker should hear it without
+      // the wizard refusing to make the portal they asked for.
+      body.append(
+        make(
+          'p',
+          'muted',
+          t('The path arrives on a solid cell. Paint ground there, or the hero ends up inside a wall.')
+        )
+      )
+    } else {
+      problems.push(t('That cell is solid. The hero would arrive inside a wall.'))
+    }
   }
   if (draft.toCol === start.col && draft.toRow === start.row) {
     problems.push(t('A portal that comes out where it starts goes nowhere.'))
@@ -1337,11 +1381,13 @@ function drawPortalWizard(
   if (here(project).portals.some((p) => p.col === start.col && p.row === start.row)) {
     problems.push(t('There is already a portal on this cell.'))
   }
-  if (definition.indoor && !roomAt(project, draft.toCol, draft.toRow, target)) {
-    problems.push(t('A ship needs a room to open into.'))
+  if (definition.indoor && draft.placeId === null) {
+    problems.push(t('A ship needs a scene to open into: its inside.'))
   }
   const room = roomAt(project, draft.toCol, draft.toRow, target)
-  if (room) body.append(make('p', 'muted', t('Arrives in the room: {name}', { name: room.name })))
+  if (room && !definition.indoor) {
+    body.append(make('p', 'muted', t('Arrives in the room: {name}', { name: room.name })))
+  }
   for (const problem of problems) body.append(make('p', 'warning', problem))
 
   const row = make('div', 'row end')
@@ -1479,7 +1525,12 @@ export function issueText(issue: Issue): string {
     case 'portal-twice':
       return t('Two portals share the cell {cell}: {first} and {second}.', issue.values)
     case 'edge-not-on-border':
-      return t('Edge portal {id} is not on a room border.', issue.values)
+      return t('The path {id} does not leave from the edge of the scene.', issue.values)
+    case 'portal-no-interior':
+      return t(
+        'The ship {id} opens onto the scene it stands in. A ship has an inside of its own.',
+        issue.values
+      )
     case 'water-walk':
       return t('The hero can walk on water.')
     case 'zone-twice':

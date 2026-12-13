@@ -1663,18 +1663,9 @@ export function isWaterAt(
   return TILES[tileAt(place.map, col, row)]?.name === 'Water'
 }
 
-/** Which way a path leaves the picture, at an edge portal. */
+/** Which way a path leaves the picture, at an edge portal: out of the scene. */
 export function portalExitDirection(project: Project, portal: Portal): Direction {
-  const room = roomAt(project, portal.col, portal.row)
-  const bounds: Room = {
-    id: '',
-    name: '',
-    col: room ? room.col : 0,
-    row: room ? room.row : 0,
-    cols: room ? room.cols : here(project).map.cols,
-    rows: room ? room.rows : here(project).map.rows
-  }
-  return sideDirection(edgeSideOf(bounds, portal.col, portal.row))
+  return sideDirection(edgeSideOf(mapBox(here(project).map), portal.col, portal.row))
 }
 
 export function findHero(project: Project): Character | null {
@@ -2043,6 +2034,48 @@ export function buildInterior(
   return { col: doorCol, row: doorRow - 1 }
 }
 
+/**
+ * The inside of a place that is also a way in — a ship's deck — as a scene of its
+ * own: a small room with a wall around it, a door at the bottom, and a door on
+ * the other side that leads back out. Carving the inside into the same map put a
+ * cabin next to the harbour and made a ship a hole in a field.
+ */
+export function buildInsideScene(
+  project: Project,
+  from: { col: number; row: number },
+  name: string
+): { placeId: string; col: number; row: number } | null {
+  const cols = 10
+  const rows = 8
+  const place = createPlace(name, cols, rows)
+  place.id = nextPlaceId(project)
+  for (let y = 0; y < rows; y += 1) {
+    for (let x = 0; x < cols; x += 1) {
+      const rim = y === 0 || y === rows - 1 || x === 0 || x === cols - 1
+      setTile(place.map, x, y, rim ? TILE_INDEX.wall : TILE_INDEX.stone)
+    }
+  }
+  const doorCol = Math.floor(cols / 2)
+  const doorRow = rows - 1
+  // The door itself is a hole in the wall, or the sailor could not leave.
+  setTile(place.map, doorCol, doorRow, TILE_INDEX.stone)
+  place.portals.push({
+    id: 'o1',
+    kind: 'door',
+    col: doorCol,
+    row: doorRow,
+    toCol: from.col,
+    toRow: from.row,
+    toDirection: 'down',
+    transition: null,
+    sceneId: null,
+    roomId: null,
+    placeId: here(project).id
+  })
+  project.places.push(place)
+  return { placeId: place.id, col: doorCol, row: doorRow - 1 }
+}
+
 /** A room kept inside the map, whatever was asked for. */
 export function clampRoom(
   room: Pick<Room, 'col' | 'row' | 'cols' | 'rows'>,
@@ -2064,31 +2097,46 @@ export type EdgeSide = 'left' | 'right' | 'top' | 'bottom'
 
 export const EDGE_SIDES: EdgeSide[] = ['left', 'right', 'top', 'bottom']
 
-/** Which border of a room a cell sits on. The nearest one wins. */
-export function edgeSideOf(room: Room, col: number, row: number): EdgeSide {
+/**
+ * A rectangle of cells: a scene, a camera box, anything with four sides. The
+ * helpers below used to take a room, which was the whole map in the old model;
+ * a path leaves the picture at the edge of a scene, so they take the box and the
+ * caller says which box it means.
+ */
+export interface EdgeBox {
+  col: number
+  row: number
+  cols: number
+  rows: number
+}
+
+/** A whole scene map as a box: the edges of the picture. */
+export function mapBox(map: GameMap): EdgeBox {
+  return { col: 0, row: 0, cols: map.cols, rows: map.rows }
+}
+
+/** Which border of a box a cell sits on. The nearest one wins. */
+export function edgeSideOf(box: EdgeBox, col: number, row: number): EdgeSide {
   const distances: Array<[EdgeSide, number]> = [
-    ['left', col - room.col],
-    ['right', room.col + room.cols - 1 - col],
-    ['top', row - room.row],
-    ['bottom', room.row + room.rows - 1 - row]
+    ['left', col - box.col],
+    ['right', box.col + box.cols - 1 - col],
+    ['top', row - box.row],
+    ['bottom', box.row + box.rows - 1 - row]
   ]
   distances.sort((a, b) => a[1] - b[1])
   return distances[0][0]
 }
 
-/** True only on the outermost ring of a room: where a path leaves the picture. */
-export function onRoomBorder(room: Room, col: number, row: number): boolean {
+/** True only on the outermost ring of a box: where a path leaves the picture. */
+export function onBoxBorder(box: EdgeBox, col: number, row: number): boolean {
   const inside =
-    col >= room.col &&
-    row >= room.row &&
-    col < room.col + room.cols &&
-    row < room.row + room.rows
+    col >= box.col && row >= box.row && col < box.col + box.cols && row < box.row + box.rows
   if (!inside) return false
   return (
-    col === room.col ||
-    row === room.row ||
-    col === room.col + room.cols - 1 ||
-    row === room.row + room.rows - 1
+    col === box.col ||
+    row === box.row ||
+    col === box.col + box.cols - 1 ||
+    row === box.row + box.rows - 1
   )
 }
 
@@ -2113,45 +2161,89 @@ export function sideDirection(side: EdgeSide): Direction {
  * at the same relative height instead of at a random spot.
  */
 export function edgeCell(
-  room: Room,
+  box: EdgeBox,
   side: EdgeSide,
   fraction: number
 ): { col: number; row: number } {
   const f = Math.min(1, Math.max(0, fraction))
   if (side === 'left' || side === 'right') {
     return {
-      col: side === 'left' ? room.col : room.col + room.cols - 1,
-      row: room.row + Math.round(f * (room.rows - 1))
+      col: side === 'left' ? box.col : box.col + box.cols - 1,
+      row: box.row + Math.round(f * (box.rows - 1))
     }
   }
   return {
-    col: room.col + Math.round(f * (room.cols - 1)),
-    row: side === 'top' ? room.row : room.row + room.rows - 1
+    col: box.col + Math.round(f * (box.cols - 1)),
+    row: side === 'top' ? box.row : box.row + box.rows - 1
   }
 }
 
 /** Where along a border a cell is, from 0 to 1. */
-export function edgeFraction(room: Room, col: number, row: number): number {
-  const side = edgeSideOf(room, col, row)
+export function edgeFraction(box: EdgeBox, col: number, row: number): number {
+  const side = edgeSideOf(box, col, row)
   if (side === 'left' || side === 'right') {
-    return room.rows <= 1 ? 0 : (row - room.row) / (room.rows - 1)
+    return box.rows <= 1 ? 0 : (row - box.row) / (box.rows - 1)
   }
-  return room.cols <= 1 ? 0 : (col - room.col) / (room.cols - 1)
+  return box.cols <= 1 ? 0 : (col - box.col) / (box.cols - 1)
 }
 
 /**
- * The other end of an edge portal: the opposite border of the target room, at
- * the same distance along it, looking inwards.
+ * The other end of a path: the opposite border of the target scene, at the same
+ * distance along it, looking inwards. The two scenes need not be the same size:
+ * the fraction is what makes a road read as one road.
  */
 export function edgeDestination(
-  source: Room,
+  source: EdgeBox,
   col: number,
   row: number,
-  target: Room
+  target: EdgeBox
 ): { col: number; row: number; toDirection: Direction } {
   const side = oppositeSide(edgeSideOf(source, col, row))
   const cell = edgeCell(target, side, edgeFraction(source, col, row))
   return { col: cell.col, row: cell.row, toDirection: sideDirection(oppositeSide(side)) }
+}
+
+/**
+ * Where a path comes out of a scene: the opposite border at that fraction, moved
+ * along the border until it is ground the hero can stand on. An edge portal is
+ * computed, not typed, so a computed cell inside a wall would leave the maker
+ * with a wizard that refuses to create anything and no number to change.
+ */
+export function freeEdgeCell(
+  place: Place,
+  side: EdgeSide,
+  fraction: number
+): { col: number; row: number } {
+  const box = mapBox(place.map)
+  // The way in is the side's inward normal: a scene ringed with trees has no free
+  // cell on the border itself, and a path that steps one cell in is still a path
+  // that comes from that edge.
+  const inward: [number, number] =
+    side === 'left'
+      ? [1, 0]
+      : side === 'right'
+        ? [-1, 0]
+        : side === 'top'
+          ? [0, 1]
+          : [0, -1]
+  const at = (f: number, inset: number): { col: number; row: number } => {
+    const cell = edgeCell(box, side, Math.min(1, Math.max(0, f)))
+    return { col: cell.col + inward[0] * inset, row: cell.row + inward[1] * inset }
+  }
+  const free = (cell: { col: number; row: number }): boolean =>
+    !isSolidTile(tileAt(place.map, cell.col, cell.row))
+  for (let inset = 0; inset <= 2; inset += 1) {
+    const first = at(fraction, inset)
+    if (free(first)) return first
+    for (let offset = 0.01; offset <= 0.5; offset += 0.01) {
+      for (const f of [fraction + offset, fraction - offset]) {
+        if (f < -0.001 || f > 1.001) continue
+        const cell = at(f, inset)
+        if (free(cell)) return cell
+      }
+    }
+  }
+  return at(fraction, 0)
 }
 
 export function removeRoom(project: Project, id: string): boolean {
@@ -2558,14 +2650,13 @@ export function checkProject(project: Project): Issue[] {
         issues.push({ level: 'error', key: 'portal-same-cell', values: { id: portal.id } })
       }
       if (portal.kind === 'edge') {
-        const room = roomAt(project, portal.col, portal.row, place)
-        if (!room || !onRoomBorder(room, portal.col, portal.row)) {
+        if (!onBoxBorder(mapBox(place.map), portal.col, portal.row)) {
           issues.push({ level: 'info', key: 'edge-not-on-border', values: { id: portal.id } })
         }
       }
-      // A ship opens into its own rooms. Landed in the open world it is a door
-      // that happens to look like a ship, and the author should know.
-      if (PORTALS[portal.kind]?.indoor && !roomAt(project, portal.toCol, portal.toRow, arrival)) {
+      // A ship opens into a scene of its own: landed in the scene it stands in,
+      // it is a door that happens to look like a ship, and the author should know.
+      if (PORTALS[portal.kind]?.indoor && portal.placeId === null) {
         issues.push({ level: 'error', key: 'portal-no-interior', values: { id: portal.id } })
       }
     }

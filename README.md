@@ -256,18 +256,29 @@ There are **thirteen kinds**, and they are not all the same sort of thing:
 | Kind | What it is |
 | --- | --- |
 | Door, stairs up, stairs down, cave, tunnel, elevator, teleport circle | a way in, where the walk goes on straight away |
-| Edge of the map | a path that leaves the picture and comes back in from the far side |
+| Edge of the map | a **path into another scene**: it leaves at the border and comes back in through the opposite border of the scene it leads to |
 | Train, ferry, bus, taxi | **transport only**: you step in, the trip happens, you step out. The journey is a line written on the black ("The train carries you away, and the fields go by.") — no corridor to walk down, because a bus has no rooms |
-| Ship | a **place as well as a way in**: it has to open into a room of its own |
+| Ship | a **place as well as a way in**: it opens into a scene of its own, with the cabins as doors inside it |
 
 The ship is the one that nests, the way the S.S. Anne did: the gangway opens onto
-a **deck**, the deck is an ordinary room, and the cabins are more rooms with a
-door inside the deck that points at them. The portal wizard builds the deck for
-you when there is none yet — an eight by six room with a stone floor, a wall
-around it and a door in its bottom wall that leads back to the harbour — so the
-first one takes a click and the rest is ordinary room work. A ship that opens
-into the open world is reported in the checks, because it would be a door that
-looks like a ship.
+a **deck**, the deck is a scene of its own, and the cabins are doors inside that
+scene. The portal wizard builds the deck for you when there is none yet — a ten by
+eight scene with a stone floor, a wall around it, a door in its bottom wall that
+leads back to the harbour, and twenty by sixteen pixels of room to put a cabin in
+— so the first one takes a click and the rest is ordinary scene work. A ship that
+opens onto the scene it stands in is reported in the checks, because it would be a
+door that looks like a ship.
+
+**A path** is the other kind that had to be put right: it used to continue into a
+room of the same map, which put a road's other end in the same field. It now
+continues into a scene, and the two ends are the two opposite borders at the same
+distance along them — leave halfway down the right side of a scene and you come in
+halfway down the left side of the next one, facing inwards, whatever the two
+scenes' sizes are. The wizard writes that end for you and offers the scenes of the
+project; the numbers are not a question, because the answer is the definition.
+If that cell is a wall or a lake, the end slides along the same border to the
+nearest cell the hero can stand on, because a path that comes out inside a rock is
+not a choice the maker made.
 
 **Scenes** are the cutscenes. A scene is a list of steps played in order, each
 with its own length in seconds:
