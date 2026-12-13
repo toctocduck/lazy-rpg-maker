@@ -428,7 +428,7 @@ function drawSide(): void {
       make(
         'p',
         'muted small-text',
-        t('It gives what it holds, once, at the first touch: that is the whole of what it changes.')
+        t('It gives what it holds once, at the first touch. Nothing else changes.')
       )
     )
   } else if (!touched.writes.length) {
@@ -602,7 +602,7 @@ function chainPanel(): HTMLElement {
     make(
       'p',
       'muted small-text',
-      t('A thread is a plot line: a name and a colour, nothing more. Cards wear the colour of their thread, and a card without one is grey.')
+      t('A thread is a plot line: a name and a colour. Cards wear the colour of their thread; a card without one is grey.')
     )
   )
   if (!project) return box

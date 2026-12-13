@@ -694,9 +694,9 @@ like a settings form. `fonts/unscii-8.hex` is the original file, and
 `node scripts/crea-font.mjs` turns the code points the maker needs into
 `src/shared/font-unscii.ts`.
 
-The settings window is now **seven tabs** (water and life, the fight, the
-opening, the hour, the menu, the words, the checks) instead of one long scroll.
-Every tab stays in the page, so a search or a test still finds what it wants.
+The rules window is **nine tabs** (water, combat, opening, time, menu, text,
+music, story, checks) instead of one long scroll. Every tab stays in the page, so
+a search or a test still finds what it wants.
 
 The **menu of the game** has a look of its own as well: *a panel on the side*, the
 way a handheld opened a small box in the corner, or *the whole screen*, the way a

@@ -344,7 +344,7 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
   add.addEventListener('click', () => handlers.addRoom())
   side.append(add)
   if (place.rooms.length >= MAX_ROOMS) {
-    side.append(make('p', 'muted small-text', t('A map holds forty rooms. That is already a lot of house.')))
+    side.append(make('p', 'muted small-text', t('A map holds forty rooms.')))
   }
 
   layout.append(mapPile, side)
@@ -891,7 +891,7 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
       'p',
       'muted',
       t(
-        'A scene never edits the world: what it makes appear or disappear is put back when it ends. A walk, on the other hand, does move the character.'
+        'A cutscene never edits the world: what it makes appear or disappear is put back when it ends. A walk, on the other hand, does move the character.'
       )
     )
   )
@@ -1531,7 +1531,7 @@ export function issueText(issue: Issue): string {
 
 export function sceneKindName(kind: SceneKind): string {
   if (kind === 'battle') return t('A fight')
-  if (kind === 'title') return t('The opening')
+  if (kind === 'title') return t('Opening')
   return t('A story beat')
 }
 
@@ -1573,14 +1573,14 @@ export function showRulesTab(tab: RulesTab): void {
 
 function rulesTabs(body: HTMLElement): Record<RulesTab, HTMLElement> {
   const order: Array<{ id: RulesTab; label: string }> = [
-    { id: 'water', label: t('Water and life') },
-    { id: 'combat', label: t('The fight') },
-    { id: 'opening', label: t('The opening') },
-    { id: 'time', label: t('The hour') },
-    { id: 'menu', label: t('The menu') },
-    { id: 'words', label: t('The words') },
-    { id: 'music', label: t('The music') },
-    { id: 'story', label: t('The story') },
+    { id: 'water', label: t('Water') },
+    { id: 'combat', label: t('Combat') },
+    { id: 'opening', label: t('Opening') },
+    { id: 'time', label: t('Time') },
+    { id: 'menu', label: t('Menu') },
+    { id: 'words', label: t('Text') },
+    { id: 'music', label: t('Music') },
+    { id: 'story', label: t('Story') },
     { id: 'checks', label: t('Checks') }
   ]
   const bar = make('div', 'rules-tabs')
@@ -1688,7 +1688,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   const panels = rulesTabs(body)
   let panel = panels.water
 
-  panel.append(make('h3', '', t('Water and life')))
+  panel.append(make('h3', '', t('Water')))
   const water = selectOf(
     WATER_RULES.map((rule) => ({ value: rule, label: waterName(rule) })),
     project.rules.water
@@ -1982,7 +1982,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     make(
       'p',
       'muted',
-      t('Three of the pixel faces are drawn by the maker and one, Unscii, is public domain: no file to download, and the credit is in the README.')
+      t('Three of the pixel faces are drawn by the maker; the fourth, Unscii, is public domain. No file to download, and the credit is in the README.')
     )
   )
 
@@ -2019,7 +2019,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       make(
         'p',
         'muted',
-        t('Each character speaks with the voice its letter gives: M lower, F higher, N neutral. The player can turn voices off in the game menu.')
+        t('Each character speaks with the voice of its letter: M deeper, F lighter, N neutral. The player can turn voices off in the menu of the game.')
       )
     )
   } else {
@@ -2036,7 +2036,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   // change the song with a step, so this is only where the world's own tune is
   // chosen.
   panel = panels.music
-  panel.append(make('h3', '', t('The music')))
+  panel.append(make('h3', '', t('Music')))
   const music = selectOf(
     [
       { value: 'off', label: t('Silent: no music') },
@@ -2082,7 +2082,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
 
   const issues = checkProject(project)
   panel = panels.story
-  panel.append(make('h3', '', t('The story')))
+  panel.append(make('h3', '', t('Story')))
   panel.append(
     make(
       'p',
@@ -2105,7 +2105,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   }
   if (!project.flags.length) {
     panel.append(
-      make('p', 'muted small-text', t('No flags yet. A world without them is a world without a memory.'))
+      make('p', 'muted small-text', t('No flags yet. A world without flags remembers nothing.'))
     )
   }
 
@@ -2370,7 +2370,7 @@ export function buildBag(project: Project, handlers: BagHandlers): void {
       'p',
       'muted',
       t(
-        'An item is a name, a drawing and what happens when you use it. Nothing weighs anything: the bag counts kinds, not kilos.'
+        'An item is a name, a drawing and what happens when it is used. The bag counts kinds, not weight.'
       )
     )
   )
@@ -2630,7 +2630,7 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
       'p',
       'muted',
       t(
-        'A quest is a giver, an errand and three lines: the offer, the reminder while it is open, and the thanks. The game picks the right line by itself.'
+        'A quest has a giver, an errand and three lines: the offer, the reminder while it is open, and the thanks. The game picks the line.'
       )
     )
   )

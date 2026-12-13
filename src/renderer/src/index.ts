@@ -816,7 +816,7 @@ const sceneHandlers: SceneHandlers = {
     pickSong({
       title: t('Which song does this scene bring in?'),
       note: t(
-        'A scene with no song of its own leaves the one playing alone: that is how a tune carries from room to room.'
+        'A scene with no song of its own lets the one playing go on. That is how a tune carries from one scene to the next.'
       ),
       none: t('Let the music play on'),
       current: scene.song,
@@ -1104,7 +1104,7 @@ const rulesHandlers: RulesHandlers = {
     state.history.begin(project)
     const scene: Scene = {
       id: nextSceneId(project),
-      name: t('The opening'),
+      name: t('Opening'),
       steps: openingSteps(project),
       transition: null,
       kind: 'title',
@@ -1126,7 +1126,7 @@ const rulesHandlers: RulesHandlers = {
     state.history.begin(project)
     const scene: Scene = {
       id: nextSceneId(project),
-      name: t('The fight'),
+      name: t('Combat'),
       steps: battleSceneSteps(project, kind),
       transition: null,
       kind: 'battle',

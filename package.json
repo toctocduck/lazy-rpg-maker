@@ -1,7 +1,7 @@
 {
   "name": "lazy-rpg-maker",
   "productName": "Lazy RPG Maker",
-  "version": "0.26.1",
+  "version": "0.27.0",
   "description": "A tiny top-down role playing game maker for people who cannot be bothered: paint, place, press Play",
   "author": {
     "name": "toctocduck"

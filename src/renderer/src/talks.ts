@@ -192,7 +192,7 @@ function emptyState(who: Character): HTMLElement {
       'p',
       'muted',
       t(
-        'A plain list of lines is enough for most neighbours. A conversation is for the ones who ask something and remember the answer.'
+        'A list of lines is enough for most people. A conversation is for those who ask something and remember the answer.'
       )
     )
   )
@@ -332,7 +332,7 @@ function nodeEditor(talk: Conversation, node: DialogueNode): HTMLElement {
       make(
         'p',
         'muted small-text',
-        t('An answer is a fork: the player picks it, the story changes. Three at most, or the box cannot hold them.')
+        t('An answer is a fork: the player picks it and the story changes. Three at most: the box holds no more.')
       )
     )
   }

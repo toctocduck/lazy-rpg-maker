@@ -717,10 +717,10 @@ senza-grazie di sistema che sembra un modulo da compilare.
 `fonts/unscii-8.hex` è il file originale, e `node scripts/crea-font.mjs` trasforma
 i caratteri che servono al maker in `src/shared/font-unscii.ts`.
 
-La finestra delle impostazioni ora ha **sette schede** (acqua e vita, lo scontro,
-l'apertura, l'ora, il menu, le parole, i controlli) invece di un unico lungo
-scorrimento. Ogni scheda resta nella pagina, così una ricerca o un test trova
-comunque quello che cerca.
+La finestra Regole ha **nove schede** (acqua, combattimento, apertura, tempo,
+menu, testi, musica, storia, verifiche) invece di un unico lungo scorrimento. Ogni
+scheda resta nella pagina, così una ricerca o un test trova comunque quello che
+cerca.
 
 Anche il **menu del gioco** ha il suo aspetto: *un riquadro di lato*, come la
 console portatile che apriva una scatola nell'angolo, o *tutto lo schermo*, come fa
