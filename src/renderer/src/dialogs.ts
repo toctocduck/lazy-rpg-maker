@@ -100,6 +100,7 @@ import { drawTextPreview } from '../../shared/render'
 type Cell = { col: number; row: number }
 import { englishOf, t } from '../../shared/i18n'
 import { aiLink, transitionOptions, transitionName } from './panels'
+import { closeContextMenu } from './menu'
 
 function el(id: string): HTMLElement {
   const found = document.getElementById(id)
@@ -977,6 +978,7 @@ export function onEnterView(view: ViewId, hook: () => void): void {
 /** Shows one view and hides the rest, and moves the bar with it. */
 export function showView(view: ViewId): void {
   if (view === currentView) return
+  closeContextMenu()
   const leaving = currentView
   currentView = view
   leaveHooks.get(leaving)?.()

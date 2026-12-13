@@ -45,6 +45,8 @@ export interface EditorHost {
   selectPortal(id: string | null): void
   selectedId(): string | null
   select(id: string | null): void
+  /** The commands of whatever stands on a cell, shown where the pointer is. */
+  contextMenu(at: { col: number; row: number; x: number; y: number }): void
   /** A change is about to happen: the history takes a snapshot. */
   begin(): void
   /** The change is done. */
@@ -117,6 +119,15 @@ export class MapEditor {
     this.offsetX = centreX - width / (2 * this.zoom)
     this.offsetY = centreY - height / (2 * this.zoom)
     this.requestDraw()
+  }
+
+  /** Where a cell is, in the window: for a menu that has to sit beside it. */
+  screenPointOf(col: number, row: number): { x: number; y: number } {
+    const rect = this.canvas.getBoundingClientRect()
+    return {
+      x: rect.left + ((col + 0.5) * TILE_SIZE - this.offsetX) * this.zoom,
+      y: rect.top + ((row + 0.5) * TILE_SIZE - this.offsetY) * this.zoom
+    }
   }
 
   /** Puts a cell in the middle of the window, at the zoom it has. */
@@ -400,8 +411,20 @@ export class MapEditor {
       return
     }
 
-    // Right button: back to grass, the lazy eraser.
+    // Right button on a character: its own commands. On anything else: back to
+    // grass, the lazy eraser.
     if (event.button === 2) {
+      const standing = characterAt(project, cell.col, cell.row)
+      if (standing) {
+        this.host.select(standing.id)
+        this.host.contextMenu({
+          col: cell.col,
+          row: cell.row,
+          x: event.clientX,
+          y: event.clientY
+        })
+        return
+      }
       this.paintValue = GRASS
       this.host.begin()
       this.dragging = 'paint'

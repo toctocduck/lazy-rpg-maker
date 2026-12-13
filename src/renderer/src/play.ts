@@ -5,6 +5,7 @@
 // only the loop around them.
 
 import { cloneProject, type Project } from '../../shared/doc'
+import { closeContextMenu } from './menu'
 import {
   advance,
   bagKey,
@@ -76,6 +77,7 @@ export class PlayMode {
   }
 
   start(project: Project): void {
+    closeContextMenu()
     // A copy: a cutscene can move characters around, and Play must never
     // rearrange the world you are editing.
     this.project = cloneProject(project)

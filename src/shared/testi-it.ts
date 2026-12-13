@@ -67,6 +67,9 @@ export const ITALIAN: Record<string, string> = {
   'One sentence per line.': 'Una frase per riga.',
   'One sentence per line, at most {max}.': 'Una frase per riga, al massimo {max}.',
   'Remove from the world': 'Toglilo dal mondo',
+  Duplicate: 'Duplica',
+  'Same look and the same talk, to change here.':
+    'Stesso aspetto e stessa conversazione, da ritoccare qui.',
   'New empty world. Undo restores the previous one.':
     'Mondo vuoto nuovo. Annulla riporta quello di prima.',
   'The starter village is back.': 'Il villaggio iniziale è tornato.',

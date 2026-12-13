@@ -6,6 +6,8 @@
 import {
   here,
   placeById,
+  CHARACTERS,
+  characterAt,
   createPlace,
   nextPlaceId,
   GRASS,
@@ -13,6 +15,7 @@ import {
   TILES,
   battleSceneSteps,
   checkProject,
+  duplicateCharacter,
   openingSteps,
   clampRoom,
   buildInterior,
@@ -29,6 +32,7 @@ import {
   removeScene,
   resizeMap,
   retuneFlag,
+  type Character,
   type CharacterKind,
   type Picture,
   type Portal,
@@ -83,6 +87,7 @@ import {
 import { buildMusic, musicKeys, stopMusicWindow, type MusicHandlers } from './music'
 import { cancelSongPick, confirmSongPick, openSongPicker } from './songs'
 import { buildTalk, openTalk, type TalkHandlers } from './talks'
+import { closeContextMenu, isContextMenuOpen, openContextMenu, type MenuItem } from './menu'
 import { buildTrame, openTrame, type TrameHandlers } from './trame'
 import type { StoryPlace } from '../../shared/trame'
 import {
@@ -713,6 +718,16 @@ const handlers: PanelHandlers = {
     character.battleSceneId = sceneId
     state.history.commit(state.project)
     renderCardNow()
+    scheduleSave()
+  },
+  duplicateCharacter(id) {
+    state.history.begin(state.project)
+    const copy = duplicateCharacter(state.project, id)
+    if (!copy) return
+    state.history.commit(state.project)
+    select(copy.id)
+    syncStatus()
+    editor.requestDraw()
     scheduleSave()
   },
   removeSelected() {
@@ -1418,8 +1433,41 @@ function selectPortal(id: string | null): void {
   editor.requestDraw()
 }
 
+/**
+ * What can be done to this character, right where it stands: the same commands
+ * the card offers, without going to the card to find them.
+ */
+function openCharacterMenu(who: Character, at: { x: number; y: number }): void {
+  const sheet = state.project.assets.find((one) => one.id === who.sheetId)
+  const title = sheet ? sheet.name : t(CHARACTERS[who.kind].name)
+  const items: MenuItem[] = []
+
+  if (who.kind !== 'hero') {
+    items.push({
+      label: who.conversationId ? t('The conversation') : t('Write the conversation'),
+      run: () => openConversation(who.id)
+    })
+    items.push({
+      label: t('Duplicate'),
+      hint: t('Same look and the same talk, to change here.'),
+      run: () => handlers.duplicateCharacter(who.id)
+    })
+  }
+  items.push({
+    label: t('Remove from the world'),
+    run: () => {
+      select(who.id)
+      handlers.removeSelected()
+    }
+  })
+
+  openContextMenu(at, items, title)
+}
+
 /** Everything that has to happen when the project changes as a whole. */
 function projectReplaced(): void {
+  // The menu belonged to a character of the project that just went away.
+  closeContextMenu()
   gameName.value = state.project.name
   state.selectedId = null
   state.selectedPortalId = null
@@ -1712,6 +1760,9 @@ function ensureCursor(): { col: number; row: number } {
 function bindKeys(): void {
   window.addEventListener('keydown', (event) => {
     if (play.running) return
+    // A menu owns the keys while it is up: the map stays still under it, and
+    // Escape is the menu's to close.
+    if (isContextMenuOpen()) return
     // A field with the cursor in it owns the keyboard: typing "wasd" in the name
     // of the game must write four letters, not walk the camera round the map.
     const target = event.target as HTMLElement | null
@@ -1825,6 +1876,17 @@ function bindKeys(): void {
       event.preventDefault()
       const cell = ensureCursor()
       editor.placeOrSelect(cell.col, cell.row)
+      return
+    }
+
+    // Without a mouse: the menu of whatever sits under the cursor.
+    if (event.code === 'F10' && event.shiftKey) {
+      event.preventDefault()
+      const cell = ensureCursor()
+      const who = characterAt(state.project, cell.col, cell.row)
+      if (!who) return
+      select(who.id)
+      openCharacterMenu(who, editor.screenPointOf(cell.col, cell.row))
       return
     }
 
@@ -2023,6 +2085,11 @@ async function boot(): Promise<void> {
     selectPortal: (id) => selectPortal(id),
     selectedId: () => state.selectedId,
     select: (id) => select(id),
+    contextMenu: (at) => {
+      const who = characterAt(state.project, at.col, at.row)
+      if (!who) return
+      openCharacterMenu(who, { x: at.x, y: at.y })
+    },
     begin: () => state.history.begin(state.project),
     end: () => {
       if (state.history.commit(state.project)) {

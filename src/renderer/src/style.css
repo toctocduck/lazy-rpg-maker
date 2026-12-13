@@ -2567,6 +2567,63 @@ button.wide {
   flex-direction: column;
 }
 
+/* The commands of a thing, beside the thing. One menu at a time, over everything
+   but the windows that are open on purpose. */
+
+.context-menu {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 170px;
+  max-width: min(300px, calc(100vw - 16px));
+  padding: 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5);
+}
+
+.context-title {
+  margin: 2px 6px 4px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  text-align: left;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.context-item:hover:not(:disabled) {
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+.context-item:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.context-hint {
+  font-size: 11px;
+  color: var(--muted);
+}
+
 /* A view is part of a grid or a flex box, so its own display beats the one rule
    that hides things: this one has to win back, explicitly. */
 .view.hidden,

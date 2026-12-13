@@ -1641,6 +1641,104 @@ export function placeCharacter(
   return created
 }
 
+/**
+ * The first cell around a point where somebody can stand: inside the map, on a
+ * ground that does not block, and on nobody's feet. The original cell is where
+ * the source stands, so the search starts one ring out.
+ */
+function freeCellForCharacter(
+  project: Project,
+  col: number,
+  row: number
+): { col: number; row: number } {
+  for (let radius = 1; radius <= 8; radius++) {
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        const c = col + dx
+        const r = row + dy
+        if (!inMap(here(project).map, c, r)) continue
+        if (isSolidTile(tileAt(here(project).map, c, r))) continue
+        if (characterAt(project, c, r)) continue
+        return { col: c, row: r }
+      }
+    }
+  }
+  // A packed corner: anywhere in the map is better than the same cell twice.
+  const map = here(project).map
+  for (let r = 0; r < map.rows; r++) {
+    for (let c = 0; c < map.cols; c++) {
+      if (isSolidTile(tileAt(map, c, r))) continue
+      if (characterAt(project, c, r)) continue
+      return { col: c, row: r }
+    }
+  }
+  return { col, row }
+}
+
+/**
+ * Another one of these: same look, same voice, same item, standing next to the
+ * original, with a copy of its conversation so the two can drift apart. Ids are
+ * new throughout, so nothing the copy says reaches into the original. The hero
+ * is never copied: a game has one hero.
+ */
+export function duplicateCharacter(project: Project, id: string): Character | null {
+  const source = here(project).characters.find((c) => c.id === id)
+  if (!source) return null
+  if (source.kind === 'hero') return null
+
+  const cell = freeCellForCharacter(project, Math.floor(source.x), Math.floor(source.y))
+  // structuredClone keeps every field of the card, including the ones added
+  // after this function was written.
+  const copy = structuredClone(source) as Character
+  copy.id = nextId(project)
+  copy.x = cell.col
+  copy.y = cell.row
+  copy.conversationId = null
+
+  const talk = project.conversations.find((one) => one.id === source.conversationId)
+  if (talk) {
+    const usedNodes = new Set<string>()
+    const usedChoices = new Set<string>()
+    for (const other of project.conversations) {
+      for (const node of other.nodes) {
+        usedNodes.add(node.id)
+        for (const choice of node.choices) usedChoices.add(choice.id)
+      }
+    }
+    const fresh = (used: Set<string>, prefix: string): string => {
+      const made = nextFreeId(used, prefix)
+      used.add(made)
+      return made
+    }
+
+    const copied = structuredClone(talk) as Conversation
+    copied.id = fresh(new Set(project.conversations.map((one) => one.id)), 't')
+    copied.ownerId = copy.id
+
+    const nodes = new Map<string, string>()
+    const choices = new Map<string, string>()
+    for (const node of copied.nodes) nodes.set(node.id, fresh(usedNodes, 'n'))
+    for (const node of copied.nodes) {
+      for (const choice of node.choices) choices.set(choice.id, fresh(usedChoices, 'a'))
+    }
+
+    for (const node of copied.nodes) {
+      node.id = nodes.get(node.id) ?? node.id
+      if (node.next) node.next = nodes.get(node.next) ?? node.next
+      for (const choice of node.choices) {
+        choice.id = choices.get(choice.id) ?? choice.id
+        if (choice.to) choice.to = nodes.get(choice.to) ?? choice.to
+      }
+    }
+
+    copy.conversationId = copied.id
+    project.conversations.push(copied)
+  }
+
+  here(project).characters.push(copy)
+  return copy
+}
+
 export function moveCharacter(
   project: Project,
   id: string,

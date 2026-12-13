@@ -21,6 +21,7 @@ import {
   cloneProject,
   createMap,
   defaultLines,
+  duplicateCharacter,
   findHero,
   findPicture,
   nextPictureId,
@@ -284,6 +285,118 @@ describe('characters', () => {
     here(copy).characters[0].lines.push('Changed')
     expect(here(project).map.ground[0]).toBe(0)
     expect(here(project).characters[0].lines).toHaveLength(0)
+  })
+})
+
+describe('another one just like this', () => {
+  /** The farmer of the test world, with a conversation that forks and returns. */
+  function talkative(): Project {
+    const project = testProject()
+    const farmer = characterAt(project, 3, 2)
+    if (!farmer) throw new Error('the test world lost its farmer')
+    farmer.conversationId = 't1'
+    project.conversations.push({
+      id: 't1',
+      ownerId: farmer.id,
+      chainId: null,
+      nodes: [
+        {
+          id: 'n1',
+          lines: ['Morning.'],
+          choices: [
+            {
+              id: 'a1',
+              text: 'Morning to you.',
+              when: { mode: 'all', tests: [] },
+              effects: [],
+              to: 'n2',
+              once: false
+            }
+          ],
+          next: null
+        },
+        { id: 'n2', lines: ['Mind the well.'], choices: [], next: 'n1' }
+      ]
+    })
+    return project
+  }
+
+  it('stands next to the original, not on top of it', () => {
+    const project = talkative()
+    const farmer = characterAt(project, 3, 2)
+    const before = here(project).characters.length
+    const copy = duplicateCharacter(project, farmer!.id)
+    expect(copy).not.toBeNull()
+    expect(here(project).characters).toHaveLength(before + 1)
+    expect(copy!.id).not.toBe(farmer!.id)
+    expect(characterAt(project, copy!.x, copy!.y)?.id).toBe(copy!.id)
+    expect(copy!.x === 3 && copy!.y === 2).toBe(false)
+    expect(characterAt(project, 3, 2)?.id).toBe(farmer!.id)
+  })
+
+  it('keeps the look, the voice and what it gives, but not the same lines', () => {
+    const project = talkative()
+    const farmer = characterAt(project, 3, 2)!
+    farmer.doll = {
+      body: 'F',
+      skin: 2,
+      hair: 'long',
+      hairColour: 3,
+      top: 'robe',
+      topColour: 1,
+      bottom: 'skirt',
+      bottomColour: 4
+    }
+    farmer.voice = 'F'
+    const copy = duplicateCharacter(project, farmer.id)!
+    expect(copy.kind).toBe(farmer.kind)
+    expect(copy.doll).toEqual(farmer.doll)
+    expect(copy.voice).toBe('F')
+
+    copy.lines.push('Something else.')
+    expect(farmer.lines).not.toContain('Something else.')
+  })
+
+  it('copies the conversation and points it at the new body', () => {
+    const project = talkative()
+    const farmer = characterAt(project, 3, 2)!
+    const copy = duplicateCharacter(project, farmer.id)!
+    expect(copy.conversationId).not.toBe('t1')
+
+    const mine = project.conversations.find((talk) => talk.id === copy.conversationId)
+    expect(mine).toBeDefined()
+    expect(mine!.ownerId).toBe(copy.id)
+    // The links between the copied nodes still hold: the fork goes to the
+    // second node and the second node comes back to the first.
+    const first = mine!.nodes.find((node) => node.lines.includes('Morning.'))!
+    const second = mine!.nodes.find((node) => node.lines.includes('Mind the well.'))!
+    expect(first.id).not.toBe('n1')
+    expect(first.choices[0].to).toBe(second.id)
+    expect(second.next).toBe(first.id)
+
+    // The original is untouched, and no node id is used twice in the project.
+    const original = project.conversations.find((talk) => talk.id === 't1')!
+    expect(original.ownerId).toBe(farmer.id)
+    expect(original.nodes.map((node) => node.id)).toEqual(['n1', 'n2'])
+    const ids: string[] = []
+    for (const talk of project.conversations) {
+      for (const node of talk.nodes) ids.push(node.id)
+    }
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('leaves a quiet copy when there is nothing to say', () => {
+    const project = testProject()
+    const cat = placeCharacter(project, 'cat', 6, 6)
+    const copy = duplicateCharacter(project, cat.id)!
+    expect(copy.conversationId).toBeNull()
+    expect(project.conversations).toHaveLength(0)
+  })
+
+  it('never copies the hero', () => {
+    const project = testProject()
+    expect(duplicateCharacter(project, 'hero')).toBeNull()
+    expect(duplicateCharacter(project, 'nobody')).toBeNull()
   })
 })
 

@@ -70,6 +70,8 @@ export interface PanelHandlers {
   askAi(): void
   /** Opens the window where a character's conversation is written. */
   openTalk(id: string): void
+  /** Another character like this one, next to it, with a copy of its talk. */
+  duplicateCharacter(id: string): void
 }
 
 function smallCanvas(width: number, height: number): HTMLCanvasElement {
@@ -350,6 +352,18 @@ function renderCharacterCard(
     spriteFor(project, selected.kind, selected.sheetId, selected.doll),
     sheet ? sheet.name : t(CHARACTERS[selected.kind].name)
   )
+
+  // Another one of these, two lines different: the way a crowd is made.
+  if (selected.kind !== 'hero') {
+    const tools = document.createElement('div')
+    tools.className = 'row'
+    const again = button('ghost small', t('Duplicate'))
+    again.dataset.act = 'duplicate-character'
+    again.title = t('Same look and the same talk, to change here.')
+    again.addEventListener('click', () => handlers.duplicateCharacter(selected.id))
+    tools.append(again)
+    container.append(tools)
+  }
 
   const ownSheet = select(sheetOptions(project), selected.sheetId ?? '')
   ownSheet.addEventListener('change', () =>

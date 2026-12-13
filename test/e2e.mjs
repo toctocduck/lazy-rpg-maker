@@ -785,6 +785,24 @@ async function run(language, port, expected) {
         buttons: type === 'mouseReleased' ? 0 : 1,
         clickCount: 1
       })
+    // The right button: the menu of the thing under the pointer.
+    const rightClick = async (x, y) => {
+      for (const type of ['mousePressed', 'mouseReleased']) {
+        await page.send('Input.dispatchMouseEvent', {
+          type,
+          x,
+          y,
+          button: 'right',
+          buttons: type === 'mouseReleased' ? 0 : 2,
+          clickCount: 1
+        })
+      }
+    }
+    const characterCount = async () => {
+      const text = String(await page.evaluate('document.getElementById("counts").textContent'))
+      const match = text.match(new RegExp(`(\\d+) ${expected.charactersWord}`))
+      return match ? Number(match[1]) : -1
+    }
     const press = async (code, key, vk) => {
       await page.send('Input.dispatchKeyEvent', {
         type: 'keyDown',
@@ -2202,6 +2220,126 @@ async function run(language, port, expected) {
     )
     await sleep(700)
 
+    // --- The menu beside the thing: the commands of what stands there
+    // Without a mouse first, because it also says where the hero is: Escape lets
+    // go of the cursor, a cursor that is nowhere starts on the hero again.
+    const escapeKey = async () => {
+      await page.send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'Escape', key: 'Escape', windowsVirtualKeyCode: 27 })
+      await page.send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Escape', key: 'Escape', windowsVirtualKeyCode: 27 })
+    }
+    const shiftF10 = async () => {
+      await page.send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        code: 'F10',
+        key: 'F10',
+        windowsVirtualKeyCode: 121,
+        modifiers: 8
+      })
+      await page.send('Input.dispatchKeyEvent', {
+        type: 'keyUp',
+        code: 'F10',
+        key: 'F10',
+        windowsVirtualKeyCode: 121,
+        modifiers: 8
+      })
+    }
+    const menuOpen = () =>
+      page.evaluate('document.querySelectorAll(\'[data-menu="open"]\').length')
+    const menuItems = () =>
+      page.evaluate('document.querySelectorAll(\'[data-menu="open"] .context-item\').length')
+    const menuTitle = () =>
+      page.evaluate('document.querySelector(\'[data-menu="open"] .context-title\')?.textContent ?? "none"')
+
+    await page.evaluate('document.getElementById("map").focus()')
+    await escapeKey()
+    await sleep(250)
+    await shiftF10()
+    await sleep(350)
+    check(
+      `${expected.lang}: Shift+F10 opens the menu of the cell under the cursor`,
+      (await menuOpen()) === 1 && (await menuItems()) === 1 && (await menuTitle()).trim() === expected.hero,
+      `${await menuOpen()} menus, ${await menuItems()} items, "${await menuTitle()}"`
+    )
+    check(
+      `${expected.lang}: the menu never leaves the window`,
+      (await page.evaluate(`(() => {
+        const r = document.querySelector('[data-menu="open"]').getBoundingClientRect()
+        return r.left >= 0 && r.top >= 0 &&
+          r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1
+      })()`)) === true
+    )
+    // Where the menu put itself: that corner is the cell it belongs to, so the
+    // mouse can be tried on the very same cell.
+    const anchor = await page.evaluate(`(() => {
+      const r = document.querySelector('[data-menu="open"]').getBoundingClientRect()
+      return { x: r.left + 3, y: r.top + 3 }
+    })()`)
+    await escapeKey()
+    await sleep(300)
+    check(
+      `${expected.lang}: Escape closes the menu and stops there`,
+      (await menuOpen()) === 0 &&
+        String(await page.evaluate('document.querySelector("#card h3 span").textContent')).trim() ===
+          expected.hero
+    )
+    await rightClick(anchor.x, anchor.y)
+    await sleep(400)
+    check(
+      `${expected.lang}: the right button opens the menu of what is under it`,
+      (await menuOpen()) === 1 && (await menuItems()) === 1 && (await menuTitle()).trim() === expected.hero,
+      `${await menuOpen()} menus, ${await menuItems()} items, "${await menuTitle()}"`
+    )
+    await escapeKey()
+    await sleep(300)
+
+    // --- Another one like this, from the card of a farmer put down by hand
+    await page.evaluate(
+      `[...document.querySelectorAll('#characters .character')].find((node) => ['Farmer', 'Contadino'].includes(node.getAttribute('aria-label'))).click()`
+    )
+    await sleep(300)
+    // Away from the middle and from the cell the horse uses in a moment.
+    await mouse('mousePressed', box.x - 180, box.y + 120)
+    await mouse('mouseReleased', box.x - 180, box.y + 120)
+    await sleep(600)
+    check(
+      `${expected.lang}: a farmer is in hand, with the commands of a person`,
+      String(await page.evaluate('document.querySelector("#card h3 span").textContent')).trim() ===
+        expected.farmer &&
+        (await page.evaluate('document.querySelectorAll(\'[data-act="duplicate-character"]\').length')) === 1
+    )
+    const countBefore = await characterCount()
+    const farmersBefore = JSON.parse(
+      readFileSync(join(app.userData, 'draft.json'), 'utf8')
+    ).places[0].characters.filter((one) => one.kind === 'farmer').length
+    await page.evaluate('document.querySelector(\'[data-act="duplicate-character"]\').click()')
+    await sleep(900)
+    check(
+      `${expected.lang}: Duplicate puts another one in the world`,
+      (await characterCount()) === countBefore + 1,
+      `${countBefore} → ${await characterCount()}`
+    )
+    check(
+      `${expected.lang}: the copy is the one now in hand, and it is the same kind`,
+      String(await page.evaluate('document.querySelector("#card h3 span").textContent')).trim() ===
+        expected.farmer
+    )
+    const withCopy = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    const farmers = withCopy.places[0].characters.filter((one) => one.kind === 'farmer')
+    check(
+      `${expected.lang}: the copy stands on its own cell, not on the original`,
+      farmers.length >= farmersBefore + 1 &&
+        new Set(farmers.map((one) => `${one.x},${one.y}`)).size === farmers.length,
+      `${farmers.map((one) => `${one.x},${one.y}`).join(' ')}`
+    )
+    // A copy is a change like any other: one undo, and the scene is as it was.
+    await page.evaluate('document.getElementById("undo").click()')
+    await sleep(600)
+    check(
+      `${expected.lang}: undo takes the copy away`,
+      (await characterCount()) === countBefore,
+      `${await characterCount()} against ${countBefore}`
+    )
+
     // --- A horse: the hero can ride it, and the card says how
     await page.evaluate(
       `[...document.querySelectorAll('#characters .character')].find((node) => ['Horse', 'Cavallo'].includes(node.getAttribute('aria-label'))).click()`
@@ -2650,10 +2788,13 @@ if (!only || only === 'en-US')
   appName: 'Lazy RPG Maker',
   paint: 'Paint',
   painted: 'painted',
+  charactersWord: 'characters',
+  duplicate: 'Duplicate',
   starterName: 'The lazy village',
   starterPlace: 'The village',
   secondScene: 'Scene 2',
   farmer: 'Farmer',
+  hero: 'Hero',
   horse: 'Horse',
   writeTalk: 'Write the conversation',
   talk: 'The conversation',
@@ -2668,10 +2809,13 @@ if (!only || only === 'it-IT')
   appName: 'Lazy RPG Maker',
   paint: 'Dipingi',
   painted: 'dipinte',
+  charactersWord: 'personaggi',
+  duplicate: 'Duplica',
   starterName: 'Il villaggio dei pigri',
   starterPlace: 'Il villaggio',
   secondScene: 'Scenario 2',
   farmer: 'Contadino',
+  hero: 'Eroe',
   horse: 'Cavallo',
   writeTalk: 'Scrivi la conversazione',
   talk: 'La conversazione',
