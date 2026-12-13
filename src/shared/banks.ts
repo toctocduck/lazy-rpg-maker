@@ -61,7 +61,7 @@ export interface SoundBank {
 export const BUILT_IN_BANK: SoundBank = {
   id: 'n64',
   name: 'N64 set',
-  note: 'Oscillators and envelopes, after the console that had four channels and no samples. Nothing to download.',
+  note: 'Oscillators and envelopes, modelled on the console with four channels and no samples. Nothing to download.',
   downloaded: true,
   voices: [
     {

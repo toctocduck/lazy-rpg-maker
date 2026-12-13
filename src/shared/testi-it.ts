@@ -531,10 +531,10 @@ export const ITALIAN: Record<string, string> = {
     'Voce per i personaggi F',
   'Voice for M characters':
     'Voce per i personaggi M',
-  'Kokoro reads English. A line in Italian goes back to the voice of the system.':
+  'Kokoro reads English only. An Italian line uses the voice of the system.':
     'Kokoro legge l\'inglese. Una riga in italiano torna alla voce del sistema.',
-  'Nothing here reaches the exported game, which keeps the voices of the system.':
-    'Niente di questo arriva al gioco esportato, che usa le voci del sistema.',
+  'The exported game does not use this engine: it uses the voices of the system.':
+    'Il gioco esportato non usa questo motore: usa le voci del sistema.',
   'Emma, England':
     'Emma, Inghilterra',
   'George, England':

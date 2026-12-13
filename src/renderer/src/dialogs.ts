@@ -2520,9 +2520,9 @@ function kokoroSection(
     make(
       'p',
       'muted',
-      t('Kokoro reads English. A line in Italian goes back to the voice of the system.')
+      t('Kokoro reads English only. An Italian line uses the voice of the system.')
     ),
-    make('p', 'muted', t('Nothing here reaches the exported game, which keeps the voices of the system.'))
+    make('p', 'muted', t('The exported game does not use this engine: it uses the voices of the system.'))
   )
   return nodes
 }
