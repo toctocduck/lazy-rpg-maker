@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { buildGameHtml, safeFileName } from '../shared/export-html'
 import { normalizeProject } from '../shared/doc'
 import { normalizePrefs, prefsLanguage, type AppPrefs } from '../shared/prefs'
+import { bankDownload, bankRead, bankRemove, bankStatus } from './bank'
 import { kokoroLoad, kokoroQuiet, kokoroRemove, kokoroSay, kokoroStatus, kokoroUnload } from './kokoro'
 import { setLanguage, t } from '../shared/i18n'
 import type { FileResult, MenuAction, OpenResult, SystemInfo, VoiceRequest } from '../shared/api'
@@ -282,6 +283,19 @@ function registerHandlers(): void {
   // The voice engine of this computer. Everything stays on the machine: the
   // model is downloaded once from the page of its authors, and read from the
   // disk afterwards.
+  ipcMain.handle('bank:status', () => bankStatus())
+  ipcMain.handle('bank:download', async () => {
+    await bankDownload((progress) => {
+      mainWindow?.webContents.send('bank:progress', progress)
+    })
+    return bankStatus()
+  })
+  ipcMain.handle('bank:read', (_event, instrument: string) => bankRead(String(instrument)))
+  ipcMain.handle('bank:remove', async () => {
+    await bankRemove()
+    return bankStatus()
+  })
+
   ipcMain.handle('voice:status', () => kokoroStatus())
 
   ipcMain.handle('voice:load', async () => {

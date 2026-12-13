@@ -87,6 +87,8 @@ import {
 } from './panels'
 import { findAi } from '../../shared/ai'
 import { setVoiceEngine } from '../../shared/voice'
+import { setSamplePlayer } from '../../shared/sound'
+import { playSample } from './sampled'
 import {
   mascotApply,
   mascotStart,
@@ -2360,6 +2362,9 @@ async function boot(): Promise<void> {
   })
   mascotApply(prefs)
   applyVoice()
+  // The window is the only thing that knows how to read a sampled bank; the
+  // exported game leaves this empty and sounds like a console, as it should.
+  setSamplePlayer({ play: (ask) => playSample(ask) })
   // A voice list can arrive a moment after the window opens.
   if ('speechSynthesis' in window) {
     window.speechSynthesis.addEventListener('voiceschanged', () => {

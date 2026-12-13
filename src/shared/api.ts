@@ -64,6 +64,15 @@ export interface LazyApi {
     remove(): Promise<VoiceStatus>
     listen(callback: (progress: VoiceProgress) => void): () => void
   }
+  /** The sampled bank: eight instruments, downloaded once. */
+  bank: {
+    status(): Promise<BankStatus>
+    download(): Promise<BankStatus>
+    /** The notes of one instrument, as the soundfont writes them. */
+    read(instrument: string): Promise<string | null>
+    remove(): Promise<BankStatus>
+    listen(callback: (progress: BankProgress) => void): () => void
+  }
   system: {
     language(): Promise<string>
     info(): Promise<SystemInfo>
@@ -97,6 +106,23 @@ export interface VoiceRequest {
   voice: string
   speed?: number
   language?: string
+}
+
+/** How much of the sampled bank is on the disk. */
+export interface BankStatus {
+  files: number
+  bytes: number
+  cached: boolean
+  busy: boolean
+}
+
+/** What the window hears while the instruments arrive. */
+export interface BankProgress {
+  status: 'file' | 'done' | 'error'
+  name?: string
+  loaded?: number
+  total?: number
+  message?: string
 }
 
 /** Commands coming from the application menu. */

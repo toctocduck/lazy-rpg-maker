@@ -550,6 +550,15 @@ export const ITALIAN: Record<string, string> = {
 
 
   // Le banche di suoni
+  'General MIDI': 'General MIDI',
+  'Bells': 'Campanelle',
+  'The sampled bank is not here: the oscillators play.':
+    'La banca campionata non c\'è: suonano gli oscillatori.',
+  'Download the General MIDI bank': 'Scarica la banca General MIDI',
+  'General MIDI is arriving...': 'General MIDI in arrivo...',
+  'General MIDI is here: the sampled voices play.':
+    'General MIDI c\'è: suonano le voci campionate.',
+  'Remove the sampled bank': 'Rimuovi la banca campionata',
   'Oscillators': 'Oscillatori',
   'N64 palette': 'Palette N64',
   'Ocarina': 'Ocarina',

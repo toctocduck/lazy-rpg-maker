@@ -160,6 +160,22 @@ function numberInput(value: number, min: number, max: number): HTMLInputElement 
   return input
 }
 
+/** Whether the sampled bank is on the disk: asked once, then kept. */
+let sampledReady = false
+let sampledAsked = false
+
+function askSampledBank(again: () => void): void {
+  if (sampledAsked) return
+  sampledAsked = true
+  const api = typeof window === 'undefined' ? undefined : window.lazy?.bank
+  if (!api) return
+  void api.status().then((status) => {
+    if (status.cached === sampledReady) return
+    sampledReady = status.cached
+    again()
+  })
+}
+
 function selectOf(
   options: Array<{ value: string; label: string; group?: string }>,
   value: string
@@ -476,7 +492,9 @@ function trackPanel(song: Song): HTMLElement {
       (id) => id !== 'noise'
     ).map((id) => ({ value: `osc:${id}`, label: instrumentName(id), group: t('Oscillators') }))
     for (const bank of BANKS) {
-      if (!bank.downloaded) continue
+      // The sampled bank is offered only when its instruments are on the disk:
+      // a list of voices that play nothing is a list that lies.
+      if (!bank.downloaded && !(bank.id === 'gm' && sampledReady)) continue
       for (const voice of bank.voices) {
         options.push({ value: `bank:${voice.id}`, label: t(voice.name), group: t(bank.name) })
       }
@@ -503,6 +521,39 @@ function trackPanel(song: Song): HTMLElement {
       draw()
     })
     box.append(field(t('Instrument'), instrument))
+
+    // The sampled bank, when it is not here: one button, the megabytes, and the
+    // way back. Nothing is downloaded unless somebody asks for it.
+    const bankApi = typeof window === 'undefined' ? undefined : window.lazy?.bank
+    if (bankApi) {
+      askSampledBank(draw)
+      if (!sampledReady) {
+        const line = make('p', 'muted', t('The sampled bank is not here: the oscillators play.'))
+        const download = make('button', 'ghost small', t('Download the General MIDI bank'))
+        download.type = 'button'
+        download.dataset.act = 'download-bank'
+        download.addEventListener('click', () => {
+          line.textContent = t('General MIDI is arriving...')
+          void bankApi.download().then((status) => {
+            sampledReady = status.cached
+            draw()
+          })
+        })
+        box.append(line, download)
+      } else {
+        const status = make('p', 'muted', t('General MIDI is here: the sampled voices play.'))
+        const remove = make('button', 'ghost small', t('Remove the sampled bank'))
+        remove.type = 'button'
+        remove.dataset.act = 'remove-bank'
+        remove.addEventListener('click', () => {
+          void bankApi.remove().then(() => {
+            sampledReady = false
+            draw()
+          })
+        })
+        box.append(status, remove)
+      }
+    }
     if (track.instrument === 'pulse') {
       const duty = selectOf(
         DUTIES.map((value) => ({ value: String(value), label: `${value}%` })),

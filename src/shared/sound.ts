@@ -37,6 +37,28 @@ import {
   type Track
 } from './music'
 
+/**
+ * Who plays the sampled voices, when there is such a thing: the window of this
+ * maker registers a player, the exported game registers nothing and keeps the
+ * oscillators, which is what one HTML file can carry.
+ */
+export interface SamplePlayer {
+  play(ask: {
+    instrument: string
+    pitch: number
+    at: number
+    into: AudioNode
+    ctx: BaseAudioContext
+    level: number
+  }): boolean
+}
+
+let samplePlayer: SamplePlayer | null = null
+
+export function setSamplePlayer(player: SamplePlayer | null): void {
+  samplePlayer = player
+}
+
 /** How far ahead notes are booked. One frame lasts less than this. */
 const LOOKAHEAD = 0.25
 /** Where a noise sample is taken from, in steps per second, before pitching. */
@@ -342,6 +364,22 @@ function scheduleMelody(
     osc.frequency.value = frequency
     return osc
   }
+
+  // A sampled voice first: the bank says which instrument, the player says
+  // whether the note is decoded yet. When it is not, the oscillator below plays
+  // it, so the song is never silent while the bank warms up.
+  const sampled =
+    voice?.sample && samplePlayer
+      ? samplePlayer.play({
+          instrument: voice.sample,
+          pitch,
+          at,
+          into: gain,
+          ctx,
+          level
+        })
+      : false
+  if (sampled) return
 
   const osc = clean()
   if (vibrato) vibrato.connect(osc.detune)

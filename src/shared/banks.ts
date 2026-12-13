@@ -31,6 +31,11 @@ export interface VoiceShape {
   breath?: number
   /** A second oscillator, this many cents away: what makes two saws a string. */
   detune?: number
+  /**
+   * A sampled voice: which instrument of the sampled bank it is. Null on every
+   * recipe of the palette, which is played with oscillators.
+   */
+  sample?: string
 }
 
 export interface BankVoice {
@@ -38,6 +43,8 @@ export interface BankVoice {
   id: string
   name: string
   shape: VoiceShape
+  /** A sampled voice: the instrument to ask the player of the bank for. */
+  sample?: string
 }
 
 export interface SoundBank {
@@ -139,8 +146,36 @@ export const BUILT_IN_BANK: SoundBank = {
   ]
 }
 
-/** Every bank the window lists. The sampled ones are added by the downloader. */
-export const BANKS: SoundBank[] = [BUILT_IN_BANK]
+/**
+ * The sampled bank: FluidR3 General MIDI, the free soundfont (MIT) that every
+ * player of MIDI files already has. It is not in the application: the eight
+ * instruments below arrive with a download, one file each, and until then the
+ * oscillator under each voice plays instead.
+ */
+export const SAMPLED_BANK: SoundBank = {
+  id: 'gm',
+  name: 'General MIDI',
+  note: 'Sampled instruments of the free FluidR3 soundfont. About 40 MB, downloaded once.',
+  downloaded: false,
+  voices: [
+    { id: 'gm-ocarina', name: 'Ocarina', sample: 'ocarina', shape: { sample: 'ocarina', wave: 'sine', attack: 0.02, fall: 0.16, hold: 0.85 } },
+    { id: 'gm-strings', name: 'Strings', sample: 'string_ensemble_1', shape: { sample: 'string_ensemble_1', wave: 'saw', attack: 0.1, fall: 0.3, hold: 0.8 } },
+    { id: 'gm-harp', name: 'Harp', sample: 'orchestral_harp', shape: { sample: 'orchestral_harp', wave: 'triangle', attack: 0.004, fall: 0.5, hold: 0.25 } },
+    { id: 'gm-timpani', name: 'Timpani', sample: 'timpani', shape: { sample: 'timpani', wave: 'sine', attack: 0.004, fall: 0.3, hold: 0.15 } },
+    { id: 'gm-brass', name: 'Brass', sample: 'brass_section', shape: { sample: 'brass_section', wave: 'saw', attack: 0.05, fall: 0.2, hold: 0.75 } },
+    { id: 'gm-choir', name: 'Choir', sample: 'choir_aahs', shape: { sample: 'choir_aahs', wave: 'triangle', attack: 0.2, fall: 0.3, hold: 0.9 } },
+    { id: 'gm-flute', name: 'Flute', sample: 'flute', shape: { sample: 'flute', wave: 'sine', attack: 0.04, fall: 0.1, hold: 0.9 } },
+    { id: 'gm-bells', name: 'Bells', sample: 'tubular_bells', shape: { sample: 'tubular_bells', wave: 'sine', attack: 0.002, fall: 0.9, hold: 0.05 } }
+  ]
+}
+
+/** Every bank the window lists: the one that is here, and the one that arrives. */
+export const BANKS: SoundBank[] = [BUILT_IN_BANK, SAMPLED_BANK]
+
+/** The instruments of the sampled bank, as the files of the soundfont name them. */
+export const SAMPLED_INSTRUMENTS = SAMPLED_BANK.voices
+  .map((voice) => voice.sample)
+  .filter((one): one is string => Boolean(one))
 
 /** The voice of a song, by the name the project keeps. Null is an oscillator. */
 export function voiceOf(id: string | null | undefined): BankVoice | null {
