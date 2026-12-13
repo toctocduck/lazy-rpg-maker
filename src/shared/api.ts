@@ -41,28 +41,10 @@ export interface LazyApi {
     /** Opens a saved project. Returns its content, or null if you cancel. */
     importJson(): Promise<OpenResult>
   }
-  /** The preferences of the software: language, theme, the helper. */
+  /** The preferences of the software: language and theme. */
   prefs: {
     read(): Promise<string | null>
     write(json: string): Promise<void>
-  }
-  /**
-   * The voice engine that runs on this computer. Absent, the window keeps the
-   * voices of the system it already has.
-   */
-  voice: {
-    status(): Promise<VoiceStatus>
-    /** Downloads the model the first time, then loads it. Progress arrives on listen(). */
-    load(): Promise<VoiceStatus>
-    /** Reads one line: a WAV file in base64, or null when it cannot. */
-    say(request: VoiceRequest): Promise<string | null>
-    /** Forgets the line being made. */
-    quiet(): Promise<void>
-    /** Frees the memory, keeping the files. */
-    unload(): Promise<void>
-    /** Deletes the files, so the disk goes back to where it was. */
-    remove(): Promise<VoiceStatus>
-    listen(callback: (progress: VoiceProgress) => void): () => void
   }
   /** The sampled bank: eight instruments, downloaded once. */
   bank: {
@@ -81,31 +63,6 @@ export interface LazyApi {
     openLink(url: string): Promise<void>
     platform: string
   }
-}
-
-/** How much of the voice model is on the disk, and whether it is loaded. */
-export interface VoiceStatus {
-  cached: boolean
-  bytes: number
-  busy: boolean
-  ready: boolean
-}
-
-/** What the window hears while a model arrives. */
-export interface VoiceProgress {
-  status: 'download' | 'load' | 'ready' | 'error'
-  file?: string
-  loaded?: number
-  total?: number
-  message?: string
-}
-
-/** One line to read: the text, the voice, how fast and in which language. */
-export interface VoiceRequest {
-  text: string
-  voice: string
-  speed?: number
-  language?: string
 }
 
 /** How much of the sampled bank is on the disk. */

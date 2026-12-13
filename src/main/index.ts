@@ -8,19 +8,12 @@ import { buildGameHtml, safeFileName } from '../shared/export-html'
 import { normalizeProject } from '../shared/doc'
 import { normalizePrefs, prefsLanguage, type AppPrefs } from '../shared/prefs'
 import { bankDownload, bankRead, bankRemove, bankStatus } from './bank'
-import { kokoroLoad, kokoroQuiet, kokoroRemove, kokoroSay, kokoroStatus, kokoroUnload } from './kokoro'
 import { setLanguage, t } from '../shared/i18n'
-import type { FileResult, MenuAction, OpenResult, SystemInfo, VoiceRequest } from '../shared/api'
+import type { FileResult, MenuAction, OpenResult, SystemInfo } from '../shared/api'
 
 const APP_NAME = 'Lazy RPG Maker'
 
 app.setName(APP_NAME)
-
-// The voices of the system. Chromium keeps speech synthesis switched off on
-// Linux unless it is told that a speech dispatcher is there, and both the helper
-// and the game speak through it: without this line the list of voices is empty
-// and nothing is ever read aloud.
-app.commandLine.appendSwitch('enable-speech-dispatcher')
 
 let mainWindow: BrowserWindow | null = null
 
@@ -63,7 +56,7 @@ function createWindow(): void {
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
-      // The helper that writes dialogue with you is a page in a panel, not a
+      // The AI page that writes dialogue with you is a page in a panel, not a
       // window of its own: it is a webview, and it needs to be allowed.
       webviewTag: true
     }
@@ -280,9 +273,9 @@ function registerHandlers(): void {
     createMenu()
   })
 
-  // The voice engine of this computer. Everything stays on the machine: the
-  // model is downloaded once from the page of its authors, and read from the
-  // disk afterwards.
+  // The sampled bank of this computer. Everything stays on the machine: the
+  // instruments are downloaded once from the page of their authors, and read
+  // from the disk afterwards.
   ipcMain.handle('bank:status', () => bankStatus())
   ipcMain.handle('bank:download', async () => {
     await bankDownload((progress) => {
@@ -294,24 +287,6 @@ function registerHandlers(): void {
   ipcMain.handle('bank:remove', async () => {
     await bankRemove()
     return bankStatus()
-  })
-
-  ipcMain.handle('voice:status', () => kokoroStatus())
-
-  ipcMain.handle('voice:load', async () => {
-    await kokoroLoad((progress) => {
-      mainWindow?.webContents.send('voice:progress', progress)
-    })
-    return kokoroStatus()
-  })
-
-  ipcMain.handle('voice:say', async (_event, request: VoiceRequest) => kokoroSay(request))
-  ipcMain.handle('voice:quiet', () => kokoroQuiet())
-  ipcMain.handle('voice:unload', () => kokoroUnload())
-
-  ipcMain.handle('voice:remove', async () => {
-    await kokoroRemove()
-    return kokoroStatus()
   })
 
   ipcMain.handle('system:showFile', async (_event, path: string) => {

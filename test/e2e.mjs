@@ -252,9 +252,6 @@ async function launch(port, language) {
 /** Builds the same single file the app exports, using the autosave as source. */
 function writeGameFile(userData) {
   const project = JSON.parse(readFileSync(join(userData, 'draft.json'), 'utf8'))
-  // The exported game is built with voices on, so the export carries the code
-  // path that reads the box aloud and the run proves it does not throw.
-  project.rules.voice = 'on'
   const runtime = readFileSync(join(ROOT, 'out/runtime/gioco.js'), 'utf8')
   const data = JSON.stringify(project)
     .replace(/</g, '\\u003c')
@@ -307,23 +304,6 @@ async function run(language, port, expected) {
       (await page.evaluate('document.querySelectorAll("#welcome-body select option").length')) === 3 &&
         (await page.evaluate('document.getElementById("welcome-menu").checked')) === true
     )
-    // --- The helper before the first touch: it greets, and it waits. The window
-    // opens with a field focused, and a note nobody asked for reads as an
-    // interruption.
-    const greeting = String(
-      await page.evaluate('document.getElementById("mascot-text").textContent')
-    )
-    await page.evaluate('document.getElementById("game-name").focus()')
-    await sleep(250)
-    const afterFocus = String(
-      await page.evaluate('document.getElementById("mascot-text").textContent')
-    )
-    check(
-      `${expected.lang}: the helper greets, and does not read a field nobody touched`,
-      greeting.length > 60 && afterFocus === greeting,
-      `${greeting.slice(0, 40)} / ${afterFocus.slice(0, 40)}`
-    )
-
     await page.evaluate('document.getElementById("welcome-example").click()')
     await sleep(700)
     check(
@@ -404,7 +384,7 @@ async function run(language, port, expected) {
     check(
       `${expected.lang}: the API is exposed`,
       (await page.evaluate('Object.keys(window.lazy).sort().join(",")')) ===
-        'autosave,bank,game,prefs,project,system,voice'
+        'autosave,bank,game,prefs,project,system'
     )
 
     // --- The rules window: tabs, the fonts, the text size, the live preview
@@ -462,22 +442,6 @@ async function run(language, port, expected) {
       `${expected.lang}: the preview draws something, not an empty box`,
       (await page.evaluate(
         '(() => { const node = document.querySelector(".text-preview"); if (!node) return false; const ink = node.getContext("2d").getImageData(0, 0, node.width, node.height).data; let dark = 0; for (let i = 0; i < ink.length; i += 4) { if (ink[i] + ink[i + 1] + ink[i + 2] < 300) dark += 1 } return dark > 40 })()'
-      )) === true
-    )
-    check(
-      `${expected.lang}: the voices are off until somebody asks for them`,
-      (await page.evaluate(
-        '[...document.querySelectorAll("select")].find((node) => node.dataset.field === "Voices in the game").value'
-      )) === 'off'
-    )
-    await page.evaluate(
-      '(() => { const node = [...document.querySelectorAll("select")].find((entry) => entry.dataset.field === "Voices in the game"); node.value = "on"; node.dispatchEvent(new Event("change")) })()'
-    )
-    await sleep(400)
-    check(
-      `${expected.lang}: a world with voices keeps the tab where it was`,
-      (await page.evaluate(
-        'document.querySelector(".rules-tabs .tab.active").classList.contains("tab-words")'
       )) === true
     )
     // The finish of the picture: the Color screen, chosen in the same tab.
@@ -561,32 +525,10 @@ async function run(language, port, expected) {
       `saved ${styled.style.font} / ${styled.style.size}`
     )
     check(
-      `${expected.lang}: and with the voices the world was given`,
-      styled.rules.voice === 'on',
-      `saved ${styled.rules.voice}`
-    )
-    check(
       `${expected.lang}: and with the inks it was finished in`,
       styled.rules.finish === 'gbc',
       `saved ${styled.rules.finish}`
     )
-    // Back to silence: the rest of the walk through the menu is the one the
-    // other checks know, and a row more would move every door a step down.
-    await page.evaluate('document.getElementById("rules").click()')
-    await sleep(250)
-    await page.evaluate('document.querySelector(".rules-tabs .tab-words").click()')
-    await sleep(200)
-    await page.evaluate(
-      '(() => { const node = [...document.querySelectorAll("select")].find((entry) => entry.dataset.field === "Voices in the game"); node.value = "off"; node.dispatchEvent(new Event("change")) })()'
-    )
-    await sleep(500)
-    await page.evaluate('document.querySelector(`.view[data-view=rules] .view-back`).click()')
-    await sleep(600)
-    check(
-      `${expected.lang}: a world can go back to a silent box`,
-      JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8')).rules.voice === 'off'
-    )
-
     // --- The preferences: they belong to the editor, and they are written down
     await page.evaluate('document.getElementById("prefs").click()')
     await sleep(250)
@@ -601,67 +543,6 @@ async function run(language, port, expected) {
       (await page.evaluate(
         '[...document.querySelectorAll("#prefs-body select")].find((node) => node.dataset.field === "Theme").options.length'
       )) === 7
-    )
-    // Two engines: the voices of the system, always there, and the model that
-    // has to be downloaded. The section below the choice appears with it.
-    check(
-      `${expected.lang}: there are two voice engines to choose from`,
-      (await page.evaluate(
-        '[...document.querySelectorAll("#prefs-body select")].find((node) => node.dataset.field === "Voice engine").options.length'
-      )) === 2
-    )
-    await page.evaluate(`(() => {
-      const select = [...document.querySelectorAll('#prefs-body select')].find((node) => node.dataset.field === 'Voice engine')
-      select.value = 'kokoro'
-      select.dispatchEvent(new Event('change', { bubbles: true }))
-    })()`)
-    await sleep(400)
-    check(
-      `${expected.lang}: choosing the model shows its download, its voices and what it cannot read`,
-      (await page.evaluate(`(() => {
-        const fields = [...document.querySelectorAll('#prefs-body select')].map((node) => node.dataset.field)
-        const words = document.getElementById('prefs-body').textContent
-        return (
-          fields.includes('Voice for F characters') &&
-          fields.includes('Voice for M characters') &&
-          /92 MB|Download/.test(words)
-        )
-      })()`)) === true
-    )
-    await page.evaluate(`(() => {
-      const select = [...document.querySelectorAll('#prefs-body select')].find((node) => node.dataset.field === 'Voice engine')
-      select.value = 'system'
-      select.dispatchEvent(new Event('change', { bubbles: true }))
-    })()`)
-    await sleep(300)
-
-    check(
-      `${expected.lang}: the helper has its own switches`,
-      (await page.evaluate(
-        '[...document.querySelectorAll("#prefs-body select")].filter((node) => ["The helper in the corner", "Its button", "Its voice", "Its tone", "Speaking"].includes(node.dataset.field)).length'
-      )) === 5
-    )
-    // The list of voices a person chooses from. A speech dispatcher built on
-    // espeak answers with every language crossed with every variant it has:
-    // fifteen thousand names, and nearly all of them "Afrikaans+Adam".
-    const offered = await page.evaluate(
-      '[...document.querySelectorAll("#prefs-body select")].find((node) => node.dataset.field === "Its voice").options.length'
-    )
-    const variants = await page.evaluate(
-      `[...[...document.querySelectorAll("#prefs-body select")].find((node) => node.dataset.field === "Its voice").options].filter((one) => one.textContent.includes("+")).length`
-    )
-    check(
-      `${expected.lang}: the voices offered are the plain ones, not the variants`,
-      offered >= 1 && offered <= 40 && variants === 0,
-      `${offered} voices, ${variants} variants`
-    )
-    await page.evaluate(
-      '(() => { const node = [...document.querySelectorAll("#prefs-body select")].find((entry) => entry.dataset.field === "Its tone"); node.value = "F"; node.dispatchEvent(new Event("change")) })()'
-    )
-    await sleep(400)
-    check(
-      `${expected.lang}: the helper is given a letter of its own`,
-      JSON.parse(readFileSync(join(app.userData, 'prefs.json'), 'utf8')).voiceBody === 'F'
     )
     await page.evaluate(
       '(() => { const node = [...document.querySelectorAll("#prefs-body select")].find((entry) => entry.dataset.field === "Theme"); node.value = "gruvbox"; node.dispatchEvent(new Event("change")) })()'
@@ -696,35 +577,6 @@ async function run(language, port, expected) {
     await page.evaluate('document.getElementById("prefs-close").click()')
     await sleep(200)
 
-    // --- The helper in the corner: it reads the field, it finds the field
-    check(
-      `${expected.lang}: the helper is there`,
-      (await page.evaluate('!document.getElementById("mascot").classList.contains("hidden")')) ===
-        true
-    )
-    // A click, not a programmatic focus: the note follows the person, and a
-    // window that lost the operating system's focus still answers a click.
-    const nameBox = await page.evaluate(`(() => {
-      const box = document.getElementById('game-name').getBoundingClientRect()
-      return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
-    })()`)
-    for (const type of ['mousePressed', 'mouseReleased']) {
-      await page.send('Input.dispatchMouseEvent', {
-        type,
-        x: nameBox.x,
-        y: nameBox.y,
-        button: 'left',
-        buttons: type === 'mouseReleased' ? 0 : 1,
-        clickCount: 1
-      })
-    }
-    await sleep(250)
-    const note = String(await page.evaluate('document.getElementById("mascot-text").textContent'))
-    check(
-      `${expected.lang}: it explains the field you touched`,
-      note.length > 40 && note.toLowerCase().includes(expected.titleWord),
-      note.slice(0, 60)
-    )
     // The bug this field used to have: typing wasd in it walked the camera away
     // and wrote nothing. A field owns the keyboard until it is left.
     await page.evaluate(
@@ -769,113 +621,7 @@ async function run(language, port, expected) {
       `now "${await page.evaluate('document.getElementById("game-name").value')}"`
     )
 
-    // The helper reads with the same engine the game uses: a stub records what
-    // it asked the system for, pitch included.
-    const patched = await page.evaluate(`(() => {
-      try {
-        window.__said = []
-        window.speechSynthesis.speak = (utterance) => {
-          window.__said.push({ text: utterance.text, pitch: utterance.pitch, rate: utterance.rate })
-        }
-        return true
-      } catch (problem) {
-        return String(problem)
-      }
-    })()`)
-    await page.evaluate('document.getElementById("mascot-say").click()')
-    await sleep(400)
-    const said = await page.evaluate('window.__said')
-    check(
-      `${expected.lang}: the helper reads the note with the voice letter it was given`,
-      patched === true && said.length === 1 && Math.abs(said[0].pitch - 1.25) < 0.001,
-      `stub ${patched} / ${JSON.stringify(said).slice(0, 80)}`
-    )
-    await page.evaluate(
-      '(() => { const node = document.getElementById("mascot-ask"); node.value = "water"; node.dispatchEvent(new Event("input")) })()'
-    )
-    await sleep(250)
-    check(
-      `${expected.lang}: it finds a field by its name`,
-      (await page.evaluate('document.querySelectorAll(".mascot-hit").length')) > 0
-    )
-    await page.evaluate('document.querySelector(".mascot-hit").click()')
-    await sleep(350)
-    check(
-      `${expected.lang}: and it opens the window where that field lives`,
-      (await page.evaluate(
-        '!document.querySelector(`.view[data-view=rules]`).classList.contains("hidden") && document.querySelector(".rules-tabs .tab-water").classList.contains("active")'
-      )) === true
-    )
-    await page.evaluate('document.querySelector(`.view[data-view=rules] .view-back`).click()')
-    await sleep(200)
-
-    // --- The helper goes somewhere: a scene by its name, a window by its name.
-    const find = async (word) => {
-      await page.evaluate(`(() => {
-        const box = document.getElementById('mascot-ask')
-        box.value = ${JSON.stringify(word)}
-        box.dispatchEvent(new Event('input', { bubbles: true }))
-      })()`)
-      await sleep(300)
-      return page.evaluate(
-        '[...document.querySelectorAll("#mascot-hits .mascot-hit")].map((one) => one.textContent)'
-      )
-    }
-    const sceneWord = await page.evaluate(
-      'document.querySelector(`.view-tab[data-view=scene]`).textContent.trim()'
-    )
-    const sceneName = await page.evaluate(
-      'document.querySelector("#places option").textContent.trim()'
-    )
-    const sceneHits = await find(sceneName)
-    check(
-      `${expected.lang}: a scene can be found by its name, and it says it is a scene`,
-      sceneHits.some((one) => one === sceneName + sceneWord),
-      sceneHits.join(' | ')
-    )
-    await page.evaluate(
-      `[...document.querySelectorAll('#mascot-hits .mascot-hit')].find((one) => one.textContent === ${JSON.stringify(
-        sceneName + sceneWord
-      )}).click()`
-    )
-    await sleep(600)
-    check(
-      `${expected.lang}: and a click on it opens that scene`,
-      (await page.evaluate(
-        '[...document.querySelectorAll(".view[data-view]")].filter((one) => !one.classList.contains("hidden")).map((one) => one.dataset.view).join()'
-      )) === 'scene' &&
-        (await page.evaluate('document.getElementById("places").value')) ===
-          (await page.evaluate('document.querySelector("#places option").value'))
-    )
-
-    // A window of the bar, by the name written on it.
-    const musicWord = await page.evaluate(
-      'document.querySelector(`.view-tab[data-view=music]`).textContent.trim()'
-    )
-    const windowHits = await find(musicWord)
-    // A window is offered last, after the fields, and it carries a word that says
-    // it is one: the label of the hit is the label of the tab.
-    const windowHit = windowHits[windowHits.length - 1] ?? ''
-    check(
-      `${expected.lang}: a window of the bar is offered too, and marked as one`,
-      windowHit.startsWith(musicWord) && windowHit.length > musicWord.length,
-      windowHits.join(' | ')
-    )
-    // The last one is the window: the search lists fields first, then where to go.
-    await page.evaluate(
-      `[...document.querySelectorAll('#mascot-hits .mascot-hit')].at(-1).click()`
-    )
-    await sleep(700)
-    check(
-      `${expected.lang}: and a click opens the music window`,
-      (await page.evaluate(
-        '!document.querySelector(`.view[data-view=music]`).classList.contains("hidden")'
-      )) === true
-    )
-    await page.evaluate('document.querySelector(`.view[data-view=music] .view-back`).click()')
-    await sleep(400)
-
-    // --- What is wrong: the same list the checks show, the first three here.
+    // --- What is wrong: a rule that makes the world impossible is reported.
     await page.evaluate('document.querySelector(`.view-tab[data-view=rules]`).click()')
     await sleep(700)
     const waterWas = await page.evaluate(
@@ -892,28 +638,21 @@ async function run(language, port, expected) {
     const issueCount = await page.evaluate(
       'document.querySelectorAll("#rules-body .issues li").length'
     )
-    await page.evaluate('document.querySelector(`.view-tab[data-view=scene]`).click()')
+    await page.evaluate('document.querySelector(".rules-tabs .tab-checks").click()')
     await sleep(400)
-    await page.evaluate('document.getElementById("mascot-check").click()')
-    await sleep(500)
-    const wrong = await page.evaluate(
-      '[...document.querySelectorAll("#mascot-hits .mascot-hit")].map((one) => one.textContent)'
+    const listed = await page.evaluate(
+      'document.querySelectorAll(".rules-panel[data-tab=checks] .issues li").length'
     )
     check(
-      `${expected.lang}: the helper reads what is wrong with the project`,
-      issueCount > 0 && wrong.length === Math.min(issueCount, 3),
-      `${issueCount} in the checks, ${wrong.length} in the helper: ${wrong[0] ?? ''}`
+      `${expected.lang}: the checks tab lists what is wrong with the project`,
+      issueCount > 0 && listed === issueCount,
+      `${issueCount} issues, ${listed} lines`
     )
-    await page.evaluate('document.querySelector("#mascot-hits .mascot-hit").click()')
-    await sleep(700)
     check(
-      `${expected.lang}: and the line opens the checks of the project`,
+      `${expected.lang}: and it is the tab the maker is looking at`,
       (await page.evaluate(
-        '[...document.querySelectorAll(".rules-tabs .tab")].find((one) => one.classList.contains("active"))?.textContent.trim()'
-      )) === expected.checksWord,
-      await page.evaluate(
-        '[...document.querySelectorAll(".rules-tabs .tab")].find((one) => one.classList.contains("active"))?.textContent.trim()'
-      )
+        'document.querySelector(".rules-tabs .tab.active").textContent.trim()'
+      )) === expected.checksWord
     )
     // The rule goes back, so the checks after this one find the world they know.
     await page.evaluate(
@@ -927,62 +666,6 @@ async function run(language, port, expected) {
     )
     await sleep(500)
     await page.evaluate('document.querySelector(`.view[data-view=rules] .view-back`).click()')
-    await sleep(300)
-
-    // With the voice on, the note is read once: a click on a result focuses the
-    // field, and the focus says the same note half a second later.
-    await page.evaluate('document.getElementById("prefs").click()')
-    await sleep(300)
-    await page.evaluate(
-      '(() => { const node = [...document.querySelectorAll("#prefs-body select")].find((entry) => entry.dataset.field === "Speaking"); node.value = "on"; node.dispatchEvent(new Event("change")) })()'
-    )
-    await sleep(300)
-    await page.evaluate('document.getElementById("prefs-close").click()')
-    await sleep(300)
-    await page.evaluate(`(() => {
-      window.__said = []
-      window.speechSynthesis.speak = (utterance) => window.__said.push(utterance.text)
-    })()`)
-    await page.evaluate(
-      '(() => { const node = document.getElementById("mascot-ask"); node.value = "water"; node.dispatchEvent(new Event("input")) })()'
-    )
-    await sleep(250)
-    await page.evaluate('document.querySelector(".mascot-hit").click()')
-    await sleep(500)
-    const spokenOnce = await page.evaluate('window.__said')
-    check(
-      `${expected.lang}: a note is read aloud once, not twice`,
-      spokenOnce.length === 1,
-      `${spokenOnce.length} lines`
-    )
-    await page.evaluate('document.getElementById("prefs").click()')
-    await sleep(300)
-    await page.evaluate(
-      '(() => { const node = [...document.querySelectorAll("#prefs-body select")].find((entry) => entry.dataset.field === "Speaking"); node.value = "off"; node.dispatchEvent(new Event("change")) })()'
-    )
-    await sleep(200)
-    await page.evaluate('document.getElementById("prefs-close").click()')
-    await sleep(200)
-    // The click on the result opened the rules again: back to the scene, or the
-    // canvas stays hidden and the checks after this one paint nothing.
-    await page.evaluate('document.querySelector(`.view[data-view=rules] .view-back`).click()')
-    await sleep(300)
-    await page.evaluate('document.getElementById("mascot-hide").click()')
-    await sleep(400)
-    check(
-      `${expected.lang}: hiding it puts it away and remembers`,
-      (await page.evaluate('document.getElementById("mascot").classList.contains("hidden")')) ===
-        true &&
-        JSON.parse(readFileSync(join(app.userData, 'prefs.json'), 'utf8')).mascot === false
-    )
-    await page.evaluate('document.getElementById("mascot-button").click()')
-    await sleep(300)
-    check(
-      `${expected.lang}: the button in the corner brings it back`,
-      (await page.evaluate('!document.getElementById("mascot").classList.contains("hidden")')) ===
-        true
-    )
-    await page.evaluate('document.getElementById("mascot-button").click()')
     await sleep(300)
 
     // --- Painting: pick water, drag on the map
@@ -2099,8 +1782,7 @@ async function run(language, port, expected) {
     check(
       `${expected.lang}: the rules window makes an opening scene`,
       await page.evaluate(`(() => {
-        const button = [...document.querySelectorAll('#rules-body button')]
-          .find((one) => one.textContent === 'Make the opening scene' || one.textContent === "Crea la scena d'apertura")
+        const button = document.querySelector('#rules-body [data-act="make-opening"]')
         if (!button) return false
         button.click()
         return true
@@ -2629,22 +2311,6 @@ async function run(language, port, expected) {
         '(() => { const node = document.querySelector(".doll-preview"); return node ? node.toDataURL() : "" })()'
       )) !== skull
     )
-    check(
-      `${expected.lang}: the voice is a letter, not a file`,
-      (await page.evaluate(
-        '(() => { const node = [...document.querySelectorAll("#card select")].find((entry) => entry.dataset.field === "Voice"); return node ? node.options.length : 0 })()'
-      )) === 4
-    )
-    await page.evaluate(
-      '(() => { const node = [...document.querySelectorAll("#card select")].find((entry) => entry.dataset.field === "Voice"); node.value = "F"; node.dispatchEvent(new Event("change")) })()'
-    )
-    await sleep(600)
-    const voiced = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
-    check(
-      `${expected.lang}: the chosen letter is saved with the person`,
-      voiced.places[0].characters.some((one) => one.voice === 'F'),
-      `voices ${voiced.places[0].characters.map((one) => one.voice).join(",")}`
-    )
     await sleep(700)
     const withDoll = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     const shaped = withDoll.places[0].characters.find((one) => one.doll)
@@ -3028,30 +2694,6 @@ async function run(language, port, expected) {
     )
     await page.screenshot(`${language}-music.png`)
 
-    // The helper is on the ball: every field of this window has a note of its
-    // own, and not the generic line it falls back on.
-    const musicGaps = await page.evaluate(`(async () => {
-      const generic = ${JSON.stringify(
-        language === 'it'
-          ? ['Una scelta da un elenco', 'Un numero.', 'Una riga di testo', 'Un pulsante.']
-          : ['A choice from a list', 'A number.', 'A line of text', 'A button.']
-      )}
-      const gaps = []
-      for (const node of document.querySelectorAll('#music-body [data-field]')) {
-        if (!(node instanceof HTMLInputElement || node instanceof HTMLSelectElement)) continue
-        node.focus()
-        await new Promise((done) => setTimeout(done, 25))
-        const said = (document.getElementById('mascot-text')?.textContent ?? '').trim()
-        if (said.length < 60 || generic.some((one) => said.includes(one))) gaps.push(node.dataset.field)
-      }
-      return gaps
-    })()`)
-    check(
-      `${expected.lang}: the helper knows every field of the music window`,
-      musicGaps.length === 0,
-      musicGaps.join(', ')
-    )
-
     // A click on the grid writes a note there, and the same click takes it back.
     const laneNotes = () =>
       page.evaluate('document.querySelectorAll(\'[data-roll="1"] .note\').length')
@@ -3227,7 +2869,7 @@ async function run(language, port, expected) {
     await sleep(400)
     check(
       `${expected.lang}: and it can be stopped`,
-      /^(play|gioca)$/i.test(
+      /^(listen|ascolta)$/i.test(
         ((await page.evaluate('document.querySelector(\'[data-act="play"]\').textContent')) || '').trim()
       )
     )
@@ -3439,7 +3081,6 @@ if (!only || only === 'en-US')
   writeTalk: 'Write the conversation',
   talk: 'The conversation',
   changes: 'What it changes',
-  titleWord: 'title',
   zoneWord: 'Zone',
   checksWord: 'Checks',
   villageGreen: 'The village green',
@@ -3450,7 +3091,7 @@ if (!only || only === 'it-IT')
   await run('it-IT', 9342, {
   lang: 'italiano',
   appName: 'Lazy RPG Maker',
-  paint: 'Dipingi',
+  paint: 'Tavolozza',
   painted: 'dipinte',
   charactersWord: 'personaggi',
   duplicate: 'Duplica',
@@ -3463,12 +3104,11 @@ if (!only || only === 'it-IT')
   writeTalk: 'Scrivi la conversazione',
   talk: 'La conversazione',
   changes: 'Cosa cambia',
-  titleWord: 'titolo',
   zoneWord: 'Zona',
   checksWord: 'Verifiche',
   villageGreen: 'Il prato del villaggio',
   door: 'Porta',
-  nothing: 'Niente selezionato.'
+  nothing: 'Nessuna selezione.'
 })
 
 console.log(`\nScreenshots in ${SHOTS}`)

@@ -5,7 +5,6 @@
 // small file in the user folder, beside the automatic save, because a
 // preference belongs to the person, not to the game they are making.
 
-import { DOLL_BODIES, type DollBody } from './doll'
 import type { Language } from './i18n'
 
 /** A palette for the editor. The values are colours, not code: the names are
@@ -150,45 +149,11 @@ export interface AppPrefs {
   /** Which language the editor speaks: the system one, or one chosen by hand. */
   language: LanguageChoice
   theme: ThemeId
-  /** The little helper in the corner: off unless somebody asks for it. */
-  mascot: boolean
-  /** Whether the corner keeps a button for it, or the helper is gone for good. */
-  mascotButton: boolean
-  /** Where the helper was left, in the window's own pixels. Null means home. */
-  mascotAt: { x: number; y: number } | null
-  /** Read every note aloud, or only when asked. */
-  speak: boolean
-  /** What it says when it speaks. Null means "the system default voice". */
-  voice: string | null
-  /**
-   * Who reads the lines: the voices of the operating system, which are always
-   * there and differ on every machine, or Kokoro, which sounds the same
-   * everywhere and has to be downloaded once.
-   */
-  voiceEngine: 'system' | 'kokoro'
-  /** The Kokoro voice for a character marked F, by its name in the model. */
-  kokoroVoice: string
-  /** The Kokoro voice for a character marked M. N reads with the first one. */
-  kokoroVoiceM: string
-  /**
-   * The letter the helper speaks with, the same three the characters use:
-   * M deeper, F lighter, N in the middle. It is a pitch, not a second model.
-   */
-  voiceBody: DollBody
 }
 
 export const DEFAULT_PREFS: AppPrefs = {
   language: 'system',
-  theme: DEFAULT_THEME,
-  mascot: true,
-  mascotButton: true,
-  mascotAt: null,
-  speak: false,
-  voice: null,
-  voiceEngine: 'system',
-  kokoroVoice: 'bf_emma',
-  kokoroVoiceM: 'bm_george',
-  voiceBody: 'N'
+  theme: DEFAULT_THEME
 }
 
 export function findTheme(id: string): ThemeDefinition | null {
@@ -203,31 +168,12 @@ export function normalizePrefs(raw: unknown): AppPrefs {
       ? data.language
       : DEFAULT_PREFS.language
   const theme = typeof data.theme === 'string' && findTheme(data.theme) ? (data.theme as ThemeId) : DEFAULT_THEME
-  const at = data.mascotAt
-  const mascotAt =
-    at && typeof at === 'object' && Number.isFinite(at.x) && Number.isFinite(at.y)
-      ? { x: Math.round(at.x), y: Math.round(at.y) }
-      : null
+  // The keys of the helper and of the voice are still written in old preference
+  // files. They are not read and not written back: what this function returns is
+  // what the next save of the preferences puts on the disk.
   return {
     language,
-    theme,
-    mascot: data.mascot !== false,
-    mascotButton: data.mascotButton !== false,
-    mascotAt,
-    speak: data.speak === true,
-    voice: typeof data.voice === 'string' && data.voice ? data.voice : null,
-    voiceEngine: data.voiceEngine === 'kokoro' ? 'kokoro' : 'system',
-    kokoroVoice:
-      typeof data.kokoroVoice === 'string' && data.kokoroVoice
-        ? data.kokoroVoice
-        : DEFAULT_PREFS.kokoroVoice,
-    kokoroVoiceM:
-      typeof data.kokoroVoiceM === 'string' && data.kokoroVoiceM
-        ? data.kokoroVoiceM
-        : DEFAULT_PREFS.kokoroVoiceM,
-    voiceBody: DOLL_BODIES.includes(data.voiceBody as DollBody)
-      ? (data.voiceBody as DollBody)
-      : DEFAULT_PREFS.voiceBody
+    theme
   }
 }
 

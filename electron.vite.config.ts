@@ -9,10 +9,7 @@ export default defineConfig({
   main: {
     build: {
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/main/index.ts') },
-        // The voice model and its runtime are files on the disk with a native
-        // library inside: they are loaded at runtime by name, never bundled.
-        external: ['kokoro-js', /^@huggingface\//, 'onnxruntime-node', 'onnxruntime-common', 'phonemizer']
+        input: { index: resolve(__dirname, 'src/main/index.ts') }
       }
     }
   },

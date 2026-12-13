@@ -38,10 +38,9 @@ want your own art, there is one format to respect and no metadata to fill in.
 - [The finish of the picture](#the-finish-of-the-picture)
 - [Four tracks, and each one keeps its own time](#four-tracks-and-each-one-keeps-its-own-time)
 - [The sets of sounds](#the-sets-of-sounds)
-- [The preferences of the workshop, and the helper in the corner](#the-preferences-of-the-workshop-and-the-helper-in-the-corner)
+- [The preferences of the workshop](#the-preferences-of-the-workshop)
 - [Pictures, and a logo instead of a name](#pictures-and-a-logo-instead-of-a-name)
 - [The player makes the hero](#the-player-makes-the-hero)
-- [Voices, from three letters](#voices-from-three-letters)
 - [People made of layers, like in 1998](#people-made-of-layers-like-in-1998)
 - [Bringing your own sprites](#bringing-your-own-sprites)
 - [Not a fork of RPG Paper Maker](#not-a-fork-of-rpg-paper-maker)
@@ -75,9 +74,9 @@ want your own art, there is one format to respect and no metadata to fill in.
   and lasts one to five seconds.
 - **Scenes**: cutscenes made of steps (a line, someone appears, someone walks,
   a fade, a shake, the camera looks elsewhere), with per-step timing and a
-  transition of their own. A scene is a story beat or a fight, and the Scenes
+  transition of their own. A scene is a story beat or a fight, and the Cutscenes
   window says which.
-- **Fifteen ways to fight**: from turns with types and capture to a fight that
+- **Six ways to fight**: from turns with types and capture to a fight that
   happens on the map while you walk. Pick one in the Rules window and it lists
   what it needs, says which battle sprites to draw, and builds the battle scene
   for you; pick "no fighting" and the whole thing disappears.
@@ -942,63 +941,17 @@ instrument of a set nobody downloaded falls back on the oscillator under it inst
 going silent. A voice is written in the project by its name, so a song keeps its
 instrument when the window is closed and opened again.
 
-## The preferences of the workshop, and the helper in the corner
+## The preferences of the workshop
 
 The Preferences window (the gear in the corner) holds what belongs to **you** and
-not to the game: the language of the editor, the colours it wears, and the small
-helper. The two windows say on their first line which is which — a rule speaks
-about the game, a preference about the workshop — and nothing crosses over.
+not to the game: the language of the editor and the colours it wears. The two
+windows say on their first line which is which — a rule speaks about the game, a
+preference about the workshop — and nothing crosses over.
 
 The **themes** are the palettes people already know: Midnight, Monokai, Tokyo
 Night, Everforest, Gruvbox, Nord, Solarized light. The values are colours; the
 names are the schemes' own names, and none of them ever reaches the game you are
 making.
-
-The **helper** is a wisp that sits where you leave it — drag it by the head, and it
-remembers the place across restarts. It greets you once and then waits: the window
-opens with a field already focused, and a note nobody asked for reads as an
-interruption. From your first click it follows what you touch — every field of
-every window has a note of its own, one sentence about what it is for and one
-about the choice you have selected, so it never falls back on "a line of text".
-A unit test reads the source of the interface and fails when a field is added
-without one. The notes are written the way a manual is written: what the field is
-for, the range it takes, and what changes elsewhere when it is touched. No
-metaphors, no headline pretending to be prose, no line that sounds like somebody
-talking to you; a field without a note of its own says what kind of control it is
-("A number.", "A line of text.") and stops there. It says a line once, not twice,
-and the voice reads it once. Type in
-its box and it searches the window: it names the fields that match, opens the
-window and the tab that holds them, and puts the cursor there. It never presses a button for you
-— that is how a search stays safe — and it never talks to a server. When a note is
-not enough there is one honest way out: the *Ask an AI* link, which opens the same
-picker the dialogue cards use.
-
-It can read a note aloud with the voices **your operating system already has**:
-nothing is downloaded, nothing leaves the machine, and a system with no voice for
-your language simply stays quiet. Those voices differ on every computer, though,
-so Preferences also offer a second engine: **Kokoro**, a model of eighty-two
-million parameters that runs on the processor, downloaded once (about ninety
-megabytes, into the folder of the application, never into the project), and then
-read from the disk forever. It is the voice of the game as much as of the helper:
-a character marked F reads with one voice and a character marked M with another,
-both from England, and the letter N reads with the first.
-
-Kokoro reads **English only**, and that is a fact of the model rather than a
-setting: the phonemiser that ships with it carries the English data of espeak, so
-a line in Italian goes back to the voice of the system instead of being read
-badly. The window says so under the choice, and a test keeps the promise honest.
-The model never reaches the exported game: an exported file is one HTML page that
-has to open with a double click, and it keeps the voices of the system, which are
-the only ones a page can count on. On Linux the app asks Chromium for the speech
-dispatcher by name, because speech synthesis is off there by default and a silent
-helper looks broken. A dispatcher built on espeak answers with every language
-crossed with every variant it carries — close to fifteen thousand names, nearly
-all of them *Afrikaans+Adam* — so the list in Preferences keeps the plain voice of
-each language you could write in, and the engine takes the plain voice on its own
-when the list is not consulted. Switching it off hides it; you can also hide the
-button that brings it back, and then it is gone until you come back to
-Preferences. While Play mode is running the corner belongs to the player, so the
-helper steps out of the way.
 
 ## Pictures, and a logo instead of a name
 
@@ -1046,42 +999,6 @@ world's hero back.
 The recipe wins over everything else: a sprite sheet or a doll the world gave the
 hero steps aside for the person the player asked to be. A world that never turns
 the switch on plays exactly as it did.
-
-## Voices, from three letters
-
-The game can read its dialogue aloud, and the whole system is one letter per
-character. Turn it on in the Rules window, under *the words*: **Voices in the
-game**. From then on each line of dialogue is read when it appears, and a line
-that is turned to a second page is not read twice.
-
-The letter is the same one the body uses — **M**, **F**, **N** — and the character
-card has it as *Voice*: empty means *as the body says*, which is the body of a doll
-when there is one and the kind of thing when there is not (people speak as people,
-a sign and a chest with the neutral voice). Pick one of the three to give a cat a
-deep voice or a small robot a light one.
-
-| letter | pitch | pace |
-| --- | --- | --- |
-| M | 0.75 | 0.95 |
-| F | 1.25 | 1.05 |
-| N | 1.00 | 1.10 |
-
-**Nothing is downloaded, and nothing is packed into the game.** The engine is the
-one the machine already has — the same system voice the helper uses — so a world
-with voices costs no extra megabyte, runs on a PC with 8 GB of memory without a
-stutter, and still opens with a double click as a single HTML file. A vintage model
-such as klattsch or vintage-voice would sound closer to a 1992 console, but it is a
-model to ship and an engine to start for every line; the maker takes the other road
-on purpose, and the pitch table above is where that choice lives. If the system has
-no voice for the language of the game, the box stays quiet instead of reading
-English with an Italian mouth.
-
-In the game the player can turn the voices off without leaving it: the menu has a
-row that says **Voice: on** or **Voice: off**, and it is there only in worlds where
-the rule is on. The choice belongs to the session, like the volume of a console.
-
-The helper in the corner speaks with a letter as well, chosen in Preferences as
-*its tone* — the same three, so it can be a woman, a man, or a small machine.
 
 ## People made of layers, like in 1998
 
@@ -1162,13 +1079,13 @@ opens the quests window and makes a quest with the wizard, checks the autosave f
 cover the screen in Play mode, walks into the front door in Play mode to see the
 storeroom and its cutscene, opens the music window, finds the village silent and makes the first
 song, writes a note on the grid with the mouse and takes it back, gives a track a second pattern and a metre of its own,
-watches a click outside the scale land on it, checks that the helper has a note for
-every field of that window, plays the song and stops it, turns music off in the
+watches a click outside the scale land on it, plays the song and stops it, turns
+music off in the
 rules and on again, picks the tune of a new game from a list, gives a scene a step
 that changes the music and the scene a song of its own, then builds a game file from
 the export
 and plays *that* — so the promise "one file that works" is checked, not assumed.
-There are 448 checks, in English and in Italian. Screenshots land in
+There are 252 checks per language, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
@@ -1183,7 +1100,7 @@ the checks
 themselves, the four box styles and fonts, the camera that follows the hero and
 lets the map end where it ends, every kind of scene step, the transitions, the map
 resize, the bag and its two pockets,
-the gift a chest gives once, the purse and its currencies, the fifteen combat
+the gift a chest gives once, the purse and its currencies, the six combat
 mechanics and the battle scene each family produces, the foe that starts a fight
 instead of a conversation, the five kinds of errand and the three speeches a
 giver plays, the three parts of a day and its two clocks, the journal's order and
@@ -1247,21 +1164,12 @@ was taken from each. Naming them costs a paragraph and is the honest thing to do
   with attributes. The layout in `src/shared/graph.ts` is written for this project
   and depends on none of them; they were the map of the ground.
 - The **pixel fonts** are drawn by this maker, one pixel at a time, so they carry
-  no licence and need no credit; the **voices** of the system are the ones already
-  installed on your machine.
-- **Kokoro 82M** (Apache License 2.0, hexgrad) with **kokoro-js** (Apache License
-  2.0, Xenova), **transformers.js** (Apache License 2.0, Hugging Face) and
-  **onnxruntime-node** (MIT, Microsoft) under it: the voice engine that can be
-  downloaded from Preferences. The model file itself is fetched at the moment the
-  author asks for it and lives in the folder of the application; the British
-  voices are the ones the model ships with. **phonemizer** (MIT) brings the wasm
-  build of **espeak-ng** (GPL-3.0) — it is loaded as a separate library, never
-  linked into this code, and it is the reason the engine reads English only.
+  no licence and need no credit.
 
-Those four are the only dependencies of the application, and they are named here
-because their licences ask for it. The licence of this maker stays MIT, and the
-exported game carries none of them: it is one HTML file with the code written for
-it.
+Those are the works that were read, and they are named here because a licence or a
+plain sense of fairness asks for it. The application carries no runtime dependency
+of theirs. The licence of this maker stays MIT, and the exported game carries none
+of them: it is one HTML file with the code written for it.
 
 ## Licence
 

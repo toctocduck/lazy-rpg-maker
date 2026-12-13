@@ -1,7 +1,7 @@
 {
   "name": "lazy-rpg-maker",
   "productName": "Lazy RPG Maker",
-  "version": "0.42.0",
+  "version": "0.43.0",
   "description": "A tiny top-down role playing game maker for people who cannot be bothered: paint, place, press Play",
   "author": {
     "name": "toctocduck"
@@ -28,8 +28,5 @@
     "vitest": "^5.1.2"
   },
   "homepage": "https://github.com/toctocduck/lazy-rpg-maker",
-  "desktopName": "lazy-rpg-maker.desktop",
-  "dependencies": {
-    "kokoro-js": "^1.2.1"
-  }
+  "desktopName": "lazy-rpg-maker.desktop"
 }

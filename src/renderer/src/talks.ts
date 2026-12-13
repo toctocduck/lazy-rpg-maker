@@ -60,7 +60,7 @@ function button(className: string, label: string): HTMLButtonElement {
   return node
 }
 
-/** A labelled field, named in English on the control for the helper to find. */
+/** A labelled field, named in English on the control whatever language is on. */
 function field(text: string, control: HTMLElement): HTMLLabelElement {
   const label = make('label', 'field')
   control.dataset.field = englishOf(text)

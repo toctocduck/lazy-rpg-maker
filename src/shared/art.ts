@@ -428,13 +428,20 @@ function drawCat(ctx: Ctx, _direction: Direction, step: number): void {
   px(ctx, 7, 15, P.orangeDark)
 }
 
+/**
+ * A signpost, standing inside its own cell: the board and the post together take
+ * the last sixteen rows, so the thing you see is the thing the hero can reach.
+ * Drawn taller, the board sat in the cell above and the action key did nothing
+ * from the two sides.
+ */
 function drawSign(ctx: Ctx): void {
-  const feet = CHARACTER_FEET.sign
-  rect(ctx, feet.x, feet.y, feet.w, 10, P.woodDark)
-  rect(ctx, 2, 5, 12, 9, P.wood)
-  rect(ctx, 3, 6, 10, 7, P.cream)
-  rect(ctx, 4, 8, 6, 1, P.ink)
-  rect(ctx, 4, 10, 8, 1, P.ink)
+  // The post, from under the board to the ground.
+  rect(ctx, 7, 16, 2, 8, P.woodDark)
+  // The board, with its two lines of imaginary writing.
+  rect(ctx, 2, 8, 12, 8, P.wood)
+  rect(ctx, 3, 9, 10, 6, P.cream)
+  rect(ctx, 4, 11, 6, 1, P.ink)
+  rect(ctx, 4, 13, 8, 1, P.ink)
 }
 
 function drawChest(ctx: Ctx): void {
@@ -588,19 +595,20 @@ function drawBoat(ctx: Ctx, _direction: Direction, _step: number): void {
 function drawScooter(ctx: Ctx, direction: Direction, step: number): void {
   const roll = step === 1 ? 1 : step === 2 ? -1 : 0
   if (direction === 'left') {
-    // The two wheels, one at each corner of the deck.
-    disc(ctx, 4, 21, 2, P.ink)
-    disc(ctx, 12, 21, 2, P.ink)
-    rect(ctx, 4, 19, 1, 1, P.orangeDark)
-    rect(ctx, 12, 19, 1, 1, P.orangeDark)
+    // Seen from the side the scooter faces left: the stem and the bar are at the
+    // front, which is the left edge, and the deck runs back from them.
+    disc(ctx, 11, 21, 2, P.ink)
+    disc(ctx, 3, 21, 2, P.ink)
+    rect(ctx, 11, 19, 1, 1, P.orangeDark)
+    rect(ctx, 3, 19, 1, 1, P.orangeDark)
     // The deck, low and flat, with its grip tape.
     rect(ctx, 2, 17, 12, 2, P.orange)
     rect(ctx, 3, 17, 10, 1, P.orangeDark)
     // The stem, leaning back, and the bar across it.
-    rect(ctx, 12, 8, 2, 9, P.stoneDark)
-    rect(ctx, 9, 7, 6, 2, P.ink)
+    rect(ctx, 2, 8, 2, 9, P.stoneDark)
+    rect(ctx, 1, 7, 6, 2, P.ink)
     // The little light on the front of the deck.
-    px(ctx, 2, 17, P.orangeDark)
+    px(ctx, 13, 17, P.orangeDark)
     return
   }
   if (direction === 'up') {
@@ -636,21 +644,23 @@ function drawScooter(ctx: Ctx, direction: Direction, step: number): void {
 function drawEbike(ctx: Ctx, direction: Direction, step: number): void {
   const roll = step === 1 ? 1 : step === 2 ? -1 : 0
   if (direction === 'left') {
-    disc(ctx, 3, 21, 2, P.ink)
-    disc(ctx, 13, 21, 2, P.ink)
-    rect(ctx, 3, 19, 1, 1, P.gold)
-    rect(ctx, 13, 19, 1, 1, P.gold)
+    // Seen from the side the bike faces left: the bar is in front, the saddle and
+    // the bag of the courier are behind, where a rack is.
+    disc(ctx, 12, 21, 2, P.ink)
+    disc(ctx, 2, 21, 2, P.ink)
+    rect(ctx, 12, 19, 1, 1, P.gold)
+    rect(ctx, 2, 19, 1, 1, P.gold)
     // The frame: two bars meeting at the crank.
-    rect(ctx, 4, 15, 9, 1, P.stoneDark)
-    rect(ctx, 6, 12, 1, 5, P.stoneDark)
-    rect(ctx, 12, 12, 1, 5, P.stoneDark)
+    rect(ctx, 3, 15, 9, 1, P.stoneDark)
+    rect(ctx, 9, 12, 1, 5, P.stoneDark)
+    rect(ctx, 3, 12, 1, 5, P.stoneDark)
     // The saddle, and the bar with its grips.
-    rect(ctx, 5, 11, 4, 1, P.ink)
-    rect(ctx, 11, 9, 3, 1, P.ink)
+    rect(ctx, 7, 11, 4, 1, P.ink)
+    rect(ctx, 2, 9, 3, 1, P.ink)
     // The bag on the rack: a square, orange, with a yellow band across it.
-    rect(ctx, 1, 12, 5, 5, P.orange)
-    rect(ctx, 1, 14, 5, 1, P.gold)
-    rect(ctx, 1, 12, 5, 1, P.gold)
+    rect(ctx, 10, 12, 5, 5, P.orange)
+    rect(ctx, 10, 14, 5, 1, P.gold)
+    rect(ctx, 10, 12, 5, 1, P.gold)
     return
   }
   if (direction === 'up') {

@@ -50,9 +50,9 @@ export function t(phrase: string, values?: Record<string, string | number>): str
 }
 
 /**
- * The English phrase a translation came from. The helper in the corner writes
- * notes keyed by the English label of a field, so it has to be able to walk back
- * from what is written on screen; an unknown phrase comes back unchanged.
+ * The English phrase a translation came from: a field is named on its control by
+ * the English label, so this walks back from what is written on screen. An
+ * unknown phrase comes back unchanged.
  */
 export function englishOf(phrase: string): string {
   if (Object.prototype.hasOwnProperty.call(ITALIAN, phrase)) return phrase

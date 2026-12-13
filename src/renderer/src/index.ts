@@ -83,15 +83,8 @@ import {
   type PanelHandlers
 } from './panels'
 import { findAi } from '../../shared/ai'
-import { setVoiceEngine } from '../../shared/voice'
 import { setSamplePlayer } from '../../shared/sound'
 import { playSample } from './sampled'
-import {
-  mascotApply,
-  mascotStart,
-  mascotVoices,
-  type MascotTarget
-} from './mascot'
 import { buildMusic, musicKeys, stopMusicWindow, type MusicHandlers } from './music'
 import { cancelSongPick, confirmSongPick, openSongPicker } from './songs'
 import { buildTalk, openTalk, type TalkHandlers } from './talks'
@@ -121,7 +114,6 @@ import {
   openQuestWizard,
   showRulesTab,
   showStep,
-  issueText,
   type BagHandlers,
   type PrefsHandlers,
   type QuestHandlers,
@@ -718,15 +710,6 @@ const handlers: PanelHandlers = {
     editor.requestDraw()
     scheduleSave()
   },
-  setVoice(id, voice) {
-    const character = here(state.project).characters.find((c) => c.id === id)
-    if (!character) return
-    state.history.begin(state.project)
-    character.voice = voice
-    state.history.commit(state.project)
-    renderCardNow()
-    scheduleSave()
-  },
   setCombatSheet(id, sheetId) {
     const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
@@ -1255,95 +1238,9 @@ function openStoryPlace(place: StoryPlace): void {
   }
 }
 
-/**
- * The voices the system has, cut down to what a person can choose from. A speech
- * dispatcher built on espeak answers with every language crossed with every
- * variant it carries — here, close to fifteen thousand names, nearly all of them
- * "Afrikaans+Adam" — so the list keeps the plain voice of each language the maker
- * could actually write in: the one of the window, and English.
- */
-function prefsVoices(): Array<{ name: string; lang: string }> {
-  const seen = new Set<string>()
-  const list: Array<{ name: string; lang: string }> = []
-  const mine = (document.documentElement.lang || 'en').toLowerCase().slice(0, 2)
-  const wanted = new Set([mine, 'en'])
-  for (const voice of mascotVoices()) {
-    if (voice.name.includes('+')) continue
-    const tag = voice.lang.toLowerCase().slice(0, 2)
-    if (!wanted.has(tag)) continue
-    const key = `${voice.name}|${voice.lang}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    list.push({ name: voice.name, lang: voice.lang })
-  }
-  if (!list.length) {
-    for (const voice of mascotVoices()) {
-      const key = `${voice.name}|${voice.lang}`
-      if (seen.has(key)) continue
-      seen.add(key)
-      list.push({ name: voice.name, lang: voice.lang })
-      if (list.length >= 24) break
-    }
-  }
-  // The language of the window first, then the rest by name.
-  return list.sort((a, b) => {
-    const one = a.lang.toLowerCase().startsWith(mine) ? 0 : 1
-    const two = b.lang.toLowerCase().startsWith(mine) ? 0 : 1
-    if (one !== two) return one - two
-    return a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name)
-  })
-}
-
 function openPrefsWindow(): void {
-  buildPrefs(prefs, prefsHandlers, prefsVoices())
+  buildPrefs(prefs, prefsHandlers)
   openDialog('prefs-overlay')
-}
-
-/** The windows that hold a labelled field, in the order it is worth trying. */
-const FIELD_WINDOWS: Array<{ open: () => void; close: string }> = [
-  { open: openRulesWindow, close: 'rules-overlay' },
-  { open: openPrefsWindow, close: 'prefs-overlay' },
-  { open: openBagWindow, close: 'bag-overlay' },
-  { open: openQuestsWindow, close: 'quest-overlay' },
-  { open: openWorldWindow, close: 'world-overlay' },
-  { open: openScenesWindow, close: 'scenes-overlay' }
-]
-
-/** The field labelled with this English name, in whichever language it speaks. */
-function findField(name: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[data-field="${CSS.escape(name)}"]`)
-}
-
-/**
- * Takes the helper to a field: opens the window that holds it, the tab it is in,
- * and puts the cursor where the maker asked. It scrolls and focuses, and it
- * never presses anything: a search that clicks buttons is a trap.
- */
-function revealField(target: MascotTarget): void {
-  let control = target.control && target.control.isConnected ? target.control : null
-  if (!control && target.name) {
-    // A window is opened, and if the field is not there it is closed again: all
-    // of this happens before the window is painted, so nothing flickers.
-    for (const entry of FIELD_WINDOWS) {
-      entry.open()
-      const found = findField(target.name)
-      if (found) {
-        control = found
-        break
-      }
-      closeDialog(entry.close)
-    }
-  }
-  if (control && target.name && !control.dataset.field) {
-    control = findField(target.name) ?? control
-  }
-  if (!control) return
-  const tab = control.closest<HTMLElement>('.rules-panel')?.dataset.tab
-  if (tab) {
-    document.querySelector<HTMLElement>(`.rules-tabs .tab[data-tab="${tab}"]`)?.click()
-  }
-  control.scrollIntoView({ block: 'center' })
-  control.focus()
 }
 
 /** Which page is in the panel at the bottom, so it is not reloaded twice. */
@@ -1726,14 +1623,6 @@ function bindButtons(): void {
     element('about-overlay').classList.add('hidden')
   })
   element('prefs').addEventListener('click', () => openPrefsWindow())
-  element('mascot-button').addEventListener('click', () => {
-    // The button in the corner is the quick way in and out: it remembers.
-    prefs = { ...prefs, mascot: !prefs.mascot }
-    mascotApply(prefs)
-    applyVoice()
-    buildPrefs(prefs, prefsHandlers, prefsVoices())
-    void savePrefs()
-  })
   element('prefs-close').addEventListener('click', () => prefsHandlers.close())
   element('play-exit').addEventListener('click', () => play.stop())
   undoButton.addEventListener('click', () => undo())
@@ -2043,7 +1932,7 @@ async function loadStarterOrDraft(): Promise<void> {
   }
 }
 
-/** The preferences of the editor: language, palette, the helper in the corner. */
+/** The preferences of the editor: language and palette. */
 let prefs: AppPrefs = normalizePrefs(null)
 
 /** Puts the chosen palette on the window: the CSS reads these variables. */
@@ -2080,18 +1969,6 @@ async function loadPrefs(): Promise<void> {
   applyTheme()
 }
 
-/**
- * Tells the reader which engine reads: the voices of the system, always there,
- * or the model on this computer, which is English only and says so.
- */
-function applyVoice(): void {
-  setVoiceEngine({
-    engine: prefs.voiceEngine,
-    voice: prefs.kokoroVoice,
-    voiceM: prefs.kokoroVoiceM
-  })
-}
-
 const prefsHandlers: PrefsHandlers = {
   set(key, value) {
     // The language needs every screen rebuilt, and one corner of the app is the
@@ -2100,14 +1977,12 @@ const prefsHandlers: PrefsHandlers = {
     const wasLanguage = key === 'language' && prefs.language !== value
     prefs = { ...prefs, [key]: value }
     applyTheme()
-    mascotApply(prefs)
-    applyVoice()
     void savePrefs()
     if (wasLanguage) {
       window.location.reload()
       return
     }
-    buildPrefs(prefs, prefsHandlers, prefsVoices())
+    buildPrefs(prefs, prefsHandlers)
   },
   close() {
     closeDialog('prefs-overlay')
@@ -2279,46 +2154,9 @@ async function boot(): Promise<void> {
   bindKeys()
   window.lazyMenu.listen(onMenu)
 
-  // The helper in the corner: it listens from now on, and only reads the window.
-  mascotStart({
-    remember(patch) {
-      prefs = { ...prefs, ...patch }
-      void savePrefs()
-    },
-    reveal: revealField,
-    askAi: () => openAiPicker(),
-    goPlace(id) {
-      showView('scene')
-      switchPlace(id)
-    },
-    places: () =>
-      state.project.places.map((place) => ({ id: place.id, name: place.name })),
-    issues: () =>
-      checkProject(state.project).map((issue) => ({
-        text: issueText(issue),
-        error: issue.level === 'error'
-      })),
-    openChecks() {
-      showView('rules')
-      // The tab is clicked and not only remembered: on an open window, setting
-      // the remembered tab changes nothing until the next build.
-      showRulesTab('checks')
-      document
-        .querySelector<HTMLElement>('.rules-tabs .tab[data-tab="checks"]')
-        ?.click()
-    }
-  })
-  mascotApply(prefs)
-  applyVoice()
   // The window is the only thing that knows how to read a sampled bank; the
   // exported game leaves this empty and sounds like a console, as it should.
   setSamplePlayer({ play: (ask) => playSample(ask) })
-  // A voice list can arrive a moment after the window opens.
-  if ('speechSynthesis' in window) {
-    window.speechSynthesis.addEventListener('voiceschanged', () => {
-      if (isDialogOpen('prefs-overlay')) buildPrefs(prefs, prefsHandlers, prefsVoices())
-    })
-  }
 
   // Saving waits a moment so that a drag is one write, not forty. If the window
   // loses focus in the meantime, write straight away: a closed laptop lid must

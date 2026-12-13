@@ -2,7 +2,7 @@
 // controlled way. The interface cannot see Node, the files or the system.
 
 import { contextBridge, ipcRenderer } from 'electron'
-import type { BankProgress, LazyApi, MenuAction, MenuApi, VoiceProgress } from '../shared/api'
+import type { BankProgress, LazyApi, MenuAction, MenuApi } from '../shared/api'
 
 const api: LazyApi = {
   autosave: {
@@ -21,21 +21,6 @@ const api: LazyApi = {
   prefs: {
     read: () => ipcRenderer.invoke('prefs:read'),
     write: (json: string) => ipcRenderer.invoke('prefs:write', json)
-  },
-  voice: {
-    status: () => ipcRenderer.invoke('voice:status'),
-    load: () => ipcRenderer.invoke('voice:load'),
-    say: (request) => ipcRenderer.invoke('voice:say', request),
-    quiet: () => ipcRenderer.invoke('voice:quiet'),
-    unload: () => ipcRenderer.invoke('voice:unload'),
-    remove: () => ipcRenderer.invoke('voice:remove'),
-    listen(callback: (progress: VoiceProgress) => void): () => void {
-      const handler = (_event: unknown, progress: VoiceProgress): void => callback(progress)
-      ipcRenderer.on('voice:progress', handler)
-      return () => {
-        ipcRenderer.removeListener('voice:progress', handler)
-      }
-    }
   },
   bank: {
     status: () => ipcRenderer.invoke('bank:status'),

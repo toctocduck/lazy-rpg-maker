@@ -42,28 +42,28 @@ metadati da riempire.
   come il cartello di un percorso su una console portatile. Una zona può stare
   dentro un'altra: vince la più piccola. Il riquadro è spento finché non lo si
   accende, e resta da uno a cinque secondi.
-- **Scene**: cutscene fatte di passi (una battuta, uno che compare, uno che
+- **Cutscene**: scene fatte di passi (una battuta, uno che compare, uno che
   cammina, una dissolvenza, una scossa, la telecamera che guarda altrove), ognuno
   con la sua durata, e una transizione propria. Una scena è un momento di storia
-  o uno scontro, e la finestra Scene dice quale.
-- **Quindici modi di combattere**: dai turni con tipi e cattura a uno scontro che
+  o uno scontro, e la finestra Cutscene dice quale.
+- **Sei modi di combattere**: dai turni con tipi e cattura a uno scontro che
   avviene sulla mappa mentre cammini. Ne scegli uno nella finestra Regole e lei
   elenca cosa serve, dice quali sprite di battaglia disegnare e ti costruisce la
-  scena di battaglia; scegli "nessun combattimento" e sparisce tutto.
+  scenario di battaglia; scegli "nessun combattimento" e sparisce tutto.
 - **Un'apertura, un menu e i salvataggi**: scritte per i loghi, un menu *nuova
   partita / continua*, un'introduzione facoltativa e un salvataggio scritto da solo
   ogni volta che l'eroe arriva in un posto nuovo.
 - **Cose che non ci sono ancora**: a qualunque personaggio si può dare una
-  condizione — una bandiera o un incarico — e finché non si apre non viene
+  condizione — una variabile o una missione — e finché non si apre non viene
   disegnato, non blocca il passo e non ci si parla: un sasso che nasconde una
   moneta, una porta che compare con la chiave.
 - **Si comincia da zero**: il programma si apre su un pannello con tre domande, e
   il villaggio d'esempio si carica solo se lo chiedi.
 - **Conversazioni che si ramificano**: un personaggio dice un nodo, chi gioca
-  sceglie una di tre risposte, e ogni risposta può impostare una bandiera, dare un
+  sceglie una di tre risposte, e ogni risposta può impostare una variabile, dare un
   oggetto, muovere un incarico, far partire una scena o pagare monete — una volta
-  sola, se vuoi. Le bandiere restano nel salvataggio.
-- **Una mappa della storia**: persone, risposte, bandiere, incarichi e scene
+  sola, se vuoi. Le variabili restano nel salvataggio.
+- **Una mappa della storia**: persone, risposte, variabili, missioni e scene
   disegnati in un'unica figura, con un colore per linea narrativa e un pannello che
   dice cosa cambia una scelta e chi la legge.
 - **Un'ora e un diario**: mattina, giorno e notte come li tenevano le vecchie
@@ -122,7 +122,7 @@ chi gioca dritto nel mondo.
 
 **Otto viste, una barra.** Tutto quello che il maker fa è una vista dello stesso
 gioco, e sono tutte della stessa misura: **Scena** (il terreno, la tavolozza, la
-scheda di quello che hai scelto), **Storia** (la mappa delle trame), **La mappa**
+scheda di quello che hai scelto), **Storia** (la mappa dei filoni), **La mappa**
 (misura, transizione predefinita), **Cutscene**, **Missioni**, **Musica**,
 **Regole** e **Borsa**. Si cambia con un clic sulla barra, Escape torna alla scena, e
 nessuna finestra si apre più sopra un'altra — restano finestre solo le tre procedure
@@ -164,7 +164,7 @@ l'altra sul panino.
 | Posa un portale | scegli il tipo, poi clic sulla casella | `P`, poi `Invio` | — |
 | Togli un portale | tasto destro con lo strumento portale | `Esc` annulla | — |
 | La misura della mappa, la transizione | la vista della mappa | — | — |
-| Scene | il pulsante Scene | — | — |
+| Cutscene | il pulsante Cutscene | — | — |
 | Borsa, oggetti, monete | il pulsante Borsa | — | — |
 | Gioca | il pulsante Gioca | `F5` | — |
 | Cammina | — | frecce o `WASD` | croce direzionale o levetta sinistra |
@@ -199,7 +199,7 @@ src/shared/     tutto il cervello, senza finestre
   export-html.ts  il progetto cucito dentro un file HTML
 src/main/       Electron: finestra, menu, file su disco
 src/preload/    il ponte stretto tra i due
-src/renderer/   l'editor: tela, pannelli, schede, finestre Mondo e Scene
+src/renderer/   l'editor: tela, pannelli, schede, finestre La mappa e Cutscene
 src/web/        il gioco come gira dentro l'HTML esportato
 docs/           i formati, messi per iscritto
 ```
@@ -278,7 +278,7 @@ La procedura guidata del portale costruisce il ponte se non c'è — uno scenari
 per otto con il pavimento di pietra, un muro intorno, una porta nel muro in basso che
 riporta al porto e lo spazio per una cabina — quindi la prima costa un clic e il resto
 è normale lavoro sugli scenari. Una nave che si apre nello scenario in cui si trova
-finisce nei controlli, perché sarebbe una porta travestita da nave.
+finisce nelle verifiche, perché sarebbe una porta travestita da nave.
 
 **Il sentiero** è l'altro tipo che andava messo a posto: continuava dentro la stessa
 mappa, e metteva l'altro capo di una strada nello stesso prato. Adesso continua in uno
@@ -338,7 +338,7 @@ quadrata arancione con la fascia gialla. Nessuno dei due galleggia.
   strada e un prato è un muro. Le regole sull'acqua non hanno niente da dire finché
   ci sei sopra, e non ti fa annegare; una barca ferma sull'erba non si può
   prendere — il gioco lo dice, invece di darti un mezzo che non si muove, e i
-  controlli te la segnalano prima che lo scopra chi gioca;
+  verifiche te la segnalano prima che lo scopra chi gioca;
 - un portale, un ritorno dopo la morte e un vicolo cieco **lasciano la cavalcatura
   dov'è**: una porta è una porta per l'eroe a piedi.
 
@@ -349,7 +349,7 @@ quindi una cavalcatura importata mette il cavaliere a terra finché il disegno n
 viene sistemato — la sella del cavallo, dieci pixel sopra il pavimento, è affare
 del disegno che arriva col maker.
 
-I controlli dicono le cose che altrimenti resterebbero mute: una cavalcatura che
+Le verifiche dicono le cose che altrimenti resterebbero mute: una cavalcatura che
 **tiene anche un oggetto** (vince il salire, quindi il dono non esce mai), una che
 **galleggia in un mondo senza acqua** su cui galleggiare e una **sella su una cosa
 che non si muove**.
@@ -361,10 +361,10 @@ una zattera, una rana), *dove lo permette il mondo* (il valore di partenza: deci
 la regola dell'acqua, come è sempre stato) e *non si muove* (un cartello, una cassa:
 arredamento, non un personaggio). Un cavallo non nuota più in un mondo in cui le
 persone nuotano, perché mentre ci sei sopra cammina la regola della cavalcatura. I
-controlli segnalano un corpo fermo su un terreno che non può calpestare e un eroe
+verifiche segnalano un corpo fermo su un terreno che non può calpestare e un eroe
 la cui regola e quella dell'acqua non possono valere insieme.
 
-## Acqua, cuori e controlli
+## Acqua, cuori e verifiche
 
 La finestra Regole è dove il mondo decide una volta come si comporta, invece che
 in ogni angolo della mappa.
@@ -379,7 +379,7 @@ ferirti, e niente finge il contrario. Con i cuori, l'unico pericolo che il motor
 conosce oggi è l'acqua profonda, e una morte non è un game over: torni dove è
 cominciato il gioco, o sull'ultimo terreno asciutto, con i cuori di nuovo pieni.
 
-La stessa finestra finisce con i **controlli**: le combinazioni che darebbero un
+La stessa finestra finisce con le **verifiche**: le combinazioni che darebbero un
 gioco rotto o senza senso, elencate prima che mordano. Un portale che esce dentro
 un muro, due portali sulla stessa casella, un portale di bordo che non sta su un
 bordo, i cuori in un mondo dove niente può farli scendere, un annegamento che ti
@@ -400,7 +400,7 @@ chi lo dà, cosa dice ognuno, e cosa si porta a casa l'eroe.
 | Porta qualcosa a qualcuno | un certo numero di un oggetto nella borsa, consegnato alla fine (escono dalla borsa) |
 | Trova qualcosa | la cosa è nella borsa: nessun incarico, niente da riconsegnare |
 | Raggiungi un posto | camminare su una casella scelta della mappa |
-| Batti qualcuno | la sua scena di battaglia è arrivata alla fine |
+| Batti qualcuno | il suo scenario di battaglia è arrivato alla fine |
 
 Tre battute sono tutto il dialogo, e il gioco sceglie quella giusta: **quando la
 chiede** (la proposta, e l'incarico comincia), **mentre ci sei dietro** (il
@@ -414,12 +414,12 @@ perde niente per sbaglio, e l'avviso dice perché.
 
 Il villaggio iniziale arriva con una missione già scritta, il contadino e la
 vecchia chiave: è lì per essere giocata una volta, per vedere tutta la catena
-funzionare senza aprire una finestra. I controlli dicono quando una missione non
+funzionare senza aprire una finestra. Le verifiche dicono quando una missione non
 si può finire (niente nel mondo dà quello che chiede), quando non ha niente da
 dire, quando due missioni partono dalla stessa persona, e quando si chiede di
-battere qualcuno che non ha una scena di battaglia.
+battere qualcuno che non ha uno scenario di battaglia.
 
-## Le scelte, le bandiere, e quello che una conversazione ricorda
+## Le scelte, le variabili, e quello che una conversazione ricorda
 
 Un elenco di battute basta per un vicino. Le persone che contano hanno bisogno di
 una **conversazione**, e ogni scheda di personaggio ha il pulsante che la apre.
@@ -432,22 +432,22 @@ sotto: fino a tre risposte, ognuna una scheda con quattro cose.
 | --- | --- |
 | La risposta | Quello che il giocatore legge nel riquadro |
 | Porta a | Il nodo in cui salta, o la fine della conversazione |
-| Si offre quando | Una porta di tre prove sulle bandiere del mondo |
-| Cosa cambia | Fino a tre effetti: una bandiera, un oggetto dato o tolto, una missione, una scena, monete |
+| Si offre quando | Una porta di tre prove sulle variabili del mondo |
+| Cosa cambia | Fino a tre effetti: una variabile, un oggetto dato o tolto, una missione, una scena, monete |
 
-Le **bandiere** sono quello che il gioco ricorda: una porta che è stata aperta, una
+Le **variabili** sono quello che il gioco ricorda: una porta che è stata aperta, una
 borsa che è stata riempita, un nome che è stato imparato. Stanno nelle Regole, sotto
 **La storia**, e sono di tre tipi — sì o no, un numero, una parola — perché a un
 gioco piccolo serve questo e chi ne usa di più è raro. Una prova chiede se una
-bandiera *è*, *non è*, *è almeno* o *è al massimo* un valore; un nodo con tre prove
+variabile *è*, *non è*, *è almeno* o *è al massimo* un valore; un nodo con tre prove
 può volerle tutte o una sola. Una porta vuota è una porta aperta, così una
-conversazione scritta prima che le bandiere esistessero continua a funzionare.
+conversazione scritta prima che le variabili esistessero continua a funzionare.
 
 Una risposta segnata **una volta sola** sparisce dopo essere stata presa. È così
 che un regalo si dà una volta, e una domanda si fa una volta, senza scrivere
 nemmeno una condizione. La risposta che dà la pozione nel villaggio d'esempio è
 esattamente questa: prendila, e il mago non la offre più — ma al suo posto compare
-una terza risposta, legata alla bandiera che la pozione imposta.
+una terza risposta, legata alla variabile che la pozione imposta.
 
 In partita il riquadro legge prima le battute, poi le risposte si prendono lo
 spazio sotto; la croce direzionale muove il cursore e il tasto azione prende la
@@ -455,9 +455,9 @@ risposta. Quello che la risposta cambia succede sul momento, prima che il nodo
 successivo sia letto: una scena aperta da una risposta parte prima che qualcuno
 dica un'altra parola.
 
-Anche la storia finisce nei controlli: una bandiera che nessuno legge, una che
-nessuno scrive, un numero chiesto a una bandiera che tiene sì o no, un nodo in cui
-nessuno salta. Sono avvisi, non rifiuti — una bandiera scritta per un capitolo che
+Anche la storia finisce nelle verifiche: una variabile che nessuno legge, una che
+nessuno scrive, un numero chiesto a una variabile che tiene sì o no, un nodo in cui
+nessuno salta. Sono avvisi, non rifiuti — una variabile scritta per un capitolo che
 non hai ancora costruito non è un errore.
 
 La forma di tutto questo dentro il file del progetto è scritta in
@@ -477,7 +477,7 @@ condizione di una risposta di conversazione:
 | La condizione | Cosa chiede |
 | --- | --- |
 | niente | la cosa è sempre sulla mappa, che è il caso normale |
-| una bandiera | *è*, *non è*, *almeno*, *al massimo* — i tipi di bandiera e le loro prove |
+| una variabile | *è*, *non è*, *almeno*, *al massimo* — i tipi di variabile e le loro prove |
 | un incarico | non ancora offerto, avviato, pronto da chiudere, concluso |
 
 Fino a tre prove, tutte quante o almeno una. Finché la condizione non regge, la
@@ -495,7 +495,7 @@ così un oggetto che nessuno vede ancora resta un oggetto che trovi e modifichi.
 il campo che gli dà un oggetto dice il resto: quello che tiene esce una volta sola,
 dopo è solo qualcosa con cui parlare.
 
-Ai controlli se ne sono aggiunti due per questo: due cose ferme nella stessa cella,
+Alle verifiche se ne sono aggiunti due per questo: due cose ferme nella stessa cella,
 e una condizione messa sull'eroe — che è sempre sulla mappa e sempre nelle tue mani.
 
 ## La mappa della storia
@@ -509,18 +509,18 @@ Tre tipi di freccia, e la differenza è tutto:
 | Freccia | Vuol dire |
 | --- | --- |
 | continua | la storia va avanti: questa risposta porta a quella scheda |
-| tratteggiata verde | questa scheda scrive qualcosa: una bandiera, un incarico, una scena |
+| tratteggiata verde | questa scheda scrive qualcosa: una variabile, un incarico, una scena |
 | punteggiata ambra | questa scheda chiede qualcosa che un'altra ha scritto |
 
-Una scelta che imposta una bandiera e un nodo la cui risposta è legata a quella
-bandiera sono quindi due frecce che puntano alla stessa bandiera, e la conseguenza
+Una scelta che imposta una variabile e un nodo la cui risposta è legata a quella
+variabile sono quindi due frecce che puntano alla stessa variabile, e la conseguenza
 si vede senza leggere una riga di JSON. Scegli una scheda e il pannello a destra
 dice cosa cambia e **chi lo legge** — ogni nodo la cui porta dipende da quello che
 questa ha scritto — con un pulsante che apre la finestra dove quella scheda è
 scritta.
 
 Le **catene** sono le linee narrative. Una catena è un nome e un colore e niente
-altro: conversazioni, incarichi, scene e bandiere la portano, e un pezzo senza è
+altro: conversazioni, incarichi, scene e variabili la portano, e un pezzo senza è
 grigio. La tavolozza è di nove colori scelti per restare distinti su uno schermo
 scuro e per un occhio che confonde rosso e verde (Okabe-Ito); sceglierne uno è un
 clic su un pallino nel pannello. Le catene si creano, si rinominano, si ricolorano e
@@ -530,10 +530,10 @@ qualcosa da sola.
 Due filtri aiutano in una storia cresciuta: **solo quello che cambia qualcosa**
 nasconde le schede dove non succede niente, e le pastiglie nella barra mostrano o
 nascondono un'intera catena o un intero tipo di scheda. **E se** è l'unica
-simulazione di questo maker: dai a una bandiera un valore finto e la mappa sbiadisce
+simulazione di questo maker: dai a una variabile un valore finto e la mappa sbiadisce
 ogni scheda che il giocatore non potrebbe più raggiungere, così una porta che si apre
 in un senso solo si vede. È un giro del grafo, non tutte le combinazioni di stato,
-perché due risposte e cinque bandiere sono già trentadue mondi e nessuno li guarda.
+perché due risposte e cinque variabili sono già trentadue mondi e nessuno li guarda.
 
 Il disegno è un layout a strati scritto in questo progetto (`src/shared/graph.ts`):
 colonne per distanza dall'inizio, poi le colonne riordinate dal centro di quello a
@@ -668,7 +668,7 @@ scena vera, di tipo **Battaglia**, con i passi già adatti alla famiglia della
 meccanica: una dissolvenza e un nemico che entra scivolando per uno scontro a
 turni, uno scuotimento e un nemico che cresce sul posto per uno ibrido. Non è una
 scatola nera: è una scena come le altre, e la modifichi passo per passo dalla
-finestra Scene, che ora segna le scene di battaglia con una piccola etichetta.
+finestra Cutscene, che ora segna le scene di battaglia con una piccola etichetta.
 
 **Un nemico è una conversazione che fa partire uno scontro.** Nella scheda di un
 personaggio che cammina c'è il campo *Scena di scontro*. Scegli lì una scena di
@@ -680,7 +680,7 @@ arena — lo dice il catalogo — e la scheda del personaggio prende un campo *S
 di combattimento* accanto a quello che cammina. In un mondo dove nessuno combatte
 il campo non compare, perché un campo che non fa niente è una bugia.
 
-**I controlli dicono quando i pezzi non tornano**: una meccanica che si gioca in
+**Le verifiche dicono quando i pezzi non tornano**: una meccanica che si gioca in
 una scena senza nessuna scena di battaglia; una scena di battaglia in un mondo
 dove non si combatte; uno scontro in un mondo senza cuori, dove nessuno può
 perdere; una scena di battaglia con nessuno dentro; un combattente senza sprite di
@@ -916,51 +916,17 @@ brano si scrive a mano, come si faceva sulle macchine a cui questo maker somigli
 forma di un brano dentro il file del progetto è scritta in
 [docs/MUSIC-FORMAT.md](docs/MUSIC-FORMAT.md).
 
-## Le preferenze dell'officina, e l'aiutante nell'angolo
+## Le preferenze dell'officina
 
 La finestra Preferenze (l'ingranaggio nell'angolo) tiene quello che appartiene a
-**te** e non al gioco: la lingua dell'editor, i colori che indossa e il piccolo
-aiutante. Le due finestre dicono alla prima riga di che cosa si tratta — una
-regola parla del gioco, una preferenza dell'officina — e niente passa da una
-all'altra.
+**te** e non al gioco: la lingua dell'editor e i colori che indossa. Le due
+finestre dicono alla prima riga di che cosa si tratta — una regola parla del
+gioco, una preferenza dell'officina — e niente passa da una all'altra.
 
 I **temi** sono le palette che tutti conoscono: Midnight, Monokai, Tokyo Night,
 Everforest, Gruvbox, Nord, Solarized light. I valori sono colori; i nomi sono
 quelli degli schemi da cui vengono, e nessuno di loro arriva mai al gioco che stai
 facendo.
-
-L'**aiutante** è un fuoco fatuo che sta dove lo lasci — trascinalo dalla testa e
-ricorda il posto anche dopo un riavvio. Saluta una volta e poi aspetta: la finestra
-si apre con un campo già a fuoco, e una nota che nessuno ha chiesto si legge come
-un'interruzione. Dal tuo primo clic segue quello che tocchi — ogni campo di ogni
-finestra ha una nota sua, una frase su a cosa serve e una sulla scelta selezionata,
-quindi non ripiega mai su «una riga di testo». Un test legge il sorgente
-dell'interfaccia e fallisce quando un campo viene aggiunto senza nota. Dice una
-frase una volta, non due, e la voce la legge una volta. Scrivi nella sua casella
-e cerca nella finestra: nomina i campi che corrispondono, apre la finestra e la
-scheda che li contiene e ci mette il cursore. Conosce anche gli scenari del
-progetto e la barra delle viste, quindi uno scenario col suo nome o *Musica* col
-suo nome sono a un clic; ogni risultato dice dove sta, ed è così che due letture
-della stessa parola restano distinte. Un pulsante non viene mai offerto: «Elimina
-lo scenario» è un pulsante, e un aiutante che lo elenca fra i risultati cancella
-uno scenario a chi voleva solo leggerne. Sotto la ricerca c'è **Cosa non va**: la
-stessa lista della scheda Verifiche, prima gli errori, le prime tre righe qui, e un
-clic su una riga apre le verifiche. Non parla mai con un server. Quando
-una nota non basta c'è una sola via onesta: il link *Chiedi aiuto a un'AI*, che
-apre lo stesso elenco delle schede del dialogo.
-
-Può leggere una nota ad alta voce con le voci che **il sistema operativo ha già**:
-non si scarica nulla, nulla esce dalla macchina, e un sistema senza voce per la
-tua lingua semplicemente resta muto. Su Linux il programma chiede a Chromium lo
-speech dispatcher per nome, perché lì la sintesi vocale è spenta di default e un
-aiutante muto sembra rotto. Uno speech dispatcher costruito su espeak risponde con
-ogni lingua incrociata con ogni variante che porta — quasi quindicimila nomi,
-quasi tutti *Afrikaans+Adam* — quindi l'elenco nelle Preferenze tiene la voce
-semplice di ogni lingua in cui potresti scrivere, e il motore prende da sé la voce
-semplice quando l'elenco non viene consultato. Spegnerlo lo nasconde; puoi nascondere anche
-il pulsante che lo riporta, e allora sparisce finché non torni nelle Preferenze.
-Mentre la modalità Gioco è in corso l'angolo è di chi gioca, e l'aiutante si fa da
-parte.
 
 ## Immagini, e un logo al posto del nome
 
@@ -1010,43 +976,6 @@ cosa esistesse riporta semplicemente l'eroe del mondo.
 La ricetta vince su tutto: un foglio di sprite o una bambola dati dal mondo lasciano
 il posto alla persona che chi gioca ha chiesto di essere. Un mondo che non accende
 l'interruttore si gioca esattamente come prima.
-
-## Le voci, da tre lettere
-
-Il gioco può leggere i dialoghi ad alta voce, e tutto il sistema sta in una lettera
-per personaggio. Si accende nelle Regole, sotto *le parole*: **Voci nel gioco**. Da
-quel momento ogni battuta viene letta quando compare, e una battuta che passa alla
-seconda pagina non viene ripetuta.
-
-La lettera è la stessa del corpo — **M**, **F**, **N** — e la scheda del personaggio
-la mostra come *Voce*: vuoto significa *come dice il corpo*, cioè il corpo di una
-bambola quando c'è, e il tipo di cosa quando non c'è (le persone parlano da persone,
-un cartello e una cassa con la voce neutra). Sceglierne una delle tre serve a dare a
-un gatto una voce profonda o a un piccolo robot una voce acuta.
-
-| lettera | tono | ritmo |
-| --- | --- | --- |
-| M | 0.75 | 0.95 |
-| F | 1.25 | 1.05 |
-| N | 1.00 | 1.10 |
-
-**Non si scarica nulla e nulla viene impacchettato nel gioco.** Il motore è quello
-che la macchina ha già — la stessa voce di sistema che usa l'aiutante — quindi un
-mondo con le voci non costa un megabyte in più, gira su un PC da 8 GB di memoria
-senza singhiozzi, e si apre ancora con un doppio clic come un unico file HTML. Un
-modello d'epoca come klattsch o vintage-voice suonerebbe più da console del 1992, ma
-è un modello da spedire e un motore da avviare per ogni battuta; il maker prende di
-proposito l'altra strada, e la tabella qui sopra è il punto in cui quella scelta
-vive. Se il sistema non ha una voce per la lingua del gioco, il riquadro resta
-zitto invece di leggere l'inglese con la bocca italiana.
-
-Nel gioco chi gioca può spegnere le voci senza uscire: il menu ha una riga che dice
-**Voce: sì** o **Voce: no**, e c'è solo nei mondi in cui la regola è accesa. La
-scelta vale per la sessione, come il volume di una console.
-
-Anche l'aiutante nell'angolo parla con una lettera, scelta nelle Preferenze come
-*il suo tono*: le stesse tre, così può essere una donna, un uomo o una piccola
-macchina.
 
 ## Persone fatte a strati, come nel 1998
 
@@ -1119,7 +1048,7 @@ dipinge, riempie, annulla, posa un personaggio,
 scrive cosa dice, scrive `wasd` nel nome del gioco per vedere arrivare le lettere
 invece della telecamera che si sposta, apre l'elenco delle AI e lo chiude, posa un portale con la
 procedura guidata e controlla dove esce, lo toglie, aggiunge un passo alla cutscene
-iniziale, apre la finestra Mondo, cambia una regola e legge il controllo che ne
+iniziale, apre la finestra Mondo, cambia una regola e legge la verifica che ne
 nasce, sceglie una meccanica di combattimento e legge la scena di battaglia che il
 maker costruisce per lei, crea la scena d'apertura e guarda le sue scritte finire
 sul menu in modalità Gioca, apre la finestra Missioni e crea una missione con la
@@ -1130,12 +1059,11 @@ un cavallo, legge i campi della cavalcatura sulla sua scheda, toglie il cavalcar
 lo rimette, toglie il cavallo dal mondo, posa il monopattino e la e-bike del rider, entra dalla porta in modalità Gioca per
 vedere la dispensa e la cutscene, apre la finestra Musica e la trova senza brani, crea il primo, scrive una nota sulla
 griglia col mouse e la toglie, dà a una traccia una seconda frase e una misura sua,
-guarda un clic fuori scala cadere sulla nota giusta, controlla che l'aiutante abbia
-una nota per ogni campo di quella finestra, fa suonare il brano e lo ferma, spegne e
-riaccende la musica
+guarda un clic fuori scala cadere sulla nota giusta, fa suonare il brano e lo ferma,
+spegne e riaccende la musica
 nelle regole, dà a una scena un passo che cambia il motivo, poi costruisce un file
 di gioco dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 448 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 252 controlli per lingua, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli
@@ -1145,12 +1073,12 @@ salvataggio che ricorda quale, un file vecchio che si apre come una scena sola, 
 lato opposto del successivo, ogni regola dell'acqua e l'orologio
 dell'annegamento, i cuori e i due ritorni, il cavallo su cui si sale e la barca che
 galleggia dove le regole non farebbero passare chi va a piedi, lo scendere che vuole
-spazio, il salvataggio che ricorda cosa stavi cavalcando, i controlli stessi, i quattro riquadri
+spazio, il salvataggio che ricorda cosa stavi cavalcando, le verifiche stesse, i quattro riquadri
 e i sette caratteri, le tre dimensioni del testo e la striscia di anteprima, la
 telecamera che segue l'eroe e lascia finire la mappa dove finisce, ogni tipo di passo
 di una scena, le transizioni, il ridimensionamento della mappa, la borsa e le sue
 due tasche, il dono che un baule fa una volta sola, il portafoglio e le sue monete,
-le quindici meccaniche di combattimento e la scena di battaglia che ogni famiglia
+le sei meccaniche di combattimento e lo scenario di battaglia che ogni famiglia
 produce, il nemico che fa partire uno scontro invece di un discorso, i cinque tipi
 di incarico e le tre battute che chi la dà recita, le tre parti della giornata e i
 suoi due orologi, l'ordine del diario e il suo tasto, l'ora che viaggia in un
@@ -1218,8 +1146,7 @@ preso da ciascuno. Nominarli costa un paragrafo ed è la cosa onesta da fare.
   con attributi. Il layout in `src/shared/graph.ts` è scritto per questo progetto e
   non dipende da nessuno di loro; sono stati la mappa del terreno.
 - I **caratteri pixel** li disegna questo maker, un pixel alla volta, quindi non
-  portano licenze e non chiedono crediti; le **voci** sono quelle già installate
-  sulla tua macchina.
+  portano licenze e non chiedono crediti.
 
 Niente di tutto questo è una dipendenza: la licenza qui sotto resta MIT, e il gioco
 esportato non porta codice preso in prestito.

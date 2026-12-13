@@ -44,7 +44,6 @@ import {
   type Test,
   type FlagValue,
   MAX_NODES,
-  voiceOf,
   type Scene,
   type SceneStep,
   type TransitionId
@@ -60,8 +59,7 @@ import {
   HAIRS,
   SKINS,
   randomDoll,
-  type Doll,
-  type DollBody
+  type Doll
 } from './doll'
 import {
   SAVE_SLOTS,
@@ -74,7 +72,6 @@ import {
 } from './save'
 import { t } from './i18n'
 import { characterMask, maskBlocksBox, tileMask } from './collision'
-import { stopVoice } from './voice'
 
 export type { Direction }
 
@@ -127,8 +124,6 @@ export interface Dialogue {
    * it out every frame and writes it here; the engine only reads it.
    */
   pages?: number
-  /** The letter of the voice that reads it, when the world has voices. */
-  voice?: DollBody | null
   /** The conversation being played, when it is not a plain list of lines. */
   conversationId?: string | null
   /** Which node of it. */
@@ -285,12 +280,6 @@ export interface GameState {
   /** The menu of the game, the one Start opens, or null. */
   pause: { index: number } | null
   /**
-   * Whether the game speaks. It begins as the rules say, and the menu of the
-   * game can turn it off for the session: a player reading in the dark is not
-   * a bug report waiting to happen.
-   */
-  voiceOn: boolean
-  /**
    * The hero the player made at the top of a new game. It wins over the doll
    * and the sprite sheet the world gave the hero, because the person in front
    * of the screen asked for it, and it travels inside the save.
@@ -415,7 +404,6 @@ export function createState(
     journalOpen: false,
     journalIndex: 0,
     pause: null,
-    voiceOn: project.rules.voice === 'on',
     heroDoll: null,
     creator: null,
     pick: null,
@@ -657,15 +645,14 @@ function takeItems(state: GameState, id: string, count: number): void {
   state.bagIndex = Math.min(state.bagIndex, Math.max(0, state.bag.length - 1))
 }
 
-/** Puts a line in the box, in the voice of one character. */
+/** Puts a line in the box, under the name of one character. */
 function speak(state: GameState, who: Character, lines: string[]): boolean {
   if (!lines.length) return false
   state.dialogue = {
     speaker: CHARACTERS[who.kind].name,
     kind: who.kind,
     lines: [...lines],
-    index: 0,
-    voice: voiceOf(who)
+    index: 0
   }
   return true
 }
@@ -888,13 +875,11 @@ export function dropBagItem(state: GameState, project: Project): boolean {
 // the way a handheld asked before it wrote to the cartridge, but the automatic
 // save keeps doing its job, so "continue" always works.
 
-export type PauseChoice = 'bag' | 'journal' | 'voice' | 'save' | 'load' | 'close'
+export type PauseChoice = 'bag' | 'journal' | 'save' | 'load' | 'close'
 
 export function pauseEntries(state: GameState, project: Project): PauseChoice[] {
   const entries: PauseChoice[] = ['bag']
   if (project.journal.enabled) entries.push('journal')
-  // Only a world with voices asks the question.
-  if (project.rules.voice === 'on') entries.push('voice')
   entries.push('save')
   if (hasAnySave(state)) entries.push('load')
   entries.push('close')
@@ -981,13 +966,6 @@ export function pauseChoose(state: GameState, project: Project): boolean {
   if (choice === 'journal') {
     closePause(state)
     openJournal(state, project)
-    return true
-  }
-  if (choice === 'voice') {
-    // The row stays where it is: the player can turn the voice back on without
-    // closing the menu, which is the whole point of having it there.
-    state.voiceOn = !state.voiceOn
-    if (!state.voiceOn) stopVoice()
     return true
   }
   if (choice === 'save') return openPick(state, 'save')
@@ -1395,16 +1373,11 @@ function beginStep(state: GameState, project: Project, scene: Scene, index: numb
     return
   }
   if (step.kind === 'say') {
-    // A name written by hand is a name on the map often enough: a line said by
-    // the farmer is read in the farmer's voice, and a narrator keeps the neutral
-    // one.
-    const who = here(project).characters.find((one) => CHARACTERS[one.kind].name === step.speaker.trim())
     state.dialogue = {
       speaker: step.speaker.trim(),
       kind: 'scene',
       lines: step.lines.length ? [...step.lines] : [''],
-      index: 0,
-      voice: who ? voiceOf(who) : null
+      index: 0
     }
     run.waiting = true
   } else if (step.kind === 'face') {
@@ -2201,8 +2174,26 @@ function dismount(state: GameState, project: Project): boolean {
       hero?.moves ?? 'both'
     )
     if (!standing) continue
-    mount.x = col
-    mount.y = row
+    // Where the mount stays. Its old cell is right until that cell is a way out:
+    // a scooter parked on the doorstep stops the door working, so the mount moves
+    // to the first cell round the hero that it can stand on and no portal holds.
+    let parkCol = col
+    let parkRow = row
+    if (portalAt(project, col, row) !== null) {
+      const spot = order.find(
+        ([c, r]) =>
+          !(c === col && r === row) &&
+          !(c === nextCol && r === nextRow) &&
+          portalAt(project, c, r) === null &&
+          canStand(project, c + 0.5, r + FEET_IN_CELL, skip, false, state, mount.moves)
+      )
+      if (spot) {
+        parkCol = spot[0]
+        parkRow = spot[1]
+      }
+    }
+    mount.x = parkCol
+    mount.y = parkRow
     state.hero.x = nextCol + 0.5
     state.hero.y = nextRow + FEET_IN_CELL
     state.hero.steps = 0
@@ -2398,7 +2389,6 @@ function enterNode(
     lines: node.lines.length ? [...node.lines] : [''],
     index: 0,
     page: 0,
-    voice: voiceOf(who),
     conversationId: talk.id,
     nodeId: node.id,
     choices: choices.map((choice) => choice.text),
@@ -2475,7 +2465,7 @@ export function talk(state: GameState, project: Project): boolean {
   if (who) {
     // A chest, a crate, a gem: whatever is inside comes out once.
     if (takeGift(state, project, who)) return true
-    // Somebody with an errand to give speaks in three voices.
+    // Somebody with an errand to give has three things to say.
     const errand = questByGiver(project, who.id)
     if (errand && talkQuest(state, project, errand)) return true
     // A foe does not chat: it starts the fight.

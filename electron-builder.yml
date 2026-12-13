@@ -10,46 +10,6 @@ directories:
 files:
   - out/**/*
   - package.json
-  # The voice engine: the model arrives at runtime, but the library that reads it
-  # and the runtime under it have to be here. What belongs to another platform, to
-  # a graphics card or to the pictures of transformers is thrown away first, and
-  # then the few files that do the work are taken back: four hundred megabytes of
-  # CUDA read nothing at all.
-  - '!node_modules/onnxruntime-node/**'
-  - '!node_modules/onnxruntime-web/**'
-  - '!node_modules/sharp/**'
-  - '!node_modules/@img/**'
-  # transformers.js asks for sharp as it loads, even to read a voice: it is here,
-  # with the one native library of this platform and no other.
-  - node_modules/sharp/**/*
-  - node_modules/@img/sharp-linux-x64/**/*
-  - node_modules/@img/sharp-libvips-linux-x64/**/*
-  - node_modules/@img/colour/**/*
-  - node_modules/kokoro-js/**/*
-  - '!node_modules/kokoro-js/voices/*'
-  - node_modules/kokoro-js/voices/b*.bin
-  - node_modules/@huggingface/transformers/**/*
-  - '!node_modules/@huggingface/transformers/dist/*.web*'
-  - '!node_modules/@huggingface/transformers/node_modules/**'
-  - node_modules/phonemizer/**/*
-  - node_modules/onnxruntime-common/**/*
-  - node_modules/onnxruntime-node/package.json
-  - node_modules/onnxruntime-node/dist/**/*
-  - node_modules/onnxruntime-node/lib/**/*
-  - node_modules/onnxruntime-node/bin/napi-v3/linux/x64/onnxruntime_binding.node
-  - node_modules/onnxruntime-node/bin/napi-v3/linux/x64/libonnxruntime.so.1
-  - node_modules/onnxruntime-node/bin/napi-v3/linux/x64/libonnxruntime.so.1.21.0
-  - node_modules/onnxruntime-node/bin/napi-v3/linux/x64/libonnxruntime_providers_shared.so
-  # The British voices are the only ones the window offers; the other forty-eight
-  # are twenty-five megabytes of names nobody can choose.
-  - '!node_modules/kokoro-js/voices/{af,am,ef,em,ff,hf,hm,if,im,jf,jm,pf,pm,zf,zm}_*'
-
-# A native library cannot be read from inside an archive.
-asarUnpack:
-  - node_modules/onnxruntime-node/bin/**
-  - node_modules/@img/sharp-linux-x64/**
-  - node_modules/@img/sharp-libvips-linux-x64/**
-  - node_modules/sharp/**
 
 appImage:
   # Senza spazi: GitHub li trasforma in punti quando alleghi il file.

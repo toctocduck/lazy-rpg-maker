@@ -325,3 +325,34 @@ describe('text in a box', () => {
     expect(state.dialogue).toBeNull()
   })
 })
+
+describe('a doll seen from the two sides', () => {
+  /** A box written down as text, mirrored around the middle of the frame. */
+  const mirror = (box: { x: number; y: number; w: number; h: number; colour: string }): string =>
+    `${DOLL_WIDTH - box.x - box.w},${box.y},${box.w},${box.h},${box.colour}`
+
+  const written = (boxes: Array<{ x: number; y: number; w: number; h: number; colour: string }>): string[] =>
+    boxes.map((box) => `${box.x},${box.y},${box.w},${box.h},${box.colour}`).sort()
+
+  it('draws the right-hand view as the mirror of the left-hand one', () => {
+    for (const doll of PEOPLE) {
+      for (const step of [0, 1, 2]) {
+        const left = dollPlan(doll, 'left', step)
+        const right = dollPlan(doll, 'right', step)
+        expect(right.length).toBe(left.length)
+        expect(written(right)).toEqual(left.map(mirror).sort())
+      }
+    }
+  })
+
+  it('looks left in the left-hand view: the nose is on the leading edge', () => {
+    const skin = SKINS[DEFAULT_DOLL.skin] ?? SKINS[0]
+    const left = dollPlan(DEFAULT_DOLL, 'left', 0)
+    expect(left.some((box) => box.colour === skin && box.x === 3 && box.y === 6)).toBe(true)
+    // And the right-hand view carries the same nose on the other side.
+    const right = dollPlan(DEFAULT_DOLL, 'right', 0)
+    expect(right.some((box) => box.colour === skin && box.x === DOLL_WIDTH - 3 - 1 && box.y === 6)).toBe(
+      true
+    )
+  })
+})

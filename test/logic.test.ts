@@ -26,8 +26,6 @@ import {
   freeCellBesideHero,
   findPicture,
   nextPictureId,
-  voiceName,
-  voiceOf,
   DEFAULT_BAG,
   DEFAULT_RULES,
   DEFAULT_STYLE,
@@ -157,17 +155,9 @@ import {
   maskBlocksBox,
   tileMask
 } from '../src/shared/collision'
+import { STORY_KIND_LABEL } from '../src/shared/trame'
 import { COLOURS_PER_DRAWING, PALETTE } from '../src/shared/palette'
 import { FINISHES, FINISH_SPECS, finishName, finishPixels } from '../src/shared/look'
-import {
-  VOICE_PITCH,
-  VOICE_RATE,
-  forgetVoice,
-  pickSystemVoice,
-  voicePitch,
-  voiceRate,
-  voiceTick
-} from '../src/shared/voice'
 import { Controller, DEAD_ZONE, readPad, type PadLike } from '../src/shared/gamepad'
 import { MIN_VIEW_COLS, MIN_VIEW_ROWS, chooseViewport, fitBox } from '../src/shared/render'
 import {
@@ -342,7 +332,7 @@ describe('another one just like this', () => {
     expect(characterAt(project, 3, 2)?.id).toBe(farmer!.id)
   })
 
-  it('keeps the look, the voice and what it gives, but not the same lines', () => {
+  it('keeps the look, the old letter of a voice and what it gives, but not the lines', () => {
     const project = talkative()
     const farmer = characterAt(project, 3, 2)!
     farmer.doll = {
@@ -355,6 +345,8 @@ describe('another one just like this', () => {
       bottom: 'skirt',
       bottomColour: 4
     }
+    // The letter is still a field of the format, so a copy carries it along
+    // even though nothing reads it any more.
     farmer.voice = 'F'
     const copy = duplicateCharacter(project, farmer.id)!
     expect(copy.kind).toBe(farmer.kind)
@@ -1425,72 +1417,15 @@ describe('languages', () => {
   })
 })
 
-describe('the helper in the corner', () => {
-  it('has a note for every field of the music and the talk window', () => {
-    // The fields are named in English under their control, whatever language is
-    // on screen, and the helper keeps its notes by that name. A field renamed in
-    // the window and not here would fall back to a generic line, which is
-    // exactly what a helper is not for.
-    const fields = [
-      'Song name',
-      'Song speed',
-      'Loop',
-      'Colour of the mix',
-      'Medium of the mix',
-      'This channel is',
-      'Instrument',
-      'The shape of the wave',
-      'Key of the scale',
-      'Scale',
-      'Signature',
-      'Volume',
-      'Tone',
-      'Movement',
-      'Echo',
-      'Bars in this pattern',
-      'Music of the scene',
-      // The flags and the conversation of a character.
-      'Flag name',
-      'Holds',
-      'Starts as',
-      'The flag',
-      'The state',
-      'How it compares',
-      'How it changes',
-      'The value',
-      'All or any',
-      'The answer',
-      'The answer goes to',
-      'Then it goes to',
-      'Only once',
-      'The step',
-      'What changes',
-      'The item',
-      'How many',
-      'The quest',
-      'The cutscene',
-      'The coin',
-      'How much',
-      // The map of the story.
-      'The thread',
-      'Only what changes something',
-      'Show what a player could still reach',
-      'The name of the thread'
-    ]
-    const notes = helpNotes()
-    expect(fields.filter((field) => !notes.has(field))).toEqual([])
-  })
-})
-
 describe('the Italian translation', () => {
   it('covers every phrase the app can show', () => {
     const missing = [...allPhrases()].filter((phrase) => !ITALIAN[phrase])
     expect(missing).toEqual([])
   })
 
-  it('walks back from a translation to the English phrase a note is kept under', () => {
-    // The helper in the corner keeps its notes by English label, so an Italian
-    // window has to find them from what is written on screen.
+  it('walks back from a translation to the English phrase a field is named by', () => {
+    // A field is named on its control by the English label, so an Italian window
+    // has to find it from what is written on screen.
     expect(englishOf('Font')).toBe('Font')
     expect(englishOf('Carattere')).toBe('Font')
     expect(englishOf('Dimensione del testo')).toBe('Text size')
@@ -1539,6 +1474,8 @@ function allPhrases(): Set<string> {
   // The clock and the journal choose their words at run time, so the test has
   // to be told about them.
   for (const name of Object.values(PHASE_NAMES)) phrases.add(name)
+  // The chips of the story map: the label of each kind of card is data too.
+  for (const name of Object.values(STORY_KIND_LABEL)) phrases.add(name)
   for (const name of Object.values(JOURNAL_STATE_NAMES)) phrases.add(name)
   // The combat catalogue is data as well: it ships in English and travels
   // through t() like every other phrase.
@@ -1550,21 +1487,6 @@ function allPhrases(): Set<string> {
     for (const part of system.parts) phrases.add(part)
   }
   return phrases
-}
-
-/**
- * The notes of the helper, read from the source: the key of each entry, which is
- * the English name of the field. Reading the file keeps this test out of the
- * browser, where the helper lives.
- */
-function helpNotes(): Set<string> {
-  const text = readFileSync(join(ROOT, 'src/renderer/src/mascot.ts'), 'utf8')
-  const start = text.indexOf('const FIELD_HELP')
-  const body = text.slice(start, text.indexOf('\n}\n', start))
-  const notes = new Set<string>()
-  // The key of an entry: a quoted label, or a bare name for a single word.
-  for (const match of body.matchAll(/^ {2}'?([^':\n]+?)'?: \(\) =>/gm)) notes.add(match[1])
-  return notes
 }
 
 /** Every literal passed to t('…') in the code, plus the static HTML text. */
@@ -1598,9 +1520,9 @@ function collectPhrases(): string[] {
   for (const match of html.matchAll(/data-i18n-title[^>]*\btitle="([^"]+)"/g)) {
     add(match[1])
   }
-  // A placeholder is the only text of a field that is not a title and not a
-  // label: the helper's search box has one. The attribute may come either way
-  // round, so the tag is taken whole and read for it.
+  // A placeholder is the text of a field that is neither a title nor a label.
+  // The attribute may come either way round, so the tag is taken whole and read
+  // for it.
   for (const tag of html.matchAll(/<[^>]*data-i18n-placeholder[^>]*>/g)) {
     const placeholder = /\bplaceholder="([^"]+)"/.exec(tag[0])
     if (placeholder) add(placeholder[1])
@@ -2914,7 +2836,9 @@ describe('the kind of fight a world has', () => {
   it('builds a scene that fits the mechanic it belongs to', () => {
     const project = fightProject({ combat: { kind: 'turn-types' } })
     const turns = battleSceneSteps(project, 'turn-types')
-    expect(turns[0].kind).toBe('fade')
+    // A fight does not open on a black screen: the stage shakes, the foe walks in.
+    expect(turns.some((step) => step.kind === 'fade')).toBe(false)
+    expect(turns[0].kind).toBe('shake')
     expect(turns.some((step) => step.kind === 'say')).toBe(true)
     // A foe already in the world walks into the fight.
     expect(
@@ -4713,37 +4637,26 @@ describe('the preferences of the editor', () => {
 
   it('starts from sane defaults, and refuses rubbish', () => {
     expect(normalizePrefs(null)).toEqual(DEFAULT_PREFS)
-    expect(DEFAULT_PREFS.mascot).toBe(true)
-    const broken = normalizePrefs({ theme: 'not-a-theme', language: 'klingon', mascot: 'yes' })
+    const broken = normalizePrefs({ theme: 'not-a-theme', language: 'klingon' })
     expect(broken.theme).toBe(DEFAULT_PREFS.theme)
     expect(broken.language).toBe('system')
-    // Only an explicit false turns the helper off.
-    expect(broken.mascot).toBe(true)
-    const chosen = normalizePrefs({ theme: 'gruvbox', language: 'it', mascot: false, voice: 'Paola' })
-    expect(chosen).toEqual({
-      language: 'it',
-      theme: 'gruvbox',
+    const chosen = normalizePrefs({ theme: 'gruvbox', language: 'it' })
+    expect(chosen).toEqual({ language: 'it', theme: 'gruvbox' })
+    // The keys of the helper and of the voice are still in some files on the
+    // disk: they are read and written no more, and an old file must not fail.
+    const old = normalizePrefs({
+      theme: 'nord',
       mascot: false,
-      mascotButton: true,
-      mascotAt: null,
-      speak: false,
+      mascotButton: false,
+      mascotAt: { x: 12, y: 31 },
+      speak: true,
       voice: 'Paola',
-      voiceEngine: 'system',
-      kokoroVoice: 'bf_emma',
+      voiceEngine: 'kokoro',
+      kokoroVoice: 'bm_lewis',
       kokoroVoiceM: 'bm_george',
-      voiceBody: 'N'
+      voiceBody: 'F'
     })
-    // The letter of the helper's voice is one of the three, or the neutral one.
-    expect(normalizePrefs({ voiceBody: 'F' }).voiceBody).toBe('F')
-    expect(normalizePrefs({ voiceBody: 'M' }).voiceBody).toBe('M')
-    expect(normalizePrefs({ voiceBody: 'X' }).voiceBody).toBe('N')
-    // Where the helper was left is a pair of whole numbers, or nothing at all.
-    expect(normalizePrefs({ mascotAt: { x: 12.4, y: 30.6 } }).mascotAt).toEqual({ x: 12, y: 31 })
-    expect(normalizePrefs({ mascotAt: { x: 'left', y: 3 } }).mascotAt).toBeNull()
-    expect(normalizePrefs({ mascotAt: { x: Infinity, y: 3 } }).mascotAt).toBeNull()
-    // Speaking has to be asked for, and the button hides only when told so.
-    expect(normalizePrefs({ speak: 'yes' }).speak).toBe(false)
-    expect(normalizePrefs({ mascotButton: false }).mascotButton).toBe(false)
+    expect(old).toEqual({ language: 'system', theme: 'nord' })
   })
 
   it('asks the system when nobody chose a language', () => {
@@ -4752,170 +4665,6 @@ describe('the preferences of the editor', () => {
     expect(prefsLanguage(DEFAULT_PREFS, '')).toBe('en')
     expect(prefsLanguage({ ...DEFAULT_PREFS, language: 'it' }, 'en-US')).toBe('it')
     expect(prefsLanguage({ ...DEFAULT_PREFS, language: 'en' }, 'it-IT')).toBe('en')
-  })
-})
-
-describe('the voices', () => {
-  function littleWorld(extra: Record<string, unknown> = {}): Project {
-    return normalizeProject({
-      name: 'Little World',
-      map: { cols: 6, rows: 4, ground: new Array(24).fill(0) },
-      characters: [{ id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] }],
-      ...extra
-    })
-  }
-
-  it('gives each letter a pitch and a pace of its own', () => {
-    expect(voicePitch('M')).toBe(VOICE_PITCH.M)
-    expect(voiceRate('F')).toBe(VOICE_RATE.F)
-    // Deeper is lower, lighter is higher, and the neutral one sits in between.
-    expect(voicePitch('M')).toBeLessThan(voicePitch('N'))
-    expect(voicePitch('N')).toBeLessThan(voicePitch('F'))
-    expect(voicePitch('N')).toBe(1)
-    for (const body of ['M', 'F', 'N'] as const) {
-      expect(VOICE_PITCH[body]).toBeGreaterThan(0)
-      expect(VOICE_PITCH[body]).toBeLessThanOrEqual(2)
-      expect(VOICE_RATE[body]).toBeGreaterThan(0.5)
-      expect(VOICE_RATE[body]).toBeLessThan(2)
-    }
-    // The letter is shown before the words: M, F and N are the metadata.
-    expect(voiceName('M')).toContain('M')
-    expect(voiceName('F')).toContain('F')
-    expect(voiceName('N')).toContain('N')
-  })
-
-  it('picks the voice the maker named, else one that speaks the language', () => {
-    const voices = [
-      { name: 'Paola', lang: 'it-IT' },
-      { name: 'Daniel', lang: 'en-GB' },
-      { name: 'Alice', lang: 'it-IT' },
-      { name: 'Carmen', lang: 'es-ES' }
-    ]
-    expect(pickSystemVoice(voices, 'it-IT', 'Carmen')?.name).toBe('Carmen')
-    expect(pickSystemVoice(voices, 'it', null)?.name).toBe('Paola')
-    expect(pickSystemVoice(voices, 'en-US', 'Nobody')?.name).toBe('Daniel')
-    // Nothing speaks the language: English is the fallback, then the first one.
-    expect(pickSystemVoice(voices, 'fr-FR')?.name).toBe('Daniel')
-    expect(pickSystemVoice([{ name: 'Señor', lang: 'es-ES' }], 'it')?.name).toBe('Señor')
-    expect(pickSystemVoice([], 'it')).toBeNull()
-  })
-
-  it('gives a character the voice of the body they wear, or one of their own', () => {
-    const project = littleWorld({
-      characters: [
-        { id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] },
-        { id: 'a', kind: 'farmer', x: 2, y: 1, lines: [], doll: { body: 'F' } },
-        { id: 'b', kind: 'farmer', x: 3, y: 1, lines: [], doll: { body: 'F' }, voice: 'M' },
-        { id: 'c', kind: 'cat', x: 4, y: 1, lines: [] },
-        { id: 'd', kind: 'farmer', x: 5, y: 1, lines: [], voice: 'X' }
-      ]
-    })
-    const [hero, a, b, cat, odd] = here(project).characters
-    // A person without a doll speaks as a person; a cat has no throat at all.
-    expect(voiceOf(hero)).toBe('M')
-    expect(voiceOf(a)).toBe('F')
-    // A voice of their own wins over the body, and rubbish is not a voice.
-    expect(voiceOf(b)).toBe('M')
-    expect(voiceOf(cat)).toBe('N')
-    expect(odd.voice).toBeNull()
-    expect(voiceOf(odd)).toBe('M')
-  })
-
-  it('writes the letter of the speaker on the line', () => {
-    const project = littleWorld({
-      characters: [
-        { id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] },
-        { id: 'n', kind: 'farmer', x: 2, y: 1, lines: ['Good day.'], doll: { body: 'F' } }
-      ]
-    })
-    const state = createState(project)
-    state.hero.direction = 'right'
-    expect(talk(state, project)).toBe(true)
-    expect(state.dialogue?.voice).toBe('F')
-  })
-
-  it('reads a line once, and stops when the box closes', () => {
-    // A speech engine small enough to keep in the test: it records what the
-    // engine asked it for, and answers the two calls the voice makes.
-    const heard: Array<{ text: string; pitch: number }> = []
-    let cancels = 0
-    const engine = {
-      getVoices: () => [{ name: 'Paola', lang: 'it-IT' }],
-      cancel: () => {
-        cancels += 1
-      },
-      speak: (utterance: { text: string; pitch: number }) =>
-        heard.push({ text: utterance.text, pitch: utterance.pitch })
-    }
-    class Utterance {
-      pitch = 1
-      rate = 1
-      lang = ''
-      voice: unknown = null
-      constructor(public text: string) {}
-    }
-    const anywhere = globalThis as unknown as Record<string, unknown>
-    const before = { window: anywhere.window, utterance: anywhere.SpeechSynthesisUtterance }
-    anywhere.window = { speechSynthesis: engine }
-    anywhere.SpeechSynthesisUtterance = Utterance
-    try {
-      forgetVoice()
-      const state = {
-        voiceOn: true,
-        dialogue: { speaker: 'Farmer', kind: 'farmer', lines: ['Good day.', 'Farewell.'], index: 0, voice: 'F' }
-      } as unknown as GameState
-      voiceTick(state)
-      voiceTick(state)
-      const first = state.dialogue as NonNullable<GameState['dialogue']>
-      // A long line turned to its second page is still the same line.
-      state.dialogue = { ...first, page: 1, pages: 2 }
-      voiceTick(state)
-      expect(heard).toEqual([{ text: 'Good day.', pitch: VOICE_PITCH.F }])
-      // The next line is a new one.
-      state.dialogue = { ...first, index: 1 }
-      voiceTick(state)
-      expect(heard.map((one) => one.text)).toEqual(['Good day.', 'Farewell.'])
-      // Closing the box stops the reading, and a silent world never speaks.
-      state.dialogue = null
-      voiceTick(state)
-      expect(cancels).toBeGreaterThan(0)
-      state.voiceOn = false
-      state.dialogue = { speaker: 'Cat', kind: 'cat', lines: ['Meow.'], index: 0, voice: 'N' }
-      voiceTick(state)
-      expect(heard.length).toBe(2)
-    } finally {
-      forgetVoice()
-      if (before.window === undefined) delete anywhere.window
-      else anywhere.window = before.window
-      if (before.utterance === undefined) delete anywhere.SpeechSynthesisUtterance
-      else anywhere.SpeechSynthesisUtterance = before.utterance
-    }
-  })
-
-  it('stays silent until the rules say otherwise, and the menu can mute it', () => {
-    const quiet = littleWorld()
-    expect(quiet.rules.voice).toBe('off')
-    const resting = createState(quiet)
-    expect(resting.voiceOn).toBe(false)
-    expect(pauseEntries(resting, quiet)).not.toContain('voice')
-    // A world that never asked for voices does not have the row at all.
-    expect(normalizeProject({ rules: { voice: 'yes' } }).rules.voice).toBe('off')
-
-    const loud = littleWorld({ rules: { voice: 'on' } })
-    expect(loud.rules.voice).toBe('on')
-    const state = createState(loud)
-    expect(state.voiceOn).toBe(true)
-    expect(pauseEntries(state, loud)).toContain('voice')
-    openPause(state, loud)
-    state.pause = { index: pauseEntries(state, loud).indexOf('voice') }
-    const rows = pauseEntries(state, loud).length
-    expect(pauseChoose(state, loud)).toBe(true)
-    expect(state.voiceOn).toBe(false)
-    // The row stays where it is: turning it back on is one press away.
-    expect(state.pause).not.toBeNull()
-    expect(pauseEntries(state, loud).length).toBe(rows)
-    expect(pauseChoose(state, loud)).toBe(true)
-    expect(state.voiceOn).toBe(true)
   })
 })
 

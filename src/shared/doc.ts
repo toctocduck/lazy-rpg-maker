@@ -276,9 +276,9 @@ export interface Rules {
   hearts: number
   respawn: RespawnRule
   /**
-   * Voices in the game: the system reads a line of dialogue aloud, without
-   * downloading anything. Off unless the maker asks for it, because a game
-   * that starts talking on its own is a surprise, not a feature.
+   * A voice for the game, on or off. The speech synthesis it used to drive is
+   * gone; the field stays because the projects already written carry it, and
+   * nothing reads it any more.
    */
   voice: VoiceRule
   /**
@@ -301,7 +301,7 @@ export interface Rules {
   zoneCard: ZoneCardRule
 }
 
-/** Whether the game has voices at all. */
+/** The voice of the game, as the old projects wrote it. Nothing reads it. */
 export type VoiceRule = 'off' | 'on'
 
 /** Whether a new game begins with the player choosing how the hero looks. */
@@ -1084,9 +1084,9 @@ export interface Character {
    */
   conversationId: string | null
   /**
-   * The letter of their voice, when the body they wear is not the whole story:
-   * a cat with a deep voice, a machine with a small one. Null follows the doll,
-   * and a character without a doll follows their kind.
+   * The letter of a voice, as the old projects wrote it. The speech it named is
+   * gone: nothing reads this field any more, and it stays so that a project
+   * written before today is not a project that fails to load.
    */
   voice: DollBody | null
   /**
@@ -1111,28 +1111,6 @@ export interface Character {
    * talked to: it is not there.
    */
   visibleIf: Condition
-}
-
-/**
- * The letter a kind of thing speaks with when nobody says otherwise: people
- * have a person's voice, and signs, chests, crates and gems have no throat at
- * all, so they get the neutral one.
- */
-export function defaultVoiceFor(kind: CharacterKind): DollBody {
-  if (kind === 'hero' || kind === 'farmer' || kind === 'mage') return 'M'
-  return 'N'
-}
-
-/** The letter a character speaks with: their own, else the body they wear. */
-export function voiceOf(who: Character): DollBody {
-  return who.voice ?? who.doll?.body ?? defaultVoiceFor(who.kind)
-}
-
-/** How a voice says itself in a menu: the letter first, so the metadata shows. */
-export function voiceName(body: DollBody): string {
-  if (body === 'M') return t('M: deeper')
-  if (body === 'F') return t('F: lighter')
-  return t('N: neutral')
 }
 
 /** The two shapes a sprite sheet can have. See docs/ASSET-FORMAT.md. */
@@ -1745,10 +1723,10 @@ export function freeCellNearCharacter(
 }
 
 /**
- * Another one of these: same look, same voice, same item, standing next to the
- * original, with a copy of its conversation so the two can drift apart. Ids are
- * new throughout, so nothing the copy says reaches into the original. The hero
- * is never copied: a game has one hero.
+ * Another one of these: same look, same item, standing next to the original,
+ * with a copy of its conversation so the two can drift apart. Ids are new
+ * throughout, so nothing the copy says reaches into the original. The hero is
+ * never copied: a game has one hero.
  */
 export function duplicateCharacter(project: Project, id: string): Character | null {
   const source = here(project).characters.find((c) => c.id === id)
@@ -2350,10 +2328,9 @@ export function battleSceneSteps(project: Project, kind: CombatKind): SceneStep[
   const steps: SceneStep[] = []
 
   if (system.family === 'turns') {
-    steps.push(
-      { kind: 'fade', colour: 'black', alpha: 1, duration: 0.35 },
-      { kind: 'fade', colour: 'black', alpha: 0, duration: 0.35 }
-    )
+    // No black screen on the way in: a fight that opens on the dark and then says
+    // hello is a fight with nothing behind the curtain.
+    steps.push({ kind: 'shake', strength: 2, duration: 0.25 })
     if (foe) steps.push({ kind: 'appear', characterId: foe.id, effect: 'slide-left', duration: 0.4 })
     steps.push(
       { kind: 'say', speaker: '', lines: [t('A fight starts.')] },
@@ -2957,6 +2934,8 @@ function normalizeCharacters(
       // Only a person can wear a doll: a chest with a face would be a bug that
       // outlives whoever wrote it.
       doll: raw.doll && canWearDoll(kind) ? normalizeDoll(raw.doll) : null,
+      // Kept as it was found, and read by nothing: the voice of a character is
+      // a letter the files of old projects carry. A made-up letter is dropped.
       voice: DOLL_BODIES.includes(raw.voice as DollBody) ? (raw.voice as DollBody) : null
     })
   }
@@ -3744,6 +3723,7 @@ function normalizeRules(data: unknown): Rules {
     health: raw.health === 'hearts' ? 'hearts' : 'none',
     hearts: wholeNumber(raw.hearts, DEFAULT_RULES.hearts, 1, 9),
     respawn: raw.respawn === 'safe' ? 'safe' : 'start',
+    // The voice of the game is kept as the file wrote it, and read by nothing.
     voice: raw.voice === 'on' ? 'on' : 'off',
     playerDoll: raw.playerDoll === 'on' ? 'on' : 'off',
     finish: (FINISHES as string[]).includes(raw.finish as string)

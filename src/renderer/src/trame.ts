@@ -18,6 +18,7 @@ import {
 } from '../../shared/doc'
 import {
   QUEST,
+  STORY_KIND_LABEL,
   buildStoryGraph,
   chainColour,
   consequences,
@@ -83,14 +84,7 @@ function button(className: string, label: string): HTMLButtonElement {
   return node
 }
 
-const KIND_LABEL: Record<StoryKind, string> = {
-  talk: 'People',
-  node: 'What is said',
-  flag: 'Flags',
-  quest: 'Errands',
-  scene: 'Scenes',
-  prop: 'Props'
-}
+
 
 function change(mutate: () => void): void {
   handlers?.begin()
@@ -164,8 +158,8 @@ function drawBar(): void {
   }
 
   const kinds = make('div', 'trame-kinds')
-  for (const kind of Object.keys(KIND_LABEL) as StoryKind[]) {
-    const chip = button(`trame-kind${kindsOn.has(kind) ? ' on' : ''}`, t(KIND_LABEL[kind]))
+  for (const kind of Object.keys(STORY_KIND_LABEL) as StoryKind[]) {
+    const chip = button(`trame-kind${kindsOn.has(kind) ? ' on' : ''}`, t(STORY_KIND_LABEL[kind]))
     chip.dataset.kind = kind
     chip.addEventListener('click', () => {
       if (kindsOn.has(kind)) kindsOn.delete(kind)
@@ -331,7 +325,7 @@ function drawMap(): void {
     detail.setAttribute('x', '12')
     detail.setAttribute('y', '34')
     detail.setAttribute('class', 'trame-card-detail')
-    detail.textContent = `${t(KIND_LABEL[node.kind])} · ${node.detail}`
+    detail.textContent = `${t(STORY_KIND_LABEL[node.kind])} · ${node.detail}`
     if (detail.textContent.length > 26) {
       detail.textContent = detail.textContent.slice(0, 25) + '…'
     }
@@ -396,7 +390,7 @@ function drawSide(): void {
   }
 
   side.append(make('h3', '', node.title || t('Untitled')))
-  side.append(make('p', 'muted', `${t(KIND_LABEL[node.kind])} · ${node.detail}`))
+  side.append(make('p', 'muted', `${t(STORY_KIND_LABEL[node.kind])} · ${node.detail}`))
   if (node.when && node.when.tests.length) {
     const world = project
     side.append(
@@ -446,7 +440,7 @@ function drawSide(): void {
         selected = id
         draw()
       })
-      item.append(open, make('span', 'muted small-text', ` · ${t(KIND_LABEL[target.kind])}`))
+      item.append(open, make('span', 'muted small-text', ` · ${t(STORY_KIND_LABEL[target.kind])}`))
       list.append(item)
     }
     side.append(list)

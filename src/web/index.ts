@@ -37,7 +37,6 @@ import {
 } from '../shared/save'
 import { askForSaveFile, downloadSave } from '../shared/save-file'
 import { Controller } from '../shared/gamepad'
-import { voiceTick } from '../shared/voice'
 import { musicTick, stopMusic } from '../shared/sound'
 import {
   chooseViewport,
@@ -151,8 +150,6 @@ function start(): void {
     }
     advance(state, project, sample.input, seconds)
     drawScene(context, project, state, { cols, rows, scale, now })
-    // After the drawing, because the drawing is what paginates a long line.
-    voiceTick(state)
     musicTick(state, project)
     requestAnimationFrame(frame)
   }

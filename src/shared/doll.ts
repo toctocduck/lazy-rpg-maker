@@ -46,8 +46,6 @@ export const DOLL_FEET = { x: 5, y: 18, w: 6, h: 6 }
 /**
  * The body, as one letter of metadata: M and F for the two human silhouettes, N
  * for a neutral one, a robot, a suit of armour, anything that is not a person.
- * It is the same letter a voice uses, so a character can be given a voice that
- * matches how they look.
  */
 export type DollBody = 'M' | 'F' | 'N'
 export type DollHair = 'bald' | 'short' | 'long' | 'bun' | 'cap'
@@ -333,8 +331,16 @@ function sidePlan(doll: Doll, step: number): DollRect[] {
   return plan
 }
 
+/**
+ * The plan of one frame. A side view is drawn once, facing left, and the right
+ * one is the same plan with every box mirrored: the two are guaranteed to be the
+ * same person seen from the two sides, and a test can say so without a canvas.
+ */
 export function dollPlan(doll: Doll, direction: Direction, step: number): DollRect[] {
   if (direction === 'left') return sidePlan(doll, step)
+  if (direction === 'right') {
+    return sidePlan(doll, step).map((box) => ({ ...box, x: DOLL_WIDTH - box.x - box.w }))
+  }
   const skin = SKINS[doll.skin] ?? SKINS[0]
   const hair = HAIRS[doll.hairColour] ?? HAIRS[0]
   const top = CLOTH[doll.topColour] ?? CLOTH[0]
@@ -475,27 +481,15 @@ export function dollFrame(
   direction: Direction = 'down',
   step = 0
 ): HTMLCanvasElement {
-  const turned = direction === 'right' ? 'left' : direction
-  const key = `${dollKey(doll)}|${turned}|${step % 3}`
+  // The direction is part of the key: a right frame used to be cached under the
+  // key of the left one, so the first one drawn was handed out for both and the
+  // hero walked right while facing left.
+  const key = `${dollKey(doll)}|${direction}|${step % 3}`
   const ready = frames.get(key)
   if (ready) return ready
   const canvas = canvasOf(DOLL_WIDTH, DOLL_HEIGHT)
   const ctx = canvas.getContext('2d')
-  if (ctx) {
-    paint(ctx, dollPlan(doll, turned, step % 3))
-    if (direction === 'right') {
-      // Mirrored the way every other character is: one drawing less to keep.
-      const flipped = canvasOf(DOLL_WIDTH, DOLL_HEIGHT)
-      const ink = flipped.getContext('2d')
-      if (ink) {
-        ink.translate(DOLL_WIDTH, 0)
-        ink.scale(-1, 1)
-        ink.drawImage(canvas, 0, 0)
-      }
-      frames.set(key, flipped)
-      return flipped
-    }
-  }
+  if (ctx) paint(ctx, dollPlan(doll, direction, step % 3))
   frames.set(key, canvas)
   return canvas
 }

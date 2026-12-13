@@ -89,19 +89,14 @@ import {
   type TitleConfig,
   type TransitionId,
   type UseEffect,
-  voiceName,
-  type VoiceRule,
   type WaterRule
 } from '../../shared/doc'
 import { AI_SITES, DEFAULT_AI } from '../../shared/ai'
 import { combatDemo } from './combat-demo'
 import { ART_TILE, itemImage, tileImage } from '../../shared/art'
-import { DOLL_BODIES, type DollBody } from '../../shared/doll'
 import { FINISHES, finishName, type FinishId } from '../../shared/look'
 import { drawTextPreview } from '../../shared/render'
 import { englishOf, t } from '../../shared/i18n'
-import { KOKORO_VOICES } from '../../shared/voice'
-import type { LazyApi, VoiceStatus } from '../../shared/api'
 import { aiLink, transitionOptions, transitionName } from './panels'
 import { closeContextMenu } from './menu'
 
@@ -129,14 +124,14 @@ function button(className: string, label: string): HTMLButtonElement {
 }
 
 /**
- * A labelled field. The English text also goes on the control, so the helper in
- * the corner and the tests can ask for a field by name whatever language is on
- * screen; the visible label is translated as always.
+ * A labelled field. The English text also goes on the control, so a field can be
+ * asked for by name whatever language is on screen; the visible label is
+ * translated as always.
  */
 function field(text: string, control: HTMLElement, key?: string): HTMLLabelElement {
   const wrapper = make('label', 'field')
   // "Name" labels six different things in this window: the third argument names
-  // the one this is, so the helper can keep a note for each.
+  // the one this is, so each of them can be told from the others.
   if (text) control.dataset.field = key ?? englishOf(text)
   wrapper.append(make('span', '', text), control)
   return wrapper
@@ -1471,7 +1466,7 @@ export type RulesTab =
 /** The tab that is open: a setting may rebuild the window, and it must stay put. */
 let activeTab: RulesTab = 'water'
 
-/** Opens the rules on a tab of somebody else's choosing: the map, the helper. */
+/** Opens the rules on a tab of somebody else's choosing: the water, the checks. */
 export function showRulesTab(tab: RulesTab): void {
   activeTab = tab
 }
@@ -1780,6 +1775,8 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       make('p', 'muted', t('No opening scene: the game starts directly.'))
     )
     const makeOpening = button('ghost small', t('Make the opening scene'))
+    // Named for the tests: the label is translated, the job is not.
+    makeOpening.dataset.act = 'make-opening'
     makeOpening.addEventListener('click', () => handlers.makeOpeningScene())
     panel.append(makeOpening)
   }
@@ -1966,35 +1963,6 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     )
   )
 
-  // Voices: the system reads the box, shaped by one letter per character. It is
-  // a switch, not a download, so it costs the game no memory.
-  const voice = selectOf(
-    [
-      { value: 'off', label: t('Silent: text only') },
-      { value: 'on', label: t('Voices: the game reads its lines aloud') }
-    ],
-    project.rules.voice
-  )
-  voice.addEventListener('change', () => handlers.setRule('voice', voice.value as VoiceRule))
-  panel.append(field(t('Voices in the game'), voice))
-  if (project.rules.voice === 'on') {
-    panel.append(
-      make(
-        'p',
-        'muted',
-        t('Each character speaks with the voice of its letter: M deeper, F lighter, N neutral. The player can turn voices off in the menu of the game.')
-      )
-    )
-  } else {
-    panel.append(
-      make(
-        'p',
-        'muted',
-        t('Voices come from the system: nothing is downloaded or packed into the game.')
-      )
-    )
-  }
-
   // Music: four channels of a handheld, written in the music window. A scene can
   // change the song with a step, so this is only where the world's own tune is
   // chosen.
@@ -2110,16 +2078,7 @@ function languageName(choice: string): string {
   return t('The language of the system')
 }
 
-export interface VoiceChoice {
-  name: string
-  lang: string
-}
-
-export function buildPrefs(
-  prefs: AppPrefs,
-  handlers: PrefsHandlers,
-  voices: VoiceChoice[] = []
-): void {
+export function buildPrefs(prefs: AppPrefs, handlers: PrefsHandlers): void {
   const body = el('prefs-body')
   body.replaceChildren()
 
@@ -2146,217 +2105,13 @@ export function buildPrefs(
     swatch.append(dot)
   }
 
-  const mascot = selectOf(
-    [
-      { value: 'on', label: t('Show the helper') },
-      { value: 'off', label: t('No helper') }
-    ],
-    prefs.mascot ? 'on' : 'off'
-  )
-  mascot.addEventListener('change', () => handlers.set('mascot', mascot.value === 'on'))
-
-  const mascotButton = selectOf(
-    [
-      { value: 'on', label: t('Keep its button in the corner') },
-      { value: 'off', label: t('Hide the button too') }
-    ],
-    prefs.mascotButton ? 'on' : 'off'
-  )
-  mascotButton.addEventListener('change', () =>
-    handlers.set('mascotButton', mascotButton.value === 'on')
-  )
-
-  const speak = selectOf(
-    [
-      { value: 'on', label: t('Read the notes aloud') },
-      { value: 'off', label: t('Only when I ask') }
-    ],
-    prefs.speak ? 'on' : 'off'
-  )
-  speak.addEventListener('change', () => handlers.set('speak', speak.value === 'on'))
-
-  // The voices are the ones the operating system already has: nothing is
-  // downloaded, and a system without an Italian voice simply has none.
-  const voice = selectOf(
-    [
-      { value: '', label: t('The first voice of the system') },
-      ...voices.map((entry) => ({ value: entry.name, label: `${entry.name} (${entry.lang})` }))
-    ],
-    prefs.voice ?? ''
-  )
-  voice.addEventListener('change', () => handlers.set('voice', voice.value || null))
-
-  // The same three letters the characters use, so the helper can be a woman, a
-  // man, or a machine, without a file being downloaded for it.
-  const tone = selectOf(
-    DOLL_BODIES.map((body) => ({ value: body, label: voiceName(body) })),
-    prefs.voiceBody
-  )
-  tone.dataset.field = 'Its tone'
-  tone.addEventListener('change', () => handlers.set('voiceBody', tone.value as DollBody))
-
   body.append(
     field(t('Language'), language),
     make('p', 'muted', t('Changing the language reopens the window.')),
     field(t('Theme'), theme),
     swatch,
-    field(t('The helper in the corner'), mascot),
-    field(t('Its button'), mascotButton),
-    field(t('Its voice'), voice),
-    field(t('Its tone'), tone),
-    field(t('Speaking'), speak),
-    make('p', 'muted', t('The voices of the system are always there: nothing is downloaded.'))
+    make('p', 'muted', t('The well-known palettes: colours only.'))
   )
-
-  // The engine that has to be downloaded: Kokoro, one model, English only. The
-  // section is built here and not in a window of its own, because a preference
-  // that hides half of its own choices behind a button is a preference nobody
-  // finds.
-  const bridge = typeof window === 'undefined' ? undefined : window.lazy?.voice
-  const engine = selectOf(
-    [
-      { value: 'system', label: t('The voices of the system') },
-      { value: 'kokoro', label: t('Kokoro, on this computer') }
-    ],
-    prefs.voiceEngine
-  )
-  engine.addEventListener('change', () =>
-    handlers.set('voiceEngine', engine.value as AppPrefs['voiceEngine'])
-  )
-  body.append(field(t('Voice engine'), engine))
-
-  if (prefs.voiceEngine === 'kokoro') {
-    if (!bridge) {
-      body.append(make('p', 'muted', t('This window has no voice engine to load.')))
-    } else {
-      body.append(...kokoroSection(prefs, handlers, bridge))
-    }
-  }
-
-  body.append(make('p', 'muted', t('The well-known palettes: colours only.')))
-}
-
-/** The names the model gives its voices, in the words of the window. */
-export function kokoroVoiceName(id: string): string {
-  if (id === 'bf_emma') return t('Emma, England')
-  if (id === 'bm_george') return t('George, England')
-  if (id === 'bf_isabella') return t('Isabella, England')
-  if (id === 'bm_lewis') return t('Lewis, England')
-  if (id === 'bf_alice') return t('Alice, England')
-  if (id === 'bm_fable') return t('Fable, England')
-  return id
-}
-
-/**
- * The model on the disk, the bar while it arrives, the two voices, and a line to
- * hear. Everything here is local: the window asks the main process, which owns
- * the file and the engine.
- */
-function kokoroSection(
-  prefs: AppPrefs,
-  handlers: PrefsHandlers,
-  bridge: NonNullable<LazyApi['voice']>
-): HTMLElement[] {
-  const nodes: HTMLElement[] = []
-  const state = make('p', 'muted', t('Looking for the model...'))
-  nodes.push(state)
-
-  const bar = make('progress', 'voice-bar')
-  bar.max = 1000
-  bar.value = 0
-  bar.classList.add('hidden')
-  nodes.push(bar)
-
-  const download = button('primary', t('Download the model'))
-  const remove = button('ghost', t('Remove the model'))
-  const sample = button('ghost', t('Hear a sample'))
-  const row = make('div', 'row')
-  row.append(download, remove, sample)
-  nodes.push(row)
-
-  const say = (status: VoiceStatus): void => {
-    const mb = Math.round(status.bytes / (1024 * 1024))
-    if (status.ready) state.textContent = t('The model is loaded: {mb} MB on the disk.', { mb })
-    else if (status.cached) state.textContent = t('The model is on the disk: {mb} MB, not loaded yet.', { mb })
-    else state.textContent = t('The model is not here yet: about 92 MB, downloaded once.')
-    download.disabled = status.cached || status.busy
-    remove.disabled = !status.cached
-    sample.disabled = !status.cached
-  }
-
-  void bridge.status().then(say).catch(() => {
-    state.textContent = t('The model cannot be reached on this computer.')
-  })
-
-  let stop: (() => void) | null = null
-  download.addEventListener('click', () => {
-    stop?.()
-    bar.classList.remove('hidden')
-    bar.value = 0
-    stop = bridge.listen((progress) => {
-      if (progress.status === 'download' && progress.total) {
-        bar.value = Math.round((progress.loaded ?? 0) / progress.total * 1000)
-        state.textContent = t('Downloading: {percent}%', {
-          percent: Math.round(((progress.loaded ?? 0) / progress.total) * 100)
-        })
-      } else if (progress.status === 'load') {
-        state.textContent = t('Loading the model...')
-      } else if (progress.status === 'ready') {
-        bar.classList.add('hidden')
-        void bridge.status().then(say)
-      } else if (progress.status === 'error') {
-        bar.classList.add('hidden')
-        state.textContent = t('The model could not be loaded: {message}', {
-          message: progress.message ?? ''
-        })
-      }
-    })
-    download.disabled = true
-    void bridge.load().then(say).catch(() => {
-      download.disabled = false
-    })
-  })
-
-  remove.addEventListener('click', () => {
-    void bridge.remove().then(say)
-  })
-
-  sample.addEventListener('click', () => {
-    void bridge
-      .say({
-        text: t('The mill stands past the two oaks, and the well is behind it.'),
-        voice: prefs.kokoroVoice,
-        language: 'en'
-      })
-      .then((wav) => {
-        if (!wav) return
-        void new Audio(`data:audio/wav;base64,${wav}`).play().catch(() => undefined)
-      })
-  })
-
-  const voiceF = selectOf(
-    KOKORO_VOICES.map((id) => ({ value: id, label: kokoroVoiceName(id) })),
-    prefs.kokoroVoice
-  )
-  voiceF.addEventListener('change', () => handlers.set('kokoroVoice', voiceF.value))
-  nodes.push(field(t('Voice for F characters'), voiceF))
-
-  const voiceM = selectOf(
-    KOKORO_VOICES.map((id) => ({ value: id, label: kokoroVoiceName(id) })),
-    prefs.kokoroVoiceM
-  )
-  voiceM.addEventListener('change', () => handlers.set('kokoroVoiceM', voiceM.value))
-  nodes.push(field(t('Voice for M characters'), voiceM))
-
-  nodes.push(
-    make(
-      'p',
-      'muted',
-      t('Kokoro reads English only. An Italian line uses the voice of the system.')
-    ),
-    make('p', 'muted', t('The exported game does not use this engine: it uses the voices of the system.'))
-  )
-  return nodes
 }
 
 export function menuStyleName(style: MenuStyle): string {

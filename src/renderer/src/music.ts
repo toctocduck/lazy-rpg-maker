@@ -141,8 +141,8 @@ function button(className: string, label: string): HTMLButtonElement {
 }
 
 /**
- * A labelled field. The English name goes on the control, so the helper in the
- * corner and the tests can ask for a field by name in either language.
+ * A labelled field. The English name goes on the control, so a field can be
+ * asked for by name in either language.
  */
 function field(text: string, control: HTMLElement, key?: string): HTMLLabelElement {
   const label = make('label', 'field')
@@ -750,7 +750,7 @@ function noteAboutGrid(): HTMLElement {
 function rolls(song: Song): HTMLElement {
   const wrap = make('div', 'music-rolls')
   const tools = make('div', 'roll-tools')
-  const play = button('ghost small roll-play', t('Play'))
+  const play = button('ghost small roll-play', t('Listen'))
   play.dataset.act = 'play'
   play.addEventListener('click', () => togglePlay(song, play))
   const wav = button('ghost small', t('Download a wave file'))
@@ -1257,7 +1257,7 @@ export function musicKeys(event: KeyboardEvent, target: HTMLElement): boolean {
 function togglePlay(song: Song, control: HTMLButtonElement): void {
   if (musicPlaying()?.id === song.id) {
     stopMusic()
-    control.textContent = t('Play')
+    control.textContent = t('Listen')
     stopTicking()
     return
   }
@@ -1274,7 +1274,7 @@ function startTicking(song: Song, control: HTMLButtonElement): void {
   const step = (): void => {
     pumpMusic()
     if (musicPlaying()?.id !== song.id) {
-      control.textContent = t('Play')
+      control.textContent = t('Listen')
       stopTicking()
       drawPlayheads()
       return

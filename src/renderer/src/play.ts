@@ -39,7 +39,6 @@ import {
 import { askForSaveFile, downloadSave } from '../../shared/save-file'
 import { Controller } from '../../shared/gamepad'
 import { chooseViewport, drawScene, sceneHeight, sceneWidth } from '../../shared/render'
-import { forgetVoice, voiceTick } from '../../shared/voice'
 import { forgetMusic, musicTick } from '../../shared/sound'
 
 const TALK_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyE'])
@@ -88,8 +87,7 @@ export class PlayMode {
     const store = localStore(saveKey(this.project), browserStorage())
     const slots = localSlots(saveKey(this.project), browserStorage())
     this.state = createState(this.project, store, slots)
-    // A new session starts with a silent room, whatever was read before.
-    forgetVoice()
+    // A new session starts with a quiet room, whatever was playing before.
     forgetMusic()
     startOpening(this.state, this.project)
     this.previous = 0
@@ -105,8 +103,7 @@ export class PlayMode {
   stop(): void {
     if (this.animation) cancelAnimationFrame(this.animation)
     this.animation = 0
-    // Leaving the game closes its mouth too, and stops its band.
-    forgetVoice()
+    // Leaving the game stops its band.
     forgetMusic()
     this.state = null
     this.project = null
@@ -183,8 +180,6 @@ export class PlayMode {
       scale: this.scale,
       now
     })
-    // After the drawing, because the drawing is what paginates a long line.
-    voiceTick(state)
     // The engine writes down a song id; this is where it becomes sound. The
     // song the music window was previewing stops with the first frame of Play.
     musicTick(state, project)

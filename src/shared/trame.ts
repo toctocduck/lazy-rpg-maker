@@ -28,6 +28,19 @@ import { gateHolds, type Gate } from './game'
 
 export type StoryKind = 'talk' | 'node' | 'flag' | 'quest' | 'scene' | 'prop'
 
+/**
+ * The name of each kind of card, on the chips that filter the map. Data, not a
+ * literal in the window: the translation test has to know these words too.
+ */
+export const STORY_KIND_LABEL: Record<StoryKind, string> = {
+  talk: 'People',
+  node: 'What is said',
+  flag: 'Flags',
+  quest: 'Errands',
+  scene: 'Scenes',
+  prop: 'Props'
+}
+
 /** Where the editor has to go to open this piece of the story. */
 export interface StoryPlace {
   characterId?: string
