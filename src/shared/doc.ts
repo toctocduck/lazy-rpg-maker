@@ -597,17 +597,9 @@ export type CombatKind =
   | 'turn-types'
   | 'action-items'
   | 'time-energy'
-  | 'billiard'
-  | 'deck-timebar'
-  | 'tactical-growth'
-  | 'talk-fuse'
   | 'grid-3x3'
-  | 'action-keys'
+  | 'timebar'
   | 'cursor-timing'
-  | 'beat-em-up'
-  | 'roguelike-steps'
-  | 'sport-stats'
-  | 'elemental-swords'
 
 /** The broad shape of a fight: it decides how a battle scene is built. */
 export type CombatFamily = 'none' | 'turns' | 'action' | 'hybrid' | 'calm'
@@ -621,6 +613,14 @@ export interface CombatSystem {
   family: CombatFamily
   /** One sentence that says how it plays. */
   pitch: string
+  /**
+   * The game this mechanic comes from, with the machine and the year. It is not
+   * decoration: a maker who has played that game knows what the fight feels
+   * like, and a name alone has never told anybody anything.
+   */
+  game: string
+  /** The loop, in two or three lines: what happens, in which order. */
+  how: string[]
   /** What the mechanic needs to exist, in the author's words. */
   parts: string[]
   sprite: CombatSprite
@@ -636,7 +636,9 @@ export const COMBAT_SYSTEMS: Record<CombatKind, CombatSystem> = {
   none: {
     name: 'No fighting at all',
     family: 'none',
-    pitch: 'Nobody fights: the game is walking, reading and looking around.',
+    pitch: 'Nobody fights. The game is walking, reading and looking around.',
+    game: '',
+    how: ['The hero never takes damage.', 'No battle scene, no hearts, no foe.'],
     parts: [],
     sprite: 'none',
     scene: false
@@ -645,16 +647,28 @@ export const COMBAT_SYSTEMS: Record<CombatKind, CombatSystem> = {
     name: 'Turns, types and capture',
     family: 'turns',
     pitch:
-      'One against one, weaknesses and resistances, four moves each, and a weakened foe can be kept instead of beaten.',
+      'One creature against one, turn by turn: four moves each, a type that hurts more than another, and a weakened foe that can be caught instead of beaten.',
+    game: 'Pokemon Oro / Argento / Cristallo — Game Boy Color, 1999',
+    how: [
+      'You pick a move, your creature uses it, the foe answers.',
+      'A move of the right type against the foe hits harder: the list matters more than the level.',
+      'Bars show the hit points. When one is low the foe can be caught, and the fight ends without a winner.'
+    ],
     parts: ['Types and weaknesses', 'Four moves per creature', 'Status changes', 'Capture a weakened foe'],
     sprite: 'creature',
     scene: true
   },
   'action-items': {
-    name: 'Action with two items on keys',
+    name: 'Action on the map, two items on two keys',
     family: 'action',
     pitch:
-      'The fight happens on the map: position, a shield to push blows back, and two items on two keys.',
+      'The fight happens where the hero walks: position, a shield that turns a blow away, and two items on two keys, one of which a given foe cannot stand.',
+    game: "The Legend of Zelda: Link's Awakening — Game Boy, 1993",
+    how: [
+      'No transition: the enemy walks the same map as the hero.',
+      'Two buttons hold two items; a foe that is immune to one wants the other.',
+      'The shield stops a blow; a swing leaves the hero open for a moment.'
+    ],
     parts: ['A shield', 'Two items on two keys', 'A tool for each kind of foe'],
     sprite: 'weapon',
     scene: false
@@ -662,105 +676,80 @@ export const COMBAT_SYSTEMS: Record<CombatKind, CombatSystem> = {
   'time-energy': {
     name: 'Days, stamina and no enemies',
     family: 'calm',
-    pitch: 'The challenge is the clock and the fatigue, not a monster.',
+    pitch:
+      'There is no enemy: the clock and the fatigue are the challenge, and the day ends when the hero is spent.',
+    game: 'Harvest Moon GBC 2 — Game Boy Color, 1999',
+    how: [
+      'Every job costs stamina, and a night of sleep gives it back.',
+      'The day has hours, the week has days, the year has seasons.',
+      'Working past the last of the stamina sends the hero to bed, not to a game over.'
+    ],
     parts: ['Stamina', 'Days and seasons', 'Crops and animals'],
     sprite: 'none',
     scene: false
   },
-  billiard: {
-    name: 'Billiard physics',
-    family: 'hybrid',
-    pitch: 'A closed arena where the hero is the ball: aim, charge, bounce.',
-    parts: ['Aim and power', 'A closed arena', 'Bounces and traps'],
-    sprite: 'arena',
-    scene: true
-  },
-  'deck-timebar': {
-    name: 'Cards on a shared time bar',
-    family: 'turns',
-    pitch:
-      'Moves come from a hand of cards, and the shared bar can be read to cut an enemy attack in half.',
-    parts: ['A hand of cards', 'A shared time bar', 'Interruptions'],
-    sprite: 'creature',
-    scene: true
-  },
-  'tactical-growth': {
-    name: 'Tactical steps, organic growth',
-    family: 'turns',
-    pitch:
-      'Move inside a small area to aim your spells; no experience points, you grow by doing the thing.',
-    parts: ['A bounded arena', 'Spell range', 'Growth by action'],
-    sprite: 'arena',
-    scene: true
-  },
-  'talk-fuse': {
-    name: 'Talk, recruit, fuse',
-    family: 'turns',
-    pitch:
-      'Two lines of fighters, monsters you can talk into joining, and allies that fuse instead of levelling.',
-    parts: ['Two lines', 'Talk to the foe', 'Fuse two allies'],
-    sprite: 'creature',
-    scene: true
-  },
   'grid-3x3': {
-    name: 'Nine slots and synergies',
+    name: 'Nine slots on a grid',
     family: 'turns',
     pitch:
-      'Nine fighters on a 3x3 grid: the position decides who strikes and which elements combine.',
-    parts: ['A 3x3 grid', 'Nine fighters', 'Element combos'],
+      'Nine fighters on a 3 by 3 grid: the row decides who can strike, and the place on the grid decides which elements combine.',
+    game: 'Lufia: The Legend Returns — Game Boy Color, 2001',
+    how: [
+      'The front row hits with steel, the back row with magic.',
+      'Two elements standing side by side unlock a combined spell.',
+      'A fallen fighter leaves a hole, and the others have to cover it.'
+    ],
+    parts: ['A 3 by 3 grid', 'Nine fighters', 'Element combos'],
     sprite: 'creature',
     scene: true
   },
-  'action-keys': {
-    name: 'Every key does one thing',
-    family: 'action',
-    pitch: 'No menus: attack, dodge and spells sit on the keys, and it is about reflexes.',
-    parts: ['Attack on a key', 'Dodge on a key', 'Spells on keys'],
-    sprite: 'weapon',
-    scene: false
+  timebar: {
+    name: 'One shared time bar',
+    family: 'turns',
+    pitch:
+      'Turn by turn, but the turn is a bar: everyone travels along it, and a well timed hit takes away what the foe was about to do.',
+    game: 'Grandia: Parallel Trippers — Game Boy Color, 2000',
+    how: [
+      'Each fighter is a token on the same bar; the first token to reach the end acts.',
+      'A hit landed while a foe is charging cancels its move.',
+      'A heavy move lands further back on the bar, and the next turn comes later.'
+    ],
+    parts: ['A shared bar', 'Attacks that interrupt', 'A delay after a heavy move'],
+    sprite: 'creature',
+    scene: true
   },
   'cursor-timing': {
-    name: 'A moving cursor, one press',
+    name: 'A cursor, one press',
     family: 'hybrid',
     pitch:
-      'A first person bar slides over the foe: press at the right moment, and the distance decides the reward.',
+      'A first person bar slides across the foe: one press at the right moment, and how close to the middle decides the damage.',
+    game: 'Resident Evil Gaiden — Game Boy Color, 2001',
+    how: [
+      'Touching a foe on the map opens a first person view.',
+      'A cursor crosses the foe: press when it is on the target.',
+      'The closer to the middle the harder the hit; pressing at the wrong time costs the turn.'
+    ],
     parts: ['A first person view', 'A sliding cursor', 'Distance as reward'],
     sprite: 'creature',
     scene: true
-  },
-  'beat-em-up': {
-    name: 'Walking, then a brawl',
-    family: 'hybrid',
-    pitch: 'Exploration, then a locked arena where you punch your way through a wave.',
-    parts: ['A locked arena', 'Punches', 'Waves of foes'],
-    sprite: 'arena',
-    scene: true
-  },
-  'roguelike-steps': {
-    name: 'Every step moves everyone',
-    family: 'turns',
-    pitch:
-      'Turn by turn, but the world moves with you: one step, and every enemy takes one too.',
-    parts: ['Steps as turns', 'Enemies that answer'],
-    sprite: 'creature',
-    scene: false
-  },
-  'sport-stats': {
-    name: 'A sport with statistics',
-    family: 'hybrid',
-    pitch: 'A match played like a battle, with power, spin and speed growing with experience.',
-    parts: ['A match', 'Power, spin and speed', 'Special shots'],
-    sprite: 'arena',
-    scene: true
-  },
-  'elemental-swords': {
-    name: 'Swords that are also keys',
-    family: 'action',
-    pitch: 'Charged strikes and elemental blades that open the way as much as they cut.',
-    parts: ['Charged strikes', 'Elemental blades', 'Blades that open doors'],
-    sprite: 'weapon',
-    scene: false
   }
+}
+
+/**
+ * The mechanics this maker used to offer, and the one that replaces each of
+ * them. A project written before the catalogue was cut still opens: the kind it
+ * chose becomes the nearest thing that is still there.
+ */
+export const RETIRED_COMBAT: Record<string, CombatKind> = {
+  billiard: 'action-items',
+  'tactical-growth': 'grid-3x3',
+  'talk-fuse': 'turn-types',
+  'deck-timebar': 'timebar',
+  'action-keys': 'action-items',
+  'beat-em-up': 'action-items',
+  'roguelike-steps': 'turn-types',
+  'sport-stats': 'cursor-timing',
+  'elemental-swords': 'action-items'
 }
 
 export const COMBAT_KINDS = Object.keys(COMBAT_SYSTEMS) as CombatKind[]
@@ -3529,12 +3518,10 @@ function normalizeBag(data: unknown): BagConfig {
 
 function normalizeCombat(data: unknown): CombatConfig {
   const raw = (data ?? {}) as Partial<CombatConfig>
-  return {
-    kind:
-      typeof raw.kind === 'string' && raw.kind in COMBAT_SYSTEMS
-        ? (raw.kind as CombatKind)
-        : DEFAULT_COMBAT.kind
-  }
+  if (typeof raw.kind !== 'string') return { kind: DEFAULT_COMBAT.kind }
+  if (raw.kind in COMBAT_SYSTEMS) return { kind: raw.kind as CombatKind }
+  const retired = RETIRED_COMBAT[raw.kind]
+  return { kind: retired ?? DEFAULT_COMBAT.kind }
 }
 
 function normalizeCoins(data: unknown): Coins {

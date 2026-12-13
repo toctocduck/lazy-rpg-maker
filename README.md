@@ -590,32 +590,33 @@ machine a save means *now*, which is what a world with a clock of that kind want
 ## How a world fights
 
 No maker can be every fighting game at once, and a maker that pretends to be is
-a maker that gets one of them wrong. What this one does is let the world say
-which kind of fight it has, once, in the Rules window — and then hand you the
-pieces that mechanic needs, and check they are all there.
+a maker that gets one of them wrong. This one offers **six** fights and the
+option of no fight at all, each of them a mechanic that a Game Boy or Game Boy
+Color game actually shipped, named with the game and the year so that a maker can
+go and play it before choosing.
 
-| Mechanic | In one line | Where it is fought |
-| --- | --- | --- |
-| No fighting at all | walking, reading, looking around | nowhere |
-| Turns, types and capture | one against one, weaknesses and resistances, four moves each, and a weakened foe can be kept instead of beaten | a battle scene |
-| Action with two items on keys | position, a shield that pushes blows back, two items on two keys | on the map |
-| Days, stamina and no enemies | the challenge is the clock and the fatigue, not a monster | on the map |
-| Billiard physics | a closed arena where the hero is the ball: aim, charge, bounce | a battle scene |
-| Cards on a shared time bar | moves from a hand of cards, and a shared bar you can read to cut an attack in half | a battle scene |
-| Tactical steps, organic growth | move inside a small area to aim spells; no experience points, you grow by doing the thing | a battle scene |
-| Talk, recruit, fuse | two lines of fighters, monsters you talk into joining, allies that fuse instead of levelling | a battle scene |
-| Nine slots and synergies | nine fighters on a 3x3 grid: position decides who strikes and which elements combine | a battle scene |
-| Every key does one thing | no menus: attack, dodge and spells on the keys, and reflexes | on the map |
-| A moving cursor, one press | a first person bar slides over the foe; press at the right moment | a battle scene |
-| Walking, then a brawl | exploration, then a locked arena where you punch through a wave | a battle scene |
-| Every step moves everyone | turn by turn, but one step makes every enemy take one too | on the map |
-| A sport with statistics | a match played like a battle, with power, spin and speed growing | a battle scene |
-| Swords that are also keys | charged strikes and elemental blades that open the way as much as they cut | on the map |
+| Mechanic | The game it comes from | In one line | Where it is fought |
+| --- | --- | --- | --- |
+| No fighting at all | — | walking, reading, looking around | nowhere |
+| Turns, types and capture | *Pokémon Oro / Argento / Cristallo* (GBC, 1999) | one against one, four moves, a type that hits harder, a weakened foe to catch | a battle scene |
+| Action on the map, two items on two keys | *The Legend of Zelda: Link's Awakening* (GB, 1993) | position, a shield, two items on two keys | on the map |
+| Days, stamina and no enemies | *Harvest Moon GBC 2* (GBC, 1999) | the clock and the fatigue are the challenge | on the map |
+| Nine slots on a grid | *Lufia: The Legend Returns* (GBC, 2001) | nine fighters, the row decides who strikes, elements combine | a battle scene |
+| One shared time bar | *Grandia: Parallel Trippers* (GBC, 2000) | everyone walks one bar, a timed hit cancels a move | a battle scene |
+| A cursor, one press | *Resident Evil Gaiden* (GBC, 2001) | a bar slides over the foe, and the middle of it hits hardest | a battle scene |
+
+Six and not fifteen: nine mechanics were taken out because a catalogue nobody can
+test is a catalogue that lies about what the maker supports. A project written
+with one of them still opens — the kind becomes the nearest one that is still
+there, and nothing else moves.
 
 **What changes when you choose one.** The Rules window stops being a form and
-starts answering: it repeats the pitch, lists what the mechanic needs from you,
-says which art it wants, and — for the ten mechanics played in a scene — offers
-one button, *Make the battle scene*. That button writes a real scene, of kind
+starts answering: it names the game, **draws the mechanic** in a small green
+screen that moves while you watch it — two creatures and a menu of four moves, a
+bar with three fighters walking it, a cursor crossing a foe — and then lists the
+loop in the order it happens, what the mechanic needs from you, and which art it
+wants. For the four mechanics played in a scene it also offers one button, *Make
+the battle scene*. That button writes a real scene, of kind
 **Battle**, whose steps already fit the family of the mechanic: a fade and a foe
 sliding in for a turn-based fight, a shake and a foe growing in place for a
 hybrid one. It is not a black box. It is a scene like the others, and you edit it
@@ -1022,7 +1023,7 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 353 unit tests
+npm test             # 355 unit tests
 npm run test:e2e     # drives the real app, in English and in Italian
 ```
 
@@ -1047,7 +1048,7 @@ rules and on again, picks the tune of a new game from a list, gives a scene a st
 that changes the music and the scene a song of its own, then builds a game file from
 the export
 and plays *that* — so the promise "one file that works" is checked, not assumed.
-There are 440 checks, in English and in Italian. Screenshots land in
+There are 448 checks, in English and in Italian. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and

@@ -90,6 +90,7 @@ import {
   type WaterRule
 } from '../../shared/doc'
 import { AI_SITES, DEFAULT_AI } from '../../shared/ai'
+import { combatDemo } from './combat-demo'
 import { ART_TILE, itemImage, tileImage } from '../../shared/art'
 import { DOLL_BODIES, type DollBody } from '../../shared/doll'
 import { FINISHES, finishName, type FinishId } from '../../shared/look'
@@ -1741,7 +1742,20 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   )
   combat.addEventListener('change', () => handlers.setCombat(combat.value as CombatKind))
   panel.append(field(t('Fighting style'), combat))
+  if (system.game) {
+    // The game it comes from, under the name: a maker who has played it knows
+    // what the fight feels like, and a name alone has never said that.
+    panel.append(make('p', 'combat-game', t(system.game)))
+  }
+  const picture = make('div', 'combat-picture')
+  picture.append(combatDemo(project.combat.kind))
+  panel.append(picture)
   panel.append(make('p', 'muted', t(system.pitch)))
+  if (system.how.length) {
+    const how = make('ol', 'how')
+    for (const line of system.how) how.append(make('li', '', t(line)))
+    panel.append(how)
+  }
   if (system.parts.length) {
     panel.append(make('p', 'muted', t('What it needs from you:')))
     const parts = make('ul', 'parts')

@@ -1611,6 +1611,30 @@ async function run(language, port, expected) {
       (await page.evaluate('document.querySelectorAll("#rules-body .parts li").length')) >= 3,
       `parts: ${await page.evaluate('document.querySelectorAll("#rules-body .parts li").length')}`
     )
+    // Six ways to fight and the one way not to: no more, so that each of them
+    // can be explained and drawn.
+    check(
+      `${expected.lang}: seven ways to fight, the quiet one included`,
+      (await page.evaluate(`(() => {
+        const select = [...document.querySelectorAll('#rules-body select')].find((one) => one.dataset.field === 'Fighting style')
+        return select ? select.options.length : 0
+      })()`)) === 7
+    )
+    check(
+      `${expected.lang}: the mechanic names a game a person can go and play`,
+      (await page.evaluate('document.querySelector("#rules-body .combat-game")?.textContent ?? ""'))
+        .includes('Game Boy'),
+      `${await page.evaluate('document.querySelector("#rules-body .combat-game")?.textContent ?? "none"')}`
+    )
+    check(
+      `${expected.lang}: and draws it while it plays`,
+      (await page.evaluate('document.querySelectorAll("#rules-body .combat-demo").length')) === 1 &&
+        (await page.evaluate('document.querySelector("#rules-body .combat-demo").width')) > 40
+    )
+    check(
+      `${expected.lang}: the loop is written in the order it happens`,
+      (await page.evaluate('document.querySelectorAll("#rules-body .how li").length')) >= 2
+    )
     check(
       `${expected.lang}: it makes the battle scene for you`,
       await page.evaluate(`(() => {

@@ -608,33 +608,33 @@ orologio di quel tipo.
 ## Come si combatte in un mondo
 
 Nessun maker può essere tutti i giochi di combattimento insieme, e un maker che
-finge di esserlo è un maker che ne sbaglia uno. Questo fa un'altra cosa: lascia
-che il mondo dica una volta, nella finestra Regole, che tipo di scontro ha — e poi
-ti mette in mano i pezzi che quella meccanica chiede, controllando che ci siano
-tutti.
+finge di esserlo è un maker che ne sbaglia uno. Questo ne offre **sei**, più la
+scelta di non combattere: ognuna è una meccanica che un gioco per Game Boy o Game
+Boy Color ha davvero pubblicato, con il gioco e l'anno accanto, così chi fa il gioco
+può andarlo a provare prima di scegliere.
 
-| Meccanica | In una riga | Dove si combatte |
-| --- | --- | --- |
-| Nessun combattimento | camminare, leggere, guardarsi intorno | da nessuna parte |
-| Turni, tipi e cattura | uno contro uno, debolezze e resistenze, quattro mosse a testa, e un nemico indebolito si tiene invece di batterlo | una scena di battaglia |
-| Azione con due oggetti sui tasti | posizione, uno scudo che respinge i colpi, due oggetti su due tasti | sulla mappa |
-| Giorni, stanchezza e nessun nemico | la sfida è l'orologio e la fatica, non un mostro | sulla mappa |
-| Fisica da biliardo | un'arena chiusa dove l'eroe è la biglia: mira, carica, rimbalza | una scena di battaglia |
-| Carte su una barra del tempo condivisa | le mosse vengono da una mano di carte, e una barra condivisa che puoi leggere per spezzare a metà un attacco | una scena di battaglia |
-| Passi tattici, crescita organica | ti muovi in un'area ristretta per mirare le magie; niente punti esperienza, si cresce facendo la cosa | una scena di battaglia |
-| Parla, recluta, fondi | due file di combattenti, mostri da convincere a unirsi, alleati che si fondono invece di salire di livello | una scena di battaglia |
-| Nove posti e sinergie | nove combattenti su una griglia 3x3: la posizione decide chi colpisce e quali elementi si combinano | una scena di battaglia |
-| Ogni tasto fa una cosa | niente menu: attacco, schivata e magie sui tasti, e conta il riflesso | sulla mappa |
-| Un cursore che scorre, una pressione | una barra in prima persona scorre sul nemico; premi al momento giusto | una scena di battaglia |
-| Prima si cammina, poi si mena | esplorazione, poi un'arena chiusa dove ti apri la strada a pugni tra un'ondata | una scena di battaglia |
-| Ogni passo muove tutti | un turno alla volta, ma un passo fa fare un passo anche a ogni nemico | sulla mappa |
-| Uno sport con le statistiche | una partita giocata come una battaglia, con potenza, effetto e velocità che crescono | una scena di battaglia |
-| Spade che sono anche chiavi | colpi caricati e lame elementali che aprono la strada oltre a tagliare | sulla mappa |
+| Meccanica | Il gioco da cui viene | In una riga | Dove si combatte |
+| --- | --- | --- | --- |
+| Nessun combattimento | — | camminare, leggere, guardarsi intorno | da nessuna parte |
+| Turni, tipi e cattura | *Pokémon Oro / Argento / Cristallo* (GBC, 1999) | uno contro uno, quattro mosse, un tipo che fa più male, un nemico indebolito da catturare | una scena di battaglia |
+| Azione sulla mappa, due oggetti su due tasti | *The Legend of Zelda: Link's Awakening* (GB, 1993) | posizione, scudo, due oggetti su due tasti | sulla mappa |
+| Giorni, stanchezza e nessun nemico | *Harvest Moon GBC 2* (GBC, 1999) | la sfida sono l'orologio e la fatica | sulla mappa |
+| Nove posti su una griglia | *Lufia: The Legend Returns* (GBC, 2001) | nove combattenti, la fila decide chi colpisce, gli elementi si combinano | una scena di battaglia |
+| Una barra del tempo condivisa | *Grandia: Parallel Trippers* (GBC, 2000) | tutti percorrono una barra, un colpo a tempo annulla una mossa | una scena di battaglia |
+| Un cursore, una pressione | *Resident Evil Gaiden* (GBC, 2001) | una barra scorre sul nemico, e il centro colpisce più forte | una scena di battaglia |
+
+Sei e non quindici: nove meccaniche sono state tolte perché un catalogo che nessuno
+può provare è un catalogo che mente su quello che il maker sa fare. Un progetto
+scritto con una di quelle si apre lo stesso — il tipo diventa il più vicino che c'è
+ancora, e il resto non si muove.
 
 **Cosa cambia quando ne scegli una.** La finestra Regole smette di essere un
-modulo e comincia a rispondere: ripete la descrizione, elenca cosa la meccanica
-chiede a te, dice che arte vuole e — per le dieci meccaniche che si giocano in una
-scena — offre un pulsante, *Crea la scena di battaglia*. Quel pulsante scrive una
+modulo e comincia a rispondere: nomina il gioco, **disegna la meccanica** in un
+piccolo schermo verde che si muove mentre lo guardi — due creature e un menu di
+quattro mosse, una barra con tre combattenti che la percorrono, un cursore che
+attraversa un nemico — e poi elenca il giro nell'ordine in cui succede, cosa la
+meccanica chiede a te e che arte vuole. Per le quattro che si giocano in una scena
+offre anche un pulsante, *Crea la scena di battaglia*. Quel pulsante scrive una
 scena vera, di tipo **Battaglia**, con i passi già adatti alla famiglia della
 meccanica: una dissolvenza e un nemico che entra scivolando per uno scontro a
 turni, uno scuotimento e un nemico che cresce sul posto per uno ibrido. Non è una
@@ -1054,7 +1054,7 @@ l'espressione sì, e l'espressione qui è originale. La licenza sotto è MIT.
 
 ```bash
 npm run typecheck    # TypeScript severo, zero errori ammessi
-npm test             # 353 test automatici
+npm test             # 355 test automatici
 npm run test:e2e     # guida l'app vera, in inglese e in italiano
 ```
 
@@ -1079,7 +1079,7 @@ una nota per ogni campo di quella finestra, fa suonare il brano e lo ferma, speg
 riaccende la musica
 nelle regole, dà a una scena un passo che cambia il motivo, poi costruisce un file
 di gioco dall'esportazione e gioca *quello*: la promessa "un file che funziona" viene
-verificata, non data per buona. Sono 440 controlli, in inglese e in italiano. Gli
+verificata, non data per buona. Sono 448 controlli, in inglese e in italiano. Gli
 screenshot finiscono in `/tmp/lazy-rpg-maker-shots`.
 
 I test automatici coprono le cose che si rompono in silenzio: le misure dei fogli

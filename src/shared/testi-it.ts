@@ -526,12 +526,8 @@ export const ITALIAN: Record<string, string> = {
     'Non c\'è ancora una scena di battaglia. Creala nella finestra Regole.',
   'No fighting at all':
     'Nessun combattimento',
-  'Nobody fights: the game is walking, reading and looking around.':
-    'Nessuno combatte: il gioco è camminare, leggere e guardarsi intorno.',
   'Turns, types and capture':
     'Turni, tipi e cattura',
-  'One against one, weaknesses and resistances, four moves each, and a weakened foe can be kept instead of beaten.':
-    'Uno contro uno, debolezze e resistenze, quattro mosse a testa, e un nemico indebolito si può tenere invece di batterlo.',
   'Types and weaknesses':
     'Tipi e debolezze',
   'Four moves per creature':
@@ -540,10 +536,6 @@ export const ITALIAN: Record<string, string> = {
     'Alterazioni di stato',
   'Capture a weakened foe':
     'Catturare un nemico indebolito',
-  'Action with two items on keys':
-    'Azione con due oggetti sui tasti',
-  'The fight happens on the map: position, a shield to push blows back, and two items on two keys.':
-    'Lo scontro avviene sulla mappa: posizione, uno scudo per respingere i colpi e due oggetti su due tasti.',
   'A shield':
     'Uno scudo',
   'Two items on two keys':
@@ -552,122 +544,22 @@ export const ITALIAN: Record<string, string> = {
     'Un attrezzo per ogni tipo di nemico',
   'Days, stamina and no enemies':
     'Giorni, stanchezza e nessun nemico',
-  'The challenge is the clock and the fatigue, not a monster.':
-    'La sfida è l\'orologio e la fatica, non un mostro.',
   'Stamina':
     'Stanchezza',
   'Days and seasons':
     'Giorni e stagioni',
   'Crops and animals':
     'Colture e animali',
-  'Billiard physics':
-    'Fisica da biliardo',
-  'A closed arena where the hero is the ball: aim, charge, bounce.':
-    'Un\'arena chiusa dove l\'eroe è la biglia: mira, carica, rimbalza.',
-  'Aim and power':
-    'Mira e potenza',
-  'A closed arena':
-    'Un\'arena chiusa',
-  'Bounces and traps':
-    'Rimbalzi e trappole',
-  'Cards on a shared time bar':
-    'Carte su una barra del tempo condivisa',
-  'Moves come from a hand of cards, and the shared bar can be read to cut an enemy attack in half.':
-    'Le mosse vengono da una mano di carte, e la barra condivisa si può leggere per spezzare a metà l\'attacco di un nemico.',
-  'A hand of cards':
-    'Una mano di carte',
-  'A shared time bar':
-    'Una barra del tempo condivisa',
-  'Interruptions':
-    'Interruzioni',
-  'Tactical steps, organic growth':
-    'Passi tattici, crescita organica',
-  'Move inside a small area to aim your spells; no experience points, you grow by doing the thing.':
-    'Ti muovi in un\'area ristretta per mirare le magie; niente punti esperienza, si cresce facendo la cosa.',
-  'A bounded arena':
-    'Un\'arena delimitata',
-  'Spell range':
-    'Raggio delle magie',
-  'Growth by action':
-    'Crescere con le azioni',
-  'Talk, recruit, fuse':
-    'Parla, recluta, fondi',
-  'Two lines of fighters, monsters you can talk into joining, and allies that fuse instead of levelling.':
-    'Due file di combattenti, mostri da convincere a unirsi e alleati che si fondono invece di salire di livello.',
-  'Two lines':
-    'Due file',
-  'Talk to the foe':
-    'Parlare al nemico',
-  'Fuse two allies':
-    'Fondere due alleati',
-  'Nine slots and synergies':
-    'Nove posti e sinergie',
-  'Nine fighters on a 3x3 grid: the position decides who strikes and which elements combine.':
-    'Nove combattenti su una griglia 3x3: la posizione decide chi colpisce e quali elementi si combinano.',
-  'A 3x3 grid':
-    'Una griglia 3x3',
   'Nine fighters':
     'Nove combattenti',
   'Element combos':
     'Combinazioni di elementi',
-  'Every key does one thing':
-    'Ogni tasto fa una cosa',
-  'No menus: attack, dodge and spells sit on the keys, and it is about reflexes.':
-    'Niente menu: attacco, schivata e magie stanno sui tasti, e conta il riflesso.',
-  'Attack on a key':
-    'Attacco su un tasto',
-  'Dodge on a key':
-    'Schivata su un tasto',
-  'Spells on keys':
-    'Magie sui tasti',
-  'A moving cursor, one press':
-    'Un cursore che scorre, una pressione',
-  'A first person bar slides over the foe: press at the right moment, and the distance decides the reward.':
-    'Una barra in prima persona scorre sul nemico: premi al momento giusto, e la distanza decide la ricompensa.',
   'A first person view':
     'Una vista in prima persona',
   'A sliding cursor':
     'Un cursore che scorre',
   'Distance as reward':
     'La distanza come ricompensa',
-  'Walking, then a brawl':
-    'Prima si cammina, poi si mena',
-  'Exploration, then a locked arena where you punch your way through a wave.':
-    'Esplorazione, poi un\'arena chiusa dove ti apri la strada a pugni tra un\'ondata.',
-  'A locked arena':
-    'Un\'arena chiusa',
-  'Punches':
-    'Pugni',
-  'Waves of foes':
-    'Ondate di nemici',
-  'Every step moves everyone':
-    'Ogni passo muove tutti',
-  'Turn by turn, but the world moves with you: one step, and every enemy takes one too.':
-    'Un turno alla volta, ma il mondo si muove con te: un passo, e ogni nemico ne fa uno.',
-  'Steps as turns':
-    'I passi come turni',
-  'Enemies that answer':
-    'Nemici che rispondono',
-  'A sport with statistics':
-    'Uno sport con le statistiche',
-  'A match played like a battle, with power, spin and speed growing with experience.':
-    'Una partita giocata come una battaglia, con potenza, effetto e velocità che crescono con l’esperienza.',
-  'A match':
-    'Una partita',
-  'Power, spin and speed':
-    'Potenza, effetto e velocità',
-  'Special shots':
-    'Colpi speciali',
-  'Swords that are also keys':
-    'Spade che sono anche chiavi',
-  'Charged strikes and elemental blades that open the way as much as they cut.':
-    'Colpi caricati e lame elementali che aprono la strada oltre a tagliare.',
-  'Charged strikes':
-    'Colpi caricati',
-  'Elemental blades':
-    'Lame elementali',
-  'Blades that open doors':
-    'Lame che aprono porte',
 
   // Le righe che una scena di battaglia si porta dietro appena creata
   'A fight starts.': 'Uno scontro comincia.',
@@ -1552,4 +1444,86 @@ export const ITALIAN: Record<string, string> = {
   Combat: 'Combattimento',
   Time: 'Tempo',
   Text: 'Testi',
+  'Nobody fights. The game is walking, reading and looking around.':
+    'Nessuno combatte. Il gioco è camminare, leggere e guardarsi intorno.',
+  'The hero never takes damage.':
+    'L\'eroe non subisce mai danni.',
+  'No battle scene, no hearts, no foe.':
+    'Nessuna scena di battaglia, nessun cuore, nessun nemico.',
+  'One creature against one, turn by turn: four moves each, a type that hurts more than another, and a weakened foe that can be caught instead of beaten.':
+    'Una creatura contro una, turno dopo turno: quattro mosse a testa, un tipo che fa più male di un altro e un nemico indebolito che si può catturare invece di battere.',
+  'Pokemon Oro / Argento / Cristallo — Game Boy Color, 1999':
+    'Pokémon Oro / Argento / Cristallo — Game Boy Color, 1999',
+  'You pick a move, your creature uses it, the foe answers.':
+    'Scegli una mossa, la tua creatura la usa, il nemico risponde.',
+  'A move of the right type against the foe hits harder: the list matters more than the level.':
+    'Una mossa del tipo giusto contro quel nemico colpisce più forte: l\'elenco conta più del livello.',
+  'Bars show the hit points. When one is low the foe can be caught, and the fight ends without a winner.':
+    'Le barre mostrano i punti vita. Quando una è bassa il nemico si può catturare, e lo scontro finisce senza vincitore.',
+  'Action on the map, two items on two keys':
+    'Azione sulla mappa, due oggetti su due tasti',
+  'The fight happens where the hero walks: position, a shield that turns a blow away, and two items on two keys, one of which a given foe cannot stand.':
+    'Lo scontro avviene dove cammina l\'eroe: la posizione, uno scudo che devia un colpo e due oggetti su due tasti, uno dei quali un certo nemico non sopporta.',
+  'The Legend of Zelda: Link\'s Awakening — Game Boy, 1993':
+    'The Legend of Zelda: Link\'s Awakening — Game Boy, 1993',
+  'No transition: the enemy walks the same map as the hero.':
+    'Nessuna transizione: il nemico cammina sulla stessa mappa dell\'eroe.',
+  'Two buttons hold two items; a foe that is immune to one wants the other.':
+    'Due pulsanti tengono due oggetti; un nemico immune a uno vuole l\'altro.',
+  'The shield stops a blow; a swing leaves the hero open for a moment.':
+    'Lo scudo ferma un colpo; un fendente lascia l\'eroe scoperto per un istante.',
+  'There is no enemy: the clock and the fatigue are the challenge, and the day ends when the hero is spent.':
+    'Non c\'è nessun nemico: la sfida sono l\'orologio e la fatica, e la giornata finisce quando l\'eroe è spento.',
+  'Harvest Moon GBC 2 — Game Boy Color, 1999':
+    'Harvest Moon GBC 2 — Game Boy Color, 1999',
+  'Every job costs stamina, and a night of sleep gives it back.':
+    'Ogni lavoro costa energia, e una notte di sonno la restituisce.',
+  'The day has hours, the week has days, the year has seasons.':
+    'La giornata ha ore, la settimana ha giorni, l\'anno ha stagioni.',
+  'Working past the last of the stamina sends the hero to bed, not to a game over.':
+    'Lavorare oltre l\'ultima energia manda l\'eroe a letto, non a un game over.',
+  'Nine slots on a grid':
+    'Nove posti su una griglia',
+  'Nine fighters on a 3 by 3 grid: the row decides who can strike, and the place on the grid decides which elements combine.':
+    'Nove combattenti su una griglia 3 per 3: la fila decide chi può colpire, e il posto sulla griglia decide quali elementi si combinano.',
+  'Lufia: The Legend Returns — Game Boy Color, 2001':
+    'Lufia: The Legend Returns — Game Boy Color, 2001',
+  'The front row hits with steel, the back row with magic.':
+    'La fila davanti colpisce con l\'acciaio, quella dietro con la magia.',
+  'Two elements standing side by side unlock a combined spell.':
+    'Due elementi affiancati sbloccano una magia combinata.',
+  'A fallen fighter leaves a hole, and the others have to cover it.':
+    'Un combattente caduto lascia un buco, e gli altri devono coprirlo.',
+  'A 3 by 3 grid':
+    'Una griglia 3 per 3',
+  'One shared time bar':
+    'Una barra del tempo condivisa',
+  'Turn by turn, but the turn is a bar: everyone travels along it, and a well timed hit takes away what the foe was about to do.':
+    'Turno dopo turno, ma il turno è una barra: tutti la percorrono, e un colpo ben piazzato toglie al nemico quello che stava per fare.',
+  'Grandia: Parallel Trippers — Game Boy Color, 2000':
+    'Grandia: Parallel Trippers — Game Boy Color, 2000',
+  'Each fighter is a token on the same bar; the first token to reach the end acts.':
+    'Ogni combattente è un segnalino sulla stessa barra; agisce il primo che arriva in fondo.',
+  'A hit landed while a foe is charging cancels its move.':
+    'Un colpo messo a segno mentre il nemico carica annulla la sua mossa.',
+  'A heavy move lands further back on the bar, and the next turn comes later.':
+    'Una mossa pesante ricade più indietro sulla barra, e il turno dopo arriva più tardi.',
+  'A shared bar':
+    'Una barra condivisa',
+  'Attacks that interrupt':
+    'Attacchi che interrompono',
+  'A delay after a heavy move':
+    'Un ritardo dopo una mossa pesante',
+  'A cursor, one press':
+    'Un cursore, una pressione',
+  'A first person bar slides across the foe: one press at the right moment, and how close to the middle decides the damage.':
+    'Una barra in prima persona scorre sul nemico: una pressione al momento giusto, e quanto è vicina al centro decide il danno.',
+  'Resident Evil Gaiden — Game Boy Color, 2001':
+    'Resident Evil Gaiden — Game Boy Color, 2001',
+  'Touching a foe on the map opens a first person view.':
+    'Toccare un nemico sulla mappa apre una vista in prima persona.',
+  'A cursor crosses the foe: press when it is on the target.':
+    'Un cursore attraversa il nemico: premi quando è sul bersaglio.',
+  'The closer to the middle the harder the hit; pressing at the wrong time costs the turn.':
+    'Più vicino al centro, più forte il colpo; premere al momento sbagliato costa il turno.',
 }

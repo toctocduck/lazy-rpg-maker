@@ -1330,6 +1330,8 @@ function allPhrases(): Set<string> {
   for (const system of Object.values(COMBAT_SYSTEMS)) {
     phrases.add(system.name)
     phrases.add(system.pitch)
+    if (system.game) phrases.add(system.game)
+    for (const line of system.how) phrases.add(line)
     for (const part of system.parts) phrases.add(part)
   }
   return phrases
@@ -2357,7 +2359,32 @@ describe('the kind of fight a world has', () => {
     expect(fightProject().combat.kind).toBe('none')
     expect(fightProject({ combat: { kind: 'laser-tag' } }).combat.kind).toBe('none')
     expect(fightProject({ combat: { kind: 'grid-3x3' } }).combat.kind).toBe('grid-3x3')
-    expect(COMBAT_KINDS).toHaveLength(15)
+    expect(COMBAT_KINDS).toHaveLength(7)
+  })
+
+  it('offers six ways to fight, each with the game it comes from', () => {
+    expect(COMBAT_KINDS).toHaveLength(7)
+    for (const kind of COMBAT_KINDS) {
+      const system = COMBAT_SYSTEMS[kind]
+      if (kind === 'none') {
+        expect(system.game).toBe('')
+        continue
+      }
+      // A machine and a year, not a mood: that is what tells a maker what the
+      // fight feels like.
+      expect(system.game).toMatch(/Game Boy/)
+      expect(system.how.length).toBeGreaterThanOrEqual(2)
+      expect(system.parts.length).toBeGreaterThanOrEqual(2)
+    }
+  })
+
+  it('replaces a mechanic it no longer offers with the nearest one', () => {
+    const old = fightProject({ combat: { kind: 'talk-fuse' } })
+    expect(old.combat.kind).toBe('turn-types')
+    const cards = fightProject({ combat: { kind: 'deck-timebar' } })
+    expect(cards.combat.kind).toBe('timebar')
+    const brawl = fightProject({ combat: { kind: 'beat-em-up' } })
+    expect(brawl.combat.kind).toBe('action-items')
   })
 
   it('builds a scene that fits the mechanic it belongs to', () => {
@@ -2370,13 +2397,13 @@ describe('the kind of fight a world has', () => {
       turns.some((step) => step.kind === 'appear' && step.characterId === 'mage')
     ).toBe(true)
 
-    const brawl = battleSceneSteps(project, 'beat-em-up')
+    const brawl = battleSceneSteps(project, 'cursor-timing')
     expect(brawl[0].kind).toBe('shake')
 
     // A mechanic fought on the map, and a world with no fighting at all, get no
     // scene: there is nothing to play in one.
     expect(battleSceneSteps(project, 'action-items')).toEqual([])
-    expect(battleSceneSteps(project, 'roguelike-steps')).toEqual([])
+    expect(battleSceneSteps(project, 'timebar')).not.toEqual([])
     expect(battleSceneSteps(project, 'time-energy')).toEqual([])
     expect(battleSceneSteps(project, 'none')).toEqual([])
   })

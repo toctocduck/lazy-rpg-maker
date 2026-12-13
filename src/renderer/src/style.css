@@ -2438,6 +2438,46 @@ button.wide {
   white-space: nowrap;
 }
 
+/* ----------------------------- the fight, drawn ----------------------------- */
+/* A mechanic is explained by a sentence and by a picture: the sentence says what
+   happens, the picture says what it looks like while it happens. */
+
+.combat-game {
+  margin: 0 0 2px;
+  font-size: 12px;
+  color: var(--mint);
+}
+
+.combat-picture {
+  display: flex;
+  justify-content: center;
+  margin: 10px 0 8px;
+}
+
+.combat-demo {
+  width: 100%;
+  max-width: 336px;
+  height: auto;
+  image-rendering: pixelated;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #9bbc0f;
+}
+
+.how {
+  /* The numbers sit inside the column: outside, the panel clipped them. */
+  margin: 6px 0 10px;
+  padding-left: 0;
+  list-style-position: inside;
+  color: var(--muted);
+}
+
+.how li {
+  margin: 3px 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
 /* ------------------------------- the map view ------------------------------ */
 /* The map is the thing this view is for, so it takes the room and the settings
    sit beside it in a column that scrolls on its own. */
