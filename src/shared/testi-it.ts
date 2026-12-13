@@ -865,12 +865,12 @@ export const ITALIAN: Record<string, string> = {
   'A button. The helper will not press it for you: it can only take you to the field and tell you what it is for.':
     "Un pulsante. L'aiutante non lo preme per te: può solo portarti al campo e dirti a cosa serve.",
   '{name}: {what}': '{name}: {what}',
-  'Nothing on this field yet. Search the window or use the AI panel below.':
-    'Su questo campo non c\'è ancora niente. Cerca nella finestra o usa il pannello AI qui sotto.',
-  'Nothing with that name. Try a shorter word or ask an AI.':
-    'Niente con quel nome. Prova una parola più corta o chiedi a una AI.',
-  'Touch a field and I will tell you what it does. Type in the box to find one, anywhere in the window.':
-    'Tocca un campo e ti dico cosa fa. Scrivi nella casella per trovarne uno, ovunque nella finestra.',
+  'No note on this one. The checks or an AI may know more.':
+    "Su questo non ho una nota. Le verifiche o un'AI possono saperne di più.",
+  'Nothing goes by that name. A shorter word finds more.':
+    'Nessun nome così. Con una parola più corta si trova di più.',
+  'A field, a scene, a window: say the name and I take you there. Touch a field and I tell you what it is for.':
+    'Un campo, una scena, una finestra: dimmi il nome e ti ci porto. Tocca un campo e ti dico a cosa serve.',
   '×': '×',
   '♪': '♪',
   'Ask an AI instead': "Chiedi piuttosto a un'AI",
@@ -1403,14 +1403,14 @@ export const ITALIAN: Record<string, string> = {
     'Quanto resta a schermo il nome di una zona. Un secondo è un\'occhiata; cinque sono una didascalia, leggibile anche da lontano.',
   'The menu of the game: bag, journal, save. A panel at the side, or the whole screen.':
     'Il menu del gioco: borsa, diario, salvataggio. A pannello laterale o a tutto schermo.',
-  'The box around every line of dialogue.':
-    'Il riquadro intorno a ogni battuta di dialogo.',
+  'The frame around every line of dialogue in the game. The maker draws it, so a change here reaches every scene.':
+    'La cornice intorno a ogni battuta di dialogo del gioco. La disegna il programma, quindi un cambio qui arriva in ogni scena.',
   'The typeface of the game. The pixel faces are drawn by the maker: no font file, no licence to respect.':
     'Il carattere del gioco. Le facce pixel le disegna il maker: nessun file di font e nessuna licenza da rispettare.',
   'Three sizes, so titles, dialogues and menus stay in proportion. The pixel faces stay on whole pixels.':
     'Tre misure, perché titoli, dialoghi e menu restino in proporzione. Le facce pixel restano su pixel interi.',
-  'The colour of the text inside the box.':
-    'Il colore del testo dentro il riquadro.',
+  'The colour of the letters inside the box. A dark box wants a light ink: the pixel faces have no outline to lean on.':
+    'Il colore delle lettere dentro il riquadro. Un riquadro scuro vuole inchiostro chiaro: i caratteri a pixel non hanno contorno su cui appoggiarsi.',
   'One sentence per line. A few lines are enough for most people; the conversation is for whoever asks something and remembers the answer.':
     'Una frase per riga. A quasi tutti bastano poche battute; la conversazione serve a chi domanda qualcosa e si ricorda la risposta.',
   'The cell this character stands on in the scene. Drag it on the map to move it: there is nothing to type.':
@@ -1509,8 +1509,8 @@ export const ITALIAN: Record<string, string> = {
     'Una caduta riporta l\'eroe sull\'ultimo terreno asciutto.',
   'How wide the map is, in cells. A cell is sixteen pixels.':
     'Quanto è larga la mappa, in caselle. Una casella è sedici pixel.',
-  'How tall the map is, in cells.':
-    'Quanto è alta la mappa, in caselle.',
+  'How tall the map is, in cells, from the top edge down. A cell is sixteen pixels, the size of one tile.':
+    'Quanto è alta la mappa, in caselle, dal bordo alto in giù. Una casella è sedici pixel, la misura di una piastrella.',
   'The transition a scene uses when it does not choose one. A portal can choose its own.':
     'La transizione che usa una scena quando non ne sceglie una. Un portale può sceglierne una sua.',
   'The scene a portal opens into. The scene it stands in makes a stair or a corridor.':
@@ -1622,4 +1622,120 @@ export const ITALIAN: Record<string, string> = {
     'Un cursore attraversa il nemico: premi quando è sul bersaglio.',
   'The closer to the middle the harder the hit; pressing at the wrong time costs the turn.':
     'Più vicino al centro, più forte il colpo; premere al momento sbagliato costa il turno.',
+  'Where the look of this person comes from: the drawing that ships with the maker, or a body built here from parts.':
+    'Da dove viene l\'aspetto di questa persona: il disegno che il programma porta con sé, oppure un corpo composto qui, pezzo per pezzo.',
+  'The frame of the body: shoulders, hips, or neither. The letter travels with the project; the drawing is what it means.':
+    'La struttura del corpo: spalle, fianchi, o né gli uni né gli altri. La lettera viaggia col progetto, il disegno è ciò che significa.',
+  'The colour of the skin, from the palette of the project. At this size a face is one flat colour.':
+    'Il colore della pelle, preso dalla tavolozza del progetto. A questa dimensione una faccia è un colore solo.',
+  'The shape of the hair, drawn on the head pixel by pixel, so it turns with the person.':
+    'La forma dei capelli, disegnata sulla testa pixel per pixel, quindi gira insieme alla persona.',
+  'The colour of the hair. Two people with the same head are told apart by this and by what they wear.':
+    'Il colore dei capelli. Due persone con la stessa testa si distinguono da questo e da come sono vestite.',
+  'The top: a shirt, a robe, a jacket, nothing. It is drawn on the body, so the arms move under it.':
+    'Il capo: camicia, veste, giacca, niente. È disegnato sul corpo, quindi le braccia si muovono sotto.',
+  'The legs: trousers, a skirt, a robe. The walk is drawn frame by frame, so the cloth moves with the steps.':
+    'Le gambe: pantaloni, gonna, veste. Il cammino è disegnato fotogramma per fotogramma, quindi la stoffa segue i passi.',
+  'The colour of the top, from the palette of the project.':
+    'Il colore del capo, preso dalla tavolozza del progetto.',
+  'The colour of the legs, from the palette of the project.':
+    'Il colore delle gambe, preso dalla tavolozza del progetto.',
+  'The scene a new game opens on: the title with its logo and its menu. Empty drops the player straight into the world.':
+    'La scena su cui si apre una partita nuova: il titolo con il logo e il menu. Vuoto butta il giocatore direttamente nel mondo.',
+  'The scene that plays after New game and before the world: the logos, the story, the setup. Empty goes straight in.':
+    'La scena che va dopo Nuova partita e prima del mondo: i loghi, la storia, le premesse. Vuoto entra subito.',
+  'What the title screen wears: the name typed in the font of the game, or a PNG from the pictures of the project.':
+    'Cosa porta la schermata del titolo: il nome scritto col carattere del gioco, oppure un PNG fra le immagini del progetto.',
+  'How big the first scene of a new project is. One screen is a room; the wide ones are for a village. Any scene can be resized later.':
+    'Quanto è grande la prima scena di un progetto nuovo. Uno schermo è una stanza; le misure larghe sono per un villaggio. Ogni scena si può ridimensionare dopo.',
+  'What the hour follows: nothing (always day), the clock of the machine, or a clock of the game that turns a whole day in the seconds you choose.':
+    'Cosa segue l\'ora: niente (sempre giorno), l\'orologio della macchina, oppure un orologio del gioco che compie un giorno intero nei secondi che scegli.',
+  'The hour of the first morning. With a clock on, the light and the phase of the day start from here.':
+    'L\'ora del primo mattino. Con un orologio acceso, la luce e la fase del giorno partono da qui.',
+  'How long a whole day lasts on the clock of the game. Ninety seconds is a short day; ten minutes is a slow one.':
+    'Quanto dura un giorno intero sull\'orologio del gioco. Novanta secondi è un giorno corto; dieci minuti sono una giornata lenta.',
+  'Whether the screen takes the colour of the hour: a cold blue at night, a warm one at dusk.':
+    'Se lo schermo prende il colore dell\'ora: un blu freddo di notte, un caldo al tramonto.',
+  'Whether the hero can be hurt. Without hearts nothing kills, and a fight is something to win, not to survive.':
+    'Se l\'eroe può essere ferito. Senza cuori niente uccide, e uno scontro è da vincere, non da sopravvivere.',
+  'How much the hero takes before falling. Three is the classic; nine is a long game.':
+    'Quanto incassa l\'eroe prima di cadere. Tre è il classico; nove è una partita lunga.',
+  'The kind of step: words, a card, a picture, a fade, a shake, a person moving or appearing, a song, a pause. The fields under it change with it.':
+    'Il tipo di passo: parole, una card, un\'immagine, una dissolvenza, uno scossone, una persona che si muove o compare, un brano, una pausa. I campi sotto cambiano con lui.',
+  'The name on the dialogue box while these lines are up. Empty shows the lines with no name on them.':
+    'Il nome sul riquadro del testo mentre queste righe sono a video. Vuoto mostra le righe senza nome.',
+  'The lines of this step, one per line. The box wraps a long line, but a short one reads better in a game.':
+    'Le righe di questo passo, una per riga. Il riquadro manda a capo una riga lunga, ma una corta si legge meglio in un gioco.',
+  'The words of this card, drawn in the title font. A few words: it is a title, not a paragraph.':
+    'Le parole di questa card, disegnate col carattere dei titoli. Poche parole: è un titolo, non un paragrafo.',
+  'How long this step lasts. A tenth of a second is the smallest the window writes.':
+    'Quanto dura questo passo. Un decimo di secondo è la misura più piccola che la finestra scrive.',
+  'Contain keeps the whole picture inside the frame; cover fills the frame and cuts the edges. A logo wants contain.':
+    'Contieni tiene tutta l\'immagine dentro il riquadro; Riempi riempie il riquadro e taglia i bordi. Un logo vuole Contieni.',
+  'The colour the screen goes to: black for a cut, white for a flash.':
+    'Il colore verso cui va lo schermo: nero per uno stacco, bianco per un lampo.',
+  'From 0 to 10. Ten is a solid screen; five is a wash you can still see through.':
+    'Da 0 a 10. Dieci è uno schermo pieno; cinque è una velatura attraverso cui si vede ancora.',
+  'How hard the screen shakes, one to eight. Past four the picture stops being readable.':
+    'Quanto forte trema lo schermo, da uno a otto. Oltre quattro l\'immagine non si legge più.',
+  'How the person arrives or leaves: a fade, a slide from one side, a grow, a shrink. It is a step of the cutscene, not a sprite.':
+    'Come arriva o se ne va la persona: dissolvenza, scorrimento da un lato, ingrandimento, rimpicciolimento. È un passo della cutscene, non uno sprite.',
+  'The direction the person faces when the step ends.':
+    'La direzione in cui guarda la persona quando il passo finisce.',
+  'The column of the cell, counted from the left of the scene: 0 is the first.':
+    'La colonna della casella, contata dal bordo sinistro della scena: 0 è la prima.',
+  'The row of the cell, counted from the top of the scene: 0 is the first.':
+    'La riga della casella, contata dal bordo alto della scena: 0 è la prima.',
+  'The person this step is about. Only the people of the open scene are offered: a step cannot reach into another scene.':
+    'La persona di cui parla questo passo. Vengono offerte solo le persone della scena aperta: un passo non arriva in un\'altra scena.',
+  'The song this step starts. Silence stops whatever is playing.':
+    'Il brano che questo passo fa partire. Silenzio ferma quello che sta suonando.',
+  'The direction the arrival faces. A door that puts you facing a wall reads wrong.':
+    'La direzione in cui guarda chi arriva. Una porta che ti mette davanti a un muro non si capisce.',
+  'What the scene is for: a place to walk in, a title, a cutscene, a battle. The fields under it change with it.':
+    'A cosa serve la scena: un luogo in cui camminare, un titolo, una cutscene, uno scontro. I campi sotto cambiano con lei.',
+  'How this scene comes in from the one before. Empty uses the default of the project; a portal can choose its own.':
+    'Come entra questa scena da quella prima. Vuoto usa il valore predefinito del progetto; un portale può sceglierne uno suo.',
+  'How the change looks: a fade, a wipe, a curtain, nothing. Empty uses the default of the project.':
+    'Come appare il cambio: dissolvenza, tendina, sipario, niente. Vuoto usa il valore predefinito del progetto.',
+  'The cutscene that plays when the player arrives, before they can move. Empty arrives straight into the walk.':
+    'La cutscene che va quando il giocatore arriva, prima che possa muoversi. Vuoto arriva direttamente camminando.',
+  'What this door is: a door, a stair, a cave, a tunnel, a lift, a teleport, a train, a ship. Each kind has its own sprite and its own way of working.':
+    'Cos\'è questa uscita: porta, scala, grotta, tunnel, ascensore, teletrasporto, treno, nave. Ogni tipo ha il suo sprite e il suo modo di funzionare.',
+  'The room this path continues into. The path comes out of the opposite border, at the same height, so it reads as one road.':
+    'La stanza in cui continua questo sentiero. Il sentiero esce dal bordo opposto, alla stessa altezza, così si legge come una strada sola.',
+  'The shape of the errand: fetch, find, talk, fight, deliver. The fields below follow it and the checks know what it needs.':
+    'La forma della commissione: portare, trovare, parlare, combattere, consegnare. I campi sotto la seguono e le verifiche sanno cosa le serve.',
+  'The person who hands out the quest. The offer is written in their conversation.':
+    'La persona che assegna la missione. L\'offerta sta scritta nella sua conversazione.',
+  'Who the errand is about: who to find, to talk to, or to beat. It cannot be the giver.':
+    'Di chi parla la commissione: chi trovare, con chi parlare, chi battere. Non può essere chi la assegna.',
+  'The item the errand asks for. It must already exist in the bag window.':
+    'L\'oggetto che la commissione chiede. Deve già esistere nella finestra della borsa.',
+  'What the giver hands over at the end: an item, some coins, or nothing. Nothing is an errand that only opens a door.':
+    'Cosa consegna chi l\'ha assegnata alla fine: un oggetto, delle monete, o niente. Niente è una commissione che apre solo una porta.',
+  'The drawing of this item in the bag: a potion, a key, a letter, a gem, a leaf, a ring. The maker draws them; nothing to import.':
+    'Il disegno di questo oggetto nella borsa: pozione, chiave, lettera, gemma, foglia, anello. Li disegna il programma; non c\'è niente da importare.',
+  'The pocket of the bag that holds it. Quest items take no space and cannot be dropped.':
+    'La tasca della borsa che lo tiene. Gli oggetti di missione non occupano posto e non si possono buttare.',
+  'What the action key does with it from the bag: heal, say something, or nothing. Nothing here is honest for a key used at a door.':
+    'Cosa fa il tasto azione con lui dalla borsa: cura, dice qualcosa, o niente. Niente qui è onesto per una chiave che si usa a una porta.',
+  'How many are in the bag when a new game begins. Zero means the world has to give it.':
+    'Quanti ce ne sono in borsa quando comincia una partita nuova. Zero significa che deve dartelo il mondo.',
+  'What the hero says when the item is used. One line, and a second one for what happens next.':
+    'Cosa dice l\'eroe quando l\'oggetto viene usato. Una riga, e una seconda per quello che succede dopo.',
+  'The sign beside the amount, one or two characters: a coin, a gem, a ticket.':
+    'Il segno accanto alla cifra, uno o due caratteri: una moneta, una gemma, un gettone.',
+  'The shape of the bag: a plain list, a shelf of boxes, or pockets with a count on each.':
+    'La forma della borsa: un elenco semplice, uno scaffale di caselle, o tasche con il conto su ognuna.',
+  'How many kinds of thing the bag holds, not how many of each. Quest items have a pocket of their own.':
+    'Quante qualità di roba tiene la borsa, non quante di ognuna. Gli oggetti di missione hanno una tasca loro.',
+  'The name in the bar above the map, in the lists of portals and in the checks.':
+    'Il nome nella barra sopra la mappa, negli elenchi dei portali e nelle verifiche.',
+  'The name of this currency in the bag, in the checks and in what an answer gives.':
+    'Il nome di questa moneta nella borsa, nelle verifiche e in ciò che dà una risposta.',
+  'The name in the journal and in the quest list: what the giver calls it.':
+    'Il nome nel diario e nell\'elenco delle missioni: come la chiama chi la assegna.',
+  'How many of these the purse holds when a new game begins.':
+    'Quante di queste la borsa tiene quando comincia una partita nuova.',
 }

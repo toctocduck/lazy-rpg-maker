@@ -58,11 +58,17 @@ export function pickSystemVoice<T extends SystemVoice>(
     const named = voices.find((voice) => voice.name === wanted)
     if (named) return named
   }
+  // A speech dispatcher built on espeak offers every language crossed with every
+  // variant it has — tens of thousands of entries here — and the variants are
+  // named "Italian+Adam". The plain voice of a language is the one to take: it is
+  // the one a person means by "the Italian voice".
+  const plain = voices.filter((voice) => !voice.name.includes('+'))
+  const pool = plain.length ? plain : voices
   const tag = language.toLowerCase().slice(0, 2)
-  const same = voices.find((voice) => voice.lang.toLowerCase().startsWith(tag))
+  const same = pool.find((voice) => voice.lang.toLowerCase().startsWith(tag))
   if (same) return same
-  const english = voices.find((voice) => voice.lang.toLowerCase().startsWith('en'))
-  return english ?? voices[0]
+  const english = pool.find((voice) => voice.lang.toLowerCase().startsWith('en'))
+  return english ?? pool[0]
 }
 
 /** The language of the window, in the short form a voice tag uses. */

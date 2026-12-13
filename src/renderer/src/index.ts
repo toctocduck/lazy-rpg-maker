@@ -1303,17 +1303,43 @@ function openStoryPlace(place: StoryPlace): void {
   }
 }
 
-/** The voices the system has: the helper speaks with one of these, or none. */
+/**
+ * The voices the system has, cut down to what a person can choose from. A speech
+ * dispatcher built on espeak answers with every language crossed with every
+ * variant it carries — here, close to fifteen thousand names, nearly all of them
+ * "Afrikaans+Adam" — so the list keeps the plain voice of each language the maker
+ * could actually write in: the one of the window, and English.
+ */
 function prefsVoices(): Array<{ name: string; lang: string }> {
   const seen = new Set<string>()
   const list: Array<{ name: string; lang: string }> = []
+  const mine = (document.documentElement.lang || 'en').toLowerCase().slice(0, 2)
+  const wanted = new Set([mine, 'en'])
   for (const voice of mascotVoices()) {
+    if (voice.name.includes('+')) continue
+    const tag = voice.lang.toLowerCase().slice(0, 2)
+    if (!wanted.has(tag)) continue
     const key = `${voice.name}|${voice.lang}`
     if (seen.has(key)) continue
     seen.add(key)
     list.push({ name: voice.name, lang: voice.lang })
   }
-  return list
+  if (!list.length) {
+    for (const voice of mascotVoices()) {
+      const key = `${voice.name}|${voice.lang}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      list.push({ name: voice.name, lang: voice.lang })
+      if (list.length >= 24) break
+    }
+  }
+  // The language of the window first, then the rest by name.
+  return list.sort((a, b) => {
+    const one = a.lang.toLowerCase().startsWith(mine) ? 0 : 1
+    const two = b.lang.toLowerCase().startsWith(mine) ? 0 : 1
+    if (one !== two) return one - two
+    return a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name)
+  })
 }
 
 function openPrefsWindow(): void {

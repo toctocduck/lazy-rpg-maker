@@ -67,10 +67,10 @@ const FIELD_HELP: Record<string, () => string> = {
   'The name on screen': () => t('A small panel at the top of the screen with the name of the zone the hero has just walked into. Off, the world is never announced. The zones themselves are drawn with the Zone tool.'),
   'Name of the zone': () => t('The name of this zone, written on the map in its colour. It comes up on screen when the hero walks in, if the rule for that is on.'),
   'Seconds on screen': () => t('How long the name of a zone stays up. One second is a glance; five is a caption, and long enough to read from across the room.'),
-  'Dialogue box': () => t('The box around every line of dialogue.'),
+  'Dialogue box': () => t('The frame around every line of dialogue in the game. The maker draws it, so a change here reaches every scene.'),
   'Font': () => t('The typeface of the game. The pixel faces are drawn by the maker: no font file, no licence to respect.'),
   'Text size': () => t('Three sizes, so titles, dialogues and menus stay in proportion. The pixel faces stay on whole pixels.'),
-  'Text colour': () => t('The colour of the text inside the box.'),
+  'Text colour': () => t('The colour of the letters inside the box. A dark box wants a light ink: the pixel faces have no outline to lean on.'),
   'Voice': () => t('The letter that reads this character aloud: M deeper, F lighter, N neutral. Empty follows the body it wears.'),
   'What they say': () => t('One sentence per line. A few lines are enough for most people; the conversation is for whoever asks something and remembers the answer.'),
   'Where': () => t('The cell this character stands on in the scene. Drag it on the map to move it: there is nothing to type.'),
@@ -111,7 +111,7 @@ const FIELD_HELP: Record<string, () => string> = {
   'Show what a player could still reach': () => t('A value to pretend a flag has. The map then fades every card a player could no longer reach.'),
   'The name of the thread': () => t('The name of this thread on the map and on the cards. Two threads want colours that stay apart.'),
   'Columns': () => t('How wide the map is, in cells. A cell is sixteen pixels.'),
-  'Rows': () => t('How tall the map is, in cells.'),
+  'Rows': () => t('How tall the map is, in cells, from the top edge down. A cell is sixteen pixels, the size of one tile.'),
   'Default transition': () => t('The transition a scene uses when it does not choose one. A portal can choose its own.'),
   'Which scene': () => t('The scene a portal opens into. The scene it stands in makes a stair or a corridor.'),
   'The game starts with a menu': () => t('Whether a new game opens on a menu with new game and continue. Off, Play drops the player straight into the world.'),
@@ -125,6 +125,122 @@ const FIELD_HELP: Record<string, () => string> = {
   'Ride': () => t('Whether the hero can get on this one with the action key. A mount is a character of its own.'),
   'Ride speed': () => t('How fast the hero moves on it, in walking paces: two is twice as fast.'),
   'Ride floats': () => t('Whether it goes on water and nowhere else: a boat yes, a horse no.'),
+  'Appearance': () =>
+    t('Where the look of this person comes from: the drawing that ships with the maker, or a body built here from parts.'),
+  'Body': () =>
+    t('The frame of the body: shoulders, hips, or neither. The letter travels with the project; the drawing is what it means.'),
+  'Skin': () =>
+    t('The colour of the skin, from the palette of the project. At this size a face is one flat colour.'),
+  'Hair': () =>
+    t('The shape of the hair, drawn on the head pixel by pixel, so it turns with the person.'),
+  'Hair colour': () =>
+    t('The colour of the hair. Two people with the same head are told apart by this and by what they wear.'),
+  'What covers the body': () =>
+    t('The top: a shirt, a robe, a jacket, nothing. It is drawn on the body, so the arms move under it.'),
+  'What covers the legs': () =>
+    t('The legs: trousers, a skirt, a robe. The walk is drawn frame by frame, so the cloth moves with the steps.'),
+  'The colour of the garment': () =>
+    t('The colour of the top, from the palette of the project.'),
+  'The colour of the trousers': () =>
+    t('The colour of the legs, from the palette of the project.'),
+  'The scene the game opens on': () =>
+    t('The scene a new game opens on: the title with its logo and its menu. Empty drops the player straight into the world.'),
+  'After a new game': () =>
+    t('The scene that plays after New game and before the world: the logos, the story, the setup. Empty goes straight in.'),
+  'The title of the menu': () =>
+    t('What the title screen wears: the name typed in the font of the game, or a PNG from the pictures of the project.'),
+  'The first scene': () =>
+    t('How big the first scene of a new project is. One screen is a room; the wide ones are for a village. Any scene can be resized later.'),
+  'How the day goes by': () =>
+    t('What the hour follows: nothing (always day), the clock of the machine, or a clock of the game that turns a whole day in the seconds you choose.'),
+  'The hour a new game starts at': () =>
+    t('The hour of the first morning. With a clock on, the light and the phase of the day start from here.'),
+  'Seconds for a whole day': () =>
+    t('How long a whole day lasts on the clock of the game. Ninety seconds is a short day; ten minutes is a slow one.'),
+  'Change the light with the hour': () =>
+    t('Whether the screen takes the colour of the hour: a cold blue at night, a warm one at dusk.'),
+  'Health': () =>
+    t('Whether the hero can be hurt. Without hearts nothing kills, and a fight is something to win, not to survive.'),
+  'How many hearts': () =>
+    t('How much the hero takes before falling. Three is the classic; nine is a long game.'),
+  'What happens': () =>
+    t('The kind of step: words, a card, a picture, a fade, a shake, a person moving or appearing, a song, a pause. The fields under it change with it.'),
+  'Name on the box': () =>
+    t('The name on the dialogue box while these lines are up. Empty shows the lines with no name on them.'),
+  'What is said': () =>
+    t('The lines of this step, one per line. The box wraps a long line, but a short one reads better in a game.'),
+  'The words on the card': () =>
+    t('The words of this card, drawn in the title font. A few words: it is a title, not a paragraph.'),
+  'Seconds': () =>
+    t('How long this step lasts. A tenth of a second is the smallest the window writes.'),
+  'How it fills the frame': () =>
+    t('Contain keeps the whole picture inside the frame; cover fills the frame and cuts the edges. A logo wants contain.'),
+  'Colour': () =>
+    t('The colour the screen goes to: black for a cut, white for a flash.'),
+  'How dark': () =>
+    t('From 0 to 10. Ten is a solid screen; five is a wash you can still see through.'),
+  'Strength': () =>
+    t('How hard the screen shakes, one to eight. Past four the picture stops being readable.'),
+  'Effect': () =>
+    t('How the person arrives or leaves: a fade, a slide from one side, a grow, a shrink. It is a step of the cutscene, not a sprite.'),
+  'Towards': () =>
+    t('The direction the person faces when the step ends.'),
+  'Column': () =>
+    t('The column of the cell, counted from the left of the scene: 0 is the first.'),
+  'Row': () =>
+    t('The row of the cell, counted from the top of the scene: 0 is the first.'),
+  'Who': () =>
+    t('The person this step is about. Only the people of the open scene are offered: a step cannot reach into another scene.'),
+  'Which song': () =>
+    t('The song this step starts. Silence stops whatever is playing.'),
+  'Looking': () =>
+    t('The direction the arrival faces. A door that puts you facing a wall reads wrong.'),
+  'What kind of scene': () =>
+    t('What the scene is for: a place to walk in, a title, a cutscene, a battle. The fields under it change with it.'),
+  'Transition of the scene': () =>
+    t('How this scene comes in from the one before. Empty uses the default of the project; a portal can choose its own.'),
+  'Transition': () =>
+    t('How the change looks: a fade, a wipe, a curtain, nothing. Empty uses the default of the project.'),
+  'Scene on arrival': () =>
+    t('The cutscene that plays when the player arrives, before they can move. Empty arrives straight into the walk.'),
+  'Kind of way out': () =>
+    t('What this door is: a door, a stair, a cave, a tunnel, a lift, a teleport, a train, a ship. Each kind has its own sprite and its own way of working.'),
+  'Continues into': () =>
+    t('The room this path continues into. The path comes out of the opposite border, at the same height, so it reads as one road.'),
+  'What kind of errand': () =>
+    t('The shape of the errand: fetch, find, talk, fight, deliver. The fields below follow it and the checks know what it needs.'),
+  'Who gives it': () =>
+    t('The person who hands out the quest. The offer is written in their conversation.'),
+  'Who it is about': () =>
+    t('Who the errand is about: who to find, to talk to, or to beat. It cannot be the giver.'),
+  'Which thing': () =>
+    t('The item the errand asks for. It must already exist in the bag window.'),
+  'What they give': () =>
+    t('What the giver hands over at the end: an item, some coins, or nothing. Nothing is an errand that only opens a door.'),
+  'Looks like': () =>
+    t('The drawing of this item in the bag: a potion, a key, a letter, a gem, a leaf, a ring. The maker draws them; nothing to import.'),
+  'Where it lives': () =>
+    t('The pocket of the bag that holds it. Quest items take no space and cannot be dropped.'),
+  'When used': () =>
+    t('What the action key does with it from the bag: heal, say something, or nothing. Nothing here is honest for a key used at a door.'),
+  'How many at the start': () =>
+    t('How many are in the bag when a new game begins. Zero means the world has to give it.'),
+  'What it says': () =>
+    t('What the hero says when the item is used. One line, and a second one for what happens next.'),
+  'Symbol': () =>
+    t('The sign beside the amount, one or two characters: a coin, a gem, a ticket.'),
+  'How it looks': () =>
+    t('The shape of the bag: a plain list, a shelf of boxes, or pockets with a count on each.'),
+  'How many kinds fit': () =>
+    t('How many kinds of thing the bag holds, not how many of each. Quest items have a pocket of their own.'),
+  'The name of the scene': () =>
+    t('The name in the bar above the map, in the lists of portals and in the checks.'),
+  'The name of the coin': () =>
+    t('The name of this currency in the bag, in the checks and in what an answer gives.'),
+  'The name of the quest': () =>
+    t('The name in the journal and in the quest list: what the giver calls it.'),
+  'How many coins at the start': () =>
+    t('How many of these the purse holds when a new game begins.'),
 }
 
 const OPTION_HELP: Record<string, () => string> = {
@@ -216,14 +332,39 @@ function explain(control: HTMLElement): string {
   const generic = kind ? GENERIC[kind]?.() ?? '' : ''
   return generic
     ? t('{name}: {what}', { name, what: generic })
-    : t('Nothing on this field yet. Search the window or use the AI panel below.')
+    : t('No note on this one. The checks or an AI may know more.')
 }
 
-/** Says something, and reads it aloud if the maker asked for that. */
+/** What it said last, and when: the same line twice in a breath is one line. */
+let lastLine = ''
+let lastWhen = 0
+
+/**
+ * Says something, and reads it aloud if the maker asked for that. A click on a
+ * result focuses the field, and the focus says the same note: the guard here is
+ * what keeps the helper from repeating itself and the voice from reading it
+ * twice.
+ */
 function say(text: string, aloud = false): void {
   const line = node<HTMLParagraphElement>('mascot-text')
   line.textContent = text
+  const now = Date.now()
+  const repeated = text === lastLine && now - lastWhen < 1200
+  lastLine = text
+  lastWhen = now
+  if (repeated) return
   if (aloud || prefs?.speak) speak(text)
+}
+
+/**
+ * The maker has touched something: until then the helper greets and waits. The
+ * window opens with a field already focused, and a note nobody asked for reads
+ * like an interruption.
+ */
+let touched = false
+
+function markTouched(): void {
+  touched = true
 }
 
 /** The voices of the operating system, and nothing else. */
@@ -435,7 +576,7 @@ export function mascotStart(next: MascotHandlers): void {
     const hits = search(ask.value)
     drawHits(hits)
     if (ask.value.trim() && !hits.length) {
-      say(t('Nothing with that name. Try a shorter word or ask an AI.'))
+      say(t('Nothing goes by that name. A shorter word finds more.'))
     }
   }
   ask.addEventListener('input', run)
@@ -449,12 +590,17 @@ export function mascotStart(next: MascotHandlers): void {
   // The point of the whole thing: read the field the maker just touched.
   document.addEventListener('focusin', (event) => {
     const target = event.target as HTMLElement | null
-    if (!target) return
+    if (!touched || !target) return
     if (target.closest('.mascot')) return
     if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return
     if (target.type === 'file') return
     say(explain(target))
   })
+
+  // A click or a key is the moment the maker starts working: from here on the
+  // helper follows whatever is focused.
+  document.addEventListener('pointerdown', markTouched, { capture: true })
+  document.addEventListener('keydown', markTouched, { capture: true })
 
   window.addEventListener('resize', () => place(prefs?.mascotAt ?? null))
 }
@@ -473,7 +619,7 @@ export function mascotApply(next: AppPrefs): void {
     if (!line.textContent?.trim()) {
       say(
         t(
-          'Touch a field and I will tell you what it does. Type in the box to find one, anywhere in the window.'
+          'A field, a scene, a window: say the name and I take you there. Touch a field and I tell you what it is for.'
         )
       )
     }

@@ -890,17 +890,28 @@ names are the schemes' own names, and none of them ever reaches the game you are
 making.
 
 The **helper** is a wisp that sits where you leave it — drag it by the head, and it
-remembers the place across restarts. Touch a field and it says what the field is
-for, and what the choice you have selected does in particular. Type in its box and
-it searches the window: it names the fields that match, opens the window and the
-tab that holds them, and puts the cursor there. It never presses a button for you
+remembers the place across restarts. It greets you once and then waits: the window
+opens with a field already focused, and a note nobody asked for reads as an
+interruption. From your first click it follows what you touch — every field of
+every window has a note of its own, one sentence about what it is for and one
+about the choice you have selected, so it never falls back on "a line of text".
+A unit test reads the source of the interface and fails when a field is added
+without one. It says a line once, not twice, and the voice reads it once. Type in
+its box and it searches the window: it names the fields that match, opens the
+window and the tab that holds them, and puts the cursor there. It never presses a button for you
 — that is how a search stays safe — and it never talks to a server. When a note is
 not enough there is one honest way out: the *Ask an AI* link, which opens the same
 picker the dialogue cards use.
 
 It can read a note aloud with the voices **your operating system already has**:
 nothing is downloaded, nothing leaves the machine, and a system with no voice for
-your language simply stays quiet. Switching it off hides it; you can also hide the
+your language simply stays quiet. On Linux the app asks Chromium for the speech
+dispatcher by name, because speech synthesis is off there by default and a silent
+helper looks broken. A dispatcher built on espeak answers with every language
+crossed with every variant it carries — close to fifteen thousand names, nearly
+all of them *Afrikaans+Adam* — so the list in Preferences keeps the plain voice of
+each language you could write in, and the engine takes the plain voice on its own
+when the list is not consulted. Switching it off hides it; you can also hide the
 button that brings it back, and then it is gone until you come back to
 Preferences. While Play mode is running the corner belongs to the player, so the
 helper steps out of the way.

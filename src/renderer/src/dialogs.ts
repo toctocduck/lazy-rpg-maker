@@ -131,9 +131,11 @@ function button(className: string, label: string): HTMLButtonElement {
  * the corner and the tests can ask for a field by name whatever language is on
  * screen; the visible label is translated as always.
  */
-function field(text: string, control: HTMLElement): HTMLLabelElement {
+function field(text: string, control: HTMLElement, key?: string): HTMLLabelElement {
   const wrapper = make('label', 'field')
-  if (text) control.dataset.field = englishOf(text)
+  // "Name" labels six different things in this window: the third argument names
+  // the one this is, so the helper can keep a note for each.
+  if (text) control.dataset.field = key ?? englishOf(text)
   wrapper.append(make('span', '', text), control)
   return wrapper
 }
@@ -825,7 +827,7 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
   kind.addEventListener('change', () => handlers.setSceneKind(scene.id, kind.value as SceneKind))
 
   detail.append(
-    field(t('Name'), name),
+    field(t('Name'), name, 'The name of the scene'),
     field(t('What kind of scene'), kind),
     field(t('Transition of the scene'), transition),
     field(t('Music of the scene'), song),
@@ -1689,10 +1691,9 @@ function flagRow(flag: Flag, handlers: RulesHandlers): HTMLElement {
   const cut = button('tiny danger', '×')
   cut.title = t('Remove this flag')
   cut.addEventListener('click', () => handlers.removeFlag(flag.id))
-  const nameField = field(t('Name'), name)
   // "Name" labels five different things in this window, so the note that
   // explains this one is kept under a name of its own.
-  name.dataset.field = 'Flag name'
+  const nameField = field(t('Name'), name, 'Flag name')
   row.append(nameField, field(t('Holds'), kind), field(t('Starts as'), start), cut)
   return row
 }
@@ -1874,7 +1875,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   importLogo.addEventListener('click', () => handlers.importLogo())
   const logoRow = make('div', 'inline-row')
   logoRow.append(logo, importLogo)
-  panel.append(field(t('At the start'), menu))
+  panel.append(field(t('At the start'), menu, 'The scene the game opens on'))
   panel.append(field(t('After a new game'), intro))
   panel.append(field(t('The title of the menu'), logoRow))
 
@@ -2577,9 +2578,9 @@ export function buildBag(project: Project, handlers: BagHandlers): void {
         handlers.changeCurrency(currency.id, { start: Number(start.value) })
       )
       row.append(
-        field(t('Name'), coinName),
+        field(t('Name'), coinName, 'The name of the coin'),
         field(t('Symbol'), symbol),
-        field(t('At the start'), start)
+        field(t('At the start'), start, 'How many coins at the start')
       )
       const remove = button('danger small', t('Remove'))
       remove.addEventListener('click', () => handlers.removeCurrency(currency.id))
@@ -2872,7 +2873,7 @@ function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
     body.append(field(t('What kind of errand'), kind), make('p', 'muted', t(QUEST_KINDS[draft.kind].pitch)))
 
     const giver = selectOf(giversOf(project), draft.giverId)
-    body.append(field(t('Who gives it'), giver), field(t('Name'), name))
+    body.append(field(t('Who gives it'), giver), field(t('Name'), name, 'The name of the quest'))
 
     const target = make('div')
     body.append(target)

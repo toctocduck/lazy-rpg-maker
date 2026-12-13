@@ -307,6 +307,23 @@ async function run(language, port, expected) {
       (await page.evaluate('document.querySelectorAll("#welcome-body select option").length')) === 3 &&
         (await page.evaluate('document.getElementById("welcome-menu").checked')) === true
     )
+    // --- The helper before the first touch: it greets, and it waits. The window
+    // opens with a field focused, and a note nobody asked for reads as an
+    // interruption.
+    const greeting = String(
+      await page.evaluate('document.getElementById("mascot-text").textContent')
+    )
+    await page.evaluate('document.getElementById("game-name").focus()')
+    await sleep(250)
+    const afterFocus = String(
+      await page.evaluate('document.getElementById("mascot-text").textContent')
+    )
+    check(
+      `${expected.lang}: the helper greets, and does not read a field nobody touched`,
+      greeting.length > 60 && afterFocus === greeting,
+      `${greeting.slice(0, 40)} / ${afterFocus.slice(0, 40)}`
+    )
+
     await page.evaluate('document.getElementById("welcome-example").click()')
     await sleep(700)
     check(
@@ -590,6 +607,20 @@ async function run(language, port, expected) {
         '[...document.querySelectorAll("#prefs-body select")].filter((node) => ["The helper in the corner", "Its button", "Its voice", "Its tone", "Speaking"].includes(node.dataset.field)).length'
       )) === 5
     )
+    // The list of voices a person chooses from. A speech dispatcher built on
+    // espeak answers with every language crossed with every variant it has:
+    // fifteen thousand names, and nearly all of them "Afrikaans+Adam".
+    const offered = await page.evaluate(
+      '[...document.querySelectorAll("#prefs-body select")].find((node) => node.dataset.field === "Its voice").options.length'
+    )
+    const variants = await page.evaluate(
+      `[...[...document.querySelectorAll("#prefs-body select")].find((node) => node.dataset.field === "Its voice").options].filter((one) => one.textContent.includes("+")).length`
+    )
+    check(
+      `${expected.lang}: the voices offered are the plain ones, not the variants`,
+      offered >= 1 && offered <= 40 && variants === 0,
+      `${offered} voices, ${variants} variants`
+    )
     await page.evaluate(
       '(() => { const node = [...document.querySelectorAll("#prefs-body select")].find((entry) => entry.dataset.field === "Its tone"); node.value = "F"; node.dispatchEvent(new Event("change")) })()'
     )
@@ -743,6 +774,44 @@ async function run(language, port, expected) {
     )
     await page.evaluate('document.querySelector(`.view[data-view=rules] .view-back`).click()')
     await sleep(200)
+    // With the voice on, the note is read once: a click on a result focuses the
+    // field, and the focus says the same note half a second later.
+    await page.evaluate('document.getElementById("prefs").click()')
+    await sleep(300)
+    await page.evaluate(
+      '(() => { const node = [...document.querySelectorAll("#prefs-body select")].find((entry) => entry.dataset.field === "Speaking"); node.value = "on"; node.dispatchEvent(new Event("change")) })()'
+    )
+    await sleep(300)
+    await page.evaluate('document.getElementById("prefs-close").click()')
+    await sleep(300)
+    await page.evaluate(`(() => {
+      window.__said = []
+      window.speechSynthesis.speak = (utterance) => window.__said.push(utterance.text)
+    })()`)
+    await page.evaluate(
+      '(() => { const node = document.getElementById("mascot-ask"); node.value = "water"; node.dispatchEvent(new Event("input")) })()'
+    )
+    await sleep(250)
+    await page.evaluate('document.querySelector(".mascot-hit").click()')
+    await sleep(500)
+    const spokenOnce = await page.evaluate('window.__said')
+    check(
+      `${expected.lang}: a note is read aloud once, not twice`,
+      spokenOnce.length === 1,
+      `${spokenOnce.length} lines`
+    )
+    await page.evaluate('document.getElementById("prefs").click()')
+    await sleep(300)
+    await page.evaluate(
+      '(() => { const node = [...document.querySelectorAll("#prefs-body select")].find((entry) => entry.dataset.field === "Speaking"); node.value = "off"; node.dispatchEvent(new Event("change")) })()'
+    )
+    await sleep(200)
+    await page.evaluate('document.getElementById("prefs-close").click()')
+    await sleep(200)
+    // The click on the result opened the rules again: back to the scene, or the
+    // canvas stays hidden and the checks after this one paint nothing.
+    await page.evaluate('document.querySelector(`.view[data-view=rules] .view-back`).click()')
+    await sleep(300)
     await page.evaluate('document.getElementById("mascot-hide").click()')
     await sleep(400)
     check(

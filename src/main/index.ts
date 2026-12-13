@@ -14,6 +14,12 @@ const APP_NAME = 'Lazy RPG Maker'
 
 app.setName(APP_NAME)
 
+// The voices of the system. Chromium keeps speech synthesis switched off on
+// Linux unless it is told that a speech dispatcher is there, and both the helper
+// and the game speak through it: without this line the list of voices is empty
+// and nothing is ever read aloud.
+app.commandLine.appendSwitch('enable-speech-dispatcher')
+
 let mainWindow: BrowserWindow | null = null
 
 /** Where the automatic save lives. Not in the project: in the app folder. */

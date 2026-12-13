@@ -917,8 +917,13 @@ quelli degli schemi da cui vengono, e nessuno di loro arriva mai al gioco che st
 facendo.
 
 L'**aiutante** è un fuoco fatuo che sta dove lo lasci — trascinalo dalla testa e
-ricorda il posto anche dopo un riavvio. Tocca un campo e ti dice a cosa serve, e
-che cosa fa in particolare la scelta che hai selezionato. Scrivi nella sua casella
+ricorda il posto anche dopo un riavvio. Saluta una volta e poi aspetta: la finestra
+si apre con un campo già a fuoco, e una nota che nessuno ha chiesto si legge come
+un'interruzione. Dal tuo primo clic segue quello che tocchi — ogni campo di ogni
+finestra ha una nota sua, una frase su a cosa serve e una sulla scelta selezionata,
+quindi non ripiega mai su «una riga di testo». Un test legge il sorgente
+dell'interfaccia e fallisce quando un campo viene aggiunto senza nota. Dice una
+frase una volta, non due, e la voce la legge una volta. Scrivi nella sua casella
 e cerca nella finestra: nomina i campi che corrispondono, apre la finestra e la
 scheda che li contiene e ci mette il cursore. Non preme mai un pulsante al posto
 tuo — è così che una ricerca resta sicura — e non parla mai con un server. Quando
@@ -927,7 +932,13 @@ apre lo stesso elenco delle schede del dialogo.
 
 Può leggere una nota ad alta voce con le voci che **il sistema operativo ha già**:
 non si scarica nulla, nulla esce dalla macchina, e un sistema senza voce per la
-tua lingua semplicemente resta muto. Spegnerlo lo nasconde; puoi nascondere anche
+tua lingua semplicemente resta muto. Su Linux il programma chiede a Chromium lo
+speech dispatcher per nome, perché lì la sintesi vocale è spenta di default e un
+aiutante muto sembra rotto. Uno speech dispatcher costruito su espeak risponde con
+ogni lingua incrociata con ogni variante che porta — quasi quindicimila nomi,
+quasi tutti *Afrikaans+Adam* — quindi l'elenco nelle Preferenze tiene la voce
+semplice di ogni lingua in cui potresti scrivere, e il motore prende da sé la voce
+semplice quando l'elenco non viene consultato. Spegnerlo lo nasconde; puoi nascondere anche
 il pulsante che lo riporta, e allora sparisce finché non torni nelle Preferenze.
 Mentre la modalità Gioco è in corso l'angolo è di chi gioca, e l'aiutante si fa da
 parte.
