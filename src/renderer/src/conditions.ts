@@ -79,6 +79,12 @@ export function questStateName(state: QuestState): string {
 
 export const QUEST_STATES: QuestState[] = ['offered', 'active', 'ready', 'done']
 
+/** The same state, for a list: a menu reads better with a capital letter. */
+export function questStateLabel(state: QuestState): string {
+  const words = questStateName(state)
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
 /** One gate, as a copy: what is written never changes under the editor's feet. */
 function copy(condition: Condition): Condition {
   return { mode: condition.mode, tests: condition.tests.map((test) => ({ ...test })) }
@@ -252,7 +258,7 @@ function testRow(
 
   if (test.kind === 'quest') {
     const state = selectOf(
-      QUEST_STATES.map((state) => ({ value: state, label: questStateName(state) })),
+      QUEST_STATES.map((state) => ({ value: state, label: questStateLabel(state) })),
       test.state
     )
     state.dataset.field = 'The state'

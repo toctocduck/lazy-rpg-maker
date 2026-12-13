@@ -30,7 +30,7 @@ import {
 } from '../../shared/trame'
 import { layoutGraph } from '../../shared/graph'
 import { t } from '../../shared/i18n'
-import { QUEST_STATES, conditionWords, questStateName } from './conditions'
+import { QUEST_STATES, conditionWords, questStateLabel } from './conditions'
 
 /** What the window cannot do alone: the history, the file, and the other windows. */
 export interface TrameHandlers {
@@ -566,7 +566,7 @@ function whatIfPanel(): HTMLElement {
       const select = make('select')
       select.dataset.field = 'What if'
       for (const state of QUEST_STATES) {
-        const option = make('option', '', questStateName(state))
+        const option = make('option', '', questStateLabel(state))
         option.value = state
         select.append(option)
       }
