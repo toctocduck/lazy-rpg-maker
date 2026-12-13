@@ -33,6 +33,14 @@ export interface MascotHandlers {
   reveal(target: MascotTarget): void
   /** The one honest source of an answer: a web page the maker picks. */
   askAi(): void
+  /** Opens a scene of the project by its id. */
+  goPlace(id: string): void
+  /** The scenes of the project, as a search can offer them. */
+  places(): Array<{ id: string; name: string }>
+  /** What the checks of the project find, in the words of that window. */
+  issues(): Array<{ text: string; error: boolean }>
+  /** Opens the checks of the project. */
+  openChecks(): void
 }
 
 /** What each field is for, keyed by the English label the field was built with. */
@@ -382,8 +390,13 @@ function speak(text: string): void {
 
 interface Hit {
   label: string
+  /** Where it lives: the window, the bar, the scene. Two readings, told apart. */
+  where?: string
   control?: HTMLElement
   name?: string
+  placeId?: string
+  /** A tab of the bar of views: clicking it opens that view. */
+  tab?: HTMLElement
   rank: number
 }
 
@@ -403,14 +416,29 @@ function rankOf(control: HTMLElement): number {
   return 2
 }
 
+/** The window a control lives in, named the way the bar of views names it. */
+function whereOf(control: HTMLElement): string {
+  const view = control.closest<HTMLElement>('.view[data-view]')?.dataset.view
+  if (view) {
+    const tab = document.querySelector<HTMLElement>(`.view-tab[data-view="${view}"]`)
+    const label = (tab?.textContent ?? '').trim()
+    if (label) return label
+  }
+  const overlay = control.closest<HTMLElement>('.overlay')
+  const title = overlay?.querySelector('h2, h3')?.textContent?.trim()
+  return title ?? ''
+}
+
+/**
+ * What a search may find: fields you type in or choose from, and nothing else.
+ * A button is an action — "Delete the scene" is a button — and a helper that puts
+ * one in a list called results is a helper that deletes a scene when somebody
+ * means to read about it. The windows of the bar are offered apart, by name.
+ */
 function searchable(): HTMLElement[] {
-  const all = Array.from(
-    document.querySelectorAll<HTMLElement>('input, select, textarea, button')
-  )
+  const all = Array.from(document.querySelectorAll<HTMLElement>('input, select, textarea'))
   return all.filter((control) => {
     if (control.closest('.mascot')) return false
-    // Tabs are navigation, not fields: the helper has no note on them.
-    if (control.closest('.rules-tabs')) return false
     if (control instanceof HTMLInputElement && control.type === 'file') return false
     return control.getClientRects().length > 0 || control.closest('.overlay') !== null
   })
@@ -441,11 +469,33 @@ function search(query: string): Hit[] {
     if (!words.every((word) => haystack.includes(word))) continue
     if (seen.has(label)) continue
     seen.add(label)
-    hits.push({ label, control, rank: rankOf(control) })
+    hits.push({ label, where: whereOf(control), control, rank: rankOf(control) })
   }
-  // A field of the project first; a button later. Never press anything.
-  hits.sort((a, b) => a.rank - b.rank)
-  return hits.slice(0, 6)
+  // A scene, and a window of the application: this is what makes the helper a
+  // way of moving about and not only a glossary. The names come from the project
+  // and from the bar, so they are the names on screen.
+  const sites = new Set<string>()
+  for (const place of handlers?.places() ?? []) {
+    if (!words.every((word) => place.name.toLowerCase().includes(word))) continue
+    const key = `${t('Scene')}|${place.name}`
+    if (sites.has(key)) continue
+    sites.add(key)
+    hits.push({ label: place.name, where: t('Scene'), placeId: place.id, rank: 3 })
+  }
+  for (const tab of document.querySelectorAll<HTMLElement>('.view-tab[data-view]')) {
+    const label = (tab.textContent ?? '').trim()
+    if (!label) continue
+    const haystack = `${label} ${tab.dataset.view ?? ''}`.toLowerCase()
+    if (!words.every((word) => haystack.includes(word))) continue
+    const key = `${t('View')}|${label}`
+    if (sites.has(key)) continue
+    sites.add(key)
+    hits.push({ label, where: t('View'), tab, rank: 4 })
+  }
+  // A field of the project first, then where to go; a button last. Never press
+  // anything that changes the world.
+  hits.sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label))
+  return hits.slice(0, 7)
 }
 
 function drawHits(hits: Hit[]): void {
@@ -457,7 +507,23 @@ function drawHits(hits: Hit[]): void {
     button.type = 'button'
     button.className = 'mascot-hit'
     button.textContent = hit.label
+    if (hit.where) {
+      const hint = document.createElement('span')
+      hint.className = 'mascot-where'
+      hint.textContent = hit.where
+      button.append(hint)
+    }
     button.addEventListener('click', () => {
+      if (hit.placeId) {
+        handlers?.goPlace(hit.placeId)
+        say(t('Opened: {name}.', { name: hit.label }))
+        return
+      }
+      if (hit.tab) {
+        hit.tab.click()
+        say(t('Opened: {name}.', { name: hit.label }))
+        return
+      }
       handlers?.reveal({ control: hit.control, name: hit.name })
       if (hit.control) say(explain(hit.control))
     })
@@ -570,6 +636,43 @@ export function mascotStart(next: MascotHandlers): void {
   })
   node('mascot-say').addEventListener('click', () => speak(node('mascot-text').textContent ?? ''))
   node('mascot-ai').addEventListener('click', () => handlers?.askAi())
+
+  // What is wrong with the project: the same list the checks window shows, the
+  // errors first, the first three here and a way to the rest. The helper does not
+  // fix anything — it points, which is what a helper is for.
+  node('mascot-check').addEventListener('click', () => {
+    const list = node<HTMLUListElement>('mascot-hits')
+    list.replaceChildren()
+    // The box of the search is emptied: what is under it now is not a result of
+    // the word that is still written there.
+    node<HTMLInputElement>('mascot-ask').value = ''
+    const issues = (handlers?.issues() ?? [])
+      .slice()
+      .sort((a, b) => Number(b.error) - Number(a.error))
+    if (!issues.length) {
+      say(t('Nothing is wrong with this project.'))
+      return
+    }
+    say(
+      issues.length === 1
+        ? t('One thing to look at.')
+        : t('{count} things to look at.', { count: issues.length })
+    )
+    const line = (text: string, error: boolean): void => {
+      const item = document.createElement('li')
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = `mascot-hit${error ? ' error' : ''}`
+      button.textContent = text
+      button.addEventListener('click', () => handlers?.openChecks())
+      item.append(button)
+      list.append(item)
+    }
+    for (const issue of issues.slice(0, 3)) line(issue.text, issue.error)
+    if (issues.length > 3) {
+      line(t('And {count} more: open the checks.', { count: issues.length - 3 }), false)
+    }
+  })
 
   const ask = node<HTMLInputElement>('mascot-ask')
   const run = (): void => {

@@ -1511,6 +1511,24 @@ button.wide {
   border-color: var(--mint);
 }
 
+/* Where the result lives: a scene, a window. Two readings of the same word are
+   told apart by this, and not by reading both of them twice. */
+.mascot-where {
+  float: right;
+  margin-left: 8px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.mascot-hit.error {
+  color: var(--danger);
+}
+
+.mascot-hits {
+  max-height: 168px;
+  overflow-y: auto;
+}
+
 .mascot .link {
   margin-top: 6px;
   font-size: 11px;

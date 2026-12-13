@@ -122,6 +122,7 @@ import {
   openQuestWizard,
   showRulesTab,
   showStep,
+  issueText,
   type BagHandlers,
   type PrefsHandlers,
   type QuestHandlers,
@@ -2316,7 +2317,27 @@ async function boot(): Promise<void> {
       void savePrefs()
     },
     reveal: revealField,
-    askAi: () => openAiPicker()
+    askAi: () => openAiPicker(),
+    goPlace(id) {
+      showView('scene')
+      switchPlace(id)
+    },
+    places: () =>
+      state.project.places.map((place) => ({ id: place.id, name: place.name })),
+    issues: () =>
+      checkProject(state.project).map((issue) => ({
+        text: issueText(issue),
+        error: issue.level === 'error'
+      })),
+    openChecks() {
+      showView('rules')
+      // The tab is clicked and not only remembered: on an open window, setting
+      // the remembered tab changes nothing until the next build.
+      showRulesTab('checks')
+      document
+        .querySelector<HTMLElement>('.rules-tabs .tab[data-tab="checks"]')
+        ?.click()
+    }
   })
   mascotApply(prefs)
   // A voice list can arrive a moment after the window opens.

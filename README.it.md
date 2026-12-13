@@ -925,8 +925,14 @@ quindi non ripiega mai su «una riga di testo». Un test legge il sorgente
 dell'interfaccia e fallisce quando un campo viene aggiunto senza nota. Dice una
 frase una volta, non due, e la voce la legge una volta. Scrivi nella sua casella
 e cerca nella finestra: nomina i campi che corrispondono, apre la finestra e la
-scheda che li contiene e ci mette il cursore. Non preme mai un pulsante al posto
-tuo — è così che una ricerca resta sicura — e non parla mai con un server. Quando
+scheda che li contiene e ci mette il cursore. Conosce anche gli scenari del
+progetto e la barra delle viste, quindi uno scenario col suo nome o *Musica* col
+suo nome sono a un clic; ogni risultato dice dove sta, ed è così che due letture
+della stessa parola restano distinte. Un pulsante non viene mai offerto: «Elimina
+lo scenario» è un pulsante, e un aiutante che lo elenca fra i risultati cancella
+uno scenario a chi voleva solo leggerne. Sotto la ricerca c'è **Cosa non va**: la
+stessa lista della scheda Verifiche, prima gli errori, le prime tre righe qui, e un
+clic su una riga apre le verifiche. Non parla mai con un server. Quando
 una nota non basta c'è una sola via onesta: il link *Chiedi aiuto a un'AI*, che
 apre lo stesso elenco delle schede del dialogo.
 

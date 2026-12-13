@@ -1738,4 +1738,11 @@ export const ITALIAN: Record<string, string> = {
     'Il nome nel diario e nell\'elenco delle missioni: come la chiama chi la assegna.',
   'How many of these the purse holds when a new game begins.':
     'Quante di queste la borsa tiene quando comincia una partita nuova.',
+  'What is wrong': 'Cosa non va',
+  'View': 'Vista',
+  'Opened: {name}.': 'Aperta: {name}.',
+  'Nothing is wrong with this project.': 'Non c\'è niente di storto in questo progetto.',
+  'One thing to look at.': 'Una cosa da guardare.',
+  '{count} things to look at.': '{count} cose da guardare.',
+  'And {count} more: open the checks.': 'E altre {count}: apri le verifiche.',
 }

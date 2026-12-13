@@ -774,6 +774,127 @@ async function run(language, port, expected) {
     )
     await page.evaluate('document.querySelector(`.view[data-view=rules] .view-back`).click()')
     await sleep(200)
+
+    // --- The helper goes somewhere: a scene by its name, a window by its name.
+    const find = async (word) => {
+      await page.evaluate(`(() => {
+        const box = document.getElementById('mascot-ask')
+        box.value = ${JSON.stringify(word)}
+        box.dispatchEvent(new Event('input', { bubbles: true }))
+      })()`)
+      await sleep(300)
+      return page.evaluate(
+        '[...document.querySelectorAll("#mascot-hits .mascot-hit")].map((one) => one.textContent)'
+      )
+    }
+    const sceneWord = await page.evaluate(
+      'document.querySelector(`.view-tab[data-view=scene]`).textContent.trim()'
+    )
+    const sceneName = await page.evaluate(
+      'document.querySelector("#places option").textContent.trim()'
+    )
+    const sceneHits = await find(sceneName)
+    check(
+      `${expected.lang}: a scene can be found by its name, and it says it is a scene`,
+      sceneHits.some((one) => one === sceneName + sceneWord),
+      sceneHits.join(' | ')
+    )
+    await page.evaluate(
+      `[...document.querySelectorAll('#mascot-hits .mascot-hit')].find((one) => one.textContent === ${JSON.stringify(
+        sceneName + sceneWord
+      )}).click()`
+    )
+    await sleep(600)
+    check(
+      `${expected.lang}: and a click on it opens that scene`,
+      (await page.evaluate(
+        '[...document.querySelectorAll(".view[data-view]")].filter((one) => !one.classList.contains("hidden")).map((one) => one.dataset.view).join()'
+      )) === 'scene' &&
+        (await page.evaluate('document.getElementById("places").value')) ===
+          (await page.evaluate('document.querySelector("#places option").value'))
+    )
+
+    // A window of the bar, by the name written on it.
+    const musicWord = await page.evaluate(
+      'document.querySelector(`.view-tab[data-view=music]`).textContent.trim()'
+    )
+    const windowHits = await find(musicWord)
+    // A window is offered last, after the fields, and it carries a word that says
+    // it is one: the label of the hit is the label of the tab.
+    const windowHit = windowHits[windowHits.length - 1] ?? ''
+    check(
+      `${expected.lang}: a window of the bar is offered too, and marked as one`,
+      windowHit.startsWith(musicWord) && windowHit.length > musicWord.length,
+      windowHits.join(' | ')
+    )
+    // The last one is the window: the search lists fields first, then where to go.
+    await page.evaluate(
+      `[...document.querySelectorAll('#mascot-hits .mascot-hit')].at(-1).click()`
+    )
+    await sleep(700)
+    check(
+      `${expected.lang}: and a click opens the music window`,
+      (await page.evaluate(
+        '!document.querySelector(`.view[data-view=music]`).classList.contains("hidden")'
+      )) === true
+    )
+    await page.evaluate('document.querySelector(`.view[data-view=music] .view-back`).click()')
+    await sleep(400)
+
+    // --- What is wrong: the same list the checks show, the first three here.
+    await page.evaluate('document.querySelector(`.view-tab[data-view=rules]`).click()')
+    await sleep(700)
+    const waterWas = await page.evaluate(
+      '[...document.querySelectorAll("#rules-body select")].find((one) => one.dataset.field === "When the hero walks into water").value'
+    )
+    await page.evaluate(`(() => {
+      const node = [...document.querySelectorAll('#rules-body select')].find(
+        (one) => one.dataset.field === 'When the hero walks into water'
+      )
+      node.value = 'drown'
+      node.dispatchEvent(new Event('change'))
+    })()`)
+    await sleep(700)
+    const issueCount = await page.evaluate(
+      'document.querySelectorAll("#rules-body .issues li").length'
+    )
+    await page.evaluate('document.querySelector(`.view-tab[data-view=scene]`).click()')
+    await sleep(400)
+    await page.evaluate('document.getElementById("mascot-check").click()')
+    await sleep(500)
+    const wrong = await page.evaluate(
+      '[...document.querySelectorAll("#mascot-hits .mascot-hit")].map((one) => one.textContent)'
+    )
+    check(
+      `${expected.lang}: the helper reads what is wrong with the project`,
+      issueCount > 0 && wrong.length === Math.min(issueCount, 3),
+      `${issueCount} in the checks, ${wrong.length} in the helper: ${wrong[0] ?? ''}`
+    )
+    await page.evaluate('document.querySelector("#mascot-hits .mascot-hit").click()')
+    await sleep(700)
+    check(
+      `${expected.lang}: and the line opens the checks of the project`,
+      (await page.evaluate(
+        '[...document.querySelectorAll(".rules-tabs .tab")].find((one) => one.classList.contains("active"))?.textContent.trim()'
+      )) === expected.checksWord,
+      await page.evaluate(
+        '[...document.querySelectorAll(".rules-tabs .tab")].find((one) => one.classList.contains("active"))?.textContent.trim()'
+      )
+    )
+    // The rule goes back, so the checks after this one find the world they know.
+    await page.evaluate(
+      `(() => {
+        const node = [...document.querySelectorAll('#rules-body select')].find(
+          (one) => one.dataset.field === 'When the hero walks into water'
+        )
+        node.value = ${JSON.stringify(waterWas)}
+        node.dispatchEvent(new Event('change'))
+      })()`
+    )
+    await sleep(500)
+    await page.evaluate('document.querySelector(`.view[data-view=rules] .view-back`).click()')
+    await sleep(300)
+
     // With the voice on, the note is read once: a click on a result focuses the
     // field, and the focus says the same note half a second later.
     await page.evaluate('document.getElementById("prefs").click()')
@@ -3158,6 +3279,7 @@ if (!only || only === 'en-US')
   changes: 'What it changes',
   titleWord: 'title',
   zoneWord: 'Zone',
+  checksWord: 'Checks',
   villageGreen: 'The village green',
   door: 'Door',
   nothing: 'Nothing selected.'
@@ -3181,6 +3303,7 @@ if (!only || only === 'it-IT')
   changes: 'Cosa cambia',
   titleWord: 'titolo',
   zoneWord: 'Zona',
+  checksWord: 'Verifiche',
   villageGreen: 'Il prato del villaggio',
   door: 'Porta',
   nothing: 'Niente selezionato.'
