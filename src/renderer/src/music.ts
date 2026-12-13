@@ -528,8 +528,8 @@ function trackPanel(song: Song): HTMLElement {
     if (bankApi) {
       askSampledBank(draw)
       if (!sampledReady) {
-        const line = make('p', 'muted', t('The sampled bank is not here: the oscillators play.'))
-        const download = make('button', 'ghost small', t('Download the General MIDI bank'))
+        const line = make('p', 'muted', t('The sampled set is not here: the oscillators play.'))
+        const download = make('button', 'ghost small', t('Download the General MIDI set'))
         download.type = 'button'
         download.dataset.act = 'download-bank'
         download.addEventListener('click', () => {
@@ -544,7 +544,7 @@ function trackPanel(song: Song): HTMLElement {
             // pressable: a window that says "arriving" forever is worse than no
             // bank at all.
             .catch((error: unknown) => {
-              line.textContent = t('The bank did not arrive: {reason}', {
+              line.textContent = t('The set did not arrive: {reason}', {
                 reason: error instanceof Error ? error.message : String(error)
               })
               download.disabled = false
@@ -552,8 +552,8 @@ function trackPanel(song: Song): HTMLElement {
         })
         box.append(line, download)
       } else {
-        const status = make('p', 'muted', t('General MIDI is here: the sampled voices play.'))
-        const remove = make('button', 'ghost small', t('Remove the sampled bank'))
+        const status = make('p', 'muted', t('General MIDI is here: the sampled instruments play.'))
+        const remove = make('button', 'ghost small', t('Remove the sampled set'))
         remove.type = 'button'
         remove.dataset.act = 'remove-bank'
         remove.addEventListener('click', () => {

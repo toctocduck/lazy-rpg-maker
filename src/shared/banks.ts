@@ -1,4 +1,4 @@
-// The banks of sounds: the voices a melody track can wear.
+// The sets of sounds: the instruments a melody track can wear.
 //
 // The makers of the sixteen-bit consoles built their instruments out of two or
 // three oscillators and an envelope, and the games of the following generation
@@ -60,8 +60,8 @@ export interface SoundBank {
 /** The bank that is always here: oscillators and envelopes, no samples. */
 export const BUILT_IN_BANK: SoundBank = {
   id: 'n64',
-  name: 'N64 palette',
-  note: 'Oscillators and envelopes, in the manner of the console that had four channels and no samples. Nothing to download.',
+  name: 'N64 set',
+  note: 'Oscillators and envelopes, after the console that had four channels and no samples. Nothing to download.',
   downloaded: true,
   voices: [
     {
@@ -155,7 +155,7 @@ export const BUILT_IN_BANK: SoundBank = {
 export const SAMPLED_BANK: SoundBank = {
   id: 'gm',
   name: 'General MIDI',
-  note: 'Sampled instruments of the free FluidR3 soundfont. About 40 MB, downloaded once.',
+  note: 'Sampled instruments of the free FluidR3 soundfont. About 22 MB, downloaded once.',
   downloaded: false,
   voices: [
     { id: 'gm-ocarina', name: 'Ocarina', sample: 'ocarina', shape: { sample: 'ocarina', wave: 'sine', attack: 0.02, fall: 0.16, hold: 0.85 } },
