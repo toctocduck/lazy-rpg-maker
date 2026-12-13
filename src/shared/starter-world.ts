@@ -248,7 +248,9 @@ export function createStarterProject(): Project {
     version: FORMAT_VERSION,
     name: t('The lazy village'),
     transition: DEFAULT_TRANSITION,
-    rules: { ...DEFAULT_RULES },
+    // The name of the area comes up as the hero walks: it is the one setting
+    // that shows what the zones of this village are for.
+    rules: { ...DEFAULT_RULES, zoneCard: { enabled: true, seconds: 3 } },
     style: { ...DEFAULT_STYLE },
     places: [
       {
@@ -264,6 +266,24 @@ export function createStarterProject(): Project {
             row: STOREROOM.row,
             cols: STOREROOM.cols,
             rows: STOREROOM.rows
+          }
+        ],
+        // Areas with a name on them: the green, the pond inside it, the wood on
+        // the east side and the room at the end of it. The pond is drawn over
+        // the green on purpose, to show that the smallest area is the one that
+        // names where you are.
+        zones: [
+          { id: 'z1', name: t('The village green'), col: 1, row: 1, cols: 39, rows: 24, ink: 1 },
+          { id: 'z2', name: t('The pond'), col: 4, row: 17, cols: 11, rows: 5, ink: 0 },
+          { id: 'z3', name: t('The east wood'), col: 40, row: 1, cols: 19, rows: 21, ink: 5 },
+          {
+            id: 'z4',
+            name: t('The storeroom'),
+            col: STOREROOM.col,
+            row: STOREROOM.row,
+            cols: STOREROOM.cols,
+            rows: STOREROOM.rows,
+            ink: 3
           }
         ],
         portals: []

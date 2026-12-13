@@ -33,6 +33,11 @@ want your own art, there is one format to respect and no metadata to fill in.
   it. Every kind has its own art and its own little animation.
 - **Rooms**: a rectangle of the map the camera locks to, so a house interior is
   really an interior and not a meadow seen through a hole in the wall.
+- **Zones with a name**: a rectangle of the map with a label on it — a road, a
+  wood, a square. Walk in and the game announces it on a small panel at the top,
+  the way a route card slides in on a handheld. One zone may sit inside another:
+  the smallest one is the name you get. The panel is off until you ask for it,
+  and lasts one to five seconds.
 - **Scenes**: cutscenes made of steps (a line, someone appears, someone walks,
   a fade, a shake, the camera looks elsewhere), with per-step timing and a
   transition of their own. A scene is a story beat or a fight, and the Scenes

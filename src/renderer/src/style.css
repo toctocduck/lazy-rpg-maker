@@ -2773,6 +2773,31 @@ button.wide {
   color: var(--muted);
 }
 
+/* The zones of a scene: a colour and a name to a row, so twelve of them are a
+   list and not a wall of text. */
+.zone-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 8px 0;
+}
+
+.zone-list button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  text-align: left;
+}
+
+.zone-list canvas {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  image-rendering: pixelated;
+  border-radius: 3px;
+}
+
 /* A view is part of a grid or a flex box, so its own display beats the one rule
    that hides things: this one has to win back, explicitly. */
 .view.hidden,

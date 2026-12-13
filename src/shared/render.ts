@@ -1248,6 +1248,39 @@ function drawPick(
   ctx.globalAlpha = 1
 }
 
+/**
+ * The name of the area, on a small card at the top of the screen.
+ *
+ * It is the one thing a player is told without asking: which place they have
+ * just walked into. It brings its own panel, because words over a meadow are a
+ * guess, and it fades out by itself so the picture comes back.
+ */
+function drawZoneCard(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  width: number
+): void {
+  const card = state.zoneCard
+  if (!card) return
+  const look = boxLook(project)
+  useText(ctx, project, 12)
+  const inner = Math.min(textWidth(ctx, card.text), width - 30)
+  const boxWidth = Math.round(inner + 22)
+  const boxHeight = lineBox(ctx) + 10
+  const x = Math.round((width - boxWidth) / 2)
+  const y = 7
+  ctx.globalAlpha = Math.min(1, card.left / 0.35)
+  paintPanel(ctx, x, y, boxWidth, boxHeight, look, look.fill)
+  ctx.fillStyle = look.body
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  writeText(ctx, card.text, x + boxWidth / 2, y + boxHeight / 2, boxWidth - 12)
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  ctx.globalAlpha = 1
+}
+
 function drawNotice(
   ctx: CanvasRenderingContext2D,
   project: Project,
@@ -1261,7 +1294,9 @@ function drawNotice(
   const noticeWidth = textWidth(ctx, text)
   const boxWidth = noticeWidth + 28
   const x = (width - boxWidth) / 2
-  const y = 14
+  // While the name of the area is up, the message goes under it instead of
+  // through it.
+  const y = state.zoneCard ? 40 : 14
   const fade = Math.min(1, notice.left / 0.4)
   ctx.globalAlpha = fade
   ctx.fillStyle = 'rgba(12, 14, 19, 0.9)'
@@ -1885,6 +1920,10 @@ export function drawScene(
   drawDialogue(ctx, project, state, worldWidth, worldHeight, options.now)
   drawAsk(ctx, project, state, worldWidth, worldHeight)
   drawHud(ctx, project, state)
+  // The name of the area belongs to the world: the bag, the journal and the menu
+  // are screens over it, and a card floating on top of them would be a pane of
+  // glass in a window.
+  drawZoneCard(ctx, project, state, worldWidth)
   drawBag(ctx, project, state, worldWidth, worldHeight)
   drawJournal(ctx, project, state, worldWidth, worldHeight)
   drawNotice(ctx, project, state, worldWidth)

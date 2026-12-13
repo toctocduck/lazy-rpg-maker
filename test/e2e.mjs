@@ -899,6 +899,81 @@ async function run(language, port, expected) {
       (await paintedCount()) === beforeKeyboard
     )
 
+    // --- The zones of the map: a drag marks one, a click picks it, a name
+    await page.evaluate('document.getElementById("tool-zone").click()')
+    await sleep(300)
+    const zoneCount = async () =>
+      Number(await page.evaluate('document.querySelectorAll("#card .zone-list button").length'))
+    const zonesMarked = await zoneCount()
+    check(
+      `${expected.lang}: the zone tool lists the areas of the scene`,
+      zonesMarked === 4,
+      `counted ${zonesMarked}`
+    )
+    check(
+      `${expected.lang}: the list names each area of the example village`,
+      String(
+        await page.evaluate(
+          '[...document.querySelectorAll("#card .zone-list button")].map((b) => b.textContent).join("|")'
+        )
+      ).includes(expected.villageGreen),
+      expected.villageGreen
+    )
+    // A drag marks a new one, and the card turns into it with a name to change.
+    await mouse('mousePressed', box.x - 70, box.y - 50)
+    await mouse('mouseMoved', box.x - 30, box.y - 20)
+    await mouse('mouseReleased', box.x - 30, box.y - 20)
+    await sleep(350)
+    const freshZone = String(await page.evaluate('document.querySelector("#card input").value'))
+    check(
+      `${expected.lang}: dragging on the map marks a new area`,
+      freshZone === `${expected.zoneWord} 5`,
+      `card says "${freshZone}"`
+    )
+    await page.screenshot(`${expected.lang}-zones.png`)
+    await page.evaluate(`(() => {
+      const input = document.querySelector('#card input')
+      input.value = 'Harbour'
+      input.dispatchEvent(new Event('change'))
+      input.blur()
+    })()`)
+    await sleep(350)
+    check(
+      `${expected.lang}: the area takes the name that is typed in it`,
+      String(await page.evaluate('document.querySelector("#card input").value')) === 'Harbour'
+    )
+    // Back to the list: five of them, and the newest is there.
+    await page.evaluate('document.querySelector("#card .row button").click()')
+    await sleep(300)
+    const five = await zoneCount()
+    check(
+      `${expected.lang}: the new area is in the list, with its name`,
+      five === 5 &&
+        String(
+          await page.evaluate(
+            '[...document.querySelectorAll("#card .zone-list button")].map((b) => b.textContent).join("|")'
+          )
+        ).includes('Harbour'),
+      `counted ${five}`
+    )
+    // And a click on the map picks the area it lands on instead of making one.
+    await page.evaluate('document.querySelectorAll("#card .zone-list button")[0].click()')
+    await sleep(250)
+    const picked = String(await page.evaluate('document.querySelector("#card h3 span").textContent'))
+    check(
+      `${expected.lang}: clicking an area of the list opens it`,
+      picked === expected.zoneWord,
+      `heading says ${picked}`
+    )
+    await press('Delete', 'Delete', 46)
+    await sleep(300)
+    const left = await zoneCount()
+    check(
+      `${expected.lang}: Delete takes the area away and leaves the ground`,
+      left === 4,
+      `counted ${left}`
+    )
+
     // --- Placing a character and giving it words
     await page.evaluate("document.querySelectorAll('#characters .character')[1].click()")
     await mouse('mousePressed', box.x, box.y)
@@ -2905,6 +2980,8 @@ if (!only || only === 'en-US')
   talk: 'The conversation',
   changes: 'What it changes',
   titleWord: 'title',
+  zoneWord: 'Zone',
+  villageGreen: 'The village green',
   door: 'Door',
   nothing: 'Nothing selected.'
 })
@@ -2926,6 +3003,8 @@ if (!only || only === 'it-IT')
   talk: 'La conversazione',
   changes: 'Cosa cambia',
   titleWord: 'titolo',
+  zoneWord: 'Zona',
+  villageGreen: 'Il prato del villaggio',
   door: 'Porta',
   nothing: 'Niente selezionato.'
 })

@@ -49,6 +49,12 @@ import {
   removeScene,
   resizeMap,
   roomAt,
+  addZone,
+  dragZone,
+  removeZone,
+  zoneAt,
+  ZONE_INKS,
+  type Zone,
   setTile,
   tileAt,
   COMBAT_KINDS,
@@ -2389,6 +2395,176 @@ describe('the edge of the map', () => {
     // A portal in the open world leaves through the border of the whole map.
     const loose = { ...here(project).portals[0], col: 11, row: 3, roomId: null }
     expect(portalExitDirection(project, loose)).toBe('right')
+  })
+})
+
+describe('the zones of a map', () => {
+  function twoByTwo(): Project {
+    return normalizeProject({
+      name: 'Zoned',
+      map: { cols: 12, rows: 10, ground: new Array(120).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] }]
+    })
+  }
+
+  it('marks the cells that were dragged over, whichever way the drag went', () => {
+    const project = twoByTwo()
+    const forward = addZone(project, { col: 2, row: 3 }, { col: 5, row: 6 })
+    expect(forward).not.toBeNull()
+    const zone = forward as Zone
+    expect(zone.col).toBe(2)
+    expect(zone.row).toBe(3)
+    expect(zone.cols).toBe(4)
+    expect(zone.rows).toBe(4)
+    // Backwards and upwards is the same rectangle.
+    const back = dragZone({ col: 5, row: 6 }, { col: 2, row: 3 }, here(project).map)
+    expect(back).toEqual({ col: 2, row: 3, cols: 4, rows: 4 })
+  })
+
+  it('keeps a zone on the map and gives it a name of its own', () => {
+    const project = twoByTwo()
+    const wide = addZone(project, { col: 9, row: 8 }, { col: 40, row: 40 }) as Zone
+    // Clamped to the far corner, never off the edge.
+    expect(wide.col + wide.cols).toBeLessThanOrEqual(here(project).map.cols)
+    expect(wide.row + wide.rows).toBeLessThanOrEqual(here(project).map.rows)
+    expect(wide.name).toBe(t('Zone {n}', { n: 1 }))
+    expect(wide.id).toBe('z1')
+    const second = addZone(project, { col: 0, row: 0 }, { col: 45, row: 45 }) as Zone
+    expect(second.id).toBe('z2')
+    expect(second.name).toBe(t('Zone {n}', { n: 2 }))
+    // One cell is an area too, and it is the smallest the map allows.
+    expect(second.cols).toBe(here(project).map.cols)
+    expect(second.rows).toBe(here(project).map.rows)
+  })
+
+  it('says which area a cell is in, and the smallest one wins', () => {
+    const project = twoByTwo()
+    const wood = addZone(project, { col: 1, row: 1 }, { col: 8, row: 8 }) as Zone
+    const clearing = addZone(project, { col: 3, row: 3 }, { col: 4, row: 4 }) as Zone
+    expect(zoneAt(project, 2, 2)?.id).toBe(wood.id)
+    expect(zoneAt(project, 3, 3)?.id).toBe(clearing.id)
+    // Off the edge of every area there is no name at all.
+    expect(zoneAt(project, 11, 9)).toBeNull()
+    // A second zone over the same cells never comes up: the check says so.
+    addZone(project, { col: 3, row: 3 }, { col: 4, row: 4 })
+    expect(checkProject(project).some((issue) => issue.key === 'zone-twice')).toBe(true)
+  })
+
+  it('removes a zone without touching the ground', () => {
+    const project = twoByTwo()
+    const zone = addZone(project, { col: 1, row: 1 }, { col: 3, row: 3 }) as Zone
+    const before = [...here(project).map.ground]
+    expect(removeZone(project, zone.id)).toBe(true)
+    expect(here(project).zones).toEqual([])
+    expect(here(project).map.ground).toEqual(before)
+    expect(removeZone(project, zone.id)).toBe(false)
+  })
+
+  it('survives a file written by hand', () => {
+    const project = normalizeProject({
+      name: 'By hand',
+      map: { cols: 8, rows: 6, ground: new Array(48).fill(0) },
+      characters: [],
+      zones: [
+        { id: 'z1', name: '  Harbour  ', col: 2, row: 2, cols: 3, rows: 2, ink: 9 },
+        { id: 'z1', name: '', col: 0, row: 0, cols: 0, rows: 0 },
+        { nonsense: true },
+        'not a zone'
+      ]
+    })
+    expect(here(project).zones).toHaveLength(2)
+    expect(here(project).zones[0].name).toBe('Harbour')
+    // A colour that is not on the list falls back to the first one.
+    expect(here(project).zones[0].ink).toBe(ZONE_INKS.length - 1)
+    // The second one kept its cells inside the map and got an id of its own.
+    expect(here(project).zones[1].id).toBe('z2')
+    expect(here(project).zones[1].cols).toBe(1)
+    expect(here(project).zones[1].rows).toBe(1)
+    expect(here(project).zones[1].name).toBe('z2')
+  })
+
+  it('copies the zones with the project, and keeps the rule of the card apart', () => {
+    const project = twoByTwo()
+    addZone(project, { col: 1, row: 1 }, { col: 2, row: 2 })
+    project.rules.zoneCard = { enabled: true, seconds: 3 }
+    const copy = cloneProject(project)
+    copy.rules.zoneCard.seconds = 5
+    copy.places[0].zones[0].name = 'Changed'
+    expect(project.rules.zoneCard.seconds).toBe(3)
+    expect(here(project).zones[0].name).not.toBe('Changed')
+  })
+
+  it('keeps the seconds of the card between one and five', () => {
+    const high = normalizeProject({ rules: { zoneCard: { enabled: true, seconds: 99 } } })
+    expect(high.rules.zoneCard).toEqual({ enabled: true, seconds: 5 })
+    const low = normalizeProject({ rules: { zoneCard: { enabled: true, seconds: 0 } } })
+    expect(low.rules.zoneCard.seconds).toBe(1)
+    // No setting at all is a card that never shows.
+    expect(normalizeProject({}).rules.zoneCard).toEqual({ enabled: false, seconds: 3 })
+    // The card on with nothing to say is not a bug a player sees, but a maker
+    // should be told before wondering why nothing happens.
+    const empty = normalizeProject({ rules: { zoneCard: { enabled: true, seconds: 2 } } })
+    expect(checkProject(empty).some((issue) => issue.key === 'zone-card-no-zones')).toBe(true)
+  })
+})
+
+describe('the name of the area on screen', () => {
+  const still = { up: false, down: false, left: false, right: false }
+  const right = { up: false, down: false, left: false, right: true }
+
+  function zonedWorld(): Project {
+    const project = normalizeProject({
+      name: 'Two names',
+      rules: { zoneCard: { enabled: true, seconds: 2 } },
+      map: { cols: 12, rows: 4, ground: new Array(48).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 1, y: 1, lines: [] }],
+      zones: [
+        { id: 'z1', name: 'The road', col: 0, row: 0, cols: 6, rows: 4 },
+        { id: 'z2', name: 'The field', col: 6, row: 0, cols: 6, rows: 4 }
+      ]
+    })
+    return project
+  }
+
+  it('comes up once when the hero walks in, and goes away on its own', () => {
+    const project = zonedWorld()
+    const state = createState(project)
+    advance(state, project, still, 0.1)
+    expect(state.zone).toBe('z1')
+    expect(state.zoneCard?.text).toBe('The road')
+    // Standing still in the same area does not bring it up again.
+    for (let i = 0; i < 5; i++) advance(state, project, still, 0.1)
+    expect(state.zoneCard?.text).toBe('The road')
+    // Two seconds of the world, then it is gone.
+    for (let i = 0; i < 30; i++) advance(state, project, still, 0.1)
+    expect(state.zoneCard).toBeNull()
+    expect(state.zone).toBe('z1')
+  })
+
+  it('says the next name when the road becomes a field', () => {
+    const project = zonedWorld()
+    const state = createState(project)
+    advance(state, project, still, 0.1)
+    expect(state.zoneCard?.text).toBe('The road')
+    // The card of the road is still up when the field begins: the new name takes
+    // its place at once, it does not wait for the old one to finish.
+    let frames = 0
+    while (state.zone !== 'z2' && frames < 40) {
+      advance(state, project, right, 0.1)
+      frames += 1
+    }
+    expect(state.zone).toBe('z2')
+    expect(state.zoneCard?.text).toBe('The field')
+  })
+
+  it('says nothing at all when the rule is off', () => {
+    const project = zonedWorld()
+    project.rules.zoneCard.enabled = false
+    const state = createState(project)
+    advance(state, project, still, 0.1)
+    // The area is still known: the name is what the rule turns off.
+    expect(state.zone).toBe('z1')
+    expect(state.zoneCard).toBeNull()
   })
 })
 

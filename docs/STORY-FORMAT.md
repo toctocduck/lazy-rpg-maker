@@ -250,6 +250,38 @@ A room is **not** a scene: it is a rectangle of one scene's map the camera stays
 inside, and it is the cheap way of cutting a house out of a meadow without a second
 map to keep in step.
 
+## Areas with a name
+
+A zone is a named rectangle of a scene: the road, the wood, the square. It carries
+nothing and it changes nothing — the ground under it stays exactly what it was. Its
+whole job is to be announced: when the hero walks into one that is not the one they
+were in, the game shows its name on a small panel at the top of the screen.
+
+```json
+{
+  "zones": [
+    { "id": "z1", "name": "The village green", "col": 1, "row": 1, "cols": 39, "rows": 24, "ink": 1 },
+    { "id": "z2", "name": "The pond", "col": 4, "row": 17, "cols": 11, "rows": 5, "ink": 0 }
+  ],
+  "rules": { "zoneCard": { "enabled": true, "seconds": 3 } }
+}
+```
+
+Two rules make them behave, and both are there so a maker never has to cut an area
+around another one:
+
+- **the smallest area wins.** Zones may overlap and one may sit inside another: the
+  pond is inside the green above, and standing on the pond says "The pond". Two
+  zones over exactly the same cells are two names for one place, so only the first
+  can ever come up, and the checks say so instead of leaving it to be noticed.
+- **the name is announced once.** Walking out of an area says nothing, and standing
+  still says nothing: the name goes up when the area changes, stays for `seconds`
+  (one to five), and goes away on its own. A saved game remembers which area the
+  hero is in, so loading does not announce where they already were.
+
+`ink` is a position in the six colours of the editor's zone tool, nothing more: it
+is not read by the game.
+
 ## What the save remembers
 
 ```json

@@ -24,6 +24,7 @@ import {
   MAX_FLAGS,
   MAX_QUESTS,
   MAX_ROOMS,
+  ZONE_CARD_SECONDS,
   MENU_STYLES,
   MAX_STEPS,
   QUEST_KINDS,
@@ -1479,6 +1480,10 @@ export function issueText(issue: Issue): string {
       return t('Edge portal {id} is not on a room border.', issue.values)
     case 'water-walk':
       return t('The hero can walk on water.')
+    case 'zone-twice':
+      return t('{second} covers the same cells as {first}, so it never comes up.', issue.values)
+    case 'zone-card-no-zones':
+      return t('The name of the zone is on, and no zone has been marked on the map.')
     case 'hearts-no-danger':
       return t('Nothing in this world can hurt the hero, so hearts never go down.')
     case 'drown-back-to-start':
@@ -1955,6 +1960,52 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       t('M or Start: bag, journal, save, load.')
     )
   )
+
+  // ---- the name of the zone, on screen
+  //
+  // It is not a dialogue and not a message: it is the game saying where you are,
+  // and it says it in a panel of its own, at the top of the screen.
+  panel.append(make('h3', '', t('Zones')))
+  const zoneCard = selectOf(
+    [
+      { value: 'off', label: t('Not shown') },
+      { value: 'on', label: t('Shown at the top of the screen') }
+    ],
+    project.rules.zoneCard.enabled ? 'on' : 'off'
+  )
+  zoneCard.dataset.field = 'The name on screen'
+  zoneCard.addEventListener('change', () =>
+    handlers.setRule('zoneCard', {
+      ...project.rules.zoneCard,
+      enabled: zoneCard.value === 'on'
+    })
+  )
+  panel.append(field(t('The name on screen'), zoneCard))
+  if (project.rules.zoneCard.enabled) {
+    const seconds = numberInput(
+      project.rules.zoneCard.seconds,
+      ZONE_CARD_SECONDS.min,
+      ZONE_CARD_SECONDS.max
+    )
+    seconds.dataset.field = 'Seconds on screen'
+    seconds.addEventListener('change', () =>
+      handlers.setRule('zoneCard', {
+        ...project.rules.zoneCard,
+        seconds: Math.min(
+          ZONE_CARD_SECONDS.max,
+          Math.max(ZONE_CARD_SECONDS.min, Math.round(Number(seconds.value) || 3))
+        )
+      })
+    )
+    panel.append(field(t('Seconds on screen'), seconds))
+    panel.append(
+      make(
+        'p',
+        'muted',
+        t('The zones are drawn with the Zone tool, in the Scene view.')
+      )
+    )
+  }
 
   panel = panels.words
   panel.append(make('h3', '', t('How the words look')))

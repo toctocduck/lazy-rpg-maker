@@ -37,6 +37,11 @@ metadati da riempire.
 - **Stanze**: un rettangolo della mappa a cui la telecamera si blocca, così
   l'interno di una casa è davvero un interno e non un prato visto da un buco nel
   muro.
+- **Zone con un nome**: un rettangolo della mappa con un'etichetta — una strada, un
+  bosco, una piazza. Quando ci si entra il gioco lo annuncia in un riquadro in alto,
+  come il cartello di un percorso su una console portatile. Una zona può stare
+  dentro un'altra: vince la più piccola. Il riquadro è spento finché non lo si
+  accende, e resta da uno a cinque secondi.
 - **Scene**: cutscene fatte di passi (una battuta, uno che compare, uno che
   cammina, una dissolvenza, una scossa, la telecamera che guarda altrove), ognuno
   con la sua durata, e una transizione propria. Una scena è un momento di storia

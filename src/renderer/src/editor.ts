@@ -16,6 +16,8 @@ import {
   removePortal,
   setTile,
   tileAt,
+  zoneAt,
+  ZONE_INKS,
   type CharacterKind,
   type Project
 } from '../../shared/doc'
@@ -23,7 +25,7 @@ import { portalImage, tileImage, tileVariantAt } from '../../shared/art'
 import { gateHolds, type Gate } from '../../shared/game'
 import { drawCharacterSprite } from '../../shared/render'
 
-export type Tool = 'brush' | 'fill' | 'character' | 'portal'
+export type Tool = 'brush' | 'fill' | 'character' | 'portal' | 'zone'
 
 /** Everything the canvas needs to ask the rest of the app. */
 export interface EditorHost {
@@ -43,6 +45,11 @@ export interface EditorHost {
   closePortal(): void
   selectedPortalId(): string | null
   selectPortal(id: string | null): void
+  /** The area in hand, or null: a rectangle with a name on it. */
+  selectedZoneId(): string | null
+  selectZone(id: string | null): void
+  /** A rectangle dragged on the map becomes a new zone, called "Zone 5" until renamed. */
+  addZone(from: { col: number; row: number }, to: { col: number; row: number }): void
   selectedId(): string | null
   select(id: string | null): void
   /** The commands of whatever stands on a cell, shown where the pointer is. */
@@ -69,7 +76,10 @@ export class MapEditor {
   private offsetX = 0
   private offsetY = 0
   private hover: Cell | null = null
-  private dragging: 'paint' | 'pan' | 'character' | null = null
+  private dragging: 'paint' | 'pan' | 'character' | 'zone' | null = null
+  /** The two corners of the area being dragged on the map, if any. */
+  private zoneFrom: Cell | null = null
+  private zoneTo: Cell | null = null
   private draggingId: string | null = null
   private paintValue = 0
   private lastPainted: Cell | null = null
@@ -270,6 +280,39 @@ export class MapEditor {
       }
     }
 
+    // The areas of the map, each in its own colour. They stay light while a
+    // person is painting and come forward when the zone tool is in hand: a tint
+    // nobody can see through would be a stained map, not a marked one.
+    const zoning = this.host.tool() === 'zone'
+    for (const zone of here(project).zones) {
+      const ink = ZONE_INKS[zone.ink] ?? ZONE_INKS[0]
+      const chosen = zone.id === this.host.selectedZoneId()
+      ctx.fillStyle = ink
+      ctx.globalAlpha = chosen ? 0.3 : zoning ? 0.16 : 0.07
+      ctx.fillRect(
+        zone.col * TILE_SIZE,
+        zone.row * TILE_SIZE,
+        zone.cols * TILE_SIZE,
+        zone.rows * TILE_SIZE
+      )
+      ctx.globalAlpha = 1
+      ctx.strokeStyle = ink
+      ctx.lineWidth = (chosen ? 2.5 : 1.5) / this.zoom
+      if (!chosen) ctx.setLineDash([4 / this.zoom, 3 / this.zoom])
+      ctx.strokeRect(
+        zone.col * TILE_SIZE,
+        zone.row * TILE_SIZE,
+        zone.cols * TILE_SIZE,
+        zone.rows * TILE_SIZE
+      )
+      ctx.setLineDash([])
+      if (!zoning && !chosen) continue
+      const size = Math.max(9, Math.round(11 / this.zoom))
+      ctx.font = `${size}px system-ui, sans-serif`
+      ctx.fillStyle = ink
+      ctx.fillText(zone.name, zone.col * TILE_SIZE + 3, zone.row * TILE_SIZE + size + 2)
+    }
+
     // The rooms, so you can see where the camera will stop.
     for (const room of here(project).rooms) {
       ctx.strokeStyle = 'rgba(126, 200, 160, 0.55)'
@@ -286,6 +329,20 @@ export class MapEditor {
       ctx.font = `${size}px system-ui, sans-serif`
       ctx.fillStyle = 'rgba(126, 200, 160, 0.9)'
       ctx.fillText(room.name, room.col * TILE_SIZE + 2, room.row * TILE_SIZE + size)
+    }
+
+    // The area being dragged: the same gold a portal's first click uses, because
+    // it is the same sentence — this is what you are about to make.
+    if (this.zoneFrom && this.zoneTo) {
+      const col = Math.min(this.zoneFrom.col, this.zoneTo.col)
+      const row = Math.min(this.zoneFrom.row, this.zoneTo.row)
+      const cols = Math.abs(this.zoneFrom.col - this.zoneTo.col) + 1
+      const rows = Math.abs(this.zoneFrom.row - this.zoneTo.row) + 1
+      ctx.fillStyle = 'rgba(232, 196, 81, 0.18)'
+      ctx.fillRect(col * TILE_SIZE, row * TILE_SIZE, cols * TILE_SIZE, rows * TILE_SIZE)
+      ctx.strokeStyle = '#e8c451'
+      ctx.lineWidth = 2 / this.zoom
+      ctx.strokeRect(col * TILE_SIZE, row * TILE_SIZE, cols * TILE_SIZE, rows * TILE_SIZE)
     }
 
     // The first click of a portal: where you go in.
@@ -411,6 +468,18 @@ export class MapEditor {
       return
     }
 
+    // An area is drawn, never painted: the right button does nothing here, so a
+    // slip of the hand cannot rub out the ground under an area. A drag marks a
+    // new one wherever it starts — over another area too, since areas nest — and
+    // a click without a drag picks the one already there.
+    if (this.host.tool() === 'zone') {
+      if (event.button !== 0) return
+      this.zoneFrom = cell
+      this.zoneTo = cell
+      this.dragging = 'zone'
+      return
+    }
+
     // Right button on a character: its own commands. On anything else: back to
     // grass, the lazy eraser.
     if (event.button === 2) {
@@ -492,6 +561,14 @@ export class MapEditor {
       return
     }
 
+    if (this.dragging === 'zone' && this.zoneFrom) {
+      if (inMap(here(project).map, this.hover.col, this.hover.row)) {
+        this.zoneTo = { col: this.hover.col, row: this.hover.row }
+        this.requestDraw()
+      }
+      return
+    }
+
     if (this.dragging === 'character' && this.draggingId) {
       if (inMap(here(project).map, this.hover.col, this.hover.row)) {
         if (moveCharacter(project, this.draggingId, this.hover.col, this.hover.row)) {
@@ -507,6 +584,20 @@ export class MapEditor {
   private onPointerUp = (): void => {
     if (this.dragging === 'paint' || this.dragging === 'character') {
       this.host.end()
+    }
+    if (this.dragging === 'zone' && this.zoneFrom) {
+      const from = this.zoneFrom
+      const to = this.zoneTo ?? from
+      this.zoneFrom = null
+      this.zoneTo = null
+      if (from.col === to.col && from.row === to.row) {
+        // A click, not a drag: pick the area under the cell, if there is one.
+        const project = this.host.project()
+        this.host.selectZone(zoneAt(project, from.col, from.row)?.id ?? null)
+        this.host.changed()
+      } else {
+        this.host.addZone(from, to)
+      }
     }
     this.dragging = null
     this.draggingId = null
@@ -611,6 +702,18 @@ export class MapEditor {
   /** Places the picked character, or picks the one already standing there. */
   placeOrSelect(col: number, row: number): void {
     const project = this.host.project()
+    // The area comes first: a person marking where a place is must be able to
+    // start the mark on the cell a villager happens to be standing on.
+    if (this.host.tool() === 'zone') {
+      const zone = zoneAt(project, col, row)
+      if (zone) {
+        this.host.selectZone(zone.id)
+        this.host.changed()
+        return
+      }
+      this.host.addZone({ col, row }, { col, row })
+      return
+    }
     const hit = characterAt(project, col, row)
     if (hit) {
       this.host.select(hit.id)

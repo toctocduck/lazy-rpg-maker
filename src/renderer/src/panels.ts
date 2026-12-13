@@ -10,6 +10,7 @@ import {
   type Character,
   type Condition,
   MAX_LINES,
+  MAX_ZONES,
   PORTALS,
   PORTAL_KINDS,
   TILES,
@@ -26,7 +27,9 @@ import {
   type Portal,
   type PortalKind,
   type Project,
-  type TransitionId
+  type TransitionId,
+  type Zone,
+  ZONE_INKS
 } from '../../shared/doc'
 import { ART_TILE, CHARACTER_HEIGHT, characterImage, portalImage, tileImage } from '../../shared/art'
 import { shapeFor } from '../../shared/assets'
@@ -80,6 +83,11 @@ export interface PanelHandlers {
   pickCharacter(id: string): void
   /** Moves a character to the first free cell beside the hero. */
   placeNextToHero(id: string): void
+  /** The area in hand, from the list: null goes back to the list. */
+  pickZone(id: string | null): void
+  renameZone(id: string, name: string): void
+  setZoneInk(id: string, ink: number): void
+  removeZone(id: string): void
 }
 
 function smallCanvas(width: number, height: number): HTMLCanvasElement {
@@ -708,6 +716,120 @@ function directionName(direction: Direction): string {
 }
 
 /** The card of a portal: where it goes, how it looks while going there. */
+/**
+ * The card of a zone, or the list of the zones of the scene while none is in
+ * hand. It is the card the zone tool opens, and the tool is the only door into
+ * it: a zone is a rectangle on the map, and the map is where they are made.
+ */
+export function renderZones(
+  container: HTMLElement,
+  project: Project,
+  selectedId: string | null,
+  handlers: PanelHandlers
+): void {
+  container.replaceChildren()
+  const zones = here(project).zones
+  const zonesInHand = zones.find((zone) => zone.id === selectedId) ?? null
+  if (zonesInHand) {
+    renderZoneCard(container, zonesInHand, handlers)
+    return
+  }
+
+  const title = document.createElement('p')
+  title.className = 'big'
+  title.textContent = zones.length
+    ? t('The zones of this scene')
+    : t('No zone yet.')
+  container.append(title)
+
+  if (!zones.length) {
+    note(
+      container,
+      t('Drag on the map to mark one: its name comes up when the hero walks in.')
+    )
+  } else {
+    const list = document.createElement('div')
+    list.className = 'zone-list'
+    for (const zone of zones) {
+      const node = button('ghost small', zone.name)
+      node.dataset.zone = zone.id
+      node.title = t('{cols}×{rows} cells from {col},{row}', {
+        cols: zone.cols,
+        rows: zone.rows,
+        col: zone.col,
+        row: zone.row
+      })
+      const swatch = smallCanvas(ART_TILE, ART_TILE)
+      const ctx = swatch.getContext('2d')
+      if (ctx) {
+        ctx.fillStyle = ZONE_INKS[zone.ink] ?? ZONE_INKS[0]
+        ctx.fillRect(2, 2, ART_TILE - 4, ART_TILE - 4)
+      }
+      node.prepend(swatch)
+      node.addEventListener('click', () => handlers.pickZone(zone.id))
+      list.append(node)
+    }
+    container.append(list)
+    note(container, t('Click a zone to name it, and drag on the map to mark another one.'))
+  }
+
+  if (zones.length >= MAX_ZONES) {
+    note(container, t('{count} zones is the most a scene holds.', { count: MAX_ZONES }))
+  }
+}
+
+/** One zone: its name, its colour, the cells it covers. */
+function renderZoneCard(container: HTMLElement, zone: Zone, handlers: PanelHandlers): void {
+  const swatch = smallCanvas(ART_TILE, ART_TILE)
+  const ctx = swatch.getContext('2d')
+  if (ctx) {
+    ctx.fillStyle = ZONE_INKS[zone.ink] ?? ZONE_INKS[0]
+    ctx.fillRect(2, 2, ART_TILE - 4, ART_TILE - 4)
+  }
+  heading(container, swatch, t('Zone'))
+
+  const name = document.createElement('input')
+  name.type = 'text'
+  name.maxLength = 40
+  name.spellcheck = false
+  name.value = zone.name
+  name.dataset.field = 'Name of the zone'
+  name.addEventListener('change', () =>
+    handlers.renameZone(zone.id, name.value.trim() || zone.id)
+  )
+  container.append(label(t('The name'), name))
+  note(
+    container,
+    t('{cols}×{rows} cells from {col},{row}.', {
+      cols: zone.cols,
+      rows: zone.rows,
+      col: zone.col,
+      row: zone.row
+    })
+  )
+
+  const colours = document.createElement('div')
+  colours.className = 'trame-colours'
+  ZONE_INKS.forEach((ink, index) => {
+    const dot = button(`trame-dot${index === zone.ink ? ' on' : ''}`, '')
+    dot.style.background = ink
+    dot.title = t('Colour {n}', { n: index + 1 })
+    dot.setAttribute('aria-label', t('Colour {n}', { n: index + 1 }))
+    dot.addEventListener('click', () => handlers.setZoneInk(zone.id, index))
+    colours.append(dot)
+  })
+  container.append(label(t('The colour on the map'), colours))
+
+  const back = button('ghost small', t('All the zones'))
+  back.addEventListener('click', () => handlers.pickZone(null))
+  const cut = button('danger small', t('Remove this zone'))
+  cut.addEventListener('click', () => handlers.removeZone(zone.id))
+  const row = document.createElement('div')
+  row.className = 'row'
+  row.append(back, cut)
+  container.append(row)
+}
+
 function renderPortalCard(
   container: HTMLElement,
   project: Project,

@@ -8,6 +8,7 @@ import {
   here,
   DIRECTIONS,
   roomAt,
+  zoneAt,
   portalAt,
   type Direction,
   type Project,
@@ -487,6 +488,10 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
   state.hp = project.rules.health === 'hearts' ? clamp(data.hp, 0, project.rules.hearts) : 0
   state.safe = { x, y, direction: state.hero.direction }
   state.room = roomAt(project, Math.floor(x), Math.floor(y))
+  // The area is known, so coming back to a save does not announce where the
+  // hero already was: the card belongs to walking in, not to loading.
+  state.zone = zoneAt(project, Math.floor(x), Math.floor(y))?.id ?? null
+  state.zoneCard = null
   state.ignorePortal = portalAt(project, Math.floor(x), Math.floor(y)) !== null
   state.dialogue = null
   state.cutscene = null

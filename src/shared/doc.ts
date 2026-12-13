@@ -218,6 +218,7 @@ export const MAX_PORTALS = 200
 export const MAX_SCENES = 60
 export const MAX_STEPS = 120
 export const MAX_ROOMS = 40
+export const MAX_ZONES = 24
 
 /**
  * How the world behaves when the rules are not about a single cell.
@@ -262,6 +263,12 @@ export interface Rules {
    * how it plays, so it belongs to the world like its font does.
    */
   finish: FinishId
+  /**
+   * The name of the area the hero walks into, on a small card at the top of the
+   * screen. Off unless the author wants it: a game that keeps announcing where
+   * you are is a game that keeps interrupting you.
+   */
+  zoneCard: ZoneCardRule
 }
 
 /** Whether the game has voices at all. */
@@ -270,6 +277,12 @@ export type VoiceRule = 'off' | 'on'
 /** Whether a new game begins with the player choosing how the hero looks. */
 export type PlayerDollRule = 'off' | 'on'
 
+export interface ZoneCardRule {
+  enabled: boolean
+  /** How many seconds the name stays up: one to five. */
+  seconds: number
+}
+
 export const DEFAULT_RULES: Rules = {
   water: 'block',
   health: 'none',
@@ -277,7 +290,8 @@ export const DEFAULT_RULES: Rules = {
   respawn: 'start',
   voice: 'off',
   playerDoll: 'off',
-  finish: 'none'
+  finish: 'none',
+  zoneCard: { enabled: false, seconds: 3 }
 }
 
 /** How the boxes and the words of the game look, everywhere. */
@@ -839,6 +853,48 @@ export interface Room {
 }
 
 /**
+ * An area with a name on it: the road, the wood, the town square.
+ *
+ * It changes nothing about the ground and nobody can bump into it. Its whole
+ * job is to say where the hero is, the way the games this one is modelled on
+ * said it, on a small card at the top of the screen.
+ *
+ * Zones may overlap, and one may sit inside another: the smallest one wins, so
+ * a doorstep can live inside the road it opens off without either one having to
+ * be cut around the other.
+ */
+export interface Zone {
+  id: string
+  name: string
+  /** Top left corner, in tiles. */
+  col: number
+  row: number
+  cols: number
+  rows: number
+  /** Which of ZONE_INKS the area is marked with, by position in that list. */
+  ink: number
+}
+
+/** How small an area can be: one cell is a doorstep, and that is an area. */
+export const MIN_ZONE = 1
+
+/**
+ * The colours an area can be marked with. Six of the chain colours: a map with
+ * twelve shades on it is a map nobody reads.
+ */
+export const ZONE_INKS = [
+  '#56b4e9',
+  '#009e73',
+  '#e69f00',
+  '#cc79a7',
+  '#9c8cf0',
+  '#c8d14b'
+] as const
+
+/** How long the name of an area stays on screen, in seconds. */
+export const ZONE_CARD_SECONDS = { min: 1, max: 5 } as const
+
+/**
  * A flag is a story variable: a door that remembers, a favour nobody forgets.
  * Three kinds are enough for every errand in a game like this.
  */
@@ -1386,6 +1442,8 @@ export interface Place {
   portals: Portal[]
   /** The rectangles where the camera stops: an interior, a clearing. */
   rooms: Room[]
+  /** The named areas of the map: the road, the wood, the town. */
+  zones: Zone[]
 }
 
 export interface Project {
@@ -1454,7 +1512,15 @@ export function placeById(project: Project, id: string | null | undefined): Plac
 
 /** A new place of the given size, named after what it is. */
 export function createPlace(name: string, cols = DEFAULT_COLS, rows = DEFAULT_ROWS): Place {
-  return { id: 'p1', name, map: createMap(cols, rows), characters: [], portals: [], rooms: [] }
+  return {
+    id: 'p1',
+    name,
+    map: createMap(cols, rows),
+    characters: [],
+    portals: [],
+    rooms: [],
+    zones: []
+  }
 }
 
 /** The first free id for a place: p2, p3, and so on. */
@@ -2057,6 +2123,106 @@ export function removeRoom(project: Project, id: string): boolean {
   return here(project).rooms.length !== before
 }
 
+// ---------------------------------- zones -----------------------------------
+
+export function findZone(project: Project, id: string | null): Zone | null {
+  if (!id) return null
+  return here(project).zones.find((zone) => zone.id === id) ?? null
+}
+
+/**
+ * The area a cell belongs to, or null for ground with no name.
+ *
+ * The smallest area wins when two of them cover the same cell: that is how a
+ * doorstep can live inside the road it opens off, and how a wood can contain a
+ * clearing without either of them being cut around the other.
+ */
+export function zoneAt(
+  project: Project,
+  col: number,
+  row: number,
+  /** The place to look in, or the one in hand. */
+  place: Place = here(project)
+): Zone | null {
+  let best: Zone | null = null
+  for (const zone of place.zones) {
+    if (col < zone.col || row < zone.row) continue
+    if (col >= zone.col + zone.cols || row >= zone.row + zone.rows) continue
+    if (!best || zone.cols * zone.rows < best.cols * best.rows) best = zone
+  }
+  return best
+}
+
+export function nextZoneId(project: Project): string {
+  return nextFreeId(new Set(here(project).zones.map((zone) => zone.id)), 'z')
+}
+
+/** An area kept inside the map, whatever was asked for. */
+export function clampZone(
+  zone: Pick<Zone, 'col' | 'row' | 'cols' | 'rows'>,
+  map: GameMap
+): Pick<Zone, 'col' | 'row' | 'cols' | 'rows'> {
+  const cols = Math.min(Math.max(MIN_ZONE, Math.round(zone.cols)), map.cols)
+  const rows = Math.min(Math.max(MIN_ZONE, Math.round(zone.rows)), map.rows)
+  return {
+    col: Math.min(Math.max(0, Math.round(zone.col)), map.cols - cols),
+    row: Math.min(Math.max(0, Math.round(zone.row)), map.rows - rows),
+    cols,
+    rows
+  }
+}
+
+/** The rectangle two cells describe, read backwards and kept on the map. */
+export function dragZone(
+  from: { col: number; row: number },
+  to: { col: number; row: number },
+  map: GameMap
+): Pick<Zone, 'col' | 'row' | 'cols' | 'rows'> {
+  return clampZone(
+    {
+      col: Math.min(from.col, to.col),
+      row: Math.min(from.row, to.row),
+      cols: Math.abs(from.col - to.col) + 1,
+      rows: Math.abs(from.row - to.row) + 1
+    },
+    map
+  )
+}
+
+/**
+ * Marks a new area of the place in hand: the cells dragged over, a name already
+ * in it so nothing is ever nameless, and the next colour of the list.
+ *
+ * Returns null when the place already holds MAX_ZONES of them: a map with a
+ * hundred areas on it is a map nobody can read.
+ */
+export function addZone(
+  project: Project,
+  from: { col: number; row: number },
+  to: { col: number; row: number }
+): Zone | null {
+  const place = here(project)
+  if (place.zones.length >= MAX_ZONES) return null
+  // The first number nobody has, so taking one away and drawing another never
+  // gives two areas the same name to tell apart.
+  let n = place.zones.length + 1
+  while (place.zones.some((zone) => zone.name === t('Zone {n}', { n }))) n += 1
+  const zone: Zone = {
+    id: nextZoneId(project),
+    name: t('Zone {n}', { n }),
+    ink: place.zones.length % ZONE_INKS.length,
+    ...dragZone(from, to, place.map)
+  }
+  place.zones.push(zone)
+  return zone
+}
+
+export function removeZone(project: Project, id: string): boolean {
+  const before = here(project).zones.length
+  here(project).zones = here(project).zones.filter((zone) => zone.id !== id)
+  return here(project).zones.length !== before
+}
+
 export function removePortal(project: Project, id: string): boolean {
   const before = here(project).portals.length
   here(project).portals = here(project).portals.filter((p) => p.id !== id)
@@ -2084,7 +2250,9 @@ export function cloneProject(project: Project): Project {
     version: FORMAT_VERSION,
     name: project.name,
     transition: project.transition,
-    rules: { ...project.rules },
+    // The card of an area is the one setting a rule keeps as an object: copied,
+    // or undo would reach into the project it is undoing.
+    rules: { ...project.rules, zoneCard: { ...project.rules.zoneCard } },
     style: { ...project.style },
     places: project.places.map((place) => clonePlace(place)),
     activePlaceId: project.activePlaceId,
@@ -2145,6 +2313,7 @@ export function clonePlace(place: Place): Place {
       visibleIf: cloneCondition(c.visibleIf)
     })),
     rooms: place.rooms.map((room) => ({ ...room })),
+    zones: place.zones.map((zone) => ({ ...zone })),
     portals: place.portals.map((portal) => ({ ...portal }))
   }
 }
@@ -2299,6 +2468,8 @@ export type IssueKey =
   | 'two-in-a-cell'
   | 'hero-hidden'
   | 'boat-on-land'
+  | 'zone-twice'
+  | 'zone-card-no-zones'
 
 export interface Issue {
   level: 'error' | 'info'
@@ -2352,6 +2523,29 @@ export function checkProject(project: Project): Issue[] {
         issues.push({ level: 'error', key: 'portal-no-interior', values: { id: portal.id } })
       }
     }
+  }
+
+  // Two areas over the same cells are two names for one place, and only the
+  // first of them can ever come up. Areas that merely overlap are fine: the
+  // smallest one wins, that is the point.
+  for (const place of project.places) {
+    for (let i = 0; i < place.zones.length; i += 1) {
+      for (let j = i + 1; j < place.zones.length; j += 1) {
+        const a = place.zones[i]
+        const b = place.zones[j]
+        if (a.col !== b.col || a.row !== b.row || a.cols !== b.cols || a.rows !== b.rows) {
+          continue
+        }
+        issues.push({
+          level: 'info',
+          key: 'zone-twice',
+          values: { first: a.name, second: b.name }
+        })
+      }
+    }
+  }
+  if (project.rules.zoneCard.enabled && !project.places.some((place) => place.zones.length)) {
+    issues.push({ level: 'info', key: 'zone-card-no-zones', values: {} })
   }
 
   const hasWater = project.places.some((place) =>
@@ -3216,6 +3410,40 @@ function normalizeRooms(data: unknown, map: GameMap): Room[] {
   return rooms
 }
 
+function normalizeZones(data: unknown, map: GameMap): Zone[] {
+  if (!Array.isArray(data)) return []
+  const zones: Zone[] = []
+  const seen = new Set<string>()
+  for (const entry of data) {
+    // An area with no corner is not an area: unlike a room, whose default is a
+    // useful block of the map, a zone of nothing would only be noise in the list.
+    if (typeof entry !== 'object' || entry === null) continue
+    const raw = entry as Partial<Zone>
+    if (typeof raw.col !== 'number' || typeof raw.row !== 'number') continue
+    let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : ''
+    if (!id || seen.has(id)) {
+      let n = zones.length + 1
+      while (seen.has(`z${n}`)) n += 1
+      id = `z${n}`
+    }
+    seen.add(id)
+    const box = clampZone(
+      {
+        col: wholeNumber(raw.col, 0, 0, map.cols - 1),
+        row: wholeNumber(raw.row, 0, 0, map.rows - 1),
+        cols: wholeNumber(raw.cols, MIN_ZONE, MIN_ZONE, map.cols),
+        rows: wholeNumber(raw.rows, MIN_ZONE, MIN_ZONE, map.rows)
+      },
+      map
+    )
+    const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : id
+    const ink = wholeNumber(raw.ink, 0, 0, ZONE_INKS.length - 1)
+    zones.push({ id, name: name.slice(0, 40), ink, ...box })
+    if (zones.length >= MAX_ZONES) break
+  }
+  return zones
+}
+
 function normalizePortals(
   data: unknown,
   map: GameMap,
@@ -3552,7 +3780,16 @@ function normalizeRules(data: unknown): Rules {
     playerDoll: raw.playerDoll === 'on' ? 'on' : 'off',
     finish: (FINISHES as string[]).includes(raw.finish as string)
       ? (raw.finish as FinishId)
-      : 'none'
+      : 'none',
+    zoneCard: {
+      enabled: (raw.zoneCard as Partial<ZoneCardRule> | undefined)?.enabled === true,
+      seconds: wholeNumber(
+        (raw.zoneCard as Partial<ZoneCardRule> | undefined)?.seconds,
+        DEFAULT_RULES.zoneCard.seconds,
+        ZONE_CARD_SECONDS.min,
+        ZONE_CARD_SECONDS.max
+      )
+    }
   }
 }
 
@@ -3719,6 +3956,7 @@ export function normalizeProject(data: unknown): Project {
         ? source.name.trim().slice(0, 40)
         : t('New scene')
     const rooms = normalizeRooms(source.rooms, map)
+    const zones = normalizeZones(source.zones, map)
     const characters = normalizeCharacters(source.characters, map, assetIds, sceneIds, gateIds)
     const portals = normalizePortals(
       source.portals,
@@ -3726,7 +3964,7 @@ export function normalizeProject(data: unknown): Project {
       sceneIds,
       new Set(rooms.map((room) => room.id))
     )
-    places.push({ id, name, map, characters, rooms, portals })
+    places.push({ id, name, map, characters, rooms, zones, portals })
   })
   if (!places.length) places.push(createPlace(t('New scene')))
 

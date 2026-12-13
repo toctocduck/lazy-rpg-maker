@@ -15,6 +15,7 @@ import {
   nextPlaceId,
   GRASS,
   MAX_LINES,
+  MAX_ZONES,
   TILES,
   battleSceneSteps,
   checkProject,
@@ -22,6 +23,9 @@ import {
   openingSteps,
   clampRoom,
   buildInterior,
+  addZone,
+  removeZone,
+  findZone,
   nextPortalId,
   nextRoomId,
   MAX_PICTURES,
@@ -78,6 +82,7 @@ import {
   markTiles,
   markTools,
   renderCard,
+  renderZones,
   type PanelHandlers
 } from './panels'
 import { findAi } from '../../shared/ai'
@@ -144,6 +149,8 @@ interface AppState {
   portalStart: { col: number; row: number } | null
   selectedId: string | null
   selectedPortalId: string | null
+  /** The area in hand in the zone tool, or null. */
+  selectedZoneId: string | null
   history: History
 }
 
@@ -224,6 +231,7 @@ function applyProject(next: Project): void {
   state.history.commit(next)
   state.selectedId = null
   state.selectedPortalId = null
+  state.selectedZoneId = null
   projectReplaced()
 }
 
@@ -654,6 +662,9 @@ const handlers: PanelHandlers = {
     state.tool = tool
     if (tool !== 'portal') state.portalStart = null
     syncPanels()
+    // The card belongs to the tool: the zone tool opens the list of the areas,
+    // and every other tool goes back to what was selected on the map.
+    renderCardNow()
     editor.requestDraw()
   },
   setLines(id, text) {
@@ -747,6 +758,41 @@ const handlers: PanelHandlers = {
     editor.requestDraw()
     scheduleSave()
   },
+  pickZone(id) {
+    state.selectedZoneId = id
+    renderCardNow()
+    editor.requestDraw()
+  },
+  renameZone(id, name) {
+    const zone = findZone(state.project, id)
+    if (!zone || zone.name === name) return
+    state.history.begin(state.project)
+    zone.name = name.slice(0, 40)
+    state.history.commit(state.project)
+    renderCardNow()
+    editor.requestDraw()
+    scheduleSave()
+  },
+  setZoneInk(id, ink) {
+    const zone = findZone(state.project, id)
+    if (!zone || zone.ink === ink) return
+    state.history.begin(state.project)
+    zone.ink = ink
+    state.history.commit(state.project)
+    renderCardNow()
+    editor.requestDraw()
+    scheduleSave()
+  },
+  removeZone(id) {
+    if (!here(state.project).zones.some((zone) => zone.id === id)) return
+    state.history.begin(state.project)
+    removeZone(state.project, id)
+    state.history.commit(state.project)
+    state.selectedZoneId = null
+    renderCardNow()
+    editor.requestDraw()
+    scheduleSave()
+  },
   openSteps(id) {
     openCharacterSteps(state.project, handlers, id, () => renderCardNow())
     openDialog('steps-overlay')
@@ -763,6 +809,10 @@ const handlers: PanelHandlers = {
     scheduleSave()
   },
   removeSelected() {
+    if (state.tool === 'zone' && state.selectedZoneId) {
+      handlers.removeZone(state.selectedZoneId)
+      return
+    }
     if (!state.selectedId) return
     state.history.begin(state.project)
     if (removeCharacter(state.project, state.selectedId)) {
@@ -1451,6 +1501,11 @@ function syncStatus(): void {
 }
 
 function renderCardNow(): void {
+  if (state.tool === 'zone') {
+    renderZones(element('card'), state.project, state.selectedZoneId, handlers)
+    renderCharacterSteps()
+    return
+  }
   renderCard(element('card'), state.project, state.selectedId, state.selectedPortalId, handlers)
   // The four steps show the same character: one change, two windows.
   renderCharacterSteps()
@@ -1508,6 +1563,7 @@ function projectReplaced(): void {
   gameName.value = state.project.name
   state.selectedId = null
   state.selectedPortalId = null
+  state.selectedZoneId = null
   state.portalStart = null
   state.sheet = null
   buildSheets(element('sheets'), state.project, state.sheet, handlers)
@@ -1901,7 +1957,8 @@ function bindKeys(): void {
     if (event.code === 'Space') {
       event.preventDefault()
       const cell = ensureCursor()
-      if (state.tool === 'fill') editor.fillCell(cell.col, cell.row, state.tile)
+      if (state.tool === 'zone') editor.placeOrSelect(cell.col, cell.row)
+      else if (state.tool === 'fill') editor.fillCell(cell.col, cell.row, state.tile)
       else editor.paintCell(cell.col, cell.row, state.tile)
       return
     }
@@ -1948,6 +2005,7 @@ function bindKeys(): void {
     else if (event.key === 'g' || event.key === 'G') handlers.setTool('fill')
     else if (event.key === 'Delete' || event.key === 'Backspace') handlers.removeSelected()
     else if (event.key === 'p' || event.key === 'P') handlers.pickPortal(state.portalKind)
+    else if (event.key === 'z' || event.key === 'Z') handlers.setTool('zone')
     else if (event.key === 'Escape') {
       if (isDialogOpen('steps-overlay')) closeCharacterSteps()
       else if (isDialogOpen('trame-overlay')) closeStoryMap()
@@ -1964,7 +2022,11 @@ function bindKeys(): void {
         closeDialog('music-overlay')
         stopMusicWindow()
       }
-      else if (state.portalStart) {
+      else if (state.selectedZoneId) {
+        state.selectedZoneId = null
+        renderCardNow()
+        editor.requestDraw()
+      } else if (state.portalStart) {
         state.portalStart = null
         editor.requestDraw()
       } else {
@@ -2065,6 +2127,7 @@ async function boot(): Promise<void> {
     portalStart: null,
     selectedId: null,
     selectedPortalId: null,
+    selectedZoneId: null,
     history: new History()
   }
 
@@ -2127,6 +2190,32 @@ async function boot(): Promise<void> {
     selectPortal: (id) => selectPortal(id),
     selectedId: () => state.selectedId,
     select: (id) => select(id),
+    selectedZoneId: () => state.selectedZoneId,
+    selectZone: (id) => {
+      state.selectedZoneId = id
+      renderCardNow()
+      editor.requestDraw()
+    },
+    addZone: (from, to) => {
+      // The limit is looked at before the history is touched: a snapshot opened
+      // and never closed would swallow the next change into the same step.
+      if (here(state.project).zones.length >= MAX_ZONES) {
+        showToast(t('{count} zones is the most a scene holds.', { count: MAX_ZONES }))
+        return
+      }
+      state.history.begin(state.project)
+      const created = addZone(state.project, from, to)
+      if (!created) {
+        state.history.commit(state.project)
+        return
+      }
+      state.history.commit(state.project)
+      state.selectedZoneId = created.id
+      renderCardNow()
+      syncStatus()
+      scheduleSave()
+      editor.requestDraw()
+    },
     contextMenu: (at) => {
       const who = characterAt(state.project, at.col, at.row)
       if (!who) return

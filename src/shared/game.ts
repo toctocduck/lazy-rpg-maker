@@ -20,6 +20,7 @@ import {
   findSheet,
   findRoom,
   inMap,
+  zoneAt,
   isWaterAt,
   openingScene,
   portalAt,
@@ -233,6 +234,13 @@ export interface GameState {
   focus: { x: number; y: number } | null
   /** The room the camera is locked to, or null for the open world. */
   room: Room | null
+  /** The area the hero is in, by id, or null for ground with no name. */
+  zone: string | null
+  /**
+   * The name of the area, while it is still worth reading. It is not the card of
+   * a portal: that one belongs to a door, this one to walking into a place.
+   */
+  zoneCard: { text: string; left: number } | null
   /** What the story remembers: one value per flag of the world. */
   flags: Record<string, FlagValue>
   /** The answers already taken, when they were meant to be taken once. */
@@ -394,6 +402,8 @@ export function createState(
     wet: 0,
     swimming: false,
     riding: null,
+    zone: null,
+    zoneCard: null,
     notice: null,
     ask: null,
     song: project.music.enabled ? project.music.defaultSongId : null,
@@ -1943,8 +1953,13 @@ function settle(state: GameState, project: Project, dt: number): void {
     state.notice.left -= dt
     if (state.notice.left <= 0) state.notice = null
   }
+  if (state.zoneCard) {
+    state.zoneCard.left -= dt
+    if (state.zoneCard.left <= 0) state.zoneCard = null
+  }
   const col = Math.floor(state.hero.x)
   const row = Math.floor(state.hero.y)
+  nameTheArea(state, project, col, row)
   const wet = isWaterAt(project, col, row)
   const afloat = floatsNow(state, project)
   // A raft over a lake is not a swimmer and cannot drown: the water rule is
@@ -1959,6 +1974,22 @@ function settle(state: GameState, project: Project, dt: number): void {
   if (!wet) {
     state.safe = { x: state.hero.x, y: state.hero.y, direction: state.hero.direction }
   }
+}
+
+/**
+ * Says where the hero is, when that has changed.
+ *
+ * Walking out of an area says nothing: the name that is up stays up for the
+ * seconds it was given, and the next area puts its own up in its place. A world
+ * that has no areas, or a rule that is off, has nothing to say.
+ */
+function nameTheArea(state: GameState, project: Project, col: number, row: number): void {
+  const zone = zoneAt(project, col, row)
+  const id = zone ? zone.id : null
+  if (id === state.zone) return
+  state.zone = id
+  if (!zone || !project.rules.zoneCard.enabled) return
+  state.zoneCard = { text: zone.name, left: project.rules.zoneCard.seconds }
 }
 
 /** Fades out, loses a heart if there are hearts, and comes back on dry land. */

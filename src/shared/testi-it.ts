@@ -226,6 +226,37 @@ export const ITALIAN: Record<string, string> = {
   'A ship needs a room to open into.': 'Una nave ha bisogno di una stanza in cui aprirsi.',
   'The deck': 'Il ponte',
 
+  // Le zone della mappa: aree con un nome che compare a schermo
+  Zone: 'Zona',
+  'Mark a zone of the map (Z)': 'Segna una zona della mappa (Z)',
+  'Zone {n}': 'Zona {n}',
+  'The zones of this scene': 'Le zone di questa scena',
+  'No zone yet.': 'Ancora nessuna zona.',
+  'Drag on the map to mark one: its name comes up when the hero walks in.':
+    "Trascina sulla mappa per segnarne una: il suo nome compare quando l'eroe ci entra.",
+  'Click a zone to name it, and drag on the map to mark another one.':
+    'Clicca una zona per darle un nome, e trascina sulla mappa per segnarne un\'altra.',
+  '{count} zones is the most a scene holds.': 'Una scena arriva a {count} zone.',
+  '{cols}×{rows} cells from {col},{row}': '{cols}×{rows} caselle da {col},{row}',
+  '{cols}×{rows} cells from {col},{row}.': '{cols}×{rows} caselle da {col},{row}.',
+  'The colour on the map': 'Il colore sulla mappa',
+  'All the zones': 'Tutte le zone',
+  'Remove this zone': 'Togli questa zona',
+  Zones: 'Zone',
+  'The name on screen': 'Il nome a schermo',
+  'Not shown': 'Non mostrato',
+  'Shown at the top of the screen': 'Mostrato in alto sullo schermo',
+  'Seconds on screen': 'Secondi a schermo',
+  'The zones are drawn with the Zone tool, in the Scene view.':
+    'Le zone si disegnano con lo strumento Zona, nella vista Scena.',
+  '{second} covers the same cells as {first}, so it never comes up.':
+    '{second} copre le stesse caselle di {first}, quindi non compare mai.',
+  'The name of the zone is on, and no zone has been marked on the map.':
+    'Il nome della zona è attivo, e sulla mappa non è segnata nessuna zona.',
+  'The village green': 'Il prato del villaggio',
+  'The pond': 'Lo stagno',
+  'The east wood': 'Il bosco a est',
+
   // Il menu del gioco e i salvataggi
   'The menu of the game': 'Il menu del gioco',
   'How the menu opens': 'Come si apre il menu',
@@ -1326,6 +1357,12 @@ export const ITALIAN: Record<string, string> = {
     'Il brano che porta questa scena. Vuoto lascia suonare quello già in corso. Ogni brano si può ascoltare prima di sceglierlo.',
   'A page of quests, opened with J in the game. It is built from the quests of the project.':
     'Una pagina di missioni, che si apre con J nel gioco. Si costruisce dalle missioni del progetto.',
+  'A small panel at the top of the screen with the name of the zone the hero has just walked into. Off, the world is never announced. The zones themselves are drawn with the Zone tool.':
+    "Un riquadro in alto sullo schermo con il nome della zona in cui l'eroe è appena entrato. Spento, il mondo non viene mai annunciato. Le zone si disegnano con lo strumento Zona.",
+  'The name of this zone, written on the map in its colour. It comes up on screen when the hero walks in, if the rule for that is on.':
+    'Il nome di questa zona, scritto sulla mappa nel suo colore. Compare a schermo quando l\'eroe ci entra, se la regola è attiva.',
+  'How long the name of a zone stays up. One second is a glance; five is a caption, and long enough to read from across the room.':
+    'Quanto resta a schermo il nome di una zona. Un secondo è un\'occhiata; cinque sono una didascalia, leggibile anche da lontano.',
   'The menu of the game: bag, journal, save. A panel at the side, or the whole screen.':
     'Il menu del gioco: borsa, diario, salvataggio. A pannello laterale o a tutto schermo.',
   'The box around every line of dialogue.':
