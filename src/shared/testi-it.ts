@@ -1290,6 +1290,8 @@ export const ITALIAN: Record<string, string> = {
   or: 'oppure',
   and: 'e',
   'Only when: {words}': 'Solo quando: {words}',
+  'It gives what it holds, once, at the first touch: that is the whole of what it changes.':
+    'Dà quello che tiene, una volta, al primo tocco: è tutto quello che cambia.',
   'What if the errands were': 'E se le missioni fossero',
   'Holds {name}': 'Tiene {name}',
   'A prop of the scene': 'Un oggetto della scena',

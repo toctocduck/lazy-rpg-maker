@@ -421,6 +421,16 @@ function drawSide(): void {
     side.append(
       make('p', 'muted small-text', t('The errand itself: its reward and its three speeches are on the ground, not here.'))
     )
+  } else if (node.changes) {
+    // A gift is a field of a character, not an effect: it writes no flag and
+    // starts no scene, and still it is the one thing this card does.
+    side.append(
+      make(
+        'p',
+        'muted small-text',
+        t('It gives what it holds, once, at the first touch: that is the whole of what it changes.')
+      )
+    )
   } else if (!touched.writes.length) {
     side.append(make('p', 'muted small-text', t('Nothing: this one only moves the story along.')))
   } else {
