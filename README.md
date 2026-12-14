@@ -1101,6 +1101,12 @@ with four useless rotations. The feet that block the way are measured from the
 picture itself. The whole specification, with diagrams and a checklist, is in
 [docs/ASSET-FORMAT.md](docs/ASSET-FORMAT.md).
 
+Once a sheet is in the project, click it in the palette: its card lets you
+**rename** it, **duplicate** it (a copy with a new name and the same pixels, to
+retouch one version and keep the other), and **remove** it — the characters
+wearing it fall back to the built-in drawing, and the card says how many were
+using it before you remove it.
+
 ## Not a fork of RPG Paper Maker
 
 This project was born from a request to fork

@@ -50,6 +50,12 @@ export interface PanelHandlers {
   pickTile(index: number): void
   pickKind(kind: CharacterKind): void
   pickSheet(sheetId: string): void
+  /** Renames a sprite sheet. */
+  renameSheet(sheetId: string, name: string): void
+  /** Copies a sprite sheet, so one version can be retouched and the other kept. */
+  duplicateSheet(sheetId: string): void
+  /** Removes a sprite sheet; characters wearing it fall back to the built-in art. */
+  removeSheet(sheetId: string): void
   pickPortal(kind: PortalKind): void
   /** Arms the stamp tool with this building: the next map click is its door. */
   pickBuilding(presetId: string): void
@@ -1016,11 +1022,75 @@ function renderPortalCard(
  * The card on the right: the selected character, the selected portal, or the
  * four lines of help that replace a manual.
  */
+/**
+ * The card of a sprite sheet in hand: rename it, copy it to retouch one version,
+ * or remove it. A sheet that is worn is said so before it goes.
+ */
+export function renderSheetCard(
+  container: HTMLElement,
+  project: Project,
+  sheetId: string,
+  handlers: PanelHandlers
+): void {
+  const sheet = findSheet(project, sheetId)
+  if (!sheet) return
+  container.replaceChildren()
+
+  heading(
+    container,
+    (() => {
+      const canvas = smallCanvas(ART_TILE * 2, CHARACTER_HEIGHT * 2)
+      const ctx = canvas.getContext('2d')
+      const image = sheetImage(sheet.id, sheet.png)
+      if (ctx && image) {
+        const shape = shapeFor(sheet.kind)
+        ctx.imageSmoothingEnabled = false
+        ctx.drawImage(image, 0, 0, shape.cellWidth, shape.cellHeight, 0, 0, ART_TILE * 2, CHARACTER_HEIGHT * 2)
+      }
+      return canvas
+    })(),
+    sheet.name
+  )
+  note(
+    container,
+    sheet.kind === 'walker'
+      ? t('A character who walks: three frames by four directions.')
+      : t('A thing that stays put: one frame.')
+  )
+
+  const name = document.createElement('input')
+  name.type = 'text'
+  name.maxLength = 40
+  name.spellcheck = false
+  name.value = sheet.name
+  name.dataset.field = 'Sheet name'
+  name.addEventListener('change', () => handlers.renameSheet(sheet.id, name.value.trim() || sheet.id))
+  container.append(label(t('The name'), name))
+
+  const everyone = project.places.flatMap((place) => place.characters)
+  const wearers = everyone.filter((one) => one.sheetId === sheet.id).length
+  const fighters = everyone.filter((one) => one.combatSheetId === sheet.id).length
+  if (wearers) note(container, t('{n} characters wear it as their look.', { n: String(wearers) }))
+  if (fighters) note(container, t('{n} characters use it as a battle sprite.', { n: String(fighters) }))
+
+  const row = document.createElement('div')
+  row.className = 'row'
+  const copy = button('ghost small', t('Duplicate'))
+  copy.dataset.action = 'duplicate-sheet'
+  copy.addEventListener('click', () => handlers.duplicateSheet(sheet.id))
+  const remove = button('ghost small danger', t('Remove'))
+  remove.dataset.action = 'remove-sheet'
+  remove.addEventListener('click', () => handlers.removeSheet(sheet.id))
+  row.append(copy, remove)
+  container.append(row)
+}
+
 export function renderCard(
   container: HTMLElement,
   project: Project,
   selectedId: string | null,
   selectedPortalId: string | null,
+  pickedSheet: string | null,
   handlers: PanelHandlers
 ): void {
   container.replaceChildren()
@@ -1031,6 +1101,10 @@ export function renderCard(
   }
   if (selectedId && here(project).characters.some((character) => character.id === selectedId)) {
     renderCharacterCard(container, project, selectedId, handlers)
+    return
+  }
+  if (pickedSheet) {
+    renderSheetCard(container, project, pickedSheet, handlers)
     return
   }
 

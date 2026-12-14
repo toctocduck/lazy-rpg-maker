@@ -27,10 +27,14 @@ import {
   removeZone,
   findZone,
   nextPortalId,
+  MAX_ASSETS,
   MAX_PICTURES,
   nextPictureId,
   nextSceneId,
   nextSheetId,
+  findSheet,
+  duplicateSheet,
+  removeSheet,
   normalizeProject,
   removeCharacter,
   removePortal,
@@ -653,7 +657,48 @@ const handlers: PanelHandlers = {
     state.sheet = sheetId
     state.tool = 'character'
     state.portalStart = null
+    // Picking a sprite from the palette is a new intent: the card shows the
+    // sheet, not the character that was selected before.
+    state.selectedId = null
+    state.selectedPortalId = null
     syncPanels()
+    renderCardNow()
+  },
+  renameSheet(sheetId, name) {
+    const sheet = findSheet(state.project, sheetId)
+    if (!sheet) return
+    state.history.begin(state.project)
+    sheet.name = name.slice(0, 40)
+    state.history.commit(state.project)
+    buildSheets(element('sheets'), state.project, state.sheet, handlers)
+    renderCardNow()
+    scheduleSave()
+  },
+  duplicateSheet(sheetId) {
+    state.history.begin(state.project)
+    const copy = duplicateSheet(state.project, sheetId)
+    state.history.commit(state.project)
+    if (!copy) {
+      showToast(t('The world already carries {n} sprite sheets.', { n: String(MAX_ASSETS) }))
+      return
+    }
+    state.sheet = copy.id
+    buildSheets(element('sheets'), state.project, state.sheet, handlers)
+    renderCardNow()
+    syncPanels()
+    scheduleSave()
+    showToast(t('Copied: {name}.', { name: copy.name }))
+  },
+  removeSheet(sheetId) {
+    state.history.begin(state.project)
+    removeSheet(state.project, sheetId)
+    state.history.commit(state.project)
+    if (state.sheet === sheetId) state.sheet = null
+    buildSheets(element('sheets'), state.project, state.sheet, handlers)
+    renderCardNow()
+    syncPanels()
+    scheduleSave()
+    showToast(t('The sprite sheet is removed.'))
   },
   pickPortal(kind) {
     state.portalKind = kind
@@ -1405,7 +1450,7 @@ function renderCardNow(): void {
     renderCharacterSteps()
     return
   }
-  renderCard(element('card'), state.project, state.selectedId, state.selectedPortalId, handlers)
+  renderCard(element('card'), state.project, state.selectedId, state.selectedPortalId, state.sheet, handlers)
   // The four steps show the same character: one change, two windows.
   renderCharacterSteps()
 }

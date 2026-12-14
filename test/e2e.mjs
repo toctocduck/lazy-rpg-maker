@@ -105,6 +105,40 @@ function makeLogoPng() {
   ])
 }
 
+/** A 48x96 PNG: the walker shape, a filled blob in each of the twelve cells. */
+function makeWalkerPng() {
+  const width = 48
+  const height = 96
+  const raw = Buffer.alloc((width * 4 + 1) * height)
+  for (let y = 0; y < height; y++) {
+    const row = y * (width * 4 + 1)
+    raw[row] = 0
+    for (let x = 0; x < width; x++) {
+      const at = row + 1 + x * 4
+      // A blob in the middle of every 16x24 cell.
+      const cx = (x % 16) - 8
+      const cy = y % 24 - 14
+      const ink = cx * cx + cy * cy <= 36
+      raw[at] = 120
+      raw[at + 1] = 128
+      raw[at + 2] = 144
+      raw[at + 3] = ink ? 255 : 0
+    }
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr[8] = 8
+  ihdr[9] = 6
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  return Buffer.concat([
+    signature,
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateSync(raw)),
+    pngChunk('IEND', Buffer.alloc(0))
+  ])
+}
+
 // -------------------------------- CDP plumbing --------------------------------
 
 class Cdp {
@@ -1514,6 +1548,67 @@ async function run(language, port, expected) {
       `${expected.lang}: the scenes window closes`,
       (await page.evaluate('document.querySelector(`.view[data-view=scenes]`).classList.contains("hidden")')) ===
         true
+    )
+
+    // --- A sprite sheet: imported, then renamed, duplicated and removed from its card
+    const walkerPath = join(tmpdir(), 'lazy-e2e-walker.png')
+    writeFileSync(walkerPath, makeWalkerPng())
+    await page.evaluate('document.getElementById("import-sprite").click()')
+    await sleep(300)
+    const spriteTree = await page.send('DOM.getDocument', { depth: -1, pierce: true })
+    const spriteInput = await page.send('DOM.querySelector', {
+      nodeId: spriteTree.root.nodeId,
+      selector: '#sprite-file'
+    })
+    await page.send('DOM.setFileInputFiles', { files: [walkerPath], nodeId: spriteInput.nodeId })
+    await sleep(1000)
+    let withSheet = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: a walker PNG is imported as a sprite sheet`,
+      withSheet.assets.length === 1 && withSheet.assets[0].kind === 'walker',
+      `assets ${JSON.stringify(withSheet.assets.map((a) => [a.name, a.kind]))}`
+    )
+    // Picking the sheet in the palette opens its card.
+    await page.evaluate('document.querySelector("#sheets .sheet").click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: picking a sprite sheet opens its card`,
+      (await page.evaluate('document.querySelector("#card [data-action=duplicate-sheet]") !== null')) === true &&
+        (await page.evaluate('document.querySelector("#card [data-action=remove-sheet]") !== null')) === true
+    )
+    // Duplicate: two sheets, same pixels, different names.
+    await page.evaluate('document.querySelector("#card [data-action=duplicate-sheet]").click()')
+    await sleep(500)
+    withSheet = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: a sprite sheet can be duplicated`,
+      withSheet.assets.length === 2 &&
+        withSheet.assets[0].png === withSheet.assets[1].png &&
+        withSheet.assets[0].id !== withSheet.assets[1].id &&
+        withSheet.assets[1].name === `${withSheet.assets[0].name} (copy)`,
+      `names ${JSON.stringify(withSheet.assets.map((a) => a.name))}`
+    )
+    // Rename the copy from the card.
+    await page.evaluate(`(() => {
+      const name = document.querySelector("#card input[data-field='Sheet name']")
+      name.value = 'Blob copy'
+      name.dispatchEvent(new Event('change'))
+    })()`)
+    await sleep(400)
+    withSheet = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: and renamed`,
+      withSheet.assets.some((a) => a.name === 'Blob copy'),
+      `names ${JSON.stringify(withSheet.assets.map((a) => a.name))}`
+    )
+    // Remove it: back to one sheet.
+    await page.evaluate('document.querySelector("#card [data-action=remove-sheet]").click()')
+    await sleep(500)
+    withSheet = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: and removed, with the card back to the remaining sheet`,
+      withSheet.assets.length === 1 && withSheet.assets[0].name !== 'Blob copy',
+      `names ${JSON.stringify(withSheet.assets.map((a) => a.name))}`
     )
 
     // --- The world window: size and transitions, and no rooms at all

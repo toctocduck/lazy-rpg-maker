@@ -1889,6 +1889,41 @@ export function nextSheetId(project: Project): string {
 }
 
 /**
+ * A copy of a sprite sheet, with a new id and a new name, so the author can
+ * retouch one version and keep the other. Returns null when the project is
+ * already at the asset limit: a copy nobody can keep is not a copy.
+ */
+export function duplicateSheet(project: Project, sheetId: string): Sheet | null {
+  const sheet = findSheet(project, sheetId)
+  if (!sheet) return null
+  if (project.assets.length >= MAX_ASSETS) return null
+  const copy: Sheet = {
+    id: nextSheetId(project),
+    name: t('{name} (copy)', { name: sheet.name }).slice(0, 40),
+    kind: sheet.kind,
+    png: sheet.png,
+    feet: { ...sheet.feet }
+  }
+  project.assets.push(copy)
+  return copy
+}
+
+/**
+ * Takes a sprite sheet out of the project. Every character that wore it falls
+ * back to the drawing that comes with the app: a sheet that is gone must not
+ * leave a hole where a sprite was.
+ */
+export function removeSheet(project: Project, sheetId: string): void {
+  project.assets = project.assets.filter((sheet) => sheet.id !== sheetId)
+  for (const place of project.places) {
+    for (const character of place.characters) {
+      if (character.sheetId === sheetId) character.sheetId = null
+      if (character.combatSheetId === sheetId) character.combatSheetId = null
+    }
+  }
+}
+
+/**
  * Places a character on a cell. Placing the hero twice moves the existing one
  * instead of creating a second: a game has one hero.
  */
