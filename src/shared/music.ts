@@ -134,6 +134,26 @@ export type EchoId = 'off' | 'little' | 'much'
 
 export const ECHOES: EchoId[] = ['off', 'little', 'much']
 
+export type EnvelopeDirection = 'up' | 'down'
+
+export const MAX_ENVELOPE_LENGTH = 7
+
+/**
+ * The volume envelope of every note of a track, like the APU of the handheld:
+ * each note starts at `start` and then sweeps up or down over `length` steps,
+ * each step a fixed slice of time. Off means the plain held note.
+ */
+export interface Envelope {
+  on: boolean
+  /** Start volume, 0 to 15. */
+  start: number
+  direction: EnvelopeDirection
+  /** Sweep steps, 0 to 7. */
+  length: number
+}
+
+export const DEFAULT_ENVELOPE: Envelope = { on: false, start: 15, direction: 'down', length: 3 }
+
 /** The colour of the whole mix, from clean to ruined. */
 export type ColourId = 'off' | 'warm' | 'drive' | 'crush'
 
@@ -181,6 +201,11 @@ export interface Track {
   tone: ToneId
   motion: MotionId
   echo: EchoId
+  /**
+   * The volume envelope of every note of this track. It shapes the plain
+   * oscillators; a voice from a bank keeps its own shape.
+   */
+  envelope: Envelope
   /** The metre this track counts in. */
   signature: SignatureId
   patterns: Pattern[]
@@ -554,6 +579,7 @@ export function emptyTrack(role: TrackRole, volume = 12): Track {
     tone: 'off',
     motion: 'off',
     echo: 'off',
+    envelope: { ...DEFAULT_ENVELOPE },
     signature: DEFAULT_SIGNATURE,
     patterns: [emptyPattern('p1')]
   }
@@ -596,6 +622,16 @@ function pick<T extends string>(value: unknown, list: readonly T[], fallback: T)
 
 function isDrum(value: unknown): value is DrumId {
   return typeof value === 'string' && (DRUMS as string[]).includes(value)
+}
+
+function normalizeEnvelope(data: unknown): Envelope {
+  const raw = (data ?? {}) as Partial<Envelope>
+  return {
+    on: raw.on === true,
+    start: wholeNumber(raw.start, DEFAULT_ENVELOPE.start, 0, MAX_VOLUME),
+    direction: raw.direction === 'up' ? 'up' : 'down',
+    length: wholeNumber(raw.length, DEFAULT_ENVELOPE.length, 0, MAX_ENVELOPE_LENGTH)
+  }
 }
 
 /** Reads the notes of a pattern, dropping what could not be played. */
@@ -673,6 +709,7 @@ export function normalizeTrack(data: unknown, index: number, legacyRows = 0): Tr
     tone: pick(raw.tone, TONES, 'off'),
     motion: pick(raw.motion, MOTIONS, 'off'),
     echo: pick(raw.echo, ECHOES, 'off'),
+    envelope: normalizeEnvelope(raw.envelope),
     signature,
     patterns
   }
@@ -727,6 +764,7 @@ export function cloneSong(song: Song): Song {
     ...song,
     tracks: song.tracks.map((track) => ({
       ...track,
+      envelope: { ...track.envelope },
       patterns: track.patterns.map((pattern) => ({
         ...pattern,
         notes: pattern.notes.map((note) => ({ ...note }))

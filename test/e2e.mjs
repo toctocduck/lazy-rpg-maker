@@ -3086,6 +3086,33 @@ async function run(language, port, expected) {
       `signature ${withMetre.music.songs[0].tracks[0].signature}`
     )
 
+    // The volume envelope of the channel: on, start level, direction.
+    await page.evaluate(`(() => {
+      const box = document.querySelector('#music-body input[data-field="Volume envelope"]')
+      box.checked = true
+      box.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(300)
+    await page.evaluate(`(() => {
+      const pick = document.querySelector('#music-body select[data-field="Envelope direction"]')
+      pick.value = 'up'
+      pick.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(300)
+    await page.evaluate(`(() => {
+      const input = document.querySelector('#music-body input[data-field="Envelope start"]')
+      input.value = '9'
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(600)
+    const withEnv = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: a channel can give each note a volume envelope`,
+      JSON.stringify(withEnv.music.songs[0].tracks[0].envelope) ===
+        JSON.stringify({ on: true, start: 9, direction: 'up', length: 3 }),
+      `envelope ${JSON.stringify(withEnv.music.songs[0].tracks[0].envelope)}`
+    )
+
     // The scale: a click outside it lands on the nearest note that is inside.
     await page.evaluate(`(() => {
       const pick = document.querySelector('#music-body select[data-field="Scale"]')
@@ -3313,9 +3340,13 @@ async function run(language, port, expected) {
     )
   } finally {
     page?.close()
+    // Wait for the window to really be gone: a window still on screen occludes
+    // the next one, and an occluded window stops painting, which the next pass
+    // would read as a black canvas.
     app.process.kill('SIGTERM')
-    await sleep(400)
-    if (!app.process.killed) app.process.kill('SIGKILL')
+    await Promise.race([new Promise((resolve) => app.process.once('exit', resolve)), sleep(2000)])
+    if (app.process.exitCode === null && app.process.signalCode === null) app.process.kill('SIGKILL')
+    await Promise.race([new Promise((resolve) => app.process.once('exit', resolve)), sleep(1000)])
     if (failures > 0) {
       console.log('\n--- app log ---')
       console.log(app.log.join('').slice(-2000))
@@ -3495,9 +3526,13 @@ async function runBeasts(port) {
     check('beasts: the wild fight can be played and closed without errors', page.problems.length === 0, page.problems.join(' | '))
   } finally {
     page?.close()
+    // Wait for the window to really be gone: a window still on screen occludes
+    // the next one, and an occluded window stops painting, which the next pass
+    // would read as a black canvas.
     app.process.kill('SIGTERM')
-    await sleep(400)
-    if (!app.process.killed) app.process.kill('SIGKILL')
+    await Promise.race([new Promise((resolve) => app.process.once('exit', resolve)), sleep(2000)])
+    if (app.process.exitCode === null && app.process.signalCode === null) app.process.kill('SIGKILL')
+    await Promise.race([new Promise((resolve) => app.process.once('exit', resolve)), sleep(1000)])
     if (failures > 0) {
       console.log('\n--- app log ---')
       console.log(app.log.join('').slice(-2000))
@@ -3612,9 +3647,13 @@ async function runCozyFarm(port) {
     check('farm: the template plays without errors', page.problems.length === 0, page.problems.join(' | '))
   } finally {
     page?.close()
+    // Wait for the window to really be gone: a window still on screen occludes
+    // the next one, and an occluded window stops painting, which the next pass
+    // would read as a black canvas.
     app.process.kill('SIGTERM')
-    await sleep(400)
-    if (!app.process.killed) app.process.kill('SIGKILL')
+    await Promise.race([new Promise((resolve) => app.process.once('exit', resolve)), sleep(2000)])
+    if (app.process.exitCode === null && app.process.signalCode === null) app.process.kill('SIGKILL')
+    await Promise.race([new Promise((resolve) => app.process.once('exit', resolve)), sleep(1000)])
     if (failures > 0) {
       console.log('\n--- app log ---')
       console.log(app.log.join('').slice(-2000))
@@ -3732,9 +3771,13 @@ async function runCardteller(port) {
     check('cardteller: the template plays without errors', page.problems.length === 0, page.problems.join(' | '))
   } finally {
     page?.close()
+    // Wait for the window to really be gone: a window still on screen occludes
+    // the next one, and an occluded window stops painting, which the next pass
+    // would read as a black canvas.
     app.process.kill('SIGTERM')
-    await sleep(400)
-    if (!app.process.killed) app.process.kill('SIGKILL')
+    await Promise.race([new Promise((resolve) => app.process.once('exit', resolve)), sleep(2000)])
+    if (app.process.exitCode === null && app.process.signalCode === null) app.process.kill('SIGKILL')
+    await Promise.race([new Promise((resolve) => app.process.once('exit', resolve)), sleep(1000)])
     if (failures > 0) {
       console.log('\n--- app log ---')
       console.log(app.log.join('').slice(-2000))

@@ -28,6 +28,7 @@ import {
   type DrumId,
   type Duty,
   type EchoId,
+  type Envelope,
   type InstrumentId,
   type MediaId,
   type MotionId,
@@ -329,7 +330,8 @@ function scheduleMelody(
   volume: number,
   duty: Duty,
   vibrato: AudioNode | null,
-  voice: VoiceShape | null = null
+  voice: VoiceShape | null = null,
+  envelope: Envelope | null = null
 ): void {
   if (at < 0 || duration <= 0 || volume <= 0) return
   const level = gainOf(volume) * 0.6
@@ -340,10 +342,21 @@ function scheduleMelody(
   const attack = voice ? Math.min(voice.attack, Math.max(0.004, duration * 0.8)) : 0.004
   const fall = voice ? Math.min(voice.fall, Math.max(0.01, duration - attack)) : 0
   const held = voice ? voice.hold : instrument === 'noise' ? 0.4 : 0.72
+  // The APU-style envelope shapes the plain oscillators only: a sampled voice
+  // already carries its own attack and decay.
+  const env = !voice && envelope && envelope.on ? envelope : null
+  const startShare = env ? Math.max(0, Math.min(1, env.start / 15)) : 1
+  const targetShare = env ? (env.direction === 'down' ? 0 : 1) : held
+  // Each sweep step is a fixed slice of time, like the APU's 1/64 s, clamped
+  // to the note so a short note still gets its whole sweep.
+  const sweep = env ? Math.min(Math.max(0, end - at - attack), (env.length + 1) * 0.05) : 0
   gain.gain.setValueAtTime(0, at)
-  gain.gain.linearRampToValueAtTime(level, at + attack)
+  gain.gain.linearRampToValueAtTime(level * startShare, at + attack)
   if (fall > 0) gain.gain.linearRampToValueAtTime(level * held, at + attack + fall)
-  else gain.gain.linearRampToValueAtTime(level * held, end)
+  else if (env) {
+    gain.gain.linearRampToValueAtTime(level * targetShare, at + attack + sweep)
+    if (sweep < end - at - attack) gain.gain.linearRampToValueAtTime(level * targetShare, end)
+  } else gain.gain.linearRampToValueAtTime(level * held, end)
   gain.gain.linearRampToValueAtTime(0, end + release)
 
   if (instrument === 'noise') {
@@ -458,7 +471,8 @@ export function schedulePattern(
       event.volume,
       event.duty,
       vibrato,
-      voiceOf(track.voice)?.shape ?? null
+      voiceOf(track.voice)?.shape ?? null,
+      track.envelope
     )
   }
   return patternRows(track, pattern) * rowSeconds(song)

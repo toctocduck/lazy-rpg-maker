@@ -30,6 +30,7 @@ import {
   SIGNATURES,
   COLOURS,
   ECHOES,
+  MAX_ENVELOPE_LENGTH,
   MEDIAS,
   MOTIONS,
   TONES,
@@ -54,6 +55,7 @@ import {
   type DrumId,
   type Duty,
   type EchoId,
+  type EnvelopeDirection,
   type InstrumentId,
   type MediaId,
   type MotionId,
@@ -677,6 +679,66 @@ function trackPanel(song: Song): HTMLElement {
   const pair = make('div', 'pair')
   pair.append(field(t('Movement'), motion), field(t('Echo'), echo))
   box.append(pair)
+
+  // The volume envelope of every note of this channel, like the APU of a
+  // Game Boy: each note starts at a level and sweeps up or down.
+  const envOn = make('input')
+  envOn.type = 'checkbox'
+  envOn.checked = track.envelope.on
+  envOn.addEventListener('change', () => {
+    handlers?.begin()
+    track.envelope.on = envOn.checked
+    handlers?.commit()
+  })
+  const envStart = numberInput(track.envelope.start, 0, MAX_VOLUME)
+  envStart.title = t('Start volume, from 0 to 15')
+  envStart.addEventListener('change', () => {
+    handlers?.begin()
+    track.envelope.start = Math.min(MAX_VOLUME, Math.max(0, Math.round(Number(envStart.value) || 0)))
+    envStart.value = String(track.envelope.start)
+    handlers?.commit()
+  })
+  const envDir = selectOf(
+    [
+      { value: 'down', label: t('Down') },
+      { value: 'up', label: t('Up') }
+    ],
+    track.envelope.direction
+  )
+  envDir.addEventListener('change', () => {
+    handlers?.begin()
+    track.envelope.direction = envDir.value as EnvelopeDirection
+    handlers?.commit()
+  })
+  const envLen = numberInput(track.envelope.length, 0, MAX_ENVELOPE_LENGTH)
+  envLen.title = t('Sweep steps, from 0 to {n}', { n: MAX_ENVELOPE_LENGTH })
+  envLen.addEventListener('change', () => {
+    handlers?.begin()
+    track.envelope.length = Math.min(
+      MAX_ENVELOPE_LENGTH,
+      Math.max(0, Math.round(Number(envLen.value) || 0))
+    )
+    envLen.value = String(track.envelope.length)
+    handlers?.commit()
+  })
+  box.append(make('h4', '', t('Volume envelope of each note')))
+  box.append(field(t('Volume envelope'), envOn, 'Volume envelope'))
+  const envPair = make('div', 'pair')
+  envPair.append(
+    field(t('Start volume'), envStart, 'Envelope start'),
+    field(t('Direction'), envDir, 'Envelope direction')
+  )
+  box.append(envPair)
+  box.append(field(t('Sweep steps'), envLen, 'Envelope steps'))
+  box.append(
+    make(
+      'p',
+      'muted small-text',
+      t(
+        'Every note of this channel starts at the start volume and sweeps up or down, like the volume envelope of a Game Boy. It shapes the plain oscillators, not the voices of a bank.'
+      )
+    )
+  )
 
   // The pattern being written: how many bars, and the two buttons that copy it.
   const bars = numberInput(pattern.bars, 1, MAX_BARS)
