@@ -64,7 +64,10 @@ const LOOKAHEAD = 0.25
 /** Where a noise sample is taken from, in steps per second, before pitching. */
 const NOISE_BASE = 22050
 /** Headroom for four tracks at once: one of them alone would be louder. */
-const MASTER_GAIN = 0.5
+// The whole mix is kept well under full scale: four tracks at volume 15 sum
+// past 1.0 at 0.5 and clip, which is what "max volume" sounds like. 0.32 leaves
+// headroom for the drums on top of the melodies.
+const MASTER_GAIN = 0.32
 /** A note never starts later than this after it was asked for. */
 const START_GAP = 0.06
 
@@ -329,7 +332,7 @@ function scheduleMelody(
   voice: VoiceShape | null = null
 ): void {
   if (at < 0 || duration <= 0 || volume <= 0) return
-  const level = gainOf(volume) * 0.7
+  const level = gainOf(volume) * 0.6
   const gain = ctx.createGain()
   gain.connect(out)
   const end = at + duration
