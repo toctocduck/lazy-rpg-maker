@@ -10,7 +10,6 @@ import {
   RIDE_SEAT,
   TILE_SIZE,
   findPicture,
-  findScene,
   findSheet,
   IDLE_FRAME_SECONDS,
   isAnimated,
@@ -1341,8 +1340,7 @@ function drawLogo(
 ): void {
   const run = state.cutscene
   if (!run) return
-  const scene = findScene(project, run.sceneId)
-  const step = scene?.steps[run.step]
+  const step = run.flat[run.step]
   if (!step || step.kind !== 'logo') return
 
   ctx.fillStyle = BACKGROUND
@@ -1400,8 +1398,7 @@ function drawPicture(
 ): void {
   const run = state.cutscene
   if (!run) return
-  const scene = findScene(project, run.sceneId)
-  const step = scene?.steps[run.step]
+  const step = run.flat[run.step]
   if (!step || step.kind !== 'picture') return
 
   ctx.fillStyle = BACKGROUND
@@ -1886,7 +1883,11 @@ function drawFight(
 ): void {
   const fight = state.fight as Fight
   const look = boxLook(project)
-  const step = Math.floor(now / 0.25) % 3
+  // The step follows the game clock, not the wall clock: while a hit-stop
+  // freezes the world, the sprites freeze with it.
+  const step = Math.floor(state.clock / 0.25) % 3
+  // The one who was hit shakes by a pixel while the hit-stop lasts.
+  const jolt = state.hitStop.left > 0 ? (Math.floor(now / 33) % 2 === 0 ? 1 : -1) : 0
 
   // The stage: sky above, grass below, both flat colours of the palette.
   ctx.fillStyle = PALETTE.waterLit
@@ -1897,7 +1898,7 @@ function drawFight(
   // The foe, big, on the right, looking at the hero.
   const foeSprite = characterImage(fight.foeKind, 'left', step)
   const foeSize = 3
-  const foeX = Math.round(width * 0.62)
+  const foeX = Math.round(width * 0.62) + (state.hitStop.who === 'foe' ? jolt : 0)
   const foeY = Math.round(height * 0.34)
   ctx.drawImage(
     foeSprite,
@@ -1914,7 +1915,7 @@ function drawFight(
   const heroSprite = state.heroDoll
     ? dollFrame(state.heroDoll, 'right', step)
     : characterImage('hero', 'right', step)
-  const heroX = Math.round(width * 0.12)
+  const heroX = Math.round(width * 0.12) + (state.hitStop.who === 'hero' ? jolt : 0)
   const heroY = Math.round(height * 0.62) - heroSprite.height * foeSize
   ctx.drawImage(
     heroSprite,

@@ -1452,6 +1452,68 @@ async function run(language, port, expected) {
       `${expected.lang}: a step can be added`,
       (await page.evaluate('document.querySelectorAll("#scene-steps .step").length')) === 6
     )
+    // --- Groups: a folder of steps that folds, plus copy and paste of steps
+    await page.evaluate('document.querySelector(\'.add-group\').click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: a group can be added`,
+      (await page.evaluate('document.querySelectorAll("#scene-steps .step").length')) === 7
+    )
+    const groupRow = '(() => [...document.querySelectorAll("#scene-steps .step")].find((r) => r.querySelector(".step-title").textContent.includes("New group")))()'
+    await page.evaluate(`(${groupRow}).querySelector(".add-inside").click()`)
+    await sleep(400)
+    check(
+      `${expected.lang}: a step can be added inside the group`,
+      (await page.evaluate('document.querySelectorAll("#scene-steps .step[data-depth=\'1\']").length')) === 1
+    )
+    await page.evaluate(`(${groupRow}).querySelector(".fold").click()`)
+    await sleep(300)
+    check(
+      `${expected.lang}: the group folds shut and hides its steps`,
+      (await page.evaluate('document.querySelectorAll("#scene-steps .step").length')) === 7 &&
+        (await page.evaluate('document.querySelectorAll("#scene-steps .step[data-depth=\'1\']").length')) === 0
+    )
+    await page.evaluate(`(${groupRow}).querySelector(".fold").click()`)
+    await sleep(300)
+    // Copy the first step, select it, and paste: the copy lands right after it.
+    await page.evaluate(
+      '(() => { const row = document.querySelector("#scene-steps .step[data-depth=\'0\']"); row.querySelector(".step-title").click() })()'
+    )
+    await sleep(300)
+    await page.evaluate(
+      '(() => { const row = document.querySelector("#scene-steps .step[data-depth=\'0\']"); row.querySelector(".copy").click() })()'
+    )
+    await sleep(300)
+    check(
+      `${expected.lang}: a copied step offers a paste button`,
+      (await page.evaluate('document.querySelectorAll(".paste-steps").length')) === 1
+    )
+    await page.evaluate('document.querySelector(".paste-steps").click()')
+    await sleep(600)
+    check(
+      `${expected.lang}: the paste lands after the selected step`,
+      (await page.evaluate('document.querySelectorAll("#scene-steps .step").length')) === 9
+    )
+    const withGroup = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    const topSteps = withGroup.scenes[0].steps
+    check(
+      `${expected.lang}: the pasted step is a copy of the one before it, and the group is saved`,
+      topSteps.length === 8 &&
+        JSON.stringify(topSteps[1]) === JSON.stringify(topSteps[0]) &&
+        topSteps.some((step) => step.kind === 'group'),
+      `steps ${topSteps.map((step) => step.kind).join(',')}`
+    )
+    // Clean up, so the picture flow below finds the last plain step again.
+    await page.evaluate(
+      '(() => { const rows = [...document.querySelectorAll("#scene-steps .step[data-depth=\'0\']")]; rows[1].querySelector("button.tiny.danger").click() })()'
+    )
+    await sleep(400)
+    await page.evaluate(`(${groupRow}).querySelector("button.tiny.danger").click()`)
+    await sleep(400)
+    check(
+      `${expected.lang}: the group and the pasted step can be removed again`,
+      (await page.evaluate('document.querySelectorAll("#scene-steps .step").length')) === 6
+    )
     // --- A picture: a real PNG, measured, and put on the stage
     const logoPath = join(tmpdir(), 'lazy-e2e-logo.png')
     writeFileSync(logoPath, makeLogoPng())

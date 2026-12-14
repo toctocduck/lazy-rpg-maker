@@ -41,6 +41,10 @@ import {
   removeScene,
   resizeMap,
   retuneFlag,
+  cloneStep,
+  listAtPath,
+  stepAtPath,
+  MAX_STEPS,
   type Character,
   type CharacterKind,
   type Picture,
@@ -105,6 +109,8 @@ import {
   buildRules,
   buildScenes,
   currentStep,
+  getStepClipboard,
+  setStepClipboard,
   buildWorld,
   closeDialog,
   closePortalWizard,
@@ -989,37 +995,92 @@ const sceneHandlers: SceneHandlers = {
   },
   addStep(sceneId) {
     const scene = state.project.scenes.find((entry) => entry.id === sceneId)
-    if (!scene) return
+    if (!scene || scene.steps.length >= MAX_STEPS) return
     state.history.begin(state.project)
     scene.steps.push({ kind: 'wait', duration: 0.5 })
     state.history.commit(state.project)
-    showStep(scene.steps.length - 1)
+    showStep([scene.steps.length - 1])
     buildScenes(state.project, sceneHandlers)
     scheduleSave()
   },
-  removeStep(sceneId, index) {
+  addGroup(sceneId) {
     const scene = state.project.scenes.find((entry) => entry.id === sceneId)
-    if (!scene || !scene.steps[index]) return
+    if (!scene || scene.steps.length >= MAX_STEPS) return
     state.history.begin(state.project)
-    scene.steps.splice(index, 1)
+    scene.steps.push({ kind: 'group', name: t('New group'), steps: [] })
     state.history.commit(state.project)
-    showStep(Math.min(index, scene.steps.length - 1))
+    showStep([scene.steps.length - 1])
     buildScenes(state.project, sceneHandlers)
     scheduleSave()
   },
-  moveStep(sceneId, index, delta) {
+  addStepToGroup(sceneId, groupPath) {
     const scene = state.project.scenes.find((entry) => entry.id === sceneId)
     if (!scene) return
-    const target = index + delta
-    if (target < 0 || target >= scene.steps.length) return
+    const group = stepAtPath(scene.steps, groupPath)
+    if (!group || group.kind !== 'group' || group.steps.length >= MAX_STEPS) return
     state.history.begin(state.project)
-    const moved: SceneStep = scene.steps[index]
-    scene.steps.splice(index, 1)
-    scene.steps.splice(target, 0, moved)
+    group.steps.push({ kind: 'wait', duration: 0.5 })
     state.history.commit(state.project)
-    showStep(target)
+    showStep([...groupPath, group.steps.length - 1])
     buildScenes(state.project, sceneHandlers)
     scheduleSave()
+  },
+  removeStep(sceneId, path) {
+    const scene = state.project.scenes.find((entry) => entry.id === sceneId)
+    if (!scene) return
+    const list = listAtPath(scene.steps, path)
+    const index = path[path.length - 1]
+    if (!list[index]) return
+    state.history.begin(state.project)
+    list.splice(index, 1)
+    state.history.commit(state.project)
+    showStep([...path.slice(0, -1), Math.max(0, Math.min(index, list.length - 1))])
+    buildScenes(state.project, sceneHandlers)
+    scheduleSave()
+  },
+  moveStep(sceneId, path, delta) {
+    const scene = state.project.scenes.find((entry) => entry.id === sceneId)
+    if (!scene) return
+    const list = listAtPath(scene.steps, path)
+    const index = path[path.length - 1]
+    const target = index + delta
+    if (!list[index] || target < 0 || target >= list.length) return
+    state.history.begin(state.project)
+    const moved: SceneStep = list[index]
+    list.splice(index, 1)
+    list.splice(target, 0, moved)
+    state.history.commit(state.project)
+    showStep([...path.slice(0, -1), target])
+    buildScenes(state.project, sceneHandlers)
+    scheduleSave()
+  },
+  copyStep(sceneId, path) {
+    const scene = state.project.scenes.find((entry) => entry.id === sceneId)
+    if (!scene) return
+    const step = stepAtPath(scene.steps, path)
+    if (!step) return
+    setStepClipboard([cloneStep(step)])
+    showToast(t('Copied. Paste it after any step, in any scene.'))
+    buildScenes(state.project, sceneHandlers)
+  },
+  pasteSteps(sceneId, after) {
+    const scene = state.project.scenes.find((entry) => entry.id === sceneId)
+    if (!scene) return
+    const clip = getStepClipboard()
+    if (!clip.length) return
+    const list = listAtPath(scene.steps, after)
+    const at = after[after.length - 1] + 1
+    if (list.length + clip.length > MAX_STEPS) {
+      showToast(t('Too many steps in one list: the limit is {n}.', { n: MAX_STEPS }))
+      return
+    }
+    state.history.begin(state.project)
+    list.splice(at, 0, ...clip.map(cloneStep))
+    state.history.commit(state.project)
+    showStep([...after.slice(0, -1), at])
+    buildScenes(state.project, sceneHandlers)
+    scheduleSave()
+    showToast(t('Pasted {n} steps.', { n: clip.length }))
   },
   importPicture() {
     const where = currentStep()
@@ -1027,15 +1088,17 @@ const sceneHandlers: SceneHandlers = {
     // The new picture goes straight into the step that asked for it: an import
     // that lands in a list somewhere else is a chore, not a tool.
     wantPicture = (picture) => {
-      sceneHandlers.changeStep(where.sceneId, where.step, { kind: 'picture', pictureId: picture.id, fit: 'contain', duration: 2 })
+      sceneHandlers.changeStep(where.sceneId, where.path, { kind: 'picture', pictureId: picture.id, fit: 'contain', duration: 2 })
     }
     element<HTMLInputElement>('picture-file').click()
   },
-  changeStep(sceneId, index, step) {
+  changeStep(sceneId, path, step) {
     const scene = state.project.scenes.find((entry) => entry.id === sceneId)
-    if (!scene || !scene.steps[index]) return
+    if (!scene) return
+    const list = listAtPath(scene.steps, path)
+    if (!list[path[path.length - 1]]) return
     state.history.begin(state.project)
-    scene.steps[index] = step
+    list[path[path.length - 1]] = step
     state.history.commit(state.project)
     buildScenes(state.project, sceneHandlers)
     scheduleSave()

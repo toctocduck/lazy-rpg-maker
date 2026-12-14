@@ -1612,6 +1612,11 @@ export type SceneStep =
   | { kind: 'look'; col: number; row: number; duration: number }
   /** Changes the music of the world. A null song is silence. */
   | { kind: 'music'; songId: string | null }
+  /**
+   * A named folder of steps. It plays as its steps, in order, and exists to
+   * keep a long cutscene readable: it can be collapsed and copied as one.
+   */
+  | { kind: 'group'; name: string; steps: SceneStep[] }
 
 export type SceneStepKind = SceneStep['kind']
 
@@ -1627,8 +1632,44 @@ export const STEP_KINDS: SceneStepKind[] = [
   'fade',
   'shake',
   'look',
-  'music'
+  'music',
+  'group'
 ]
+
+/**
+ * The steps as the game plays them: a group is only a folder, so its steps
+ * come out in order, and a group inside a group works the same way.
+ */
+export function flattenSteps(steps: SceneStep[]): SceneStep[] {
+  const flat: SceneStep[] = []
+  for (const step of steps) {
+    if (step.kind === 'group') flat.push(...flattenSteps(step.steps))
+    else flat.push(step)
+  }
+  return flat
+}
+
+/**
+ * The list that holds the step at `path`: the scene's own steps, or the steps
+ * of the group the path goes through. A one-number path is the top of the
+ * scene, so `listAtPath(steps, [2])` is `steps` itself.
+ */
+export function listAtPath(steps: SceneStep[], path: number[]): SceneStep[] {
+  let list = steps
+  for (let depth = 0; depth < path.length - 1; depth++) {
+    const step = list[path[depth]]
+    if (!step || step.kind !== 'group') return steps
+    list = step.steps
+  }
+  return list
+}
+
+/** The step at `path`, or null when the path has run off the end. */
+export function stepAtPath(steps: SceneStep[], path: number[]): SceneStep | null {
+  if (!path.length) return null
+  const list = listAtPath(steps, path)
+  return list[path[path.length - 1]] ?? null
+}
 
 /**
  * A cutscene: a list of steps played in order. Positions changed by a scene are
@@ -2567,6 +2608,8 @@ export function cloneStep(step: SceneStep): SceneStep {
   switch (step.kind) {
     case 'say':
       return { kind: 'say', speaker: step.speaker, lines: [...step.lines] }
+    case 'group':
+      return { kind: 'group', name: step.name, steps: step.steps.map(cloneStep) }
     default:
       return { ...step }
   }
@@ -2847,7 +2890,7 @@ export function checkProject(project: Project): Issue[] {
   }
   for (const scene of battles) {
     const cast = new Set<string>()
-    for (const step of scene.steps) {
+    for (const step of flattenSteps(scene.steps)) {
       if ('characterId' in step && step.characterId) cast.add(step.characterId)
     }
     if (!cast.size) {
@@ -2934,7 +2977,7 @@ export function checkProject(project: Project): Issue[] {
   // A picture card with no picture is a black screen with a wait in it, and a
   // title logo that points at nothing is a title with a hole in it.
   for (const scene of project.scenes) {
-    for (const step of scene.steps) {
+    for (const step of flattenSteps(scene.steps)) {
       if (step.kind !== 'picture') continue
       if (!findPicture(project, step.pictureId)) {
         issues.push({ level: 'error', key: 'picture-missing', values: { name: scene.name } })
@@ -3908,6 +3951,16 @@ function normalizeSteps(
             typeof raw.songId === 'string' && songs.has(raw.songId) ? raw.songId : null
         })
         break
+      case 'group': {
+        // An empty group is kept: it is a folder the author is still filling.
+        const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 40) : ''
+        steps.push({
+          kind: 'group',
+          name,
+          steps: normalizeSteps(raw.steps, cols, rows, pictures, songs)
+        })
+        break
+      }
       default:
         break
     }

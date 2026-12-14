@@ -45,7 +45,7 @@ import {
   type Test,
   type FlagValue,
   MAX_NODES,
-  type Scene,
+  flattenSteps,
   type SceneStep,
   type TransitionId
 } from './doc'
@@ -107,6 +107,9 @@ export const DROWN_SECONDS = 1.2
 
 /** How long a short message stays on screen. */
 export const NOTICE_SECONDS = 2.2
+
+/** How long the world freezes when a hit lands (hit-stop), in seconds. */
+export const HIT_STOP_SECONDS = 0.09
 
 export interface Hero {
   /** Position in tiles, at the centre of the body. */
@@ -183,6 +186,17 @@ export interface ScreenState {
   shakeY: number
 }
 
+/**
+ * Seconds of hit-stop left: when a hit lands the world freezes for a breath,
+ * while the page keeps drawing the frozen frame. The clock stops with it, so
+ * the walk animation freezes too. `hitWho` says which side was hit last, so
+ * the drawing can shake the right sprite.
+ */
+export interface HitStop {
+  left: number
+  who: 'hero' | 'foe' | null
+}
+
 /** A portal trip, in two halves: the screen goes out, then comes back. */
 export interface TransitionRun {
   transition: TransitionId
@@ -202,8 +216,14 @@ export interface TransitionRun {
 
 export interface CutsceneRun {
   sceneId: string
-  /** Index of the step being played. */
+  /** Index of the step being played, in the flattened list. */
   step: number
+  /**
+   * The steps as they are played: groups are folders, so this is the scene's
+   * steps with every group opened, in order. A snapshot taken at the start,
+   * so editing the scene mid-play cannot corrupt the run.
+   */
+  flat: SceneStep[]
   elapsed: number
   /** True while a line is on screen waiting for the player. */
   waiting: boolean
@@ -228,6 +248,7 @@ export interface GameState {
   heroId: string | null
   actors: Record<string, ActorView>
   screen: ScreenState
+  hitStop: HitStop
   transition: TransitionRun | null
   cutscene: CutsceneRun | null
   /** True while standing on the portal just used: stops it firing in a loop. */
@@ -396,6 +417,7 @@ export function createState(
     heroId: hero ? hero.id : null,
     actors: {},
     screen: freshScreen(),
+    hitStop: { left: 0, who: null },
     transition: null,
     cutscene: null,
     // Standing on a portal when the game starts must not fire it at once.
@@ -1393,7 +1415,7 @@ function stepDuration(step: SceneStep): number {
   }
 }
 
-function beginStep(state: GameState, project: Project, scene: Scene, index: number): void {
+function beginStep(state: GameState, project: Project, index: number): void {
   const run = state.cutscene
   if (!run) return
   run.step = index
@@ -1401,7 +1423,7 @@ function beginStep(state: GameState, project: Project, scene: Scene, index: numb
   run.waiting = false
   run.fromFade = state.screen.fadeAlpha
   run.fromFocus = state.focus ? { ...state.focus } : null
-  const step = scene.steps[index]
+  const step = run.flat[index]
   if (!step) {
     closeScene(state, project)
     return
@@ -1693,12 +1715,20 @@ export function startScene(state: GameState, project: Project, sceneId: string):
   // leaves the tune where it is, so a corridor does not restart the theme.
   if (project.music.enabled && scene.song) state.song = scene.song
   state.dialogue = null
-  state.cutscene = { sceneId, step: 0, elapsed: 0, waiting: false, fromFade: 0, fromFocus: null }
+  state.cutscene = {
+    sceneId,
+    step: 0,
+    flat: flattenSteps(scene.steps),
+    elapsed: 0,
+    waiting: false,
+    fromFade: 0,
+    fromFocus: null
+  }
   state.actors = {}
   state.screen.fadeAlpha = 0
   state.screen.shakeX = 0
   state.screen.shakeY = 0
-  beginStep(state, project, scene, 0)
+  beginStep(state, project, 0)
   return true
 }
 
@@ -1804,24 +1834,23 @@ export function advanceScene(state: GameState, project: Project, seconds: number
   // A few instant steps can be crossed in one frame; the guard stops a loop
   // that would never end if a scene were malformed.
   for (let guard = 0; guard < 64; guard++) {
-    const scene = findScene(project, run.sceneId)
-    if (!scene) {
+    if (!findScene(project, run.sceneId)) {
       endScene(state)
       return
     }
-    const step = scene.steps[run.step]
+    const step = run.flat[run.step]
     if (!step) {
       endScene(state)
       return
     }
     if (run.waiting) {
       if (state.dialogue) return
-      beginStep(state, project, scene, run.step + 1)
+      beginStep(state, project, run.step + 1)
       continue
     }
     const duration = stepDuration(step)
     if (duration <= 0) {
-      beginStep(state, project, scene, run.step + 1)
+      beginStep(state, project, run.step + 1)
       continue
     }
     run.elapsed += dt
@@ -1829,7 +1858,7 @@ export function advanceScene(state: GameState, project: Project, seconds: number
     applyTween(state, project, step, run, t)
     if (t >= 1) {
       finishStep(state, project, step)
-      beginStep(state, project, scene, run.step + 1)
+      beginStep(state, project, run.step + 1)
       continue
     }
     return
@@ -1854,6 +1883,12 @@ export function advance(
   wall?: Date
 ): void {
   const dt = Math.min(Math.max(seconds, 0), 0.1)
+  // A hit stops the world for a breath (hit-stop): the clock, the hero and
+  // every screen wait, while the page keeps drawing the frozen frame.
+  if (state.hitStop.left > 0) {
+    state.hitStop.left = Math.max(0, state.hitStop.left - dt)
+    return
+  }
   state.clock += dt
 
   // The menu is a door: the world behind it is not running yet.
@@ -2034,6 +2069,7 @@ function drown(state: GameState, project: Project): void {
   const rules = project.rules
   if (rules.health === 'hearts') {
     state.hp -= 1
+    state.hitStop = { left: HIT_STOP_SECONDS, who: 'hero' }
     if (state.hp <= 0) {
       state.hp = rules.hearts
       respawnTo(state, state.start)
@@ -2575,8 +2611,17 @@ export function fightConfirm(state: GameState, project: Project): void {
     endFight(state, project)
     return
   }
-  for (const event of playTurn(fight, Math.random())) logFightEvent(fight, event)
+  const events = playTurn(fight, Math.random())
+  for (const event of events) logFightEvent(fight, event)
   fight.log = fight.log.slice(-3)
+  // A hit that lands stops the world for a breath, like on the handhelds.
+  const hit = events
+    .filter(
+      (event): event is Extract<FightEvent, { kind: 'hero' | 'foe' }> =>
+        (event.kind === 'hero' || event.kind === 'foe') && event.hurt > 0
+    )
+    .pop()
+  if (hit) state.hitStop = { left: HIT_STOP_SECONDS, who: hit.kind }
 }
 
 function logFightEvent(fight: Fight, event: FightEvent): void {

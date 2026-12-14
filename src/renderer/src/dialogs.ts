@@ -40,6 +40,7 @@ import {
   TIME_MODES,
   WATER_RULES,
   checkProject,
+  stepAtPath,
   edgeFraction,
   edgeSideOf,
   freeEdgeCell,
@@ -232,6 +233,8 @@ export function stepName(kind: SceneStepKind): string {
       return t('Move the camera')
     case 'music':
       return t('Change the music')
+    case 'group':
+      return t('A group of steps')
     default:
       return kind
   }
@@ -490,6 +493,12 @@ function mapView(place: Place): HTMLCanvasElement {
 
 // ---------------------------------- scenes ---------------------------------
 
+/**
+ * Where a step lives: one index per level, so `[2]` is the third step of the
+ * scene and `[2, 0]` is the first step inside the group at index 2.
+ */
+export type StepPath = number[]
+
 export interface SceneHandlers {
   addScene(): void
   /** A scene is a story beat or a fight: the kind decides how it is checked. */
@@ -503,21 +512,65 @@ export interface SceneHandlers {
   setSceneSong(id: string, song: string | null): void
   /** Opens the list of songs for the scene being edited. */
   pickSceneSong(id: string): void
+  /** Adds a step at the end of the scene. */
   addStep(sceneId: string): void
-  removeStep(sceneId: string, index: number): void
-  moveStep(sceneId: string, index: number, delta: number): void
-  changeStep(sceneId: string, index: number, step: SceneStep): void
+  /** Adds an empty group at the end of the scene. */
+  addGroup(sceneId: string): void
+  /** Adds a step at the end of the group at `groupPath`. */
+  addStepToGroup(sceneId: string, groupPath: StepPath): void
+  removeStep(sceneId: string, path: StepPath): void
+  moveStep(sceneId: string, path: StepPath, delta: number): void
+  changeStep(sceneId: string, path: StepPath, step: SceneStep): void
+  /** Copies the step at `path` — a whole group, when it is one — to paste later. */
+  copyStep(sceneId: string, path: StepPath): void
+  /** Pastes the copied steps after `after`, in the list that holds it. */
+  pasteSteps(sceneId: string, after: StepPath): void
   /** Opens the file picker for a picture: it lands in the scene being edited. */
   importPicture(): void
 }
 
 /** Which scene and which step the window is showing. It survives a rebuild. */
 let openSceneId: string | null = null
-let openStep = 0
+let openPath: StepPath = [0]
+
+/** Groups folded shut in the list, by path ("2", "2.1"). Purely a view state. */
+const folded = new Set<string>()
+
+/** Steps copied from any scene, ready to paste. Never saved to the project. */
+let stepClipboard: SceneStep[] = []
+
+/** Puts steps on the editor clipboard. */
+export function setStepClipboard(steps: SceneStep[]): void {
+  stepClipboard = steps
+}
+
+/** What is on the editor clipboard right now. */
+export function getStepClipboard(): SceneStep[] {
+  return stepClipboard
+}
+
+function samePath(a: StepPath, b: StepPath): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index])
+}
+
+/** Cuts a path back to where it still exists, so a rebuild never points at air. */
+function clampPath(steps: SceneStep[], path: StepPath): StepPath {
+  let list = steps
+  const out: StepPath = []
+  for (const index of path) {
+    const step = list[index]
+    if (!step) break
+    out.push(index)
+    if (step.kind === 'group') list = step.steps
+    else break
+  }
+  return out.length ? out : [0]
+}
 
 /** The step the window is on, for a file that arrives from the picker. */
-export function currentStep(): { sceneId: string; step: number } | null {
-  return openSceneId ? { sceneId: openSceneId, step: openStep } : null
+export function currentStep(): { sceneId: string; path: StepPath } | null {
+  if (!openSceneId) return null
+  return { sceneId: openSceneId, path: [...openPath] }
 }
 
 function summary(project: Project, step: SceneStep): string {
@@ -554,6 +607,8 @@ function summary(project: Project, step: SceneStep): string {
       const song = project.music.songs.find((one) => one.id === step.songId)
       return `${t('Change the music')}: ${song ? song.name : t('Silence')}`
     }
+    case 'group':
+      return `${step.name || t('Group')} · ${t('{n} steps', { n: String(step.steps.length) })}`
     default:
       return ''
   }
@@ -562,12 +617,12 @@ function summary(project: Project, step: SceneStep): string {
 function stepEditor(
   project: Project,
   scene: Scene,
-  index: number,
+  path: StepPath,
   step: SceneStep,
   handlers: SceneHandlers
 ): HTMLElement {
   const box = make('div', 'step-editor')
-  const change = (next: SceneStep): void => handlers.changeStep(scene.id, index, next)
+  const change = (next: SceneStep): void => handlers.changeStep(scene.id, path, next)
 
   const kind = selectOf(
     STEP_KINDS.map((entry) => ({ value: entry, label: stepName(entry) })),
@@ -596,7 +651,9 @@ function stepEditor(
                   ? { kind: 'look', col: 0, row: 0, duration: 0.8 }
                   : chosen === 'music'
                     ? { kind: 'music', songId: project.music.songs[0]?.id ?? null }
-                    : { kind: 'wait', duration: 0.5 }
+                    : chosen === 'group'
+                      ? { kind: 'group', name: t('New group'), steps: [] }
+                      : { kind: 'wait', duration: 0.5 }
     change(fallback)
   })
   box.append(field(t('What happens'), kind))
@@ -735,6 +792,21 @@ function stepEditor(
     return box
   }
 
+  if (step.kind === 'group') {
+    const name = textInput(step.name)
+    name.placeholder = t('Name of the group')
+    name.addEventListener('change', () => change({ ...step, name: name.value.trim() }))
+    box.append(field(t('Name of the group'), name))
+    box.append(
+      make(
+        'p',
+        'muted',
+        t('The steps inside the group are listed under it. Fold the group in the list to hide them.')
+      )
+    )
+    return box
+  }
+
   // Everything left has a character in it.
   if (step.kind !== 'appear' && step.kind !== 'disappear' && step.kind !== 'move' && step.kind !== 'face') {
     return box
@@ -789,7 +861,7 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
 
   if (!project.scenes.some((scene) => scene.id === openSceneId)) {
     openSceneId = project.scenes[0]?.id ?? null
-    openStep = 0
+    openPath = [0]
   }
 
   for (const scene of project.scenes) {
@@ -798,7 +870,7 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
     if (scene.kind === 'title') node.append(make('span', 'tag', t('Opening')))
     node.addEventListener('click', () => {
       openSceneId = scene.id
-      openStep = 0
+      openPath = [0]
       buildScenes(project, handlers)
     })
     list.append(node)
@@ -867,42 +939,88 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
     )
   }
 
-  openStep = Math.min(openStep, Math.max(0, scene.steps.length - 1))
+  openPath = clampPath(scene.steps, openPath)
 
-  const steps = make('div', 'steps')
-  scene.steps.forEach((step, index) => {
-    const row = make('div', `step${index === openStep ? ' active' : ''}`)
-    const pick = button('step-title', `${index + 1}. ${summary(project, step)}`)
-    pick.addEventListener('click', () => {
-      openStep = index
-      buildScenes(project, handlers)
+  // The steps, groups included: a group row folds its children, and every row
+  // can be copied — the copy pastes in this scene or any other.
+  const stepsBox = make('div', 'steps')
+  const renderRows = (list: SceneStep[], base: StepPath): void => {
+    list.forEach((step, index) => {
+      const path = [...base, index]
+      const row = make('div', `step${samePath(path, openPath) ? ' active' : ''}`)
+      row.dataset.depth = String(base.length)
+      if (base.length) row.style.paddingLeft = `${base.length * 16}px`
+      if (step.kind === 'group') {
+        const key = path.join('.')
+        const isFolded = folded.has(key)
+        const fold = button('tiny fold', isFolded ? '▸' : '▾')
+        fold.title = isFolded ? t('Open the group') : t('Fold the group')
+        fold.addEventListener('click', () => {
+          if (isFolded) folded.delete(key)
+          else folded.add(key)
+          buildScenes(project, handlers)
+        })
+        row.append(fold)
+      }
+      const pick = button(
+        'step-title',
+        `${path.map((one) => one + 1).join('.')}. ${summary(project, step)}`
+      )
+      pick.addEventListener('click', () => {
+        openPath = path
+        buildScenes(project, handlers)
+      })
+      const copy = button('tiny copy', t('Copy'))
+      copy.title = t('Copy this step — a whole group, when it is one — to paste it in any scene')
+      copy.addEventListener('click', () => handlers.copyStep(scene.id, path))
+      const up = button('tiny', '↑')
+      up.disabled = index === 0
+      up.title = t('Move up')
+      up.addEventListener('click', () => handlers.moveStep(scene.id, path, -1))
+      const down = button('tiny', '↓')
+      down.disabled = index === list.length - 1
+      down.title = t('Move down')
+      down.addEventListener('click', () => handlers.moveStep(scene.id, path, 1))
+      const cut = button('tiny danger', '×')
+      cut.title = t('Remove the step')
+      cut.addEventListener('click', () => handlers.removeStep(scene.id, path))
+      row.append(pick, copy, up, down, cut)
+      if (step.kind === 'group') {
+        const inside = button('tiny add-inside', '+')
+        inside.title = t('Add a step inside the group')
+        inside.addEventListener('click', () => handlers.addStepToGroup(scene.id, path))
+        row.append(inside)
+        stepsBox.append(row)
+        if (!folded.has(path.join('.'))) renderRows(step.steps, path)
+        return
+      }
+      stepsBox.append(row)
     })
-    const up = button('tiny', '↑')
-    up.disabled = index === 0
-    up.title = t('Move up')
-    up.addEventListener('click', () => handlers.moveStep(scene.id, index, -1))
-    const down = button('tiny', '↓')
-    down.disabled = index === scene.steps.length - 1
-    down.title = t('Move down')
-    down.addEventListener('click', () => handlers.moveStep(scene.id, index, 1))
-    const cut = button('tiny danger', '×')
-    cut.title = t('Remove the step')
-    cut.addEventListener('click', () => handlers.removeStep(scene.id, index))
-    row.append(pick, up, down, cut)
-    steps.append(row)
-  })
-  detail.append(steps)
+  }
+  renderRows(scene.steps, [])
+  detail.append(stepsBox)
 
   const addStep = button('ghost small add-step', t('Add a step'))
   addStep.disabled = scene.steps.length >= MAX_STEPS
   addStep.addEventListener('click', () => handlers.addStep(scene.id))
-  detail.append(addStep)
+  const addGroup = button('ghost small add-group', t('New group'))
+  addGroup.disabled = scene.steps.length >= MAX_STEPS
+  addGroup.addEventListener('click', () => handlers.addGroup(scene.id))
+  detail.append(addStep, addGroup)
 
-  const current = scene.steps[openStep]
+  const clip = getStepClipboard()
+  if (clip.length) {
+    const paste = button('ghost small paste-steps', t('Paste {n} steps', { n: clip.length }))
+    paste.title = t('Paste the copied steps after the selected one, at the same level')
+    paste.addEventListener('click', () => handlers.pasteSteps(scene.id, openPath))
+    detail.append(paste)
+  }
+
+  const current = stepAtPath(scene.steps, openPath)
   if (current) {
     detail.append(
-      make('h3', '', t('Step {n}', { n: openStep + 1 })),
-      stepEditor(project, scene, openStep, current, handlers)
+      make('h3', '', t('Step {n}', { n: openPath.map((one) => one + 1).join('.') })),
+      stepEditor(project, scene, openPath, current, handlers)
     )
   }
 
@@ -1014,8 +1132,8 @@ export function showView(view: ViewId): void {
 }
 
 /** Picks which step the window is showing, after adding or moving one. */
-export function showStep(index: number): void {
-  openStep = Math.max(0, index)
+export function showStep(path: StepPath): void {
+  openPath = [...path]
 }
 
 /** The scene the window is showing, for the "play this scene" button. */
@@ -1025,7 +1143,7 @@ export function shownScene(): string | null {
 
 export function resetShownScene(): void {
   openSceneId = null
-  openStep = 0
+  openPath = [0]
 }
 
 /** Only used by the tests to be sure a step is never drawn without its name. */

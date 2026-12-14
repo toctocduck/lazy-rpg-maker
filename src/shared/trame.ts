@@ -16,6 +16,7 @@ import {
   here,
   CHARACTERS,
   UNCHAINED_COLOUR,
+  flattenSteps,
   type Character,
   type Condition,
   type Conversation,
@@ -323,11 +324,11 @@ export function buildStoryGraph(project: Project): StoryGraph {
       id: `${SCENE}${scene.id}`,
       kind: 'scene',
       title: scene.name,
-      detail: t('{n} steps', { n: scene.steps.length }),
+      detail: t('{n} steps', { n: flattenSteps(scene.steps).length }),
       chainId: scene.chainId,
       place: { sceneId: scene.id },
       changes: false,
-      words: scene.steps
+      words: flattenSteps(scene.steps)
         .filter((step) => step.kind === 'say')
         .flatMap((step) => (step.kind === 'say' ? step.lines : []))
         .slice(0, 2)

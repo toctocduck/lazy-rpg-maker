@@ -1012,6 +1012,14 @@ button.danger.small {
   color: var(--mint);
 }
 
+.step .fold {
+  min-width: 24px;
+}
+
+.step .copy {
+  font-size: 11px;
+}
+
 button.tiny {
   padding: 2px 7px;
   font-size: 12px;
