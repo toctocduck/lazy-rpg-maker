@@ -178,8 +178,8 @@ export const PRESETS: Preset[] = [
   { id: 'bell', name: 'Bell', instrument: 'sine', duty: 50, envelope: { on: true, start: 15, direction: 'down', length: 7 }, motion: 'off' },
   { id: 'pad', name: 'Pad', instrument: 'saw', duty: 50, envelope: { on: true, start: 8, direction: 'up', length: 5 }, motion: 'chorus' },
   { id: 'pluck', name: 'Pluck', instrument: 'pulse', duty: 12, envelope: { on: true, start: 15, direction: 'down', length: 3 }, motion: 'off' },
-  { id: 'lead', name: 'Lead', instrument: 'saw', duty: 50, envelope: { ...DEFAULT_ENVELOPE }, motion: 'vibrato' },
-  { id: 'strings', name: 'Strings', instrument: 'saw', duty: 75, envelope: { on: true, start: 10, direction: 'up', length: 4 }, motion: 'chorus' },
+  { id: 'lead', name: 'Lead', instrument: 'pulse', duty: 25, envelope: { ...DEFAULT_ENVELOPE }, motion: 'vibrato' },
+  { id: 'strings', name: 'Strings', instrument: 'triangle', duty: 50, envelope: { on: true, start: 10, direction: 'up', length: 4 }, motion: 'chorus' },
   { id: 'flute', name: 'Flute', instrument: 'sine', duty: 50, envelope: { on: true, start: 12, direction: 'up', length: 2 }, motion: 'vibrato' }
 ]
 

@@ -126,7 +126,16 @@ function audio(): AudioContext | null {
   }
   master = context.createGain()
   master.gain.value = MASTER_GAIN
-  master.connect(context.destination)
+  // A soft compressor glues the tracks together before the master gain: four
+  // voices stacking past full scale is what clips into harshness.
+  const comp = context.createDynamicsCompressor()
+  comp.threshold.value = -16
+  comp.knee.value = 24
+  comp.ratio.value = 3
+  comp.attack.value = 0.006
+  comp.release.value = 0.28
+  master.connect(comp)
+  comp.connect(context.destination)
   bus = context.createGain()
   bus.gain.value = 1
   bus.connect(master)
@@ -222,10 +231,10 @@ function scheduleDrum(
   gain.connect(out)
   const envelope = (peak: number, decay: number, hold = 0.004): void => {
     gain.gain.setValueAtTime(0, at)
-    gain.gain.linearRampToValueAtTime(peak, at + 0.002)
+    gain.gain.linearRampToValueAtTime(peak, at + 0.005)
     if (hold > 0.004) gain.gain.linearRampToValueAtTime(peak * 0.6, at + hold)
-    gain.gain.exponentialRampToValueAtTime(0.0005, at + Math.max(0.02, decay))
-    gain.gain.linearRampToValueAtTime(0, at + Math.max(0.03, decay + 0.02))
+    gain.gain.exponentialRampToValueAtTime(0.0005, at + Math.max(0.03, decay))
+    gain.gain.linearRampToValueAtTime(0, at + Math.max(0.05, decay + 0.03))
   }
   const sine = (from: number, to: number, decay: number, peak: number): void => {
     const osc = ctx.createOscillator()
@@ -258,7 +267,7 @@ function scheduleDrum(
 
   switch (drum) {
     case 'kick':
-      sine(150, 45, 0.22, 0.9 * level)
+      sine(150, 45, 0.26, 0.78 * level)
       return
     case 'tom':
       sine(240, 110, 0.18, 0.7 * level)
@@ -270,8 +279,8 @@ function scheduleDrum(
       osc.type = 'triangle'
       osc.frequency.setValueAtTime(190, at)
       body.gain.setValueAtTime(0, at)
-      body.gain.linearRampToValueAtTime(0.35 * level, at + 0.002)
-      body.gain.exponentialRampToValueAtTime(0.0005, at + 0.09)
+      body.gain.linearRampToValueAtTime(0.35 * level, at + 0.004)
+      body.gain.exponentialRampToValueAtTime(0.0005, at + 0.11)
       osc.connect(body)
       body.connect(out)
       osc.start(at)
@@ -300,8 +309,8 @@ function scheduleDrum(
         source.playbackRate.value = 2.6
         const burst = ctx.createGain()
         burst.gain.setValueAtTime(0, at + offset)
-        burst.gain.linearRampToValueAtTime(0.4 * level, at + offset + 0.002)
-        burst.gain.exponentialRampToValueAtTime(0.0005, at + offset + 0.05)
+        burst.gain.linearRampToValueAtTime(0.4 * level, at + offset + 0.004)
+        burst.gain.exponentialRampToValueAtTime(0.0005, at + offset + 0.06)
         source.connect(burst)
         burst.connect(out)
         source.start(at + offset)
@@ -334,14 +343,16 @@ function scheduleMelody(
   envelope: Envelope | null = null
 ): void {
   if (at < 0 || duration <= 0 || volume <= 0) return
-  const level = gainOf(volume) * 0.6
+  // Notes sit a little lower and start with a soft attack: a 4 ms click at the
+  // start of every note is most of what the ear reads as harsh.
+  const level = gainOf(volume) * 0.5
   const gain = ctx.createGain()
   gain.connect(out)
   const end = at + duration
-  const release = instrument === 'noise' ? 0.01 : 0.03
-  const attack = voice ? Math.min(voice.attack, Math.max(0.004, duration * 0.8)) : 0.004
+  const release = instrument === 'noise' ? 0.02 : 0.07
+  const attack = voice ? Math.min(voice.attack, Math.max(0.008, duration * 0.8)) : 0.012
   const fall = voice ? Math.min(voice.fall, Math.max(0.01, duration - attack)) : 0
-  const held = voice ? voice.hold : instrument === 'noise' ? 0.4 : 0.72
+  const held = voice ? voice.hold : instrument === 'noise' ? 0.5 : 0.8
   // The APU-style envelope shapes the plain oscillators only: a sampled voice
   // already carries its own attack and decay.
   const env = !voice && envelope && envelope.on ? envelope : null
@@ -503,9 +514,12 @@ interface ToneSpec {
 }
 
 /** A filter per track: the four tones, and the one that does nothing. */
-const TONES: Record<ToneId, ToneSpec> = {
-  off: { type: 'lowpass', frequency: 18000, q: 0.0001 },
-  warm: { type: 'lowpass', frequency: 2600, q: 0.9 },
+// "off" is not "no filter": every track goes through a gentle lowpass, because
+// the raw upper harmonics of a square or a saw are what sounds harsh. 7200 Hz
+// keeps the retro character and takes the edge off.
+export const TONES: Record<ToneId, ToneSpec> = {
+  off: { type: 'lowpass', frequency: 7200, q: 0.5 },
+  warm: { type: 'lowpass', frequency: 2400, q: 0.8 },
   bright: { type: 'highpass', frequency: 700, q: 0.7 },
   thin: { type: 'bandpass', frequency: 1200, q: 1.4 }
 }
@@ -929,7 +943,15 @@ export async function renderWav(song: Song, rate = 32000): Promise<Blob> {
   const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(seconds * rate)), rate)
   const volume = offline.createGain()
   volume.gain.value = MASTER_GAIN
-  volume.connect(offline.destination)
+  // The same soft compressor the live mix uses, so a wave file sounds like the game.
+  const comp = offline.createDynamicsCompressor()
+  comp.threshold.value = -16
+  comp.knee.value = 24
+  comp.ratio.value = 3
+  comp.attack.value = 0.006
+  comp.release.value = 0.28
+  volume.connect(comp)
+  comp.connect(offline.destination)
   const built = buildRig(offline, song, volume)
   song.tracks.forEach((track, index) => {
     scheduleTrack(offline, built.tracks[index].input, song, track, 0.05, built.tracks[index].vibrato)

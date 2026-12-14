@@ -99,7 +99,7 @@ describe('the envelope in the model', () => {
 })
 
 describe('scheduling a note with an envelope', () => {
-  const level = gainOf(12) * 0.6
+  const level = gainOf(12) * 0.5
 
   it('sweeps down to silence when the direction is down', () => {
     const linears = oneNote({ on: true, start: 15, direction: 'down', length: 3 }).filter(
@@ -117,11 +117,11 @@ describe('scheduling a note with an envelope', () => {
     expect(linears.some((ramp) => ramp.value > level * 0.9 && ramp.time > 0.1)).toBe(true)
   })
 
-  it('holds the note as before when the envelope is off', () => {
+  it('holds the note softly when the envelope is off', () => {
     const linears = oneNote({ on: false, start: 15, direction: 'down', length: 3 }).filter(
       (ramp) => ramp.kind === 'linear'
     )
     expect(linears[0].value).toBeCloseTo(level, 5)
-    expect(linears.some((ramp) => Math.abs(ramp.value - level * 0.72) < 1e-9)).toBe(true)
+    expect(linears.some((ramp) => Math.abs(ramp.value - level * 0.8) < 1e-9)).toBe(true)
   })
 })
