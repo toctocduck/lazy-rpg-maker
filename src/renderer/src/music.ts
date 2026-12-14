@@ -34,7 +34,10 @@ import {
   MEDIAS,
   MOTIONS,
   TONES,
+  PRESETS,
+  applyPreset,
   clipOf,
+  presetOf,
   drumName,
   emptyPattern,
   fitNotes,
@@ -487,12 +490,21 @@ function trackPanel(song: Song): HTMLElement {
   box.append(field(t('This channel is'), role))
 
   if (track.role === 'melody') {
-    // The plain oscillators first, then a group for every bank: an ocarina is a
-    // choice of the same weight as a pulse wave, and the list says where it comes
-    // from without a second window.
-    const options: Array<{ value: string; label: string; group?: string }> = INSTRUMENTS.filter(
-      (id) => id !== 'noise'
-    ).map((id) => ({ value: `osc:${id}`, label: instrumentName(id), group: t('Oscillators') }))
+    // Named presets first, then the plain oscillators, then a group for every
+    // bank: an ocarina is a choice of the same weight as a pulse wave, and the
+    // list says where each one comes from without a second window.
+    const worn = presetOf(track)
+    const options: Array<{ value: string; label: string; group?: string }> = PRESETS.map((preset) => ({
+      value: `preset:${preset.id}`,
+      label: t(preset.name),
+      group: t('Presets')
+    })).concat(
+      INSTRUMENTS.filter((id) => id !== 'noise').map((id) => ({
+        value: `osc:${id}`,
+        label: instrumentName(id),
+        group: t('Oscillators')
+      }))
+    )
     for (const bank of BANKS) {
       // The sampled bank is offered only when its instruments are on the disk:
       // a list of voices that play nothing is a list that lies.
@@ -503,13 +515,19 @@ function trackPanel(song: Song): HTMLElement {
     }
     const instrument = selectOf(
       options,
-      track.voice ? `bank:${track.voice}` : `osc:${track.instrument}`
+      track.voice ? `bank:${track.voice}` : worn ? `preset:${worn.id}` : `osc:${track.instrument}`
     )
     instrument.dataset.field = 'Instrument'
     instrument.addEventListener('change', () => {
       handlers?.begin()
       const chosen = instrument.value
-      if (chosen.startsWith('bank:')) {
+      if (chosen.startsWith('preset:')) {
+        // A preset writes its whole recipe into the track; every field stays
+        // editable afterwards, and the list falls back to the raw wave as
+        // soon as one of them is touched.
+        const preset = PRESETS.find((one) => one.id === chosen.slice(7))
+        if (preset) applyPreset(track, preset)
+      } else if (chosen.startsWith('bank:')) {
         const voice = voiceOf(chosen.slice(5))
         track.voice = voice?.id ?? null
         // The oscillator under the voice is what the drums, the noise channel and

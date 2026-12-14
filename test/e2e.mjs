@@ -2929,12 +2929,12 @@ async function run(language, port, expected) {
     // The banks: the instrument of a melody lane is a list of oscillators and,
     // under its own heading, the voices of the palette.
     check(
-      `${expected.lang}: the instrument list has a group for the oscillators and one for the palette`,
+      `${expected.lang}: the instrument list has a group for the presets, one for the oscillators and one for the palette`,
       (await page.evaluate(`(() => {
         const select = [...document.querySelectorAll('#music-body select')].find((one) => one.dataset.field === 'Instrument')
         if (!select) return false
         const groups = [...select.querySelectorAll('optgroup')].map((one) => one.label)
-        return groups.length === 2
+        return groups.length === 3
       })()`)) === true
     )
     const wornVoice = await page.evaluate(`(() => {
@@ -3111,6 +3111,33 @@ async function run(language, port, expected) {
       JSON.stringify(withEnv.music.songs[0].tracks[0].envelope) ===
         JSON.stringify({ on: true, start: 9, direction: 'up', length: 3 }),
       `envelope ${JSON.stringify(withEnv.music.songs[0].tracks[0].envelope)}`
+    )
+
+    // A named preset writes its whole recipe into the channel at once.
+    await page.evaluate(`(() => {
+      const select = [...document.querySelectorAll('#music-body select')].find((one) => one.dataset.field === 'Instrument')
+      select.value = 'preset:bell'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(600)
+    const withPreset = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    const presetTrack = withPreset.music.songs[0].tracks[0]
+    check(
+      `${expected.lang}: a preset sets the wave, the duty, the envelope and the movement at once`,
+      presetTrack.instrument === 'sine' &&
+        presetTrack.duty === 50 &&
+        presetTrack.motion === 'off' &&
+        presetTrack.voice === null &&
+        JSON.stringify(presetTrack.envelope) ===
+          JSON.stringify({ on: true, start: 15, direction: 'down', length: 7 }),
+      `track ${JSON.stringify({ instrument: presetTrack.instrument, duty: presetTrack.duty, envelope: presetTrack.envelope })}`
+    )
+    check(
+      `${expected.lang}: and the list shows the preset the channel now wears`,
+      (await page.evaluate(`(() => {
+        const select = [...document.querySelectorAll('#music-body select')].find((one) => one.dataset.field === 'Instrument')
+        return select && select.value
+      })()`)) === 'preset:bell'
     )
 
     // The scale: a click outside it lands on the nearest note that is inside.

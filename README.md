@@ -1219,8 +1219,11 @@ was taken from each. Naming them costs a paragraph and is the honest thing to do
   facts of a machine are not owned by anybody.
 - **demake-synth**, the FM-1 firmware by Iñigo Hernández (GPL-3.0): the way a small
   synthesizer is laid out — a character per patch, a movement on it, then a colour
-  and a medium over the whole mix — and the names of the last two. No code was
-  copied: a licence is not a suggestion, and the idea is what was needed.
+  and a medium over the whole mix — and the names of the last two, plus the
+  categories its factory sounds are sold in (keys, bass, brass, bells, pads).
+  The instrument presets in the music editor are this maker's own recipes, tuned
+  by ear over its oscillators. No code, sample, preset or parameter was copied:
+  a licence is not a suggestion, and the idea is what was needed.
 - **Yarn Spinner** (MIT) and **ink**, with its editor **Inky** (MIT, inkle): a
   story told as a graph of nodes with gates between them, and the habit of looking
   at that graph from above instead of reading it as a script. The shapes of the

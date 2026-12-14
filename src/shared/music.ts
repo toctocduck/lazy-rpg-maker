@@ -154,6 +154,62 @@ export interface Envelope {
 
 export const DEFAULT_ENVELOPE: Envelope = { on: false, start: 15, direction: 'down', length: 3 }
 
+/**
+ * A named recipe over a track's own fields: picking one sets the wave, the
+ * duty, the volume envelope and the movement at once, and every field stays
+ * editable afterwards, so a preset is a starting point and not a cage. The
+ * names follow the categories small synths are sold in — keys, bass, brass,
+ * bells, pads; the parameters are this maker's own, written by ear.
+ */
+export interface Preset {
+  id: string
+  name: string
+  instrument: InstrumentId
+  duty: Duty
+  envelope: Envelope
+  motion: MotionId
+}
+
+export const PRESETS: Preset[] = [
+  { id: 'epiano', name: 'E. Piano', instrument: 'pulse', duty: 25, envelope: { on: true, start: 15, direction: 'down', length: 2 }, motion: 'off' },
+  { id: 'organ', name: 'Organ', instrument: 'triangle', duty: 50, envelope: { ...DEFAULT_ENVELOPE }, motion: 'off' },
+  { id: 'bass', name: 'FM Bass', instrument: 'sine', duty: 50, envelope: { on: true, start: 15, direction: 'down', length: 4 }, motion: 'off' },
+  { id: 'brass', name: 'Brass', instrument: 'saw', duty: 50, envelope: { on: true, start: 15, direction: 'up', length: 2 }, motion: 'off' },
+  { id: 'bell', name: 'Bell', instrument: 'sine', duty: 50, envelope: { on: true, start: 15, direction: 'down', length: 7 }, motion: 'off' },
+  { id: 'pad', name: 'Pad', instrument: 'saw', duty: 50, envelope: { on: true, start: 8, direction: 'up', length: 5 }, motion: 'chorus' },
+  { id: 'pluck', name: 'Pluck', instrument: 'pulse', duty: 12, envelope: { on: true, start: 15, direction: 'down', length: 3 }, motion: 'off' },
+  { id: 'lead', name: 'Lead', instrument: 'saw', duty: 50, envelope: { ...DEFAULT_ENVELOPE }, motion: 'vibrato' },
+  { id: 'strings', name: 'Strings', instrument: 'saw', duty: 75, envelope: { on: true, start: 10, direction: 'up', length: 4 }, motion: 'chorus' },
+  { id: 'flute', name: 'Flute', instrument: 'sine', duty: 50, envelope: { on: true, start: 12, direction: 'up', length: 2 }, motion: 'vibrato' }
+]
+
+function sameEnvelope(a: Envelope, b: Envelope): boolean {
+  return a.on === b.on && a.start === b.start && a.direction === b.direction && a.length === b.length
+}
+
+/** The preset a track's fields match exactly, or null when they are custom. */
+export function presetOf(track: Track): Preset | null {
+  if (track.voice) return null
+  return (
+    PRESETS.find(
+      (preset) =>
+        preset.instrument === track.instrument &&
+        preset.duty === track.duty &&
+        preset.motion === track.motion &&
+        sameEnvelope(preset.envelope, track.envelope)
+    ) ?? null
+  )
+}
+
+/** Writes a preset into a track: the wave, the duty, the envelope, the movement. */
+export function applyPreset(track: Track, preset: Preset): void {
+  track.voice = null
+  track.instrument = preset.instrument
+  track.duty = preset.duty
+  track.envelope = { ...preset.envelope }
+  track.motion = preset.motion
+}
+
 /** The colour of the whole mix, from clean to ruined. */
 export type ColourId = 'off' | 'warm' | 'drive' | 'crush'
 
