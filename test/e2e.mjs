@@ -313,9 +313,9 @@ async function run(language, port, expected) {
     await page.evaluate('document.getElementById("welcome-template").click()')
     await sleep(400)
     check(
-      `${expected.lang}: the picker lists the ready templates and the one announced`,
+      `${expected.lang}: the picker lists four ready templates`,
       (await page.evaluate('document.querySelectorAll("#template-body .template-row").length')) === 4 &&
-        (await page.evaluate('document.querySelectorAll("#template-body .template-row.soon").length')) === 1
+        (await page.evaluate('document.querySelectorAll("#template-body .template-row.soon").length')) === 0
     )
     await page.evaluate('document.querySelector(\'[data-template="lazy-village"]\').click()')
     await sleep(200)
@@ -3164,9 +3164,9 @@ async function runBeasts(port) {
     await page.evaluate('document.getElementById("welcome-template").click()')
     await sleep(400)
     check(
-      'beasts: the picker lists the ready templates and the one announced',
+      'beasts: the picker lists four ready templates',
       (await page.evaluate('document.querySelectorAll("#template-body .template-row").length')) === 4 &&
-        (await page.evaluate('document.querySelectorAll("#template-body .template-row.soon").length')) === 1
+        (await page.evaluate('document.querySelectorAll("#template-body .template-row.soon").length')) === 0
     )
     await page.evaluate('document.querySelector(\'[data-template="combat-beasts"]\').click()')
     await sleep(200)
@@ -3288,9 +3288,9 @@ async function runCozyFarm(port) {
     await page.evaluate('document.getElementById("welcome-template").click()')
     await sleep(400)
     check(
-      'farm: the picker lists the ready templates and the one announced',
+      'farm: the picker lists four ready templates',
       (await page.evaluate('document.querySelectorAll("#template-body .template-row").length')) === 4 &&
-        (await page.evaluate('document.querySelectorAll("#template-body .template-row.soon").length')) === 1
+        (await page.evaluate('document.querySelectorAll("#template-body .template-row.soon").length')) === 0
     )
     await page.evaluate('document.querySelector(\'[data-template="cozy-farm"]\').click()')
     await sleep(200)
@@ -3384,6 +3384,127 @@ async function runCozyFarm(port) {
   }
 }
 
+// Cardteller of the Year: the two linked ages, on its own window.
+async function runCardteller(port) {
+  console.log('\n== Cardteller of the Year template ==')
+  const app = await launch(port, 'en-US')
+  let page = null
+  try {
+    const target = await waitForPage(port, (url) => !url.startsWith('file:///tmp'))
+    page = await Cdp.connect(target.webSocketDebuggerUrl)
+    await page.send('Runtime.enable')
+    await page.send('Log.enable')
+    await page.front()
+    await sleep(1400)
+
+    const press = async (code, key, vk) => {
+      await page.send('Input.dispatchKeyEvent', { type: 'keyDown', code, key, windowsVirtualKeyCode: vk })
+      await page.send('Input.dispatchKeyEvent', { type: 'keyUp', code, key, windowsVirtualKeyCode: vk })
+    }
+
+    await page.evaluate('document.getElementById("welcome-template").click()')
+    await sleep(400)
+    check(
+      'cardteller: the picker lists four ready templates',
+      (await page.evaluate('document.querySelectorAll("#template-body .template-row").length')) === 4 &&
+        (await page.evaluate('document.querySelectorAll("#template-body .template-row.soon").length')) === 0
+    )
+    await page.evaluate('document.querySelector(\'[data-template="vuvuzela-of-ages"]\').click()')
+    await sleep(200)
+    await page.evaluate('document.getElementById("template-use").click()')
+    await sleep(900)
+    check(
+      'cardteller: Cardteller of the Year opens from the picker, with its own name',
+      (await page.evaluate('document.getElementById("welcome-overlay").classList.contains("hidden")')) === true &&
+        (await page.evaluate('document.getElementById("game-name").value')) === 'Cardteller of the Year',
+      `name is ${await page.evaluate('document.getElementById("game-name").value')}`
+    )
+    check(
+      'cardteller: the two ages and the cottage are three scenes',
+      (await page.evaluate('document.querySelectorAll("#places option").length')) === 3
+    )
+
+    // The scene index: the two ages side by side, the cottage nested under the present.
+    await page.evaluate('document.getElementById("world").click()')
+    await sleep(600)
+    const codes = await page.evaluate(
+      '[...document.querySelectorAll(".scene-row .code")].map((node) => node.textContent).join(",")'
+    )
+    check(
+      'cardteller: the scene index numbers the ages and nests the cottage',
+      codes === '0001,0002,00010001',
+      `codes ${codes}`
+    )
+    await page.evaluate('document.querySelector(".view[data-view=world] .view-back").click()')
+    await sleep(400)
+
+    // Rules: turn fights, and the Checks tab has nothing to say.
+    await page.evaluate('document.getElementById("rules").click()')
+    await sleep(500)
+    await page.evaluate('document.querySelector(".view[data-view=rules] .rules-tabs [data-tab=checks]").click()')
+    await sleep(400)
+    check(
+      'cardteller: the checks find no problems in the template',
+      (await page.evaluate('document.querySelectorAll(".view[data-view=rules] .rules-panel[data-tab=checks] ul.issues li").length')) === 0 &&
+        (await page.evaluate('document.querySelector(".view[data-view=rules] .rules-panel[data-tab=checks] .muted")?.textContent.trim()')) ===
+          'No problems found.'
+    )
+    await page.evaluate('document.querySelector(".view[data-view=rules] .view-back").click()')
+    await sleep(400)
+
+    // The autosave carries the two ages, the stones and the three songs.
+    const draft = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      'cardteller: the autosave carries the two ages, the stones and the songs',
+      draft.places.length === 3 &&
+        draft.places[0].portals.filter((p) => p.kind === 'teleport').length === 2 &&
+        draft.places[1].portals.filter((p) => p.kind === 'teleport').length === 2 &&
+        draft.music.songs.length === 3 &&
+        draft.quests.length === 2 &&
+        draft.scenes.filter((s) => s.kind === 'story').length === 2,
+      JSON.stringify({
+        places: draft.places.length,
+        stones: draft.places[0].portals.filter((p) => p.kind === 'teleport').length,
+        songs: draft.music.songs.length
+      })
+    )
+
+    // Play: the menu, a new game, and the present village on the screen.
+    await page.evaluate('window.dispatchEvent(new KeyboardEvent("keydown", { key: "F5" }))')
+    await sleep(500)
+    check(
+      'cardteller: Play opens the game',
+      (await page.evaluate('document.getElementById("play-overlay").classList.contains("hidden")')) === false
+    )
+    await sleep(3600)
+    await press('Enter', 'Enter', 13)
+    await sleep(900)
+    const lit = await page.evaluate(`(() => {
+      const canvas = document.getElementById('play-canvas')
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
+      let n = 0
+      for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] > 120) n += 1
+      return n
+    })()`)
+    check(
+      'cardteller: a new game draws the present village',
+      (await page.evaluate('document.getElementById("play-canvas").width')) > 100 && lit > 400,
+      `lit ${lit}`
+    )
+    await page.screenshot('en-cardteller-world.png')
+    check('cardteller: the template plays without errors', page.problems.length === 0, page.problems.join(' | '))
+  } finally {
+    page?.close()
+    app.process.kill('SIGTERM')
+    await sleep(400)
+    if (!app.process.killed) app.process.kill('SIGKILL')
+    if (failures > 0) {
+      console.log('\n--- app log ---')
+      console.log(app.log.join('').slice(-2000))
+    }
+  }
+}
+
 // The workshop speaks English only, so the end-to-end run drives the English
 // window. LAZY_E2E_LANG stays as the way to run a single pass by hand.
 const only = process.env.LAZY_E2E_LANG ?? ''
@@ -3414,6 +3535,7 @@ if (!only || only === 'en-US')
 
 if (!only || only === 'en-US') await runBeasts(9342)
 if (!only || only === 'en-US') await runCozyFarm(9343)
+if (!only || only === 'en-US') await runCardteller(9344)
 
 
 console.log(`\nScreenshots in ${SHOTS}`)

@@ -33,6 +33,7 @@ import {
 import { DEFAULT_MUSIC } from './music'
 import { createCombatBeastsProject } from './template-combat-beasts'
 import { createCozyFarmProject } from './template-cozy-farm'
+import { createCardtellerProject } from './template-vuvuzela'
 
 /** Grounds are looked up by name: adding a tile never shifts this world. */
 function indexOf(name: string): number {
@@ -524,9 +525,10 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: 'vuvuzela-of-ages',
-    name: 'Vuvuzela of Ages',
+    name: 'Cardteller of the Year',
     blurb: 'A top-down adventure with two linked worlds, in the style of Oracle of Seasons and Ages.',
-    soon: true
+    soon: false,
+    make: createCardtellerProject
   }
 ]
 

@@ -175,11 +175,12 @@ game: a town with a lab, a route of tall grass with five wild beasts that fight
 when you touch them, turn fights with types and capture, a fight errand from the
 professor, and its own beast sprite sheet — and *Cozy Farm*: a fenced field with
 crops, a pond, a barn, a cat and a horse, a clock of the game's own with day and
-night, two errands from two different people, no fighting at all. Announced as
-coming soon: *Vuvuzela of Ages* (a top-down adventure with two linked worlds, in
-the style of Oracle of Seasons and Ages). Every template is a normal project:
-change anything in it. **File → New project…** (Ctrl+N) starts again from the
-panel when the project in hand is done.
+night, two errands from two different people, no fighting at all — and
+*Cardteller of the Year*: the same village in the present and long ago, joined
+by glowing stones on the same cells of both worlds, a chest that exists only in
+the past, a golem to beat there, and a different song for each age. Every
+template is a normal project: change anything in it. **File → New project…**
+(Ctrl+N) starts again from the panel when the project in hand is done.
 
 A new project starts at its own menu: *new game*, and *continue* when there is
 something to resume. Turning that off is a choice of the project, and then Play
