@@ -2,16 +2,14 @@
 // cannot walk through walls, an HTML export that stays intact, and a complete
 // Italian translation.
 
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 import { AI_SITES, DEFAULT_AI, findAi } from '../src/shared/ai'
-import { BANKS } from '../src/shared/banks'
 import {
   here,
-  CHAIN_COLOUR_NAMES,
   CHARACTER_HEIGHT,
   CHARACTERS,
   FEET_IN_CELL,
@@ -55,17 +53,13 @@ import {
   type Zone,
   setTile,
   tileAt,
-  CATEGORY_LABELS,
   COMBAT_KINDS,
   COMBAT_SYSTEMS,
   PORTAL_KINDS,
   TILE_INDEX,
   buildInsideScene,
   dayPhase,
-  JOURNAL_STATE_NAMES,
-  PHASE_NAMES,
   phaseLight,
-  QUEST_KINDS,
   battleSceneSteps,
   type CharacterKind,
   type PortalKind,
@@ -73,7 +67,6 @@ import {
   type Scene,
   type SceneStep
 } from '../src/shared/doc'
-import { BUILDING_PRESETS } from '../src/shared/buildings'
 import {
   DROWN_SECONDS,
   NOTICE_SECONDS,
@@ -157,7 +150,6 @@ import {
   maskBlocksBox,
   tileMask
 } from '../src/shared/collision'
-import { STORY_KIND_LABEL } from '../src/shared/trame'
 import { COLOURS_PER_DRAWING, PALETTE } from '../src/shared/palette'
 import { FINISHES, FINISH_SPECS, finishName, finishPixels } from '../src/shared/look'
 import { Controller, DEAD_ZONE, readPad, type PadLike } from '../src/shared/gamepad'
@@ -185,15 +177,13 @@ import {
   createProjectOfSize,
   createStarterProject
 } from '../src/shared/starter-world'
-import { ITALIAN } from '../src/shared/testi-it'
 import {
   DEFAULT_PREFS,
   THEMES,
   normalizePrefs,
-  prefsLanguage,
   type ThemeId
 } from '../src/shared/prefs'
-import { englishOf, languageFromSystem, setLanguage, t } from '../src/shared/i18n'
+import { t } from '../src/shared/i18n'
 
 /** Nobody pressed anything. */
 const NO_INPUT = { up: false, down: false, left: false, right: false }
@@ -1381,171 +1371,8 @@ describe('the game window', () => {
   })
 })
 
-describe('languages', () => {
-  it('reads the system code', () => {
-    expect(languageFromSystem('it-IT')).toBe('it')
-    expect(languageFromSystem('it')).toBe('it')
-    expect(languageFromSystem('en-GB')).toBe('en')
-    expect(languageFromSystem('fr-FR')).toBe('en')
-    expect(languageFromSystem(null)).toBe('en')
-    expect(languageFromSystem(undefined)).toBe('en')
-  })
 
-  it('builds the starter world in the language that is set', () => {
-    // The world is created after the language is known; if that order ever
-    // flips, an Italian user gets an English village and this fails.
-    setLanguage('it')
-    const italian = createStarterProject()
-    expect(italian.name).toBe('Il villaggio dei pigri')
-    expect(here(italian).characters.find((c) => c.kind === 'farmer')?.lines[0]).toBe('Bel tempo, oggi.')
 
-    setLanguage('en')
-    const english = createStarterProject()
-    expect(english.name).toBe('The lazy village')
-    expect(here(english).characters.find((c) => c.kind === 'farmer')?.lines[0]).toBe(
-      'Nice weather today.'
-    )
-  })
-
-  it('falls back to English, and translates when asked', () => {
-    setLanguage('en')
-    expect(t('Saved')).toBe('Saved')
-    setLanguage('it')
-    expect(t('Saved')).toBe('Salvato')
-    expect(t('Project loaded: {name}', { name: 'Casa' })).toBe('Progetto caricato: Casa')
-    // A phrase with no translation stays as it is: never a blank screen.
-    expect(t('Phrase nobody translated')).toBe('Phrase nobody translated')
-    setLanguage('en')
-  })
-})
-
-describe('the Italian translation', () => {
-  it('covers every phrase the app can show', () => {
-    const missing = [...allPhrases()].filter((phrase) => !ITALIAN[phrase])
-    expect(missing).toEqual([])
-  })
-
-  it('walks back from a translation to the English phrase a field is named by', () => {
-    // A field is named on its control by the English label, so an Italian window
-    // has to find it from what is written on screen.
-    expect(englishOf('Font')).toBe('Font')
-    expect(englishOf('Carattere')).toBe('Font')
-    expect(englishOf('Dimensione del testo')).toBe('Text size')
-    expect(englishOf('Il diario')).toBe('The journal')
-    // Something never translated comes back untouched instead of vanishing.
-    expect(englishOf('A phrase nobody translated')).toBe('A phrase nobody translated')
-  })
-
-  it('has no translations for phrases that no longer exist', () => {
-    const phrases = allPhrases()
-    const stale = Object.keys(ITALIAN).filter((key) => !phrases.has(key))
-    expect(stale).toEqual([])
-  })
-})
-
-/**
- * Every phrase the app can show: the literals passed to t(), the static HTML
- * text, and the names and lines that come from data instead of a t() call.
- */
-function allPhrases(): Set<string> {
-  const phrases = new Set<string>(collectPhrases())
-  for (const tile of TILES) phrases.add(tile.name)
-  for (const site of AI_SITES) phrases.add(site.note)
-  // The colours of the story map are data too: a person picks one by its name.
-  for (const name of Object.values(CHAIN_COLOUR_NAMES)) phrases.add(name)
-  for (const kind of Object.keys(PORTALS) as PortalKind[]) {
-    phrases.add(PORTALS[kind].name)
-    // The line a train or a ferry writes on the black travels through t() too.
-    if (PORTALS[kind].card) phrases.add(PORTALS[kind].card as string)
-  }
-  for (const kind of Object.keys(CHARACTERS) as CharacterKind[]) {
-    phrases.add(CHARACTERS[kind].name)
-    for (const line of CHARACTERS[kind].lines) phrases.add(line)
-  }
-  // The building presets are data too: their names travel through t().
-  for (const preset of BUILDING_PRESETS) phrases.add(preset.name)
-  // The shelves of the palette are data as well.
-  for (const name of Object.values(CATEGORY_LABELS)) phrases.add(name)
-  // The quest catalogue is data too: names and pitches travel through t().
-  for (const errand of Object.values(QUEST_KINDS)) {
-    phrases.add(errand.name)
-    phrases.add(errand.pitch)
-  }
-  // The banks of sounds are data: the window offers the name of each bank and
-  // the name of each of its voices, and both travel through t().
-  for (const bank of BANKS) {
-    phrases.add(bank.name)
-    for (const voice of bank.voices) phrases.add(voice.name)
-  }
-  // The clock and the journal choose their words at run time, so the test has
-  // to be told about them.
-  for (const name of Object.values(PHASE_NAMES)) phrases.add(name)
-  // The chips of the story map: the label of each kind of card is data too.
-  for (const name of Object.values(STORY_KIND_LABEL)) phrases.add(name)
-  for (const name of Object.values(JOURNAL_STATE_NAMES)) phrases.add(name)
-  // The combat catalogue is data as well: it ships in English and travels
-  // through t() like every other phrase.
-  for (const system of Object.values(COMBAT_SYSTEMS)) {
-    phrases.add(system.name)
-    phrases.add(system.pitch)
-    if (system.game) phrases.add(system.game)
-    for (const line of system.how) phrases.add(line)
-    for (const part of system.parts) phrases.add(part)
-  }
-  return phrases
-}
-
-/** Every literal passed to t('…') in the code, plus the static HTML text. */
-function collectPhrases(): string[] {
-  const found: string[] = []
-  const add = (value: string): void => {
-    const clean = value.trim()
-    if (clean) found.push(clean)
-  }
-
-  for (const file of sourceFiles(join(ROOT, 'src'))) {
-    if (file.endsWith('i18n.ts') || file.endsWith('testi-it.ts')) continue
-    const text = readFileSync(file, 'utf8')
-    for (const match of text.matchAll(/\bt\(\s*'((?:[^'\\]|\\.)*)'/g)) {
-      add(match[1].replace(/\\'/g, "'"))
-    }
-    for (const match of text.matchAll(/\bt\(\s*"((?:[^"\\]|\\.)*)"/g)) {
-      add(match[1].replace(/\\"/g, '"'))
-    }
-    // A notice is a phrase shown through t() as well, but it travels as a
-    // plain string: the game writes it, the drawing translates it.
-    for (const match of text.matchAll(/\btell\(\s*\w+,\s*'((?:[^'\\]|\\.)*)'/g)) {
-      add(match[1].replace(/\\'/g, "'"))
-    }
-  }
-
-  const html = readFileSync(join(ROOT, 'src/renderer/index.html'), 'utf8')
-  for (const match of html.matchAll(/<(\w+)[^>]*\bdata-i18n\b[^>]*>([^<]+)<\/\1>/g)) {
-    add(match[2])
-  }
-  for (const match of html.matchAll(/data-i18n-title[^>]*\btitle="([^"]+)"/g)) {
-    add(match[1])
-  }
-  // A placeholder is the text of a field that is neither a title nor a label.
-  // The attribute may come either way round, so the tag is taken whole and read
-  // for it.
-  for (const tag of html.matchAll(/<[^>]*data-i18n-placeholder[^>]*>/g)) {
-    const placeholder = /\bplaceholder="([^"]+)"/.exec(tag[0])
-    if (placeholder) add(placeholder[1])
-  }
-
-  return found
-}
-
-function sourceFiles(dir: string): string[] {
-  const files: string[] = []
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name)
-    if (entry.isDirectory()) files.push(...sourceFiles(full))
-    else if (entry.name.endsWith('.ts')) files.push(full)
-  }
-  return files
-}
 
 // ------------------------------- the new parts -------------------------------
 
@@ -4668,11 +4495,10 @@ describe('the preferences of the editor', () => {
 
   it('starts from sane defaults, and refuses rubbish', () => {
     expect(normalizePrefs(null)).toEqual(DEFAULT_PREFS)
-    const broken = normalizePrefs({ theme: 'not-a-theme', language: 'klingon' })
+    const broken = normalizePrefs({ theme: 'not-a-theme' })
     expect(broken.theme).toBe(DEFAULT_PREFS.theme)
-    expect(broken.language).toBe('system')
-    const chosen = normalizePrefs({ theme: 'gruvbox', language: 'it' })
-    expect(chosen).toEqual({ language: 'it', theme: 'gruvbox' })
+    const chosen = normalizePrefs({ theme: 'gruvbox' })
+    expect(chosen).toEqual({ theme: 'gruvbox' })
     // The keys of the helper and of the voice are still in some files on the
     // disk: they are read and written no more, and an old file must not fail.
     const old = normalizePrefs({
@@ -4687,15 +4513,7 @@ describe('the preferences of the editor', () => {
       kokoroVoiceM: 'bm_george',
       voiceBody: 'F'
     })
-    expect(old).toEqual({ language: 'system', theme: 'nord' })
-  })
-
-  it('asks the system when nobody chose a language', () => {
-    expect(prefsLanguage(DEFAULT_PREFS, 'it-IT')).toBe('it')
-    expect(prefsLanguage(DEFAULT_PREFS, 'en-GB')).toBe('en')
-    expect(prefsLanguage(DEFAULT_PREFS, '')).toBe('en')
-    expect(prefsLanguage({ ...DEFAULT_PREFS, language: 'it' }, 'en-US')).toBe('it')
-    expect(prefsLanguage({ ...DEFAULT_PREFS, language: 'en' }, 'it-IT')).toBe('en')
+    expect(old).toEqual({ theme: 'nord' })
   })
 })
 

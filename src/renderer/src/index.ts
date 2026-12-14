@@ -57,13 +57,11 @@ import { pngSize, type SheetProblem } from '../../shared/assets'
 import { canStamp, stampBuilding } from '../../shared/buildings'
 import { importSheet } from '../../shared/sheets'
 import {
-  currentLanguage,
-  setLanguage,
+
   t,
-  translationCount
 } from '../../shared/i18n'
 import { History } from '../../shared/history'
-import { THEMES, findTheme, normalizePrefs, prefsLanguage, type AppPrefs } from '../../shared/prefs'
+import { THEMES, findTheme, normalizePrefs, type AppPrefs } from '../../shared/prefs'
 import { createEmptyProject, createStarterProject } from '../../shared/starter-world'
 import { openWelcome, type WelcomeHandlers } from './welcome'
 import { cachedDrawings } from '../../shared/art'
@@ -206,7 +204,7 @@ function hideToast(): void {
 }
 
 function translatePage(): void {
-  document.documentElement.lang = currentLanguage()
+  document.documentElement.lang = 'en'
   for (const node of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
     const text = node.textContent?.trim() ?? ''
     if (text) node.textContent = t(text)
@@ -1560,7 +1558,6 @@ async function showAbout(): Promise<void> {
     [t('Chrome'), info.chrome],
     [t('Node'), info.node],
     [t('Platform'), `${info.platform} ${info.arch}`],
-    [t('Translated phrases'), String(translationCount())],
     [t('Drawings ready'), String(cachedDrawings())]
   ]
   for (const [key, value] of rows) {
@@ -1967,35 +1964,20 @@ async function savePrefs(): Promise<void> {
 }
 
 async function loadPrefs(): Promise<void> {
-  let system = ''
-  try {
-    system = await window.lazy.system.language()
-  } catch {
-    system = ''
-  }
   try {
     const raw = await window.lazy.prefs.read()
     prefs = normalizePrefs(raw ? JSON.parse(raw) : null)
   } catch {
     prefs = normalizePrefs(null)
   }
-  setLanguage(prefsLanguage(prefs, system))
   applyTheme()
 }
 
 const prefsHandlers: PrefsHandlers = {
   set(key, value) {
-    // The language needs every screen rebuilt, and one corner of the app is the
-    // application menu, which lives in the main process: a reload is the only
-    // honest way to get all of it.
-    const wasLanguage = key === 'language' && prefs.language !== value
     prefs = { ...prefs, [key]: value }
     applyTheme()
     void savePrefs()
-    if (wasLanguage) {
-      window.location.reload()
-      return
-    }
     buildPrefs(prefs, prefsHandlers)
   },
   close() {

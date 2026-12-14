@@ -1,7 +1,7 @@
 // The windows: world, scenes, rules, quests, items, preferences.
 // Plain forms: they read the project and report changes, they draw nothing.
 
-import { LANGUAGE_CHOICES, THEMES, type AppPrefs } from '../../shared/prefs'
+import { THEMES, type AppPrefs } from '../../shared/prefs'
 import {
   here,
   placeById,
@@ -2093,24 +2093,9 @@ export interface PrefsHandlers {
   close(): void
 }
 
-/** The three answers to "which language": the system, English, Italian. */
-function languageName(choice: string): string {
-  if (choice === 'en') return t('English')
-  if (choice === 'it') return t('Italiano')
-  return t('The language of the system')
-}
-
 export function buildPrefs(prefs: AppPrefs, handlers: PrefsHandlers): void {
   const body = el('prefs-body')
   body.replaceChildren()
-
-  const language = selectOf(
-    LANGUAGE_CHOICES.map((choice) => ({ value: choice, label: languageName(choice) })),
-    prefs.language
-  )
-  language.addEventListener('change', () =>
-    handlers.set('language', language.value as AppPrefs['language'])
-  )
 
   // The themes go by their own names: Monokai is Monokai everywhere. A small
   // swatch of each shows what it does to the window.
@@ -2128,8 +2113,6 @@ export function buildPrefs(prefs: AppPrefs, handlers: PrefsHandlers): void {
   }
 
   body.append(
-    field(t('Language'), language),
-    make('p', 'muted', t('Changing the language reopens the window.')),
     field(t('Theme'), theme),
     swatch,
     make('p', 'muted', t('The well-known palettes: colours only.'))

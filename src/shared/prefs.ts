@@ -1,11 +1,10 @@
 // The preferences of the software itself: not of the project.
 //
 // A project says how a game looks; this file says how the workshop looks,
-// which language the editor speaks and which colours it wears. They live in a
-// small file in the user folder, beside the automatic save, because a
-// preference belongs to the person, not to the game they are making.
-
-import type { Language } from './i18n'
+// which colours it wears. They live in a small file in the user folder, beside
+// the automatic save, because a preference belongs to the person, not to the
+// game they are making. The workshop speaks English only, so there is no
+// language here to choose.
 
 /** A palette for the editor. The values are colours, not code: the names are
  *  the ones the schemes go by. */
@@ -141,18 +140,11 @@ export const THEMES: ThemeDefinition[] = [
 
 export const DEFAULT_THEME: ThemeId = 'midnight'
 
-export type LanguageChoice = 'system' | Language
-
-export const LANGUAGE_CHOICES: LanguageChoice[] = ['system', 'en', 'it']
-
 export interface AppPrefs {
-  /** Which language the editor speaks: the system one, or one chosen by hand. */
-  language: LanguageChoice
   theme: ThemeId
 }
 
 export const DEFAULT_PREFS: AppPrefs = {
-  language: 'system',
   theme: DEFAULT_THEME
 }
 
@@ -163,22 +155,11 @@ export function findTheme(id: string): ThemeDefinition | null {
 /** Reads whatever was on disk. Anything broken falls back to the defaults. */
 export function normalizePrefs(raw: unknown): AppPrefs {
   const data = (raw ?? {}) as Partial<AppPrefs>
-  const language: LanguageChoice =
-    data.language === 'en' || data.language === 'it' || data.language === 'system'
-      ? data.language
-      : DEFAULT_PREFS.language
   const theme = typeof data.theme === 'string' && findTheme(data.theme) ? (data.theme as ThemeId) : DEFAULT_THEME
   // The keys of the helper and of the voice are still written in old preference
   // files. They are not read and not written back: what this function returns is
   // what the next save of the preferences puts on the disk.
   return {
-    language,
     theme
   }
-}
-
-/** The language a set of preferences asks for, given what the system says. */
-export function prefsLanguage(prefs: AppPrefs, system: string): Language {
-  if (prefs.language === 'en' || prefs.language === 'it') return prefs.language
-  return String(system ?? '').trim().toLowerCase().startsWith('it') ? 'it' : 'en'
 }

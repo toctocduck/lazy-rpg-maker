@@ -24,11 +24,11 @@ mkdirSync(SHOTS, { recursive: true })
 
 // One pass per process. Two windows in a row inside one process left the second
 // one waiting for a renderer that had died on the way, and the failure said
-// nothing about the app: so this file is the driver of two child runs, each with
-// its own app and its own memory.
+// nothing about the app: so this file is the driver of one child run, with its
+// own app and its own memory. The workshop speaks English only.
 if (!process.env.LAZY_E2E_LANG) {
   const codes = []
-  for (const language of ['en-US', 'it-IT']) {
+  for (const language of ['en-US']) {
     codes.push(
       await new Promise((resolve) => {
         const child = spawn(process.execPath, [new URL(import.meta.url).pathname], {
@@ -3073,7 +3073,8 @@ async function run(language, port, expected) {
   }
 }
 
-// A single language can be asked for, for a run of one pass: LAZY_E2E_LANG=it-IT.
+// The workshop speaks English only, so the end-to-end run drives the English
+// window. LAZY_E2E_LANG stays as the way to run a single pass by hand.
 const only = process.env.LAZY_E2E_LANG ?? ''
 
 if (!only || only === 'en-US')
@@ -3099,29 +3100,7 @@ if (!only || only === 'en-US')
   door: 'Door',
   nothing: 'Nothing selected.'
 })
-if (!only || only === 'it-IT')
-  await run('it-IT', 9342, {
-  lang: 'italiano',
-  appName: 'Lazy RPG Maker',
-  paint: 'Tavolozza',
-  painted: 'dipinte',
-  charactersWord: 'personaggi',
-  duplicate: 'Duplica',
-  starterName: 'Il villaggio dei pigri',
-  starterPlace: 'Il villaggio',
-  secondScene: 'Scenario 3',
-  farmer: 'Contadino',
-  hero: 'Eroe',
-  horse: 'Cavallo',
-  writeTalk: 'Scrivi la conversazione',
-  talk: 'La conversazione',
-  changes: 'Cosa cambia',
-  zoneWord: 'Zona',
-  checksWord: 'Verifiche',
-  villageGreen: 'Il prato del villaggio',
-  door: 'Porta',
-  nothing: 'Nessuna selezione.'
-})
+
 
 console.log(`\nScreenshots in ${SHOTS}`)
 if (failures > 0) {

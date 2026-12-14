@@ -6,9 +6,9 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { buildGameHtml, safeFileName } from '../shared/export-html'
 import { normalizeProject } from '../shared/doc'
-import { normalizePrefs, prefsLanguage, type AppPrefs } from '../shared/prefs'
+import { normalizePrefs, type AppPrefs } from '../shared/prefs'
 import { bankDownload, bankRead, bankRemove, bankStatus } from './bank'
-import { setLanguage, t } from '../shared/i18n'
+import { t } from '../shared/i18n'
 import type { FileResult, MenuAction, OpenResult, SystemInfo } from '../shared/api'
 
 const APP_NAME = 'Lazy RPG Maker'
@@ -245,7 +245,6 @@ function registerHandlers(): void {
 
   ipcMain.handle('project:import', async () => importProject())
 
-  ipcMain.handle('system:language', () => app.getLocale())
 
   ipcMain.handle('system:info', (): SystemInfo => ({
     version: app.getVersion(),
@@ -267,9 +266,6 @@ function registerHandlers(): void {
   ipcMain.handle('prefs:write', async (_event, json: string) => {
     const prefs = normalizePrefs(JSON.parse(String(json)))
     await fs.writeFile(prefsPath(), JSON.stringify(prefs, null, 2), 'utf8')
-    // The application menu is built with t() as well: a language change has to
-    // reach it, or half the app would keep speaking the old one.
-    setLanguage(prefsLanguage(prefs, app.getLocale()))
     createMenu()
   })
 
@@ -299,8 +295,7 @@ function registerHandlers(): void {
 }
 
 app.whenReady().then(async () => {
-  const prefs = await readPrefs()
-  setLanguage(prefsLanguage(prefs, app.getLocale()))
+  await readPrefs()
   registerHandlers()
   createMenu()
   createWindow()

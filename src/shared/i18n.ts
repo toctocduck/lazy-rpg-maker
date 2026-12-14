@@ -1,36 +1,10 @@
-// The interface language: English is the main one, Italian the translation.
-//
-// How it works, simple on purpose:
-// - the English text stays written where it is needed, in the code and in the
-//   HTML, so a missing translation is never a broken screen;
-// - here there is only the Italian table, in testi-it.ts;
-// - t() takes the English phrase and, when the language is Italian, returns the
-//   translated one. A missing translation falls back to English.
+// The language of the workshop: English, and only English. The games carry
+// their own language — whatever their author writes in the lines, the names
+// and the scenes is what the players read — but the tool itself speaks one
+// language, so the English text stays written where it is needed, in the code
+// and in the HTML, and a missing phrase is never a broken screen.
 //
 // Variable parts are written with braces: t('Step {n}', { n: 3 }).
-
-import { ITALIAN } from './testi-it'
-
-export type Language = 'en' | 'it'
-
-/**
- * Picks the language from the system code: Italian when it starts with "it",
- * English in every other case (including when the code is missing).
- */
-export function languageFromSystem(code: string | null | undefined): Language {
-  const clean = String(code ?? '').trim().toLowerCase()
-  return clean.startsWith('it') ? 'it' : 'en'
-}
-
-let current: Language = 'en'
-
-export function setLanguage(next: Language): void {
-  current = next === 'it' ? 'it' : 'en'
-}
-
-export function currentLanguage(): Language {
-  return current
-}
 
 function fill(text: string, values: Record<string, string | number> | undefined): string {
   if (!values) return text
@@ -40,38 +14,15 @@ function fill(text: string, values: Record<string, string | number> | undefined)
   })
 }
 
-/**
- * Translates a phrase. In English it returns the phrase as it is, in Italian it
- * looks it up in the table and falls back to English when it is missing.
- */
+/** Returns the phrase as it is, with its variables filled in. */
 export function t(phrase: string, values?: Record<string, string | number>): string {
-  if (current === 'en') return fill(phrase, values)
-  return fill(ITALIAN[phrase] ?? phrase, values)
+  return fill(phrase, values)
 }
 
 /**
- * The English phrase a translation came from: a field is named on its control by
- * the English label, so this walks back from what is written on screen. An
- * unknown phrase comes back unchanged.
+ * The phrase a field is named by on its control: the English text itself, since
+ * the workshop speaks only English.
  */
 export function englishOf(phrase: string): string {
-  if (Object.prototype.hasOwnProperty.call(ITALIAN, phrase)) return phrase
-  return reverseTable().get(phrase) ?? phrase
-}
-
-let reverse: Map<string, string> | null = null
-
-function reverseTable(): Map<string, string> {
-  if (!reverse) {
-    reverse = new Map()
-    for (const [english, italian] of Object.entries(ITALIAN)) {
-      if (!reverse.has(italian)) reverse.set(italian, english)
-    }
-  }
-  return reverse
-}
-
-/** How many phrases are translated: the about box and the tests use it. */
-export function translationCount(): number {
-  return Object.keys(ITALIAN).length
+  return phrase
 }

@@ -36,7 +36,6 @@ const api: LazyApi = {
     }
   },
   system: {
-    language: () => ipcRenderer.invoke('system:language'),
     info: () => ipcRenderer.invoke('system:info'),
     showFile: (path: string) => ipcRenderer.invoke('system:showFile', path),
     openLink: (url: string) => ipcRenderer.invoke('system:openLink', url),

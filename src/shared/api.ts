@@ -56,7 +56,6 @@ export interface LazyApi {
     listen(callback: (progress: BankProgress) => void): () => void
   }
   system: {
-    language(): Promise<string>
     info(): Promise<SystemInfo>
     /** Shows a file in the system file manager. */
     showFile(path: string): Promise<void>

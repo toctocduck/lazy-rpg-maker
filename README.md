@@ -1,6 +1,6 @@
 # Lazy RPG Maker
 
-**English** · [Italiano](README.it.md)
+**English**
 
 A tiny top-down role playing game maker that opens on a world you can already
 play. Paint the ground, drop in a few characters, write what they say, press
@@ -140,7 +140,8 @@ want your own art, there is one format to respect and no metadata to fill in.
   be talked to — a rock that hides a coin, a door that appears with the key.
 - **An empty start**: the app opens on a panel with three questions, and the
   example village is only loaded when asked for.
-- **Bilingual** interface, English and Italian, chosen from the system language.
+- **English-only** interface; the games you make carry whatever language you
+  write in them.
 
 ![Playing the starter village](screenshots/play.png)
 
@@ -768,7 +769,8 @@ is **Unscii** by Viznut (Ville-Matias Heikkilä), which is in the public domain.
 No font file travels with a game: the glyphs are bits in the source (five by seven
 for the drawn ones, eight by eight for Unscii), so they cost nothing to ship, work
 in the exported single file, and there is nothing to licence. Accents are there
-too, because Italian needs them. Sizes are a short set — small, normal, large —
+too, so a game written in any language that uses them renders them. Sizes are a
+short set — small, normal, large —
 and the pixel faces are drawn at whole scales, so a square stays a square.
 
 A game starts in **Unscii**: a real cartridge face, eight by eight, crisp at every
@@ -966,9 +968,9 @@ instrument when the window is closed and opened again.
 ## The preferences of the workshop
 
 The Preferences window (the gear in the corner) holds what belongs to **you** and
-not to the game: the language of the editor and the colours it wears. The two
-windows say on their first line which is which — a rule speaks about the game, a
-preference about the workshop — and nothing crosses over.
+not to the game: the colours the workshop wears. The two windows say on their
+first line which is which — a rule speaks about the game, a preference about the
+workshop — and nothing crosses over.
 
 The **themes** are the palettes people already know: Midnight, Monokai, Tokyo
 Night, Everforest, Gruvbox, Nord, Solarized light. The values are colours; the
@@ -1082,8 +1084,8 @@ expression here is original. The licence below is MIT.
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
-npm test             # 355 unit tests
-npm run test:e2e     # drives the real app, in English and in Italian
+npm test             # 417 unit tests
+npm run test:e2e     # drives the real app, in English
 ```
 
 The end-to-end run opens the app, adds a scene, renames it, goes back to the
@@ -1107,7 +1109,7 @@ rules and on again, picks the tune of a new game from a list, gives a scene a st
 that changes the music and the scene a song of its own, then builds a game file from
 the export
 and plays *that* — so the promise "one file that works" is checked, not assumed.
-There are 252 checks per language, in English and in Italian. Screenshots land in
+There are 253 checks, in English. Screenshots land in
 `/tmp/lazy-rpg-maker-shots`.
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and
@@ -1130,7 +1132,7 @@ its key, the hour that travels in a save, the thirteen kinds of portal and the
 deck a ship builds for itself, the slots, the file name of a save, the menu that
 freezes the world and the title that only offers what exists, the opening cards
 and the menu, the glyphs of the four pixel fonts and the accents they carry, the way
-a note is found again from its Italian translation, every frame of a doll inside
+every frame of a doll inside
 its sixteen by twenty-four box and the five colours it is allowed, a save that comes back
 with its bag and its emptied chests, a save that is refused by the storage and
 falls back to memory, the reading of a project saved by version 1, and the finish
