@@ -3140,6 +3140,26 @@ async function run(language, port, expected) {
       })()`)) === 'preset:bell'
     )
 
+    // An FM preset (YM2612 style): the patch with four operators lands on the track.
+    await page.evaluate(`(() => {
+      const select = [...document.querySelectorAll('#music-body select')].find((one) => one.dataset.field === 'Instrument')
+      select.value = 'preset:fm-bell'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(600)
+    const withFm = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    const fmTrack = withFm.music.songs[0].tracks[0]
+    check(
+      `${expected.lang}: an FM preset sets the four-operator patch on the channel`,
+      fmTrack.instrument === 'fm' &&
+        fmTrack.fm !== null &&
+        fmTrack.fm.algorithm === 7 &&
+        fmTrack.fm.feedback === 2 &&
+        fmTrack.fm.operators.length === 4 &&
+        fmTrack.fm.operators[3].mul === 7,
+      `fm ${JSON.stringify(fmTrack.fm && { algorithm: fmTrack.fm.algorithm, feedback: fmTrack.fm.feedback, ops: fmTrack.fm.operators.length })}`
+    )
+
     // The scale: a click outside it lands on the nearest note that is inside.
     await page.evaluate(`(() => {
       const pick = document.querySelector('#music-body select[data-field="Scale"]')

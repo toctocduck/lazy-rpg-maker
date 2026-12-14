@@ -499,7 +499,7 @@ function trackPanel(song: Song): HTMLElement {
       label: t(preset.name),
       group: t('Presets')
     })).concat(
-      INSTRUMENTS.filter((id) => id !== 'noise').map((id) => ({
+      INSTRUMENTS.filter((id) => id !== 'noise' && id !== 'fm').map((id) => ({
         value: `osc:${id}`,
         label: instrumentName(id),
         group: t('Oscillators')

@@ -1224,6 +1224,11 @@ was taken from each. Naming them costs a paragraph and is the honest thing to do
   The instrument presets in the music editor are this maker's own recipes, tuned
   by ear over its oscillators. No code, sample, preset or parameter was copied:
   a licence is not a suggestion, and the idea is what was needed.
+- **RetroChips.js** (MIT, jarivas/retrochips): the YM2612-style FM voice — the
+  wiring of the eight algorithms and the ADSR of an operator — adapted into
+  `src/shared/fm.ts`, and three instrument presets (Sega Slap Bass, Power Lead,
+  FM Bell) copied from its preset bank. The MIT license text and the list of what
+  was taken are in `LICENSES/retrochips-MIT.txt`.
 - **Yarn Spinner** (MIT) and **ink**, with its editor **Inky** (MIT, inkle): a
   story told as a graph of nodes with gates between them, and the habit of looking
   at that graph from above instead of reading it as a script. The shapes of the

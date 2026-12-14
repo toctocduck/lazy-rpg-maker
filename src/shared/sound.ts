@@ -37,6 +37,7 @@ import {
   type ToneId,
   type Track
 } from './music'
+import { DEFAULT_FM, type FmPatch } from './fm'
 
 /**
  * Who plays the sampled voices, when there is such a thing: the window of this
@@ -326,6 +327,129 @@ function scheduleDrum(
 // -------------------------------- the notes ----------------------------------
 
 /**
+ * Books one FM voice (YM2612 style) on the clock: four sine operators wired by
+ * the patch's algorithm, each with its own ADSR, feedback on operator one.
+ * The wiring is adapted from RetroChips.js (MIT, see LICENSES/retrochips-MIT.txt).
+ * Exported because the tests book it on a fake context.
+ */
+export function scheduleFm(
+  ctx: BaseAudioContext,
+  out: AudioNode,
+  pitch: number,
+  at: number,
+  duration: number,
+  volume: number,
+  patch: FmPatch,
+  vibrato: AudioNode | null = null
+): void {
+  if (at < 0 || duration <= 0 || volume <= 0) return
+  const f0 = pitchFrequency(pitch)
+  const level = gainOf(volume) * 0.5
+  const ops = patch.operators
+  const end = at + duration
+  const oscs: OscillatorNode[] = []
+  const gains: GainNode[] = []
+  for (let i = 0; i < 4; i++) {
+    const cfg = ops[i] ?? DEFAULT_FM.operators[i]
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(f0 * (cfg.mul === 0 ? 0.5 : cfg.mul), at)
+    osc.detune.setValueAtTime(cfg.detune, at)
+    const peak = Math.pow(10, -cfg.tl * 2) * level
+    const attackEnd = at + Math.max(0.002, cfg.ar)
+    const decayEnd = attackEnd + Math.max(0.01, cfg.dr)
+    const sustain = Math.max(0.0001, peak * cfg.sl)
+    const releaseEnd = end + Math.max(0.01, cfg.rr)
+    gain.gain.setValueAtTime(0.0001, at)
+    gain.gain.linearRampToValueAtTime(Math.max(0.0001, peak), attackEnd)
+    gain.gain.exponentialRampToValueAtTime(sustain, decayEnd)
+    gain.gain.setValueAtTime(sustain, end)
+    gain.gain.exponentialRampToValueAtTime(0.0001, releaseEnd)
+    osc.connect(gain)
+    oscs.push(osc)
+    gains.push(gain)
+  }
+  // In FM the modulation depth scales with the base frequency.
+  const modScale = f0 * 2.5
+  const modGains = gains.map((gain) => {
+    const mod = ctx.createGain()
+    mod.gain.setValueAtTime(modScale, at)
+    gain.connect(mod)
+    return mod
+  })
+  const voiceOut = ctx.createGain()
+  voiceOut.gain.setValueAtTime(0.45, at)
+  const alg = Math.max(0, Math.min(7, Math.round(patch.algorithm)))
+  switch (alg) {
+    case 0:
+      modGains[0].connect(oscs[1].frequency)
+      modGains[1].connect(oscs[2].frequency)
+      modGains[2].connect(oscs[3].frequency)
+      gains[3].connect(voiceOut)
+      break
+    case 1:
+      modGains[0].connect(oscs[2].frequency)
+      modGains[1].connect(oscs[2].frequency)
+      modGains[2].connect(oscs[3].frequency)
+      gains[3].connect(voiceOut)
+      break
+    case 2:
+      modGains[0].connect(oscs[1].frequency)
+      modGains[1].connect(oscs[3].frequency)
+      modGains[2].connect(oscs[3].frequency)
+      gains[3].connect(voiceOut)
+      break
+    case 3:
+      modGains[0].connect(oscs[1].frequency)
+      modGains[1].connect(oscs[2].frequency)
+      gains[2].connect(voiceOut)
+      gains[3].connect(voiceOut)
+      break
+    case 4:
+      modGains[0].connect(oscs[1].frequency)
+      gains[1].connect(voiceOut)
+      modGains[2].connect(oscs[3].frequency)
+      gains[3].connect(voiceOut)
+      break
+    case 5:
+      modGains[0].connect(oscs[1].frequency)
+      modGains[0].connect(oscs[2].frequency)
+      modGains[0].connect(oscs[3].frequency)
+      gains[1].connect(voiceOut)
+      gains[2].connect(voiceOut)
+      gains[3].connect(voiceOut)
+      break
+    case 6:
+      modGains[0].connect(oscs[1].frequency)
+      gains[1].connect(voiceOut)
+      gains[2].connect(voiceOut)
+      gains[3].connect(voiceOut)
+      break
+    case 7:
+    default:
+      gains[0].connect(voiceOut)
+      gains[1].connect(voiceOut)
+      gains[2].connect(voiceOut)
+      gains[3].connect(voiceOut)
+      break
+  }
+  if (patch.feedback > 0) {
+    const fb = ctx.createGain()
+    fb.gain.setValueAtTime(patch.feedback * 120, at)
+    gains[0].connect(fb)
+    fb.connect(oscs[0].frequency)
+  }
+  if (vibrato) for (const osc of oscs) vibrato.connect(osc.detune)
+  voiceOut.connect(out)
+  const stopTime = end + Math.max(...ops.map((one) => one.rr)) + 0.1
+  for (const osc of oscs) {
+    osc.start(at)
+    osc.stop(stopTime)
+  }
+}
+
+/**
  * Books one melodic note on a context. Everything is set on the audio clock, so
  * a note booked now plays exactly then, whatever the frame rate is doing.
  */
@@ -340,9 +464,15 @@ function scheduleMelody(
   duty: Duty,
   vibrato: AudioNode | null,
   voice: VoiceShape | null = null,
-  envelope: Envelope | null = null
+  envelope: Envelope | null = null,
+  fm: FmPatch | null = null
 ): void {
   if (at < 0 || duration <= 0 || volume <= 0) return
+  // The FM voice books its own operators and returns: it has its own envelope.
+  if (instrument === 'fm') {
+    scheduleFm(ctx, out, pitch, at, duration, volume, fm ?? DEFAULT_FM, vibrato)
+    return
+  }
   // Notes sit a little lower and start with a soft attack: a 4 ms click at the
   // start of every note is most of what the ear reads as harsh.
   const level = gainOf(volume) * 0.5
@@ -483,7 +613,8 @@ export function schedulePattern(
       event.duty,
       vibrato,
       voiceOf(track.voice)?.shape ?? null,
-      track.envelope
+      track.envelope,
+      track.fm
     )
   }
   return patternRows(track, pattern) * rowSeconds(song)

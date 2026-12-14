@@ -14,6 +14,7 @@
 
 import { t } from './i18n'
 import { voiceOf } from './banks'
+import { cloneFm, fmEquals, normalizeFm, type FmPatch } from './fm'
 
 /** Rows per beat: four, so a row is a sixteenth. */
 export const ROWS_PER_BEAT = 4
@@ -37,9 +38,9 @@ export type TrackRole = 'melody' | 'rhythm' | 'silent'
 export const ROLES: TrackRole[] = ['melody', 'rhythm', 'silent']
 
 /** How a melody sounds. */
-export type InstrumentId = 'pulse' | 'triangle' | 'saw' | 'sine' | 'noise'
+export type InstrumentId = 'pulse' | 'triangle' | 'saw' | 'sine' | 'noise' | 'fm'
 
-export const INSTRUMENTS: InstrumentId[] = ['pulse', 'triangle', 'saw', 'sine', 'noise']
+export const INSTRUMENTS: InstrumentId[] = ['pulse', 'triangle', 'saw', 'sine', 'noise', 'fm']
 
 /** Duty cycles of a pulse channel, in percent. */
 export type Duty = 12 | 25 | 50 | 75
@@ -168,19 +169,114 @@ export interface Preset {
   duty: Duty
   envelope: Envelope
   motion: MotionId
+  /** The FM patch, when the preset wears the FM voice. */
+  fm: FmPatch | null
 }
 
 export const PRESETS: Preset[] = [
-  { id: 'epiano', name: 'E. Piano', instrument: 'pulse', duty: 25, envelope: { on: true, start: 15, direction: 'down', length: 2 }, motion: 'off' },
-  { id: 'organ', name: 'Organ', instrument: 'triangle', duty: 50, envelope: { ...DEFAULT_ENVELOPE }, motion: 'off' },
-  { id: 'bass', name: 'FM Bass', instrument: 'sine', duty: 50, envelope: { on: true, start: 15, direction: 'down', length: 4 }, motion: 'off' },
-  { id: 'brass', name: 'Brass', instrument: 'saw', duty: 50, envelope: { on: true, start: 15, direction: 'up', length: 2 }, motion: 'off' },
-  { id: 'bell', name: 'Bell', instrument: 'sine', duty: 50, envelope: { on: true, start: 15, direction: 'down', length: 7 }, motion: 'off' },
-  { id: 'pad', name: 'Pad', instrument: 'saw', duty: 50, envelope: { on: true, start: 8, direction: 'up', length: 5 }, motion: 'chorus' },
-  { id: 'pluck', name: 'Pluck', instrument: 'pulse', duty: 12, envelope: { on: true, start: 15, direction: 'down', length: 3 }, motion: 'off' },
-  { id: 'lead', name: 'Lead', instrument: 'pulse', duty: 25, envelope: { ...DEFAULT_ENVELOPE }, motion: 'vibrato' },
-  { id: 'strings', name: 'Strings', instrument: 'triangle', duty: 50, envelope: { on: true, start: 10, direction: 'up', length: 4 }, motion: 'chorus' },
-  { id: 'flute', name: 'Flute', instrument: 'sine', duty: 50, envelope: { on: true, start: 12, direction: 'up', length: 2 }, motion: 'vibrato' }
+  { id: 'epiano', name: 'E. Piano', instrument: 'pulse', duty: 25, envelope: { on: true, start: 15, direction: 'down', length: 2 }, motion: 'off', fm: null },
+  { id: 'organ', name: 'Organ', instrument: 'triangle', duty: 50, envelope: { ...DEFAULT_ENVELOPE }, motion: 'off', fm: null },
+  { id: 'bass', name: 'FM Bass', instrument: 'sine', duty: 50, envelope: { on: true, start: 15, direction: 'down', length: 4 }, motion: 'off', fm: null },
+  { id: 'brass', name: 'Brass', instrument: 'saw', duty: 50, envelope: { on: true, start: 15, direction: 'up', length: 2 }, motion: 'off', fm: null },
+  { id: 'bell', name: 'Bell', instrument: 'sine', duty: 50, envelope: { on: true, start: 15, direction: 'down', length: 7 }, motion: 'off', fm: null },
+  { id: 'pad', name: 'Pad', instrument: 'saw', duty: 50, envelope: { on: true, start: 8, direction: 'up', length: 5 }, motion: 'chorus', fm: null },
+  { id: 'pluck', name: 'Pluck', instrument: 'pulse', duty: 12, envelope: { on: true, start: 15, direction: 'down', length: 3 }, motion: 'off', fm: null },
+  { id: 'lead', name: 'Lead', instrument: 'pulse', duty: 25, envelope: { ...DEFAULT_ENVELOPE }, motion: 'vibrato', fm: null },
+  { id: 'strings', name: 'Strings', instrument: 'triangle', duty: 50, envelope: { on: true, start: 10, direction: 'up', length: 4 }, motion: 'chorus', fm: null },
+  { id: 'flute', name: 'Flute', instrument: 'sine', duty: 50, envelope: { on: true, start: 12, direction: 'up', length: 2 }, motion: 'vibrato', fm: null },
+  // The three YM2612 patches below are copied from RetroChips.js (MIT,
+  // jarivas/retrochips, presets.ts); the license text is in
+  // LICENSES/retrochips-MIT.txt. The last two are this maker's own.
+  {
+    id: 'fm-slap-bass',
+    name: 'Sega Slap Bass',
+    instrument: 'fm',
+    duty: 50,
+    envelope: { ...DEFAULT_ENVELOPE },
+    motion: 'off',
+    fm: {
+      algorithm: 4,
+      feedback: 6,
+      operators: [
+        { mul: 1.0, tl: 0.15, ar: 0.005, dr: 0.18, sl: 0.2, rr: 0.15, detune: 0 },
+        { mul: 2.0, tl: 0.25, ar: 0.01, dr: 0.22, sl: 0.3, rr: 0.1, detune: 2 },
+        { mul: 1.0, tl: 0.2, ar: 0.005, dr: 0.15, sl: 0.4, rr: 0.15, detune: -2 },
+        { mul: 1.0, tl: 0.0, ar: 0.005, dr: 0.35, sl: 0.5, rr: 0.2, detune: 0 }
+      ]
+    }
+  },
+  {
+    id: 'fm-power-lead',
+    name: 'Power Lead (FM)',
+    instrument: 'fm',
+    duty: 50,
+    envelope: { ...DEFAULT_ENVELOPE },
+    motion: 'vibrato',
+    fm: {
+      algorithm: 2,
+      feedback: 7,
+      operators: [
+        { mul: 2.0, tl: 0.1, ar: 0.01, dr: 0.3, sl: 0.7, rr: 0.25, detune: 4 },
+        { mul: 1.0, tl: 0.15, ar: 0.01, dr: 0.25, sl: 0.6, rr: 0.2, detune: 0 },
+        { mul: 3.0, tl: 0.2, ar: 0.02, dr: 0.3, sl: 0.5, rr: 0.25, detune: -3 },
+        { mul: 1.0, tl: 0.0, ar: 0.01, dr: 0.4, sl: 0.8, rr: 0.3, detune: 0 }
+      ]
+    }
+  },
+  {
+    id: 'fm-bell',
+    name: 'FM Bell',
+    instrument: 'fm',
+    duty: 50,
+    envelope: { ...DEFAULT_ENVELOPE },
+    motion: 'off',
+    fm: {
+      algorithm: 7,
+      feedback: 2,
+      operators: [
+        { mul: 1.0, tl: 0.0, ar: 0.005, dr: 0.6, sl: 0.1, rr: 0.4, detune: 0 },
+        { mul: 3.5, tl: 0.15, ar: 0.005, dr: 0.4, sl: 0.05, rr: 0.3, detune: 3 },
+        { mul: 5.0, tl: 0.3, ar: 0.005, dr: 0.3, sl: 0.0, rr: 0.2, detune: -2 },
+        { mul: 7.0, tl: 0.45, ar: 0.005, dr: 0.2, sl: 0.0, rr: 0.15, detune: 5 }
+      ]
+    }
+  },
+  {
+    id: 'fm-epiano',
+    name: 'FM E. Piano',
+    instrument: 'fm',
+    duty: 50,
+    envelope: { ...DEFAULT_ENVELOPE },
+    motion: 'off',
+    fm: {
+      algorithm: 6,
+      feedback: 3,
+      operators: [
+        { mul: 1.0, tl: 0.0, ar: 0.004, dr: 0.5, sl: 0.0, rr: 0.3, detune: 0 },
+        { mul: 1.0, tl: 0.05, ar: 0.004, dr: 0.45, sl: 0.0, rr: 0.3, detune: 3 },
+        { mul: 2.0, tl: 0.25, ar: 0.004, dr: 0.4, sl: 0.1, rr: 0.25, detune: -3 },
+        { mul: 1.0, tl: 0.0, ar: 0.004, dr: 0.5, sl: 0.0, rr: 0.3, detune: 0 }
+      ]
+    }
+  },
+  {
+    id: 'fm-pad',
+    name: 'FM Pad',
+    instrument: 'fm',
+    duty: 50,
+    envelope: { on: true, start: 6, direction: 'up', length: 5 },
+    motion: 'chorus',
+    fm: {
+      algorithm: 7,
+      feedback: 1,
+      operators: [
+        { mul: 1.0, tl: 0.1, ar: 0.09, dr: 0.4, sl: 0.8, rr: 0.4, detune: 0 },
+        { mul: 1.0, tl: 0.12, ar: 0.1, dr: 0.4, sl: 0.8, rr: 0.4, detune: 6 },
+        { mul: 2.0, tl: 0.3, ar: 0.09, dr: 0.4, sl: 0.8, rr: 0.4, detune: -6 },
+        { mul: 0.5, tl: 0.35, ar: 0.08, dr: 0.4, sl: 0.8, rr: 0.4, detune: 0 }
+      ]
+    }
+  }
 ]
 
 function sameEnvelope(a: Envelope, b: Envelope): boolean {
@@ -196,7 +292,8 @@ export function presetOf(track: Track): Preset | null {
         preset.instrument === track.instrument &&
         preset.duty === track.duty &&
         preset.motion === track.motion &&
-        sameEnvelope(preset.envelope, track.envelope)
+        sameEnvelope(preset.envelope, track.envelope) &&
+        fmEquals(preset.fm, track.fm)
     ) ?? null
   )
 }
@@ -208,6 +305,7 @@ export function applyPreset(track: Track, preset: Preset): void {
   track.duty = preset.duty
   track.envelope = { ...preset.envelope }
   track.motion = preset.motion
+  track.fm = preset.fm ? cloneFm(preset.fm) : null
 }
 
 /** The colour of the whole mix, from clean to ruined. */
@@ -240,8 +338,10 @@ export interface Pattern {
 
 export interface Track {
   role: TrackRole
-  /** Melody only. */
+  /** Melody only. "fm" is the four-operator FM voice (YM2612 style). */
   instrument: InstrumentId
+  /** The FM patch, when the instrument is "fm". Null means the default patch. */
+  fm: FmPatch | null
   /**
    * Melody only: a voice of a bank, such as the ocarina or the strings. Null
    * means the plain oscillator named above.
@@ -467,6 +567,7 @@ export function roleName(role: TrackRole): string {
 
 /** The name of an instrument, for a window that has to list them. */
 export function instrumentName(instrument: InstrumentId): string {
+  if (instrument === 'fm') return t('FM voice (4 operators)')
   switch (instrument) {
     case 'pulse':
       return t('Pulse')
@@ -627,6 +728,7 @@ export function emptyTrack(role: TrackRole, volume = 12): Track {
   return {
     role,
     instrument: role === 'rhythm' ? 'noise' : 'pulse',
+    fm: null,
     voice: null,
     duty: 50,
     volume,
@@ -755,6 +857,7 @@ export function normalizeTrack(data: unknown, index: number, legacyRows = 0): Tr
   return {
     role,
     instrument: pick(raw.instrument, INSTRUMENTS, role === 'rhythm' ? 'noise' : 'pulse'),
+    fm: raw.fm === undefined || raw.fm === null ? null : normalizeFm(raw.fm),
     // A voice the project names and this maker no longer knows — a bank that was
     // taken away — falls back on the plain oscillator instead of going silent.
     voice: role === 'rhythm' ? null : voiceOf(String(raw.voice ?? ''))?.id ?? null,
@@ -821,6 +924,7 @@ export function cloneSong(song: Song): Song {
     tracks: song.tracks.map((track) => ({
       ...track,
       envelope: { ...track.envelope },
+      fm: track.fm ? cloneFm(track.fm) : null,
       patterns: track.patterns.map((pattern) => ({
         ...pattern,
         notes: pattern.notes.map((note) => ({ ...note }))
