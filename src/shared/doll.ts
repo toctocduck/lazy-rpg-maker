@@ -276,21 +276,31 @@ function sidePlan(doll: Doll, step: number): DollRect[] {
   // Hair that hangs behind the head is the first thing down, as from the front.
   if (doll.hair === 'long') plan.push(rect(7, 3, 3, 10, hair))
 
-  // Legs: the one in front and the one behind, and the step swaps them.
-  const front = step === 1 ? -1 : 0
-  const back = step === 2 ? 1 : 0
-  const legFront = 6 + front
-  const legBack = 9 + back
+  // Legs: the step lifts one foot up and down, not forward and back, like the
+  // walk on a cartridge.
+  const liftFront = step === 1 ? 1 : 0
+  const liftBack = step === 2 ? 1 : 0
+  const legFrontX = 6
+  const legBackX = 9
   const legColour = doll.bottom === 'trousers' ? bottom : skin
-  plan.push(rect(legFront, 18, 2, 5, legColour), rect(legBack, 18, 2, 5, legColour))
+  plan.push(
+    rect(legFrontX, 18 - liftFront, 2, 5, legColour),
+    rect(legBackX, 18 - liftBack, 2, 5, legColour)
+  )
   if (doll.bottom === 'shorts') {
-    plan.push(rect(legFront, 18, 2, 2, bottom), rect(legBack, 18, 2, 2, bottom))
+    plan.push(
+      rect(legFrontX, 18 - liftFront, 2, 2, bottom),
+      rect(legBackX, 18 - liftBack, 2, 2, bottom)
+    )
   }
   if (doll.bottom === 'skirt') {
     plan.push(rect(4, 17, 8, 4, bottom), rect(5, 16, 6, 1, bottom))
     plan.push(rect(4, 20, 8, 1, ink))
   }
-  plan.push(rect(legFront, 22, 2, 2, ink), rect(legBack, 22, 2, 2, ink))
+  plan.push(
+    rect(legFrontX, 22 - liftFront, 2, 2, ink),
+    rect(legBackX, 22 - liftBack, 2, 2, ink)
+  )
 
   // The body: three bands, one behind the other.
   const band = (part: [number, number], y: number, h: number): DollRect =>
@@ -369,10 +379,10 @@ export function dollPlan(doll: Doll, direction: Direction, step: number): DollRe
   const torso = (part: [number, number], y: number, h: number): DollRect =>
     rect(part[0], y, part[1], h, cloth)
   const armX = { left: shape.arms[0], right: shape.arms[1] }
-  const stepLeft = step === 1 ? -1 : 0
-  const stepRight = step === 2 ? 1 : 0
-  const legLeft = 5 + stepLeft
-  const legRight = 9 + stepRight
+  const liftLeft = step === 1 ? 1 : 0
+  const liftRight = step === 2 ? 1 : 0
+  const legLeftX = 5
+  const legRightX = 9
 
   // Hair that hangs behind the face is the first thing drawn: everything else
   // covers the middle of it, and what is left is the hair around the head.
@@ -381,16 +391,25 @@ export function dollPlan(doll: Doll, direction: Direction, step: number): DollRe
 
   // Legs and what covers them. A skirt is a shape of its own, drawn over them.
   const legColour = doll.bottom === 'trousers' ? bottom : skin
-  plan.push(rect(legLeft, 18, 2, 5, legColour), rect(legRight, 18, 2, 5, legColour))
+  plan.push(
+    rect(legLeftX, 18 - liftLeft, 2, 5, legColour),
+    rect(legRightX, 18 - liftRight, 2, 5, legColour)
+  )
   if (doll.bottom === 'shorts') {
-    plan.push(rect(legLeft, 18, 2, 2, bottom), rect(legRight, 18, 2, 2, bottom))
+    plan.push(
+      rect(legLeftX, 18 - liftLeft, 2, 2, bottom),
+      rect(legRightX, 18 - liftRight, 2, 2, bottom)
+    )
   }
   if (doll.bottom === 'skirt') {
     plan.push(rect(4, 17, 8, 4, bottom), rect(5, 16, 6, 1, bottom))
     plan.push(rect(4, 20, 8, 1, ink))
   }
   // Boots: two pixels of ink at the bottom, and the line that separates the legs.
-  plan.push(rect(legLeft, 22, 2, 2, ink), rect(legRight, 22, 2, 2, ink))
+  plan.push(
+    rect(legLeftX, 22 - liftLeft, 2, 2, ink),
+    rect(legRightX, 22 - liftRight, 2, 2, ink)
+  )
 
   // The body, in three bands: shoulders, waist, hips. Where the bands are equal
   // they are drawn as one, so a straight body costs one rectangle.

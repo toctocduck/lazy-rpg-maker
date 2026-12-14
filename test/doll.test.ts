@@ -177,14 +177,15 @@ describe('the doll', () => {
     expect(arms('left')).toBe(1)
   })
 
-  it('walks: the two steps move the legs, and they move differently', () => {
-    const legs = (step: number): number[] =>
+  it('walks: the two steps lift the legs up and down, never sideways', () => {
+    const legs = (step: number): Array<[number, number]> =>
       dollPlan(DEFAULT_DOLL, 'down', step)
-        .filter((box) => box.y === 18 && box.h === 5)
-        .map((box) => box.x)
-    expect(legs(0)).toEqual([5, 9])
-    expect(legs(1)).toEqual([4, 9])
-    expect(legs(2)).toEqual([5, 10])
+        .filter((box) => box.h === 5 && box.w === 2 && box.y >= 17)
+        .map((box) => [box.x, box.y])
+    // The legs stay at x 5 and 9; the step lifts one foot, then the other.
+    expect(legs(0)).toEqual([[5, 18], [9, 18]])
+    expect(legs(1)).toEqual([[5, 17], [9, 18]])
+    expect(legs(2)).toEqual([[5, 18], [9, 17]])
   })
 
   it('gives the same drawing for the same recipe, and a different one for another', () => {
