@@ -158,6 +158,12 @@ export interface CharacterDefinition {
   ride?: Ride
   /** Where this kind may be placed; 'any' when nothing says otherwise. */
   terrain?: TerrainRule
+  /**
+   * The ANIMATED flag: when true, the drawing has two idle frames, shown half a
+   * second apart while the thing stands still. Stone and nailed-down furniture
+   * stay still; living things, vehicles and loose bits move.
+   */
+  animated?: boolean
 }
 
 /**
@@ -166,22 +172,23 @@ export interface CharacterDefinition {
  */
 export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
   // People walk wherever the world lets them: the water rule is the world's.
-  hero: { name: 'Hero', solid: true, lines: [], moves: 'both' },
+  hero: { name: 'Hero', solid: true, lines: [], moves: 'both', animated: true},
   farmer: {
     name: 'Farmer',
     solid: true,
     moves: 'both',
-    lines: ['Nice weather today.', 'If you are after the treasure, look behind the houses.']
+    lines: ['Nice weather today.', 'If you are after the treasure, look behind the houses.'],
+    animated: true
   },
-  mage: { name: 'Mage', solid: true, moves: 'both', lines: ['Were you looking for something?'] },
-  cat: { name: 'Cat', solid: true, moves: 'both', lines: ['Meow.'] },
+  mage: { name: 'Mage', solid: true, moves: 'both', lines: ['Were you looking for something?'], animated: true},
+  cat: { name: 'Cat', solid: true, moves: 'both', lines: ['Meow.'], animated: true},
   // Signs, chests, crates and gems are part of the furniture: they are put
   // somewhere and they stay there, and a scene that walks one about is a mistake.
-  sign: { name: 'Sign', solid: true, moves: 'still', lines: ['You can write a notice here.'] },
-  chest: { name: 'Chest', solid: true, moves: 'still', lines: ['You found the treasure!'] },
-  crate: { name: 'Crate', solid: true, moves: 'still', lines: ['A wooden crate, nailed shut.'] },
+  sign: { name: 'Sign', solid: true, moves: 'still', lines: ['You can write a notice here.'], animated: false},
+  chest: { name: 'Chest', solid: true, moves: 'still', lines: ['You found the treasure!'], animated: false},
+  crate: { name: 'Crate', solid: true, moves: 'still', lines: ['A wooden crate, nailed shut.'], animated: false},
   // A thing worth taking, not a neighbour: it does not block the way.
-  gem: { name: 'Gem', solid: false, moves: 'still', lines: ['A gem, humming faintly.'] },
+  gem: { name: 'Gem', solid: false, moves: 'still', lines: ['A gem, humming faintly.'], animated: true},
   // The vehicles that carry you. They block the way too: a horse is not a
   // puddle. And they do not talk: the action key mounts them, so a line would
   // never come out. Only the ones that live in the water float.
@@ -190,14 +197,16 @@ export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
     solid: true,
     moves: 'land',
     lines: [],
-    ride: { speed: 3, floats: false }
+    ride: { speed: 3, floats: false },
+    animated: true
   },
   boat: {
     name: 'Boat',
     solid: true,
     moves: 'water',
     lines: [],
-    ride: { speed: 2, floats: true }
+    ride: { speed: 2, floats: true },
+    animated: true
   },
   // The city two: a scooter left on its stand and a courier bike with the bag
   // still on the rack. Both faster than a horse and neither of them a swimmer.
@@ -206,44 +215,46 @@ export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
     solid: true,
     moves: 'land',
     lines: [],
-    ride: { speed: 4, floats: false }
+    ride: { speed: 4, floats: false },
+    animated: true
   },
   ebike: {
     name: 'E-bike',
     solid: true,
     moves: 'land',
     lines: [],
-    ride: { speed: 4, floats: false }
+    ride: { speed: 4, floats: false },
+    animated: true
   },
   // Decorations: each one says where it belongs, and it belongs there only.
-  tree: { name: 'Tree', solid: true, moves: 'still', lines: [], terrain: 'land' },
-  bush: { name: 'Bush', solid: true, moves: 'still', lines: [], terrain: 'land' },
-  rock: { name: 'Rock', solid: true, moves: 'still', lines: [], terrain: 'land' },
-  reef: { name: 'Reef', solid: true, moves: 'still', lines: [], terrain: 'water' },
-  lighthouse: { name: 'Lighthouse', solid: true, moves: 'still', lines: [], terrain: 'land' },
-  fence: { name: 'Fence', solid: true, moves: 'still', lines: [], terrain: 'land' },
-  cone: { name: 'Cone', solid: true, moves: 'still', lines: [], terrain: 'land' },
+  tree: { name: 'Tree', solid: true, moves: 'still', lines: [], terrain: 'land', animated: true},
+  bush: { name: 'Bush', solid: true, moves: 'still', lines: [], terrain: 'land', animated: true},
+  rock: { name: 'Rock', solid: true, moves: 'still', lines: [], terrain: 'land', animated: false},
+  reef: { name: 'Reef', solid: true, moves: 'still', lines: [], terrain: 'water', animated: false},
+  lighthouse: { name: 'Lighthouse', solid: true, moves: 'still', lines: [], terrain: 'land', animated: false},
+  fence: { name: 'Fence', solid: true, moves: 'still', lines: [], terrain: 'land', animated: false},
+  cone: { name: 'Cone', solid: true, moves: 'still', lines: [], terrain: 'land', animated: false},
   // A window is part of a building: it hangs on a wall or roof cell and blocks
   // nothing, because the wall under it already does.
-  window: { name: 'Window', solid: false, moves: 'still', lines: [], terrain: 'building' },
+  window: { name: 'Window', solid: false, moves: 'still', lines: [], terrain: 'building', animated: false},
   // Furniture: props for the inside of a building, all of them nailed down.
-  table: { name: 'Table', solid: true, moves: 'still', lines: [] },
-  chair: { name: 'Chair', solid: true, moves: 'still', lines: [] },
-  cabinet: { name: 'Cabinet', solid: true, moves: 'still', lines: [] },
-  tv: { name: 'TV', solid: true, moves: 'still', lines: [] },
+  table: { name: 'Table', solid: true, moves: 'still', lines: [], animated: false},
+  chair: { name: 'Chair', solid: true, moves: 'still', lines: [], animated: false},
+  cabinet: { name: 'Cabinet', solid: true, moves: 'still', lines: [], animated: false},
+  tv: { name: 'TV', solid: true, moves: 'still', lines: [], animated: false},
   // NES-style people and creatures, drawn from zero for this maker in four
   // greys. The creatures are foes: give one a battle scene and talking to it
   // starts the fight. The fish is the only one that lives in the water.
-  trainer: { name: 'Trainer', solid: true, moves: 'both', lines: ['Let us battle!'] },
-  nurse: { name: 'Nurse', solid: true, moves: 'both', lines: ['I heal your team.'] },
-  doctor: { name: 'Doctor', solid: true, moves: 'both', lines: ['Are you feeling well?'] },
-  seller: { name: 'Seller', solid: true, moves: 'both', lines: ['Take a look at my wares.'] },
-  slime: { name: 'Slime', solid: true, moves: 'both', lines: ['...'] },
-  moth: { name: 'Moth', solid: true, moves: 'both', lines: ['Flap flap.'] },
-  lizard: { name: 'Lizard', solid: true, moves: 'both', lines: ['Hiss.'] },
-  fish: { name: 'Fish', solid: true, moves: 'water', lines: ['Blub.'] },
-  bird: { name: 'Bird', solid: true, moves: 'both', lines: ['Tweet.'] },
-  golem: { name: 'Golem', solid: true, moves: 'both', lines: ['...'] }
+  trainer: { name: 'Trainer', solid: true, moves: 'both', lines: ['Let us battle!'], animated: true},
+  nurse: { name: 'Nurse', solid: true, moves: 'both', lines: ['I heal your team.'], animated: true},
+  doctor: { name: 'Doctor', solid: true, moves: 'both', lines: ['Are you feeling well?'], animated: true},
+  seller: { name: 'Seller', solid: true, moves: 'both', lines: ['Take a look at my wares.'], animated: true},
+  slime: { name: 'Slime', solid: true, moves: 'both', lines: ['...'], animated: true},
+  moth: { name: 'Moth', solid: true, moves: 'both', lines: ['Flap flap.'], animated: true},
+  lizard: { name: 'Lizard', solid: true, moves: 'both', lines: ['Hiss.'], animated: true},
+  fish: { name: 'Fish', solid: true, moves: 'water', lines: ['Blub.'], animated: true},
+  bird: { name: 'Bird', solid: true, moves: 'both', lines: ['Tweet.'], animated: true},
+  golem: { name: 'Golem', solid: true, moves: 'both', lines: ['...'], animated: true}
 }
 
 /**
@@ -266,6 +277,11 @@ export function defaultMovesFor(kind: CharacterKind): MovesRule {
 /** Where a kind may be placed, read like the moves rule: 'any' when nobody said. */
 export function terrainOf(kind: CharacterKind): TerrainRule {
   return CHARACTERS[kind]?.terrain ?? 'any'
+}
+
+/** Whether a kind has the two idle frames, shown half a second apart. */
+export function isAnimated(kind: CharacterKind): boolean {
+  return CHARACTERS[kind]?.animated ?? false
 }
 
 /**

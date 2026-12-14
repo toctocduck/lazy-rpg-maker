@@ -20,6 +20,7 @@ import {
   TILES,
   TRANSITIONS,
   findSheet,
+  isAnimated,
   type CharacterKind,
   type Direction,
   type Gift,
@@ -690,6 +691,9 @@ function movesField(character: Character, handlers: PanelHandlers): HTMLElement 
   )
   box.append(label(t('Where it can walk'), choice))
   note(box, movesNote(character.moves))
+  if (isAnimated(character.kind)) {
+    note(box, t('Two idle frames, half a second apart, while it stands still.'))
+  }
   return box
 }
 

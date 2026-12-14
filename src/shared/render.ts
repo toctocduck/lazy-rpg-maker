@@ -12,16 +12,20 @@ import {
   findPicture,
   findScene,
   findSheet,
+  isAnimated,
   phaseLight,
   portalExitDirection,
   tileAt,
   type BoxStyle,
   type Character,
+  type CharacterKind,
   type Direction,
   type FontStyle,
   type PictureFit,
   type Project
 } from './doc'
+
+
 import {
   actorViewOf,
   bagLoad,
@@ -45,6 +49,15 @@ import {
   type PauseChoice,
   type View
 } from './game'
+/**
+ * The frame a thing is drawn in. While it walks, the walk cycle; standing
+ * still, an ANIMATED kind alternates its two idle frames half a second apart,
+ * and everything else stays on the first frame.
+ */
+function frameFor(kind: CharacterKind, walk: number, clock: number): number {
+  if (walk > 0) return walkFrame(walk)
+  return isAnimated(kind) ? Math.floor(clock * 2) % 2 : 0
+}
 import {
   ART_TILE,
   CHARACTER_HEIGHT,
@@ -489,7 +502,7 @@ function drawCharacters(
     const direction = isHero
       ? state.hero.direction
       : actor.direction ?? character.direction
-    const step = isHero ? walkFrame(state.hero.steps) : walkFrame(actor.walk)
+    const step = frameFor(character.kind, isHero ? state.hero.steps : actor.walk, state.clock)
     const baseX = isHero ? state.hero.x : character.x + 0.5
     const baseY = isHero ? state.hero.y : character.y + FEET_IN_CELL
     // The hero the player made wins over the drawing and the sheet of the
@@ -524,7 +537,7 @@ function drawCharacters(
       x: state.hero.x * TILE_SIZE,
       y: state.hero.y * TILE_SIZE,
       direction: state.hero.direction,
-      step: walkFrame(state.hero.steps),
+      step: frameFor(mount.kind, state.hero.steps, state.clock),
       opacity: 1,
       scale: 1,
       offsetX: 0,

@@ -468,34 +468,41 @@ function drawCrate(ctx: Ctx): void {
   px(ctx, 11, 21, P.woodLit)
 }
 
-function drawGem(ctx: Ctx): void {
-  // A crystal standing on the ground, with the shadow that keeps it planted.
+function drawGem(ctx: Ctx, _direction: Direction, step: number): void {
+  // A crystal standing on the ground; on the second idle frame it sparkles.
   rect(ctx, 5, 21, 6, 1, P.ink)
   rect(ctx, 7, 8, 2, 2, P.white)
   rect(ctx, 6, 10, 4, 2, P.waterLit)
   rect(ctx, 5, 12, 6, 4, P.water)
   rect(ctx, 6, 16, 4, 4, P.water)
   rect(ctx, 7, 20, 2, 1, P.waterLit)
+  if (step === 1) {
+    px(ctx, 4, 9, P.white)
+    px(ctx, 11, 15, P.white)
+  }
 }
 
 // ------------------------------- decorations --------------------------------
 // Static things: they never turn and never step, so direction and step are
 // ignored. Each one is drawn to stand on its own terrain.
 
-function drawDecoTree(ctx: Ctx): void {
+function drawDecoTree(ctx: Ctx, _direction: Direction, step: number): void {
+  // Two idle frames: the crown leans one pixel on the second frame.
+  const sway = step === 1 ? 1 : 0
   rect(ctx, 5, 22, 6, 1, P.ink)
   rect(ctx, 7, 13, 3, 9, P.woodDark)
-  rect(ctx, 3, 6, 10, 8, P.leaf)
-  rect(ctx, 5, 3, 6, 4, P.leaf)
-  rect(ctx, 4, 7, 4, 2, P.leafDark)
-  rect(ctx, 9, 10, 3, 3, P.leafDark)
+  rect(ctx, 3 + sway, 6, 10, 8, P.leaf)
+  rect(ctx, 5 + sway, 3, 6, 4, P.leaf)
+  rect(ctx, 4 + sway, 7, 4, 2, P.leafDark)
+  rect(ctx, 9 + sway, 10, 3, 3, P.leafDark)
 }
 
-function drawDecoBush(ctx: Ctx): void {
+function drawDecoBush(ctx: Ctx, _direction: Direction, step: number): void {
+  const bob = step === 1 ? 1 : 0
   rect(ctx, 2, 22, 12, 1, P.ink)
-  rect(ctx, 2, 15, 12, 7, P.leaf)
-  rect(ctx, 4, 12, 8, 4, P.leaf)
-  rect(ctx, 5, 13, 3, 2, P.leafDark)
+  rect(ctx, 2, 15 - bob, 12, 7 + bob, P.leaf)
+  rect(ctx, 4, 12 - bob, 8, 4, P.leaf)
+  rect(ctx, 5, 13 - bob, 3, 2, P.leafDark)
   rect(ctx, 3, 16, 3, 2, P.leafDark)
 }
 
@@ -651,7 +658,7 @@ function drawOrigSlime(ctx: Ctx, _direction: Direction, step: number): void {
 }
 
 function drawOrigMoth(ctx: Ctx, _direction: Direction, step: number): void {
-  const flap = step === 2 ? 2 : 0
+  const flap = step >= 1 ? 2 : 0
   rect(ctx, 7, 21, 2, 2, P.ink)
   rect(ctx, 7, 8, 2, 13, P.robe)
   rect(ctx, 2, 6 - flap, 5, 9 + flap, P.robeLit)
@@ -676,7 +683,7 @@ function drawOrigLizard(ctx: Ctx, _direction: Direction, step: number): void {
 }
 
 function drawOrigFish(ctx: Ctx, _direction: Direction, step: number): void {
-  const wag = step === 2 ? 1 : 0
+  const wag = step >= 1 ? 1 : 0
   rect(ctx, 1, 13 - wag, 3, 5, P.waterDark)
   rect(ctx, 3, 11, 10, 9, P.water)
   rect(ctx, 5, 18, 6, 2, P.waterLit)
@@ -698,7 +705,7 @@ function drawOrigBird(ctx: Ctx, _direction: Direction, step: number): void {
 }
 
 function drawOrigGolem(ctx: Ctx, _direction: Direction, step: number): void {
-  const thud = step === 2 ? 1 : 0
+  const thud = step >= 1 ? 1 : 0
   rect(ctx, 2, 22, 12, 1, P.ink)
   rect(ctx, 3, 10 - thud, 10, 12, P.stone)
   rect(ctx, 5, 7 - thud, 6, 4, P.stone)
@@ -809,34 +816,35 @@ function drawHorse(ctx: Ctx, direction: Direction, step: number): void {
  * across it. The same drawing for every direction, because a boat is a boat from
  * wherever you look at it, and that is one drawing less to keep in step.
  */
-function drawBoat(ctx: Ctx, _direction: Direction, _step: number): void {
+function drawBoat(ctx: Ctx, _direction: Direction, step: number): void {
   // Seen from above a hull is a lens, pointed at the bow and the stern: a
   // rectangle with the corners taken off is a basket, and that is what it looked
   // like before. Three tones, in this order: the outline, the rim that catches
   // the light, the hollow that does not.
-  rect(ctx, 6, 8, 4, 1, P.woodDark)
-  rect(ctx, 5, 9, 6, 1, P.woodDark)
-  rect(ctx, 4, 10, 8, 1, P.woodDark)
-  rect(ctx, 3, 11, 10, 1, P.woodDark)
-  rect(ctx, 2, 12, 12, 6, P.woodDark)
-  rect(ctx, 3, 18, 10, 1, P.woodDark)
-  rect(ctx, 4, 19, 8, 1, P.woodDark)
-  rect(ctx, 5, 20, 6, 1, P.woodDark)
-  rect(ctx, 6, 21, 4, 1, P.woodDark)
+  const bob = step === 1 ? 1 : 0
+  rect(ctx, 6, 8 + bob, 4, 1, P.woodDark)
+  rect(ctx, 5, 9 + bob, 6, 1, P.woodDark)
+  rect(ctx, 4, 10 + bob, 8, 1, P.woodDark)
+  rect(ctx, 3, 11 + bob, 10, 1, P.woodDark)
+  rect(ctx, 2, 12 + bob, 12, 6, P.woodDark)
+  rect(ctx, 3, 18 + bob, 10, 1, P.woodDark)
+  rect(ctx, 4, 19 + bob, 8, 1, P.woodDark)
+  rect(ctx, 5, 20 + bob, 6, 1, P.woodDark)
+  rect(ctx, 6, 21 + bob, 4, 1, P.woodDark)
   // The rim, one pixel in.
-  rect(ctx, 5, 9, 6, 1, P.wood)
-  rect(ctx, 4, 10, 8, 1, P.wood)
-  rect(ctx, 3, 11, 10, 1, P.wood)
-  rect(ctx, 2, 12, 12, 1, P.wood)
-  rect(ctx, 2, 17, 12, 1, P.wood)
-  rect(ctx, 3, 18, 10, 1, P.wood)
-  rect(ctx, 4, 19, 8, 1, P.wood)
-  rect(ctx, 5, 20, 6, 1, P.wood)
+  rect(ctx, 5, 9 + bob, 6, 1, P.wood)
+  rect(ctx, 4, 10 + bob, 8, 1, P.wood)
+  rect(ctx, 3, 11 + bob, 10, 1, P.wood)
+  rect(ctx, 2, 12 + bob, 12, 1, P.wood)
+  rect(ctx, 2, 17 + bob, 12, 1, P.wood)
+  rect(ctx, 3, 18 + bob, 10, 1, P.wood)
+  rect(ctx, 4, 19 + bob, 8, 1, P.wood)
+  rect(ctx, 5, 20 + bob, 6, 1, P.wood)
   // The hollow: where the water that came in sits.
-  rect(ctx, 4, 13, 8, 4, P.woodDark)
+  rect(ctx, 4, 13 + bob, 8, 4, P.woodDark)
   // One bench, across the middle. No oars: at this size they read as splinters,
   // and a boat that is clearly a boat does not need to mime the rowing.
-  rect(ctx, 4, 15, 8, 1, P.woodLit)
+  rect(ctx, 4, 15 + bob, 8, 1, P.woodLit)
 }
 
 /**
@@ -949,13 +957,13 @@ const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
   sign: (ctx) => drawSign(ctx),
   chest: (ctx) => drawChest(ctx),
   crate: (ctx) => drawCrate(ctx),
-  gem: (ctx) => drawGem(ctx),
+  gem: (ctx, direction, step) => drawGem(ctx, direction, step),
   horse: (ctx, direction, step) => drawHorse(ctx, direction, step),
   boat: (ctx, direction, step) => drawBoat(ctx, direction, step),
   scooter: (ctx, direction, step) => drawScooter(ctx, direction, step),
   ebike: (ctx, direction, step) => drawEbike(ctx, direction, step),
-  tree: (ctx) => drawDecoTree(ctx),
-  bush: (ctx) => drawDecoBush(ctx),
+  tree: (ctx, direction, step) => drawDecoTree(ctx, direction, step),
+  bush: (ctx, direction, step) => drawDecoBush(ctx, direction, step),
   rock: (ctx) => drawDecoRock(ctx),
   reef: (ctx) => drawDecoReef(ctx),
   lighthouse: (ctx) => drawDecoLighthouse(ctx),

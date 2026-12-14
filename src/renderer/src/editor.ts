@@ -10,6 +10,7 @@ import {
   TILE_SIZE,
   characterAt,
   inMap,
+  isAnimated,
   moveCharacter,
   portalAt,
   removePortal,
@@ -92,6 +93,8 @@ export class MapEditor {
   private panStart = { x: 0, y: 0, offsetX: 0, offsetY: 0 }
   private keyboardCell: Cell | null = null
   private frame = 0
+  /** Counts the repaints, so idle animation can flip its frame every 0.5 s. */
+  private anim = 0
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -161,6 +164,12 @@ export class MapEditor {
     this.frame = requestAnimationFrame(() => {
       this.frame = 0
       this.draw()
+      // ANIMATED assets flip frame every half second while they stand still, so
+      // the map repaints itself while one of them is on it.
+      this.anim += 1
+      if (here(this.host.project()).characters.some((one) => isAnimated(one.kind))) {
+        setTimeout(() => this.requestDraw(), 500)
+      }
     })
   }
 
@@ -247,7 +256,7 @@ export class MapEditor {
       if (!here) ctx.globalAlpha = 0.35
       drawCharacterSprite(ctx, project, character, {
         direction: character.direction,
-        step: 0,
+        step: isAnimated(character.kind) ? this.anim % 2 : 0,
         x: (character.x + 0.5) * TILE_SIZE,
         y: (character.y + FEET_IN_CELL) * TILE_SIZE
       })

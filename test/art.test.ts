@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import { DEFAULT_DOLL, DOLL_WIDTH, dollFrame } from '../src/shared/doll'
 import { PALETTE } from '../src/shared/palette'
+import { CHARACTERS, isAnimated, type CharacterKind } from '../src/shared/doc'
 
 interface Op {
   x: number
@@ -112,6 +113,29 @@ describe('a character seen from the two sides', () => {
       expect(census(first.ops, false), kind).not.toEqual(still)
       // A second call is the same frame, from the cache of the drawings.
       expect(characterImage(kind, 'left', 1)).toBe(first)
+    }
+  })
+})
+
+describe('the ANIMATED flag', () => {
+  it('gives every animated kind two idle frames, and the others one', () => {
+    for (const kind of Object.keys(CHARACTERS) as CharacterKind[]) {
+      const still = census(characterImage(kind, 'down', 0).ops, false)
+      const second = census(characterImage(kind, 'down', 1).ops, false)
+      if (isAnimated(kind)) {
+        expect(second, `${kind}: animated but frame 1 equals frame 0`).not.toEqual(still)
+      } else {
+        expect(second, `${kind}: not animated but frame 1 differs`).toEqual(still)
+      }
+    }
+  })
+
+  it('keeps rock, reef and lighthouse still, and animates the living things', () => {
+    for (const kind of ['rock', 'reef', 'lighthouse', 'sign', 'chest', 'tv'] as CharacterKind[]) {
+      expect(isAnimated(kind)).toBe(false)
+    }
+    for (const kind of ['hero', 'cat', 'horse', 'boat', 'tree', 'gem', 'slime'] as CharacterKind[]) {
+      expect(isAnimated(kind)).toBe(true)
     }
   })
 })
