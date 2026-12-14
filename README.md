@@ -971,9 +971,11 @@ one octave.
 
 **Play** starts the song on the spot and a playhead walks **every lane on its own
 metre**, which is the quickest way to hear that the patterns do not line up. The
-same window renders the song to a **wave file** you can keep or send: it is done off
-the audio clock, so it works with the sound switched off and gives the same bytes on
-any machine.
+same window renders the song to a **stereo wave file** you can keep or send: it is
+done off the audio clock, so it works with the sound switched off and gives the same
+bytes on any machine. Each channel sits where the mix puts it — a **pan** per track,
+automatic by default (the melodies fan out, the drums stay in the middle), editable
+with a slider — and the wave file keeps the same placement.
 
 In the game the songs belong to the world. *Rules → The music* turns music on or
 off and chooses the tune a new game starts with, from a list that **plays each song

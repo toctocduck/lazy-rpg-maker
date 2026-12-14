@@ -18,6 +18,7 @@ import { voiceOf, type VoiceShape } from './banks'
 import type { Project } from './doc'
 import type { GameState } from './game'
 import {
+  autoPan,
   patternEvents,
   patternRows,
   pitchFrequency,
@@ -718,7 +719,7 @@ function buildRig(ctx: BaseAudioContext, song: Song, destination: AudioNode): Ri
   echo.connect(echoReturn)
   echoReturn.connect(out)
 
-  const tracks: TrackRig[] = song.tracks.map((track) => {
+  const tracks: TrackRig[] = song.tracks.map((track, index) => {
     const input = ctx.createGain()
     input.gain.value = 1
     const filter = ctx.createBiquadFilter()
@@ -777,7 +778,16 @@ function buildRig(ctx: BaseAudioContext, song: Song, destination: AudioNode): Ri
       }
     }
 
-    post.connect(out)
+    // Stereo: each track has a place in the field — its own pan when one is
+    // set, the automatic spread otherwise, drums in the middle.
+    if (typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner()
+      panner.pan.value = track.pan ?? autoPan(index, song.tracks.length, track.role)
+      post.connect(panner)
+      panner.connect(out)
+    } else {
+      post.connect(out)
+    }
     const send = ECHO_SEND[track.echo] ?? 0
     if (send > 0) {
       const amount = ctx.createGain()
@@ -1068,31 +1078,34 @@ export function auditionDrum(drum: DrumId, volume = 12): void {
 // ------------------------------- a wave file ---------------------------------
 
 /**
- * The bytes of a mono 16-bit wave file. Kept apart from the rendering so a test
- * can read the header without an audio device.
+ * The bytes of a stereo 16-bit wave file, left and right interleaved. Kept apart
+ * from the rendering so a test can read the header without an audio device.
  */
-export function wavBytes(samples: Float32Array, rate: number): ArrayBuffer {
-  const buffer = new ArrayBuffer(44 + samples.length * 2)
+export function wavBytes(left: Float32Array, right: Float32Array, rate: number): ArrayBuffer {
+  const frames = Math.min(left.length, right.length)
+  const buffer = new ArrayBuffer(44 + frames * 4)
   const view = new DataView(buffer)
   const ascii = (at: number, text: string): void => {
     for (let i = 0; i < text.length; i++) view.setUint8(at + i, text.charCodeAt(i))
   }
   ascii(0, 'RIFF')
-  view.setUint32(4, 36 + samples.length * 2, true)
+  view.setUint32(4, 36 + frames * 4, true)
   ascii(8, 'WAVE')
   ascii(12, 'fmt ')
   view.setUint32(16, 16, true)
   view.setUint16(20, 1, true)
-  view.setUint16(22, 1, true)
+  view.setUint16(22, 2, true)
   view.setUint32(24, rate, true)
-  view.setUint32(28, rate * 2, true)
-  view.setUint16(32, 2, true)
+  view.setUint32(28, rate * 4, true)
+  view.setUint16(32, 4, true)
   view.setUint16(34, 16, true)
   ascii(36, 'data')
-  view.setUint32(40, samples.length * 2, true)
-  for (let i = 0; i < samples.length; i++) {
-    const value = Math.max(-1, Math.min(1, samples[i]))
-    view.setInt16(44 + i * 2, Math.round(value * 32767), true)
+  view.setUint32(40, frames * 4, true)
+  for (let i = 0; i < frames; i++) {
+    const l = Math.max(-1, Math.min(1, left[i]))
+    const r = Math.max(-1, Math.min(1, right[i]))
+    view.setInt16(44 + i * 4, Math.round(l * 32767), true)
+    view.setInt16(44 + i * 4 + 2, Math.round(r * 32767), true)
   }
   return buffer
 }
@@ -1105,7 +1118,7 @@ export function wavBytes(samples: Float32Array, rate: number): ArrayBuffer {
  */
 export async function renderWav(song: Song, rate = 32000): Promise<Blob> {
   const seconds = songSeconds(song) + 1.2
-  const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(seconds * rate)), rate)
+  const offline = new OfflineAudioContext(2, Math.max(1, Math.ceil(seconds * rate)), rate)
   const volume = offline.createGain()
   volume.gain.value = MASTER_GAIN
   // The same soft compressor the live mix uses, so a wave file sounds like the game.
@@ -1122,5 +1135,5 @@ export async function renderWav(song: Song, rate = 32000): Promise<Blob> {
     scheduleTrack(offline, built.tracks[index].input, song, track, 0.05, built.tracks[index].vibrato)
   })
   const buffer = await offline.startRendering()
-  return new Blob([wavBytes(buffer.getChannelData(0), rate)], { type: 'audio/wav' })
+  return new Blob([wavBytes(buffer.getChannelData(0), buffer.getChannelData(1), rate)], { type: 'audio/wav' })
 }

@@ -34,6 +34,7 @@ import {
   MEDIAS,
   MOTIONS,
   TONES,
+  autoPan,
   clipOf,
   defaultVoiceId,
   drumName,
@@ -659,6 +660,41 @@ function trackPanel(song: Song): HTMLElement {
     drawNotes()
   })
   box.append(field(t('Volume'), volume))
+
+  // The place of this channel in the stereo field: automatic by default (the
+  // melodies spread out, the drums stay in the middle), or set by hand.
+  const panAuto = make('input') as HTMLInputElement
+  panAuto.type = 'checkbox'
+  panAuto.checked = track.pan === null
+  panAuto.dataset.field = 'Pan automatic'
+  panAuto.title = t('Spread the channels automatically')
+  const panSlider = make('input') as HTMLInputElement
+  panSlider.type = 'range'
+  panSlider.min = '-100'
+  panSlider.max = '100'
+  panSlider.value = String(
+    Math.round((track.pan ?? autoPan(trackIndex, song.tracks.length, track.role)) * 100)
+  )
+  panSlider.disabled = track.pan === null
+  panSlider.dataset.field = 'Pan'
+  panSlider.title = t('From left to right')
+  panAuto.addEventListener('change', () => {
+    panSlider.disabled = panAuto.checked
+    handlers?.begin()
+    track.pan = panAuto.checked ? null : Number(panSlider.value) / 100
+    handlers?.commit()
+    draw()
+  })
+  panSlider.addEventListener('change', () => {
+    handlers?.begin()
+    track.pan = Number(panSlider.value) / 100
+    handlers?.commit()
+  })
+  const panBox = make('div', 'pair')
+  const autoLabel = make('label', 'check')
+  autoLabel.append(panAuto, make('span', '', t('Automatic')))
+  panBox.append(field(t('Pan'), panSlider, 'Pan'), autoLabel)
+  box.append(panBox)
 
   // The effects of this track: a tone, a movement, and how much echo it sends.
   const tone = selectOf(

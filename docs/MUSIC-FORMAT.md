@@ -27,6 +27,10 @@ A track is not a fixed voice. Each one says what it plays:
 | `rhythm` | eight drums on a grid of steps |
 | `silent` | nothing, without losing what is written on it |
 
+Every track also has a **stereo place**: `pan` from -1 (left) to 1 (right), or
+`null` for the automatic spread — the melodies fan out across the field and the
+drums stay in the middle. The wave file keeps the same placement.
+
 A melody wears a **voice of a bank** — `voice` is the voice's id, such as
 `ocarina`, `strings` or `flute`, from the bank that is always present (the N64
 palette) or from a sampled bank that was downloaded. The plain oscillators
@@ -226,10 +230,10 @@ song, its length, and a button that plays it before you choose. The choice is
 written when you press *Choose*, so listening to five songs leaves nothing behind.
 
 *Download a wave file* in the music window renders one pass of the song, plus a
-breath at the end, off the audio clock: mono, 32000 samples a second, 16 bits. No
-device is opened, so the file comes out the same on a machine with the sound
-switched off, and it is the quickest way to hear what you wrote before pressing
-Play.
+breath at the end, off the audio clock: **stereo**, 32000 samples a second, 16
+bits, left and right interleaved. No device is opened, so the file comes out the
+same on a machine with the sound switched off, and it is the quickest way to
+hear what you wrote before pressing Play.
 
 ## The MIDI file
 

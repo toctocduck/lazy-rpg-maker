@@ -214,6 +214,9 @@ export interface Track {
    * oscillators; a voice from a bank keeps its own shape.
    */
   envelope: Envelope
+  /** Stereo position, -1 (left) to 1 (right). Null spreads the tracks
+   *  automatically, drums in the middle: see autoPan. */
+  pan: number | null
   /** The metre this track counts in. */
   signature: SignatureId
   patterns: Pattern[]
@@ -596,9 +599,17 @@ export function emptyTrack(role: TrackRole, volume = 12): Track {
     motion: 'off',
     echo: 'off',
     envelope: { ...DEFAULT_ENVELOPE },
+    pan: null,
     signature: DEFAULT_SIGNATURE,
     patterns: [emptyPattern('p1')]
   }
+}
+
+/** Where a track sits when nobody chose: the melodies spread across the field,
+ *  the drums stay in the middle, because that is how every console mixed them. */
+export function autoPan(index: number, count: number, role: TrackRole): number {
+  if (role !== 'melody' || count <= 1) return 0
+  return Math.round((-0.7 + (1.4 * index) / (count - 1)) * 100) / 100
 }
 
 export function emptySong(id: string, name: string): Song {
@@ -728,6 +739,10 @@ export function normalizeTrack(data: unknown, index: number, legacyRows = 0): Tr
     motion: pick(raw.motion, MOTIONS, 'off'),
     echo: pick(raw.echo, ECHOES, 'off'),
     envelope: normalizeEnvelope(raw.envelope),
+    pan:
+      typeof raw.pan === 'number' && Number.isFinite(raw.pan)
+        ? Math.max(-1, Math.min(1, raw.pan))
+        : null,
     signature,
     patterns
   }

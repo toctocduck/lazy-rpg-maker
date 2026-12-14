@@ -3162,6 +3162,32 @@ async function run(language, port, expected) {
       `envelope ${JSON.stringify(withEnv.music.songs[0].tracks[0].envelope)}`
     )
 
+    // The stereo place of the first channel: automatic by default, then panned
+    // hard left by hand.
+    await page.evaluate('document.querySelectorAll("#music-body .lane")[0].click()')
+    await sleep(300)
+    const panAutoBefore = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: a channel is spread automatically by default`,
+      panAutoBefore.music.songs[0].tracks[0].pan === null,
+      `pan ${JSON.stringify(panAutoBefore.music.songs[0].tracks[0].pan)}`
+    )
+    await page.evaluate(`(() => {
+      const auto = document.querySelector('#music-body input[data-field="Pan automatic"]')
+      auto.checked = false
+      auto.dispatchEvent(new Event('change', { bubbles: true }))
+      const slider = document.querySelector('#music-body input[data-field="Pan"]')
+      slider.value = '-100'
+      slider.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(600)
+    const withPan = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: a channel can be panned hard left`,
+      withPan.music.songs[0].tracks[0].pan === -1,
+      `pan ${JSON.stringify(withPan.music.songs[0].tracks[0].pan)}`
+    )
+
     // Every melody lane of a new song wears a voice of the palette from the start.
     const withDefaultVoice = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(

@@ -42,7 +42,9 @@ import {
   sortNotes,
   stretchedLength,
   trackRows,
-  trackSeconds
+  trackSeconds,
+  autoPan,
+  normalizeTrack
 } from '../src/shared/music'
 import { gainOf, schedulePattern, scheduleTrack, wavBytes } from '../src/shared/sound'
 
@@ -652,9 +654,10 @@ describe('booking the notes on the clock', () => {
 })
 
 describe('a wave file', () => {
-  it('writes the header of a mono sixteen bit file', () => {
-    const samples = new Float32Array([0, 0.5, -0.5, 1])
-    const bytes = wavBytes(samples, 32000)
+  it('writes the header of a stereo sixteen bit file, left and right interleaved', () => {
+    const left = new Float32Array([0, 0.5, -0.5, 1])
+    const right = new Float32Array([1, -1, 0.25, 0])
+    const bytes = wavBytes(left, right, 32000)
     const view = new DataView(bytes)
     const ascii = (at: number, length: number): string =>
       String.fromCharCode(...new Uint8Array(bytes, at, length))
@@ -662,14 +665,36 @@ describe('a wave file', () => {
     expect(ascii(8, 4)).toBe('WAVE')
     expect(ascii(12, 4)).toBe('fmt ')
     expect(view.getUint16(20, true)).toBe(1)
-    expect(view.getUint16(22, true)).toBe(1)
+    expect(view.getUint16(22, true)).toBe(2)
     expect(view.getUint32(24, true)).toBe(32000)
+    expect(view.getUint32(28, true)).toBe(32000 * 4)
+    expect(view.getUint16(32, true)).toBe(4)
     expect(view.getUint16(34, true)).toBe(16)
-    expect(view.getUint32(40, true)).toBe(samples.length * 2)
-    expect(bytes.byteLength).toBe(44 + samples.length * 2)
+    expect(view.getUint32(40, true)).toBe(left.length * 4)
+    expect(bytes.byteLength).toBe(44 + left.length * 4)
+    // Interleaved frames: L0 R0 L1 R1 ...
     expect(view.getInt16(44, true)).toBe(0)
-    expect(view.getInt16(46, true)).toBe(16384)
-    expect(view.getInt16(48, true)).toBe(-16383)
-    expect(view.getInt16(50, true)).toBe(32767)
+    expect(view.getInt16(46, true)).toBe(32767)
+    expect(view.getInt16(48, true)).toBe(16384)
+    expect(view.getInt16(50, true)).toBe(-32767)
+    expect(view.getInt16(52, true)).toBe(-16383)
+    expect(view.getInt16(54, true)).toBe(8192)
+  })
+})
+
+describe('the stereo place of a track', () => {
+  it('is automatic by default, and a saved pan is clamped to the field', () => {
+    expect(normalizeTrack({}, 0).pan).toBeNull()
+    expect(normalizeTrack({ pan: 5 }, 0).pan).toBe(1)
+    expect(normalizeTrack({ pan: -5 }, 0).pan).toBe(-1)
+    expect(normalizeTrack({ pan: 'left' }, 0).pan).toBeNull()
+  })
+
+  it('spreads the melodies and keeps the drums in the middle', () => {
+    expect(autoPan(0, 4, 'melody')).toBeCloseTo(-0.7, 2)
+    expect(autoPan(3, 4, 'melody')).toBeCloseTo(0.7, 2)
+    expect(autoPan(1, 4, 'melody')).toBeCloseTo(-0.23, 2)
+    expect(autoPan(3, 4, 'rhythm')).toBe(0)
+    expect(autoPan(0, 1, 'melody')).toBe(0)
   })
 })
