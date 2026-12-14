@@ -2712,3 +2712,67 @@ button.wide {
 .hidden {
   display: none;
 }
+
+/* The plane of scenes: every map as a node on one board, links dashed. */
+.plane-wrap h3 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.world-plane {
+  position: relative;
+  overflow: auto;
+  max-height: 360px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+
+.place-node {
+  position: absolute;
+  cursor: pointer;
+}
+
+.place-node canvas {
+  display: block;
+  border: 2px solid #0c0e13;
+  border-radius: 4px;
+  background: #000;
+  image-rendering: pixelated;
+}
+
+.place-node:hover canvas {
+  border-color: #384150;
+}
+
+.place-node.active canvas {
+  border-color: var(--mint);
+}
+
+.place-node .place-name {
+  margin-top: 3px;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.plane-links {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.plane-links line {
+  stroke: #e8c451;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}

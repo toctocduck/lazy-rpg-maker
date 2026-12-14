@@ -1012,6 +1012,9 @@ const worldHandlers: WorldHandlers = {
     state.history.commit(state.project)
     scheduleSave()
   },
+  selectPlace(id) {
+    switchPlace(id)
+  },
 }
 
 const rulesHandlers: RulesHandlers = {

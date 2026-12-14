@@ -1524,6 +1524,26 @@ async function run(language, port, expected) {
       `${expected.lang}: it offers the seven transitions`,
       (await page.evaluate('document.querySelectorAll("#world-body select option").length')) === 8
     )
+    const placeCount = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8')).places.length
+    check(
+      `${expected.lang}: all the scenes open on one plane, one node each`,
+      (await page.evaluate('document.querySelectorAll("#world-body .place-node").length')) ===
+        placeCount &&
+        (await page.evaluate('document.querySelectorAll("#world-body .place-node canvas").length')) ===
+          placeCount
+    )
+    const linkCount = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8')).places.reduce(
+      (sum, place) => sum + place.portals.filter((portal) => portal.placeId).length,
+      0
+    )
+    check(
+      `${expected.lang}: the links between scenes are dashed lines, one per portal between scenes`,
+      (await page.evaluate('document.querySelectorAll("#world-body .plane-links line").length')) ===
+        linkCount &&
+        (await page.evaluate(
+          'getComputedStyle(document.querySelector("#world-body .plane-links line")).strokeDasharray'
+        )) !== 'none'
+    )
     await page.screenshot(`${language}-world.png`)
     await page.evaluate('document.querySelector(`.view[data-view=world] .view-back`).click()')
     await sleep(200)

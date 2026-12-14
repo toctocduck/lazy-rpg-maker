@@ -54,7 +54,11 @@ want your own art, there is one format to respect and no metadata to fill in.
   each with its own map, its own people, its own doors and its own named areas. The
   bar over the canvas says which one you are painting, renames it, and adds another.
   An interior is a scene of its own, and a door names the scene it opens into and
-  the cell of arrival, chosen on a small map of that scene.
+  the cell of arrival, chosen on a small map of that scene. The *World* window also
+  shows **all the scenes on one plane** — a small picture of each map, click to
+  open it — with the links between scenes as **dashed lines** (one per portal,
+  from its cell to the arrival cell) and the **spawn points as circles** on the
+  pictures: gold where a portal drops the hero, mint where the hero starts.
 - **13 grounds** to paint with a brush or a bucket, from grass to water, roofs
   and boulders.
 - **34 assets** to place, grouped on the palette by what they are —

@@ -249,12 +249,16 @@ function characterOptions(project: Project): Array<{ value: string; label: strin
 export interface WorldHandlers {
   resizeMap(cols: number, rows: number): void
   setTransition(id: TransitionId): void
+  /** Opens a scene on the editor: the node clicked on the plane. */
+  selectPlace(id: string): void
 }
 
 export function buildWorld(project: Project, handlers: WorldHandlers): void {
   const body = el('world-body')
   body.replaceChildren()
   const place = here(project)
+
+  body.append(planeOfScenes(project, handlers))
 
   const layout = make('div', 'world-layout')
   const mapPile = make('div', 'world-map')
@@ -287,6 +291,100 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
 
   layout.append(mapPile, side)
   body.append(layout)
+}
+
+/**
+ * All the scenes on one plane, the way a world editor shows them: one small
+ * picture of each map, named, and the links between them as dashed lines — a
+ * portal that opens into another scene is a line from its cell to the arrival
+ * cell. The spawn points are circles on the pictures: where a portal drops the
+ * hero, and where the hero starts.
+ */
+function planeOfScenes(project: Project, handlers: WorldHandlers): HTMLElement {
+  const wrap = make('div', 'plane-wrap')
+  wrap.append(make('h3', '', t('All the scenes, on one plane')))
+  const plane = make('div', 'world-plane')
+  wrap.append(plane)
+
+  const SCALE = 4
+  const GAP = 30
+  const LABEL = 16
+  const COLS = 3
+  const maxCols = Math.max(...project.places.map((one) => one.map.cols), 1)
+  const maxRows = Math.max(...project.places.map((one) => one.map.rows), 1)
+  const cellW = maxCols * SCALE + GAP
+  const cellH = maxRows * SCALE + LABEL + GAP
+  plane.style.width = `${COLS * cellW}px`
+  plane.style.height = `${Math.ceil(project.places.length / COLS) * cellH}px`
+
+  const spots = new Map<string, { x: number; y: number }>()
+  project.places.forEach((one, i) => {
+    const x = (i % COLS) * cellW
+    const y = Math.floor(i / COLS) * cellH
+    spots.set(one.id, { x, y })
+
+    const node = make('div', `place-node${one.id === project.activePlaceId ? ' active' : ''}`)
+    node.style.left = `${x}px`
+    node.style.top = `${y}px`
+    node.title = one.name
+    node.addEventListener('click', () => handlers.selectPlace(one.id))
+
+    const canvas = make('canvas', 'place-thumb')
+    canvas.width = one.map.cols * SCALE
+    canvas.height = one.map.rows * SCALE
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      ctx.imageSmoothingEnabled = false
+      for (let row = 0; row < one.map.rows; row++) {
+        for (let col = 0; col < one.map.cols; col++) {
+          ctx.drawImage(tileImage(tileAt(one.map, col, row), 0), col * SCALE, row * SCALE, SCALE, SCALE)
+        }
+      }
+      // Spawn points as circles: where a portal into this scene drops the hero
+      // (gold), and where the hero starts (mint).
+      const ring = (col: number, row: number, colour: string): void => {
+        ctx.strokeStyle = colour
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        ctx.arc((col + 0.5) * SCALE, (row + 0.5) * SCALE, SCALE * 0.95, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+      for (const from of project.places) {
+        for (const portal of from.portals) {
+          if (portal.placeId === one.id) ring(portal.toCol, portal.toRow, '#e8c451')
+        }
+      }
+      const hero = one.characters.find((character) => character.kind === 'hero')
+      if (hero) ring(Math.floor(hero.x), Math.floor(hero.y), '#7ec8a0')
+    }
+    node.append(canvas)
+    const label = make('div', 'place-name', one.name)
+    node.append(label)
+    plane.append(node)
+  })
+
+  // The links between scenes: one dashed line per portal that opens into
+  // another scene, from its cell to the arrival cell.
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('class', 'plane-links')
+  svg.setAttribute('width', String(COLS * cellW))
+  svg.setAttribute('height', String(Math.ceil(project.places.length / COLS) * cellH))
+  for (const from of project.places) {
+    const origin = spots.get(from.id)
+    if (!origin) continue
+    for (const portal of from.portals) {
+      const target = portal.placeId ? spots.get(portal.placeId) : null
+      if (!target) continue
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line')
+      line.setAttribute('x1', String(origin.x + (portal.col + 0.5) * SCALE))
+      line.setAttribute('y1', String(origin.y + (portal.row + 0.5) * SCALE))
+      line.setAttribute('x2', String(target.x + (portal.toCol + 0.5) * SCALE))
+      line.setAttribute('y2', String(target.y + (portal.toRow + 0.5) * SCALE))
+      svg.append(line)
+    }
+  }
+  plane.append(svg)
+  return wrap
 }
 
 /**
