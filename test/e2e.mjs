@@ -2912,6 +2912,18 @@ async function run(language, port, expected) {
       `${expected.lang}: and the grid has nothing written on it yet`,
       (await page.evaluate('document.querySelectorAll("#music-body .note").length')) === 0
     )
+    check(
+      `${expected.lang}: the window offers MIDI export and import`,
+      (await page.evaluate('document.querySelectorAll("#music-body [data-act=export-midi]").length')) === 1 &&
+        (await page.evaluate('document.querySelectorAll("#music-body [data-act=import-midi]").length')) === 1
+    )
+    await page.evaluate('document.querySelector("#music-body [data-act=export-midi]").click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: exporting MIDI writes the file`,
+      (await page.evaluate('document.querySelector("#music-body [data-act=export-midi]").textContent')) ===
+        'Saved'
+    )
     // A drum lane is eight hits on a grid, and its lines say which is which.
     check(
       `${expected.lang}: one lane is a drum grid with eight lines`,
@@ -2926,15 +2938,15 @@ async function run(language, port, expected) {
       `${expected.lang}: the notes outside the scale are dimmed`,
       (await page.evaluate('document.querySelectorAll(\'[data-roll="0"] .grid-row.outside\').length')) === 5
     )
-    // The banks: the instrument of a melody lane is a list of oscillators and,
-    // under its own heading, the voices of the palette.
+    // The banks: the instrument of a melody lane is the voices of the palette,
+    // and nothing else — no presets, no bare oscillators.
     check(
-      `${expected.lang}: the instrument list has a group for the presets, one for the oscillators and one for the palette`,
+      `${expected.lang}: the instrument list offers only the voices of the banks`,
       (await page.evaluate(`(() => {
         const select = [...document.querySelectorAll('#music-body select')].find((one) => one.dataset.field === 'Instrument')
         if (!select) return false
-        const groups = [...select.querySelectorAll('optgroup')].map((one) => one.label)
-        return groups.length === 3
+        const options = [...select.options]
+        return options.length > 0 && options.every((one) => one.value.startsWith('bank:'))
       })()`)) === true
     )
     const wornVoice = await page.evaluate(`(() => {
@@ -3113,51 +3125,14 @@ async function run(language, port, expected) {
       `envelope ${JSON.stringify(withEnv.music.songs[0].tracks[0].envelope)}`
     )
 
-    // A named preset writes its whole recipe into the channel at once.
-    await page.evaluate(`(() => {
-      const select = [...document.querySelectorAll('#music-body select')].find((one) => one.dataset.field === 'Instrument')
-      select.value = 'preset:bell'
-      select.dispatchEvent(new Event('change', { bubbles: true }))
-    })()`)
-    await sleep(600)
-    const withPreset = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
-    const presetTrack = withPreset.music.songs[0].tracks[0]
+    // Every melody lane of a new song wears a voice of the palette from the start.
+    const withDefaultVoice = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
-      `${expected.lang}: a preset sets the wave, the duty, the envelope and the movement at once`,
-      presetTrack.instrument === 'sine' &&
-        presetTrack.duty === 50 &&
-        presetTrack.motion === 'off' &&
-        presetTrack.voice === null &&
-        JSON.stringify(presetTrack.envelope) ===
-          JSON.stringify({ on: true, start: 15, direction: 'down', length: 7 }),
-      `track ${JSON.stringify({ instrument: presetTrack.instrument, duty: presetTrack.duty, envelope: presetTrack.envelope })}`
-    )
-    check(
-      `${expected.lang}: and the list shows the preset the channel now wears`,
-      (await page.evaluate(`(() => {
-        const select = [...document.querySelectorAll('#music-body select')].find((one) => one.dataset.field === 'Instrument')
-        return select && select.value
-      })()`)) === 'preset:bell'
-    )
-
-    // An FM preset (YM2612 style): the patch with four operators lands on the track.
-    await page.evaluate(`(() => {
-      const select = [...document.querySelectorAll('#music-body select')].find((one) => one.dataset.field === 'Instrument')
-      select.value = 'preset:fm-bell'
-      select.dispatchEvent(new Event('change', { bubbles: true }))
-    })()`)
-    await sleep(600)
-    const withFm = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
-    const fmTrack = withFm.music.songs[0].tracks[0]
-    check(
-      `${expected.lang}: an FM preset sets the four-operator patch on the channel`,
-      fmTrack.instrument === 'fm' &&
-        fmTrack.fm !== null &&
-        fmTrack.fm.algorithm === 7 &&
-        fmTrack.fm.feedback === 2 &&
-        fmTrack.fm.operators.length === 4 &&
-        fmTrack.fm.operators[3].mul === 7,
-      `fm ${JSON.stringify(fmTrack.fm && { algorithm: fmTrack.fm.algorithm, feedback: fmTrack.fm.feedback, ops: fmTrack.fm.operators.length })}`
+      `${expected.lang}: a new channel wears a voice of the palette from the start`,
+      withDefaultVoice.music.songs[0].tracks
+        .slice(0, 3)
+        .every((one) => typeof one.voice === 'string' && one.voice.length > 0),
+      JSON.stringify(withDefaultVoice.music.songs[0].tracks.map((one) => one.voice))
     )
 
     // The scale: a click outside it lands on the nearest note that is inside.

@@ -26,6 +26,3 @@ Portions of this project adapted from RetroChips.js
 (https://github.com/jarivas/retrochips), used under the MIT license above:
 - src/shared/fm.ts — the FM algorithm wiring and operator ADSR shape, adapted
   from src/lib/retrochips/chips/ym2612.ts.
-- The three YM2612 instrument presets (Sega Slap Bass, Mega Drive Power Lead,
-  Streets of Rage FM Bell) in src/shared/music.ts, copied from
-  src/lib/retrochips/presets.ts.

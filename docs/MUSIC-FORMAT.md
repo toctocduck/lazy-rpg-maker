@@ -23,10 +23,14 @@ A track is not a fixed voice. Each one says what it plays:
 | `rhythm` | eight drums on a grid of steps |
 | `silent` | nothing, without losing what is written on it |
 
-The instruments of a melody are `pulse` (a square wave with a duty of 12, 25, 50
-or 75 percent), `triangle`, `saw`, `sine` and `noise`. A drum track always plays
-through the noise generator, whatever its `instrument` says, because a drum is a
-drum and not a note.
+A melody wears a **voice of a bank** — `voice` is the voice's id, such as
+`ocarina`, `strings` or `flute`, from the bank that is always present (the N64
+palette) or from a sampled bank that was downloaded. The plain oscillators
+(`pulse`, `triangle`, `saw`, `sine`, `noise`) still exist underneath as the
+`instrument` field — that is what a voice falls back on when its bank is not
+there, and what a drum track plays through, whatever its `instrument` says,
+because a drum is a drum and not a note. A melody with no voice gets the first
+voice of the built-in bank when the project is read.
 
 ## The metre of a track
 
@@ -222,3 +226,32 @@ breath at the end, off the audio clock: mono, 32000 samples a second, 16 bits. N
 device is opened, so the file comes out the same on a machine with the sound
 switched off, and it is the quickest way to hear what you wrote before pressing
 Play.
+
+## The MIDI file
+
+*Export MIDI* and *Import MIDI* in the music window move a song between this
+format and the standard one, through `src/shared/midi.ts` — a reader and a writer
+for standard MIDI files written for this project, with no library and no code
+borrowed.
+
+**Export** writes format 1 at a fixed **96 PPQ**, so one row of the grid is always
+24 ticks — a sixteenth note in every metre the maker has. Track 0 carries the
+tempo (the song's `bpm`); then one MIDI track per song track, each playing its
+patterns **once, in order** — the game loops every lane on its own, so the file
+does not repeat anything to make lanes meet. Each track starts with its time
+signature as a meta event. A rhythm track writes channel 10 with the GM drum keys
+(kick 36, snare 38, closed hat 42, open hat 46, tom 45, clap 39, shaker 70, crash
+49); a melody track writes its own channel (0 to 3) with the closest GM program
+for its instrument. A silent track, or one at volume 0, writes no notes at all.
+
+**Import** reads format 0 and 1. One tempo is used — the first — and if the file
+has more, a warning says so. A file with more than four tracks opens a picker to
+choose which come in. Channel 10 becomes the rhythm track; a percussion key with
+no equivalent in the eight drums becomes a closed hat, with a warning. A melody
+track is made monophonic: of two overlapping notes the higher one is kept and the
+lower counted in a warning. Every note is quantised to the grid of sixteenth rows
+and lasts at least one row, and the notes moved are counted in a warning. A time
+signature the maker does not have falls back to 4/4, with a warning. More than
+four patterns of eight bars on a track are cut, with a warning. A file that is not
+MIDI, or is cut short, is refused with a readable message and the song being
+edited is left untouched.

@@ -983,22 +983,26 @@ songs travel inside the project file and inside the exported HTML: they are
 numbers, not recordings, so a song of two bars weighs less than a line of this
 README and the single file you send still plays it.
 
-What it is not: there is no MIDI import and no sound effect editor. A song is
-written by hand, as it was on the machines this maker looks like. The shape of a
-song inside the project file is written down in
-[docs/MUSIC-FORMAT.md](docs/MUSIC-FORMAT.md).
+A song can also travel the other way: **Export MIDI** writes it as a standard
+MIDI file (format 1, one track per lane, drums on channel 10, 96 PPQ) and
+**Import MIDI** reads one back — files with more than four tracks ask which to
+keep, melody lanes come in monophonic, and everything is quantised to the row
+grid, with a note of what changed. So a song written here can be finished in any
+sequencer, and a sketch made there can be dropped into a scene. What it is not:
+there is no sound effect editor. The shape of a song inside the project file is
+written down in [docs/MUSIC-FORMAT.md](docs/MUSIC-FORMAT.md).
 
 ## The sets of sounds
 
-A melody track does not have to be a bare oscillator. The instrument list of a
-lane is grouped: the four plain waves first, then the instruments of a **set**. The
-one that ships with the maker is the **N64 palette** — an ocarina, strings, a
-harp, timpani, brass, a choir, a flute, a bell, an organ and a pluck — and none of
-it is sampled: each voice is a recipe of two oscillators, an envelope, a breath of
-noise and a wobble, written in `src/shared/banks.ts` and read by the same
-scheduler that plays a pulse wave. A bank of recipes weighs a few hundred bytes,
-so it travels inside the exported game without making the file any heavier, and
-one note of it costs one more oscillator than a plain wave costs.
+A melody track wears the voice of a **set**: the instrument list of a lane is
+grouped by bank, nothing else. The one that ships with the maker is the **N64
+palette** — an ocarina, strings, a harp, timpani, brass, a choir, a flute, a
+bell, an organ and a pluck — and none of it is sampled: each voice is a recipe
+of two oscillators, an envelope, a breath of noise and a wobble, written in
+`src/shared/banks.ts` and read by the same scheduler that plays a note. A bank
+of recipes weighs a few hundred bytes, so it travels inside the exported game
+without making the file any heavier, and one note of it costs one more
+oscillator than a plain wave would have cost.
 
 The sampled sets are the other road, and they arrive with a download: the bank
 is listed in the same list with the megabytes it needs, and a project that names an
@@ -1197,9 +1201,10 @@ a wave file, and the song a scene brings in or lets play on.
 
 ## Credits
 
-The maker is written from scratch and carries no third-party code. These are the
-works that were read while building the parts that are hard to get right, and what
-was taken from each. Naming them costs a paragraph and is the honest thing to do.
+The maker is written from scratch; the only third-party code it carries is the
+FM voice noted below. These are the works that were read while building the
+parts that are hard to get right, and what was taken from each. Naming them costs
+a paragraph and is the honest thing to do.
 
 - **Unscii** (public domain, Viznut — Ville-Matias Heikkilä): the eight by eight
   bitmap face a new game opens in. The file is kept whole in `fonts/unscii-8.hex`,
@@ -1219,16 +1224,17 @@ was taken from each. Naming them costs a paragraph and is the honest thing to do
   facts of a machine are not owned by anybody.
 - **demake-synth**, the FM-1 firmware by Iñigo Hernández (GPL-3.0): the way a small
   synthesizer is laid out — a character per patch, a movement on it, then a colour
-  and a medium over the whole mix — and the names of the last two, plus the
-  categories its factory sounds are sold in (keys, bass, brass, bells, pads).
-  The instrument presets in the music editor are this maker's own recipes, tuned
-  by ear over its oscillators. No code, sample, preset or parameter was copied:
-  a licence is not a suggestion, and the idea is what was needed.
+  and a medium over the whole mix — and the names of the last two. No code,
+  sample, preset or parameter was copied: a licence is not a suggestion, and
+  the idea is what was needed.
 - **RetroChips.js** (MIT, jarivas/retrochips): the YM2612-style FM voice — the
   wiring of the eight algorithms and the ADSR of an operator — adapted into
-  `src/shared/fm.ts`, and three instrument presets (Sega Slap Bass, Power Lead,
-  FM Bell) copied from its preset bank. The MIT license text and the list of what
-  was taken are in `LICENSES/retrochips-MIT.txt`.
+  `src/shared/fm.ts`. The MIT license text and the list of what was taken are
+  in `LICENSES/retrochips-MIT.txt`.
+- **ymfm** (BSD-3-Clause), **Plaits/Braids** (MIT, Mutable Instruments) and
+  **TinyMidiLoader** (MIT): read for the shape of an FM operator and of a standard
+  MIDI file. The SMF reader and writer in `src/shared/midi.ts` are written for
+  this project; no code was copied from any of them.
 - **Yarn Spinner** (MIT) and **ink**, with its editor **Inky** (MIT, inkle): a
   story told as a graph of nodes with gates between them, and the habit of looking
   at that graph from above instead of reading it as a script. The shapes of the

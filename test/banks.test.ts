@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { BANKS, BUILT_IN_BANK, voiceOf } from '../src/shared/banks'
-import { normalizeTrack } from '../src/shared/music'
+import { defaultVoiceId, normalizeTrack } from '../src/shared/music'
 
 describe('the banks of sounds', () => {
   it('names every voice once, and says which banks are here', () => {
@@ -45,7 +45,7 @@ describe('the banks of sounds', () => {
     const kept = normalizeTrack({ role: 'melody', voice: 'strings' }, 0)
     expect(kept.voice).toBe('strings')
     const lost = normalizeTrack({ role: 'melody', voice: 'a-bank-that-went-away' }, 0)
-    expect(lost.voice).toBeNull()
+    expect(lost.voice).toBe(defaultVoiceId())
     // A drum track has no melody voice: the noise channel is its instrument.
     expect(normalizeTrack({ role: 'rhythm', voice: 'ocarina' }, 1).voice).toBeNull()
   })

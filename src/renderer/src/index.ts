@@ -490,6 +490,9 @@ const musicHandlers: MusicHandlers = {
   commit() {
     if (state.history.commit(state.project)) scheduleSave()
   },
+  notice(text) {
+    showToast(text)
+  },
   addSong() {
     const project = state.project
     if (project.music.songs.length >= MAX_SONGS) return

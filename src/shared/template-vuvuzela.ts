@@ -169,8 +169,7 @@ function presentSong(): Song {
   const song = emptySong('song-present', t('The present'))
   song.bpm = 104
   const melody = song.tracks[0]
-  melody.instrument = 'pulse'
-  melody.duty = 25
+  melody.voice = 'ocarina'
   melody.volume = 12
   melody.scaleRoot = 0
   melody.scale = 'major'
@@ -191,7 +190,7 @@ function presentSong(): Song {
     }
   ]
   const bass = song.tracks[1]
-  bass.instrument = 'triangle'
+  bass.voice = 'harp'
   bass.volume = 8
   bass.patterns = [
     {
@@ -229,8 +228,7 @@ function pastSong(): Song {
   const song = emptySong('song-past', t('Long ago'))
   song.bpm = 92
   const melody = song.tracks[0]
-  melody.instrument = 'pulse'
-  melody.duty = 50
+  melody.voice = 'flute'
   melody.volume = 11
   melody.scaleRoot = 9
   melody.scale = 'minor'
@@ -249,7 +247,7 @@ function pastSong(): Song {
     }
   ]
   const bass = song.tracks[1]
-  bass.instrument = 'saw'
+  bass.voice = 'pluck'
   bass.volume = 7
   bass.scaleRoot = 9
   bass.scale = 'minor'
@@ -286,8 +284,7 @@ function battleSong(): Song {
   const song = emptySong('song-battle', t('A fight in the past'))
   song.bpm = 140
   const melody = song.tracks[0]
-  melody.instrument = 'pulse'
-  melody.duty = 50
+  melody.voice = 'brass'
   melody.volume = 13
   melody.scaleRoot = 9
   melody.scale = 'minor'
@@ -313,7 +310,7 @@ function battleSong(): Song {
     }
   ]
   const bass = song.tracks[1]
-  bass.instrument = 'saw'
+  bass.voice = 'pluck'
   bass.volume = 8
   bass.scaleRoot = 9
   bass.scale = 'minor'

@@ -1,18 +1,11 @@
-// The FM voice (YM2612 style): patch model, presets, and the four operators
-// booked on the clock. The algorithm wiring is adapted from RetroChips.js
-// (MIT) — see LICENSES/retrochips-MIT.txt.
+// The FM voice (YM2612 style): patch model and the four operators booked on
+// the clock. The algorithm wiring is adapted from RetroChips.js (MIT) — see
+// LICENSES/retrochips-MIT.txt.
 
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_FM, cloneFm, fmEquals, normalizeFm, type FmPatch } from '../src/shared/fm'
-import {
-  PRESETS,
-  applyPreset,
-  emptyTrack,
-  normalizeTrack,
-  presetOf,
-  type Preset
-} from '../src/shared/music'
+import { normalizeTrack } from '../src/shared/music'
 import { scheduleFm } from '../src/shared/sound'
 
 interface OscRecord {
@@ -107,64 +100,20 @@ describe('the FM patch model', () => {
   })
 })
 
-describe('the FM presets', () => {
-  it('wear the FM voice with a four-operator patch', () => {
-    const fmPresets = PRESETS.filter((preset) => preset.instrument === 'fm')
-    expect(fmPresets.length).toBeGreaterThanOrEqual(3)
-    for (const preset of fmPresets) {
-      expect(preset.fm).not.toBeNull()
-      expect(preset.fm?.operators).toHaveLength(4)
-      expect(preset.fm?.algorithm).toBeGreaterThanOrEqual(0)
-      expect(preset.fm?.algorithm).toBeLessThanOrEqual(7)
-    }
-  })
-
-  it('apply and recognise like the other presets, and a tweak is custom', () => {
-    const track = emptyTrack('melody')
-    const bell = PRESETS.find((preset) => preset.id === 'fm-bell') as Preset
-    applyPreset(track, bell)
-    expect(track.instrument).toBe('fm')
-    expect(presetOf(track)?.id).toBe('fm-bell')
-    ;(track.fm as FmPatch).operators[0].mul = 2
-    expect(presetOf(track)).toBeNull()
-  })
-})
-
-describe('the soft DX7-style FM presets', () => {
-  const SOFT = ['fm-epiano', 'fm-pluck', 'fm-pad', 'fm-bass', 'fm-marimba']
-
-  it('exist, wear the FM voice, and use simple ratios only', () => {
-    for (const id of SOFT) {
-      const preset = PRESETS.find((one) => one.id === id)
-      expect(preset, id).toBeDefined()
-      expect(preset?.instrument).toBe('fm')
-      expect(preset?.fm?.operators).toHaveLength(4)
-      for (const op of preset?.fm?.operators ?? []) {
-        // 1:1, 2:1, 1:2 — nothing inharmonic, nothing buzzy.
-        expect([0.5, 1, 2]).toContain(op.mul)
-        // Short but real attack ramp on every operator: no clicks.
-        expect(op.ar).toBeGreaterThanOrEqual(0.004)
-      }
-      // Moderate feedback, never the chip's max.
-      expect(preset?.fm?.feedback).toBeGreaterThanOrEqual(1)
-      expect(preset?.fm?.feedback).toBeLessThanOrEqual(4)
-    }
-  })
-
-  it('have a modulator envelope faster than the carrier envelope (the pluck)', () => {
-    for (const id of ['fm-pluck', 'fm-bass']) {
-      const preset = PRESETS.find((one) => one.id === id)
-      const ops = preset?.fm?.operators ?? []
-      // Algorithm 4 wires op1 into op2: op1 is the modulator, op2 the carrier.
-      expect(preset?.fm?.algorithm).toBe(4)
-      expect(ops[0].dr).toBeLessThan(ops[1].dr)
-    }
-  })
-})
-
 describe('booking an FM voice', () => {
   it('starts four operators at the multiplied frequencies, and stops after the release', () => {
-    const bell = PRESETS.find((preset) => preset.id === 'fm-bell')?.fm as FmPatch
+    // A bell-shaped patch of our own: four operators at 1, 3.5, 5 and 7 times
+    // the fundamental, algorithm 7 (everyone modulates everyone).
+    const bell: FmPatch = {
+      algorithm: 7,
+      feedback: 2,
+      operators: [
+        { mul: 1.0, tl: 0.0, ar: 0.005, dr: 0.6, sl: 0.1, rr: 0.4, detune: 0 },
+        { mul: 3.5, tl: 0.15, ar: 0.005, dr: 0.4, sl: 0.05, rr: 0.3, detune: 3 },
+        { mul: 5.0, tl: 0.3, ar: 0.005, dr: 0.3, sl: 0.0, rr: 0.2, detune: -2 },
+        { mul: 7.0, tl: 0.45, ar: 0.005, dr: 0.2, sl: 0.0, rr: 0.15, detune: 5 }
+      ]
+    }
     const { ctx, oscs } = fakeFmContext()
     scheduleFm(ctx, ctx.createGain() as AudioNode, 60, 1, 0.5, 12, bell)
     expect(oscs).toHaveLength(4)

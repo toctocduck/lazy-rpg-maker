@@ -14,8 +14,6 @@ import type { Project } from '../../shared/doc'
 import { englishOf, t } from '../../shared/i18n'
 import {
   DRUMS,
-  DUTIES,
-  INSTRUMENTS,
   MAX_BARS,
   MAX_BPM,
   MAX_PATTERNS,
@@ -34,10 +32,8 @@ import {
   MEDIAS,
   MOTIONS,
   TONES,
-  PRESETS,
-  applyPreset,
   clipOf,
-  presetOf,
+  defaultVoiceId,
   drumName,
   emptyPattern,
   fitNotes,
@@ -56,10 +52,8 @@ import {
   trackSeconds,
   type ColourId,
   type DrumId,
-  type Duty,
   type EchoId,
   type EnvelopeDirection,
-  type InstrumentId,
   type MediaId,
   type MotionId,
   type Note,
@@ -83,6 +77,14 @@ import {
   startMusic,
   stopMusic
 } from '../../shared/sound'
+import {
+  MidiError,
+  midiToSong,
+  midiTrackInfos,
+  parseMidi,
+  songToMidi,
+  type MidiTrackInfo
+} from '../../shared/midi'
 
 /** What the window cannot do by itself: history, and the list of songs. */
 export interface MusicHandlers {
@@ -91,6 +93,7 @@ export interface MusicHandlers {
   addSong(): void
   duplicateSong(id: string): void
   removeSong(id: string): void
+  notice(text: string): void
 }
 
 /** Semitones a melody lane shows at once. */
@@ -195,7 +198,7 @@ function selectOf(
       continue
     }
     // One heading per bank, so a list of fifteen voices reads as two lists of a
-    // few, and the plain oscillators keep their own place at the top.
+    // few.
     let group = groups.get(option.group)
     if (!group) {
       group = document.createElement('optgroup')
@@ -483,28 +486,18 @@ function trackPanel(song: Song): HTMLElement {
   role.addEventListener('change', () => {
     handlers?.begin()
     track.role = role.value as TrackRole
-    if (track.role === 'melody' && track.instrument === 'noise') track.instrument = 'pulse'
+    // A channel that becomes a melody wears the voice of a bank: the plain
+    // oscillators are not on the list any more.
+    if (track.role === 'melody' && !track.voice) track.voice = defaultVoiceId()
     handlers?.commit()
     draw()
   })
   box.append(field(t('This channel is'), role))
 
   if (track.role === 'melody') {
-    // Named presets first, then the plain oscillators, then a group for every
-    // bank: an ocarina is a choice of the same weight as a pulse wave, and the
-    // list says where each one comes from without a second window.
-    const worn = presetOf(track)
-    const options: Array<{ value: string; label: string; group?: string }> = PRESETS.map((preset) => ({
-      value: `preset:${preset.id}`,
-      label: t(preset.name),
-      group: t('Presets')
-    })).concat(
-      INSTRUMENTS.filter((id) => id !== 'noise' && id !== 'fm').map((id) => ({
-        value: `osc:${id}`,
-        label: instrumentName(id),
-        group: t('Oscillators')
-      }))
-    )
+    // One group for every bank: an ocarina is a choice of the same weight as a
+    // sampled grand piano, and the list says where each one comes from.
+    const options: Array<{ value: string; label: string; group?: string }> = []
     for (const bank of BANKS) {
       // The sampled bank is offered only when its instruments are on the disk:
       // a list of voices that play nothing is a list that lies.
@@ -513,30 +506,15 @@ function trackPanel(song: Song): HTMLElement {
         options.push({ value: `bank:${voice.id}`, label: t(voice.name), group: t(bank.name) })
       }
     }
-    const instrument = selectOf(
-      options,
-      track.voice ? `bank:${track.voice}` : worn ? `preset:${worn.id}` : `osc:${track.instrument}`
-    )
+    const instrument = selectOf(options, `bank:${track.voice ?? defaultVoiceId()}`)
     instrument.dataset.field = 'Instrument'
     instrument.addEventListener('change', () => {
       handlers?.begin()
-      const chosen = instrument.value
-      if (chosen.startsWith('preset:')) {
-        // A preset writes its whole recipe into the track; every field stays
-        // editable afterwards, and the list falls back to the raw wave as
-        // soon as one of them is touched.
-        const preset = PRESETS.find((one) => one.id === chosen.slice(7))
-        if (preset) applyPreset(track, preset)
-      } else if (chosen.startsWith('bank:')) {
-        const voice = voiceOf(chosen.slice(5))
-        track.voice = voice?.id ?? null
-        // The oscillator under the voice is what the drums, the noise channel and
-        // an export without the bank would fall back on: keep it honest.
-        if (voice && voice.shape.wave !== 'noise') track.instrument = voice.shape.wave
-      } else {
-        track.voice = null
-        track.instrument = chosen.slice(4) as InstrumentId
-      }
+      const voice = voiceOf(instrument.value.slice(5))
+      track.voice = voice?.id ?? defaultVoiceId()
+      // The oscillator under the voice is what the drums, the noise channel and
+      // an export without the bank would fall back on: keep it honest.
+      if (voice && voice.shape.wave !== 'noise') track.instrument = voice.shape.wave
       handlers?.commit()
       draw()
     })
@@ -548,7 +526,7 @@ function trackPanel(song: Song): HTMLElement {
     if (bankApi) {
       askSampledBank(draw)
       if (!sampledReady) {
-        const line = make('p', 'muted', t('The sampled set is not here: the oscillators play.'))
+        const line = make('p', 'muted', t('The sampled set is not here: only the built-in voices play.'))
         const download = make('button', 'ghost small', t('Download the General MIDI set'))
         download.type = 'button'
         download.dataset.act = 'download-bank'
@@ -584,18 +562,6 @@ function trackPanel(song: Song): HTMLElement {
         })
         box.append(status, remove)
       }
-    }
-    if (track.instrument === 'pulse') {
-      const duty = selectOf(
-        DUTIES.map((value) => ({ value: String(value), label: `${value}%` })),
-        String(track.duty)
-      )
-      duty.addEventListener('change', () => {
-        handlers?.begin()
-        track.duty = Number(duty.value) as Duty
-        handlers?.commit()
-      })
-      box.append(field(t('Wave'), duty, 'The shape of the wave'))
     }
     // The scale: the help that makes a wrong note hard to write.
     const root = selectOf(
@@ -753,7 +719,7 @@ function trackPanel(song: Song): HTMLElement {
       'p',
       'muted small-text',
       t(
-        'Every note of this channel starts at the start volume and sweeps up or down, like the volume envelope of a Game Boy. It shapes the plain oscillators, not the voices of a bank.'
+        'Every note of this channel starts at the start volume and sweeps up or down, like the volume envelope of a Game Boy. It shapes the plain waves underneath a voice, not the voice itself.'
       )
     )
   )
@@ -836,6 +802,23 @@ function rolls(song: Song): HTMLElement {
   const wav = button('ghost small', t('Download a wave file'))
   wav.dataset.act = 'wave'
   wav.addEventListener('click', () => void saveWave(song, wav))
+  const midiOut = button('ghost small', t('Export MIDI'))
+  midiOut.dataset.act = 'export-midi'
+  midiOut.title = t('Save this song as a standard MIDI file')
+  midiOut.addEventListener('click', () => saveMidi(song, midiOut))
+  const midiIn = button('ghost small', t('Import MIDI'))
+  midiIn.dataset.act = 'import-midi'
+  midiIn.title = t('Read a standard MIDI file into this song')
+  midiIn.addEventListener('click', () => {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = '.mid,.midi,audio/midi'
+    input.addEventListener('change', () => {
+      const file = input.files?.[0]
+      if (file) void loadMidi(file)
+    })
+    input.click()
+  })
   const length = make('p', 'muted small-text', t('Note length: {rows}', { rows: brush }))
   const shorter = button('tiny', '−')
   shorter.title = t('Shorter notes')
@@ -849,7 +832,7 @@ function rolls(song: Song): HTMLElement {
     brush = Math.min(16, brush + 1)
     draw()
   })
-  tools.append(play, wav, make('span', 'grow'), length, shorter, longer)
+  tools.append(play, wav, midiOut, midiIn, make('span', 'grow'), length, shorter, longer)
   wrap.append(tools)
 
   const lanes = make('div', 'roll-lanes')
@@ -1404,6 +1387,112 @@ async function saveWave(song: Song, control: HTMLButtonElement): Promise<void> {
       control.textContent = label
     }, 1500)
   }
+}
+
+/** Writes the song as a standard MIDI file, format 1, and downloads it. */
+function saveMidi(song: Song, control: HTMLButtonElement): void {
+  const blob = new Blob([songToMidi(song) as BlobPart], { type: 'audio/midi' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${song.name.replace(/[^\w\- ]+/g, '').trim() || 'song'}.mid`
+  link.rel = 'noopener'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 4000)
+  control.textContent = t('Saved')
+  setTimeout(() => {
+    control.textContent = t('Export MIDI')
+  }, 1500)
+}
+
+/** Reads a standard MIDI file into the song being edited. */
+async function loadMidi(file: File): Promise<void> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  let parsed
+  try {
+    parsed = parseMidi(bytes)
+  } catch (error) {
+    handlers?.notice(error instanceof MidiError ? error.message : t('That file could not be read.'))
+    return
+  }
+  const infos = midiTrackInfos(parsed)
+  let chosen: number[]
+  if (infos.length > 4) {
+    const picked = await pickMidiTracks(infos)
+    if (!picked) return
+    chosen = picked
+  } else {
+    chosen = infos.map((info) => info.index)
+  }
+  const { song, warnings } = midiToSong(parsed, chosen)
+  const target = current()
+  if (!target) return
+  handlers?.begin()
+  // The name, colours and loop stay the editor's: only the notes come in.
+  target.bpm = song.bpm
+  target.tracks = song.tracks
+  handlers?.commit()
+  draw()
+  handlers?.notice(warnings.length ? warnings.join(' ') : t('Song imported.'))
+}
+
+/** A MIDI file with more than four tracks: choose which ones come in. */
+function pickMidiTracks(infos: MidiTrackInfo[]): Promise<number[] | null> {
+  return new Promise((resolve) => {
+    const overlay = make('div', 'overlay')
+    const dialog = make('div', 'dialog midi-pick')
+    dialog.append(make('h2', '', t('This file has more than four tracks')))
+    dialog.append(
+      make('p', 'muted', t('Choose up to four: the drum track and three melody tracks, or four melody tracks.'))
+    )
+    const list = make('div', 'song-list')
+    const boxes: HTMLInputElement[] = []
+    for (const info of infos) {
+      const row = make('label', 'pick-row')
+      const box = make('input') as HTMLInputElement
+      box.type = 'checkbox'
+      box.checked = info.drum || boxes.length < 3
+      box.addEventListener('change', () => {
+        const on = boxes.filter((entry) => entry.checked)
+        if (on.length > 4) box.checked = false
+      })
+      boxes.push(box)
+      const label = make(
+        'span',
+        'pick-name',
+        `${info.name || t('Track {n}', { n: info.index + 1 })} — ${
+          info.drum ? t('drums') : t('{notes} notes', { notes: info.notes })
+        }`
+      )
+      row.append(box, label)
+      list.append(row)
+    }
+    dialog.append(list)
+    const row = make('div', 'row')
+    const ok = button('primary', t('Import'))
+    ok.addEventListener('click', () => {
+      const chosen = boxes
+        .map((box, at) => (box.checked ? infos[at].index : -1))
+        .filter((index) => index >= 0)
+      overlay.remove()
+      resolve(chosen.length ? chosen : null)
+    })
+    const cancel = button('ghost', t('Cancel'))
+    cancel.addEventListener('click', () => {
+      overlay.remove()
+      resolve(null)
+    })
+    row.append(ok, cancel)
+    dialog.append(row)
+    overlay.append(dialog)
+    overlay.addEventListener('click', (event) => {
+      if (event.target === overlay) {
+        overlay.remove()
+        resolve(null)
+      }
+    })
+    document.body.append(overlay)
+  })
 }
 
 /** Leaving the window stops the music: it belongs to the world, not to a dialog. */

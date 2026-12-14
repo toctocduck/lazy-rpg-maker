@@ -164,8 +164,7 @@ function farmSong(): Song {
   const song = emptySong('song-farm', t('The farm'))
   song.bpm = 96
   const melody = song.tracks[0]
-  melody.instrument = 'pulse'
-  melody.duty = 25
+  melody.voice = 'ocarina'
   melody.volume = 11
   melody.scaleRoot = 0
   melody.scale = 'major'
@@ -183,7 +182,7 @@ function farmSong(): Song {
     }
   ]
   const bass = song.tracks[1]
-  bass.instrument = 'triangle'
+  bass.voice = 'harp'
   bass.volume = 7
   bass.patterns = [
     {

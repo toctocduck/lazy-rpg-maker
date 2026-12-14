@@ -15,7 +15,6 @@ import {
   SIGNATURES,
   emptySong,
   emptyTrack,
-  presetOf,
   rowsPerBar,
   type DrumId,
   type InstrumentId,
@@ -56,28 +55,36 @@ const GM_PROGRAM: Record<string, number> = {
   saw: 81, // Lead 2 (sawtooth)
   sine: 73, // Flute
   noise: 40, // Violin, as the nearest sustained stand-in
-  fm: 88, // Pad 1 (new age), the nearest sustained stand-in
-  'fm-epiano': 4, // Electric Piano 1
-  'fm-pluck': 45, // Orchestral harp
-  'fm-pad': 88, // Pad 1 (new age)
-  'fm-bass': 38, // Synth Bass 1
-  'fm-marimba': 12, // Vibraphone
-  'fm-slap-bass': 38,
-  'fm-power-lead': 80,
-  'fm-bell': 14 // Tubular bells
+  fm: 88 // Pad 1 (new age), the nearest sustained stand-in
+}
+
+/** The GM program closest to each voice of the built-in bank, by ear. */
+const VOICE_PROGRAM: Record<string, number> = {
+  ocarina: 79, // Ocarina
+  strings: 48, // String Ensemble 1
+  harp: 46, // Orchestral Harp
+  timpani: 47, // Timpani
+  brass: 62, // Synth Brass 1
+  choir: 52, // Choir Aahs
+  flute: 73, // Flute
+  bell: 14, // Tubular Bells
+  organ: 19, // Drawbar Organ
+  pluck: 45 // Pizzicato Strings
 }
 
 /** The inverse: a GM program back to one of our instruments. */
 const INSTRUMENT_BY_PROGRAM: Record<number, InstrumentId> = {
-  4: 'fm',
-  12: 'fm',
-  14: 'fm',
-  38: 'fm',
-  45: 'fm',
-  80: 'pulse',
-  81: 'saw',
+  14: 'sine',
+  19: 'triangle',
+  46: 'sine',
+  47: 'triangle',
+  48: 'saw',
+  52: 'saw',
+  62: 'saw',
   73: 'sine',
-  19: 'triangle'
+  79: 'sine',
+  80: 'pulse',
+  81: 'saw'
 }
 
 /** Thrown on a file that is not MIDI or is truncated: the caller shows the message. */
@@ -214,7 +221,7 @@ export function parseMidi(bytes: Uint8Array): MidiFile {
         if (pos + length.value > end) throw new MidiError('A meta event runs past the end of its track.')
         pos += length.value
         if (meta === 0x51 && length.value === 3) {
-          tempos.push(Math.round(60000000 / readUint32(bytes, pos - 3)))
+          tempos.push(Math.round(60000000 / ((data[0] << 16) | (data[1] << 8) | data[2])))
         } else if (meta === 0x58 && length.value >= 2) {
           const beats = data[0]
           const unit = 1 << data[1]
@@ -313,13 +320,9 @@ function timeSignatureBytes(signature: SignatureId): number[] {
 }
 
 function programOf(track: Track): number {
-  // A preset names the closest GM program; a bare wave falls back to its own.
-  const preset = presetOf(track)
-  return (preset && GM_PROGRAM[preset.id]) || GM_PROGRAM[track.instrument] || 0
-}
-
-function trackTicks(track: Track): number {
-  return track.patterns.reduce((total, pattern) => total + pattern.bars, 0) * barTicks(track)
+  // A voice of a bank names the closest GM program; a bare wave falls back to
+  // its own.
+  return (track.voice && VOICE_PROGRAM[track.voice]) || GM_PROGRAM[track.instrument] || 0
 }
 
 function barTicks(track: Track): number {
@@ -327,33 +330,21 @@ function barTicks(track: Track): number {
   return Math.round((beats * MIDI_PPQ * 4) / unit)
 }
 
-/** The number of ticks every track is written for: the least common multiple of
- *  the track lengths, so the tracks come round together, clamped to 128 bars of
- *  4/4 so a polymeter cannot make a gigabyte file. */
-function totalTicks(song: Song): number {
-  const max = 128 * 4 * MIDI_PPQ
-  let lcm = 1
-  for (const track of song.tracks) {
-    const length = Math.max(1, trackTicks(track))
-    lcm = lcmOf(lcm, length)
-    if (lcm > max) return max
-  }
-  return Math.min(max, lcm)
-}
-
-function gcd(a: number, b: number): number {
-  return b === 0 ? a : gcd(b, a % b)
-}
-
-function lcmOf(a: number, b: number): number {
-  return (a / gcd(a, b)) * b
+/** The number of ticks a track is written for: its patterns play once, in
+ *  order, exactly as the game loops each lane on its own. */
+function trackTicks(track: Track): number {
+  const oneBar = barTicks(track)
+  let total = 0
+  for (const pattern of track.patterns) total += pattern.bars * oneBar
+  return Math.max(1, total)
 }
 
 /** Writes a song as a standard MIDI file, format 1: a tempo track, then one
- *  track per song track, patterns in the order they play, repeated until all
- *  tracks come round together (see totalTicks). Silent tracks write no notes. */
+ *  track per song track, each playing its patterns once in play order (the
+ *  game loops every lane independently, so no cross-track repetition).
+ *  Silent tracks write no notes. */
 export function songToMidi(song: Song): Uint8Array {
-  const total = totalTicks(song)
+  const total = Math.max(...song.tracks.map(trackTicks))
   const tracks: number[][] = []
 
   // Track 0: the tempo, and nothing else.
@@ -377,35 +368,31 @@ export function songToMidi(song: Song): Uint8Array {
     if (track.role !== 'rhythm') {
       events.push({ tick: 0, order: 0, bytes: [0xc0 | channel, programOf(track)] })
     }
+    const length = trackTicks(track)
     if (track.role !== 'silent' && track.volume > 0) {
       const velocity = Math.max(1, Math.min(127, Math.round((track.volume / MAX_VOLUME) * 127)))
       const oneBar = barTicks(track)
       let cursor = 0
-      let guard = 0
-      while (cursor < total && guard < 512) {
-        for (const pattern of track.patterns) {
-          const patternTicks = pattern.bars * oneBar
-          for (const note of pattern.notes) {
-            const at = cursor + note.row * TICKS_PER_ROW
-            if (at >= total) continue
-            const off = Math.min(total, at + Math.max(1, note.length) * TICKS_PER_ROW)
-            if (track.role === 'rhythm') {
-              const key = GM_DRUM[note.drum ?? 'kick']
-              events.push({ tick: at, order: 2, bytes: [0x90 | channel, key, velocity] })
-              events.push({ tick: off, order: 1, bytes: [0x80 | channel, key, 0] })
-            } else {
-              const pitch = Math.max(0, Math.min(127, Math.round(note.pitch)))
-              events.push({ tick: at, order: 2, bytes: [0x90 | channel, pitch, velocity] })
-              events.push({ tick: off, order: 1, bytes: [0x80 | channel, pitch, 0] })
-            }
+      for (const pattern of track.patterns) {
+        const patternTicks = pattern.bars * oneBar
+        for (const note of pattern.notes) {
+          const at = cursor + note.row * TICKS_PER_ROW
+          if (at >= length) continue
+          const off = Math.min(length, at + Math.max(1, note.length) * TICKS_PER_ROW)
+          if (track.role === 'rhythm') {
+            const key = GM_DRUM[note.drum ?? 'kick']
+            events.push({ tick: at, order: 2, bytes: [0x90 | channel, key, velocity] })
+            events.push({ tick: off, order: 1, bytes: [0x80 | channel, key, 0] })
+          } else {
+            const pitch = Math.max(0, Math.min(127, Math.round(note.pitch)))
+            events.push({ tick: at, order: 2, bytes: [0x90 | channel, pitch, velocity] })
+            events.push({ tick: off, order: 1, bytes: [0x80 | channel, pitch, 0] })
           }
-          cursor += patternTicks
-          if (cursor >= total) break
         }
-        guard++
+        cursor += patternTicks
       }
     }
-    events.push({ tick: total, order: 9, bytes: [0xff, 0x2f, 0x00] })
+    events.push({ tick: length, order: 9, bytes: [0xff, 0x2f, 0x00] })
     tracks.push(writeTrack(events))
   })
 
@@ -564,10 +551,9 @@ function monophonic(notes: MidiNote[]): { notes: MidiNote[]; warnings: string[] 
   for (const note of sorted) {
     const previous = kept[kept.length - 1]
     if (previous && note.start < previous.end) {
-      // Overlap: the higher pitch wins.
+      // Overlap: the higher pitch wins, the lower note is dropped whole.
       if (note.pitch > previous.pitch) {
-        previous.end = Math.min(previous.end, note.start)
-        kept[kept.length - 1] = previous
+        kept.pop()
         kept.push(note)
       }
       dropped++

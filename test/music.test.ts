@@ -579,6 +579,7 @@ describe('booking the notes on the clock', () => {
   it('books one oscillator per melody note, at the moment it is due', () => {
     const song = tune()
     const track = song.tracks[0]
+    track.voice = null
     placeNote(track.patterns[0], { row: 0, pitch: 60, length: 1 }, 32)
     placeNote(track.patterns[0], { row: 4, pitch: 62, length: 1 }, 32)
     const { ctx, played } = fakeContext()
@@ -618,6 +619,7 @@ describe('booking the notes on the clock', () => {
   it('books the patterns of a track one after the other', () => {
     const song = tune()
     const track = song.tracks[0]
+    track.voice = null
     track.patterns = [
       { id: 'p1', bars: 1, notes: [{ row: 0, pitch: 60, length: 1, drum: null }] },
       { id: 'p2', bars: 2, notes: [{ row: 0, pitch: 64, length: 1, drum: null }] }

@@ -63,6 +63,7 @@ function recordingContext(): { ctx: BaseAudioContext; ramps: Ramp[] } {
 function oneNote(envelope: Envelope): Ramp[] {
   const song = emptySong('m1', 'T')
   const track = song.tracks[0]
+  track.voice = null
   track.envelope = envelope
   track.patterns[0].notes = [{ row: 0, length: 4, pitch: 60, drum: null }]
   const { ctx, ramps } = recordingContext()
