@@ -59,6 +59,12 @@ want your own art, there is one format to respect and no metadata to fill in.
   open it — with the links between scenes as **dashed lines** (one per portal,
   from its cell to the arrival cell) and the **spawn points as circles** on the
   pictures: gold where a portal drops the hero, mint where the hero starts.
+  Above the plane, the **scene index** lists every scene with a progressive
+  hexadecimal code — `0001`, `0002`, … — and a sub-scene (a house interior,
+  a ship deck) nests under its parent: `00010001`, `00010002`. The list is
+  searchable by name or code, a click selects the scene, and a **double-click
+  opens it in its own window** on top, so a scene can be studied full size
+  without leaving the plane.
 - **13 grounds** to paint with a brush or a bucket, from grass to water, roofs
   and boulders.
 - **34 assets** to place, grouped on the palette by what they are —
@@ -162,9 +168,15 @@ to walk about in, or a wide one — and whether the game begins with a menu. Pre
 **Start** and you have an empty meadow with a hero in the middle, the menu of the
 game on, and nothing else decided for you.
 
-The village of the examples is one click away, in the corner of that panel, and
-**File → Load the example village** brings it back at any time. **File → New
-project…** (Ctrl+N) starts again from the panel when the project in hand is done.
+**Create from template…** opens a picker with the starting projects: *The lazy
+village* (a demo world that comes with the app — a mage, an errand, a chest, a
+pond, a storeroom), and, announced as coming soon, *Combat Beasts* (the first
+hour of a monster-taming game, in the style of the first games of the genre),
+*Cozy Farm* (clear the land, water the crops, a town that wakes up with you) and
+*Vuvuzela of Ages* (a top-down adventure with two linked worlds, in the style of
+Oracle of Seasons and Ages). Every template is a normal project: change anything
+in it. **File → New project…** (Ctrl+N) starts again from the panel when the
+project in hand is done.
 
 A new project starts at its own menu: *new game*, and *continue* when there is
 something to resume. Turning that off is a choice of the project, and then Play
@@ -282,6 +294,12 @@ at a time. The bar over the canvas says which scene is in hand, lets you rename
 it, and adds a new one — a new scene is an empty twenty by fifteen place with
 nothing in it but its own ground. Nothing is decided by where a scene sits on some
 larger picture, because there is no larger picture: the world *is* the list.
+
+Every scene also has a **code**: the first scene is `0001`, the second `0002`,
+and a scene nested inside another (a house interior, the deck of a ship) gets its
+parent's code plus its own ordinal — `00010001`. The codes show in the scene index
+of the *World* window, on the nodes of the plane, and in the title of the window
+that a double-click opens, so a scene can always be named without ambiguity.
 
 **A door names a scene and a cell.** The wizard asks where the way in is, where it
 comes out, and — once the game has more than one scene — **which scene**. That

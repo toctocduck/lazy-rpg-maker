@@ -304,7 +304,22 @@ async function run(language, port, expected) {
       (await page.evaluate('document.querySelectorAll("#welcome-body select option").length')) === 3 &&
         (await page.evaluate('document.getElementById("welcome-menu").checked')) === true
     )
-    await page.evaluate('document.getElementById("welcome-example").click()')
+    // The template button opens its own picker; the village is one row in it.
+    check(
+      `${expected.lang}: the panel offers templates through their own window`,
+      (await page.evaluate('document.getElementById("welcome-template").textContent.trim()')) ===
+        'Create from template…'
+    )
+    await page.evaluate('document.getElementById("welcome-template").click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: the picker lists the village and the three announced templates`,
+      (await page.evaluate('document.querySelectorAll("#template-body .template-row").length')) === 4 &&
+        (await page.evaluate('document.querySelectorAll("#template-body .template-row.soon").length')) === 3
+    )
+    await page.evaluate('document.querySelector(\'[data-template="lazy-village"]\').click()')
+    await sleep(200)
+    await page.evaluate('document.getElementById("template-use").click()')
     await sleep(700)
     check(
       `${expected.lang}: the example village loads on request`,
@@ -1544,6 +1559,39 @@ async function run(language, port, expected) {
           'getComputedStyle(document.querySelector("#world-body .plane-links line")).strokeDasharray'
         )) !== 'none'
     )
+    check(
+      `${expected.lang}: the scene index lists every scene with its hex code, sub-scenes nested`,
+      (await page.evaluate('document.querySelectorAll("#world-body .scene-row").length')) ===
+        placeCount &&
+        (await page.evaluate(
+          '[...document.querySelectorAll("#world-body .scene-row .code")].map((n) => n.textContent)[0]'
+        )) === '0001' &&
+        (await page.evaluate(
+          '[...document.querySelectorAll("#world-body .scene-row.child .code")].some((n) => n.textContent.startsWith("0001") && n.textContent.length > 4)'
+        )) === true
+    )
+    await page.evaluate(
+      '(() => { const s = document.querySelector("#world-body input[type=search]"); s.value = "zzz-no-match"; s.dispatchEvent(new Event("input")) })()'
+    )
+    await sleep(200)
+    check(
+      `${expected.lang}: the search filters the index down to nothing on a nonsense query`,
+      (await page.evaluate('document.querySelectorAll("#world-body .scene-row").length')) === 0
+    )
+    await page.evaluate(
+      '(() => { const s = document.querySelector("#world-body input[type=search]"); s.value = ""; s.dispatchEvent(new Event("input")) })()'
+    )
+    await page.evaluate('document.querySelector("#world-body .scene-row").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))')
+    await sleep(400)
+    check(
+      `${expected.lang}: double-clicking a scene in the index opens it alone in its own window`,
+      (await page.evaluate('document.getElementById("scene-overlay").classList.contains("hidden")')) ===
+        false &&
+        (await page.evaluate('document.querySelectorAll("#scene-window-body canvas").length')) === 1 &&
+        (await page.evaluate('document.getElementById("scene-window-title").textContent')) === '0001 · The village'
+    )
+    await page.evaluate('document.getElementById("scene-window-close").click()')
+    await sleep(200)
     await page.screenshot(`${language}-world.png`)
     await page.evaluate('document.querySelector(`.view[data-view=world] .view-back`).click()')
     await sleep(200)

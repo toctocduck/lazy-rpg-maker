@@ -11,6 +11,7 @@ import {
   checkProject,
   here,
   placeCharacter,
+  placeCode,
   portalAt,
   setTile,
   tileAt,
@@ -103,6 +104,20 @@ describe('stampBuilding', () => {
     const project = world()
     stampBuilding(project, 'cave', 15, 15)
     expect(portalAt(project, 15, 15)?.kind).toBe('cave')
+  })
+
+  it('makes the stamped inside a sub-scene of the map, with a nested hex code', () => {
+    const project = world()
+    const home = here(project)
+    const stamped = stampBuilding(project, 'house', 15, 15)
+    const inner = project.places.find((place) => place.id === stamped.placeId)
+    expect(inner?.parentId).toBe(home.id)
+    expect(placeCode(project, home)).toBe('0001')
+    expect(placeCode(project, inner!)).toBe('00010001')
+    // A second building in the same map gets the next nested code.
+    const second = stampBuilding(project, 'shop', 22, 15)
+    const inner2 = project.places.find((place) => place.id === second.placeId)
+    expect(placeCode(project, inner2!)).toBe('00010002')
   })
 
   it('gives every preset a door inside its own footprint', () => {

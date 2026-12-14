@@ -5,6 +5,7 @@ import { THEMES, type AppPrefs } from '../../shared/prefs'
 import {
   here,
   placeById,
+  placeCode,
   type Place,
   ACTOR_EFFECTS,
   BOX_STYLES,
@@ -258,6 +259,7 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
   body.replaceChildren()
   const place = here(project)
 
+  body.append(sceneIndex(project, handlers))
   body.append(planeOfScenes(project, handlers))
 
   const layout = make('div', 'world-layout')
@@ -291,6 +293,55 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
 
   layout.append(mapPile, side)
   body.append(layout)
+}
+
+/**
+ * The scene index: every scene of the project as one row — a hex code, the
+ * name, sub-scenes indented under their parent — with a search box on top.
+ * Click a row to open the scene in the editor; double-click to open it alone in
+ * its own window, the "only this scene" view.
+ */
+function sceneIndex(project: Project, handlers: WorldHandlers): HTMLElement {
+  const wrap = make('div', 'scene-index')
+  wrap.append(make('h3', '', t('Scene index')))
+  const search = make('input')
+  search.type = 'search'
+  search.placeholder = t('Search a scene by name or code…')
+  search.dataset.field = 'Search scenes'
+  const list = make('div', 'scene-index-list')
+
+  const render = (): void => {
+    list.replaceChildren()
+    const query = search.value.trim().toLowerCase()
+    for (const place of project.places) {
+      const code = placeCode(project, place)
+      if (query && !place.name.toLowerCase().includes(query) && !code.includes(query)) continue
+      const row = make(
+        'button',
+        'scene-row' + (place.id === project.activePlaceId ? ' active' : '') + (place.parentId ? ' child' : '')
+      )
+      row.dataset.place = place.id
+      row.dataset.code = code
+      row.append(make('span', 'code', code), make('span', 'name', place.name))
+      row.addEventListener('click', () => handlers.selectPlace(place.id))
+      row.addEventListener('dblclick', () => openSceneWindow(project, place))
+      list.append(row)
+    }
+    if (!list.children.length) list.append(make('p', 'muted small-text', t('No scene matches.')))
+  }
+  search.addEventListener('input', render)
+  render()
+  wrap.append(search, list)
+  return wrap
+}
+
+/** Opens one scene alone in its own window: the "only this scene" view. */
+export function openSceneWindow(project: Project, place: Place): void {
+  el('scene-window-title').textContent = `${placeCode(project, place)} · ${place.name}`
+  const body = el('scene-window-body')
+  body.replaceChildren()
+  body.append(mapView(place))
+  openDialog('scene-overlay')
 }
 
 /**
@@ -358,7 +409,7 @@ function planeOfScenes(project: Project, handlers: WorldHandlers): HTMLElement {
       if (hero) ring(Math.floor(hero.x), Math.floor(hero.y), '#7ec8a0')
     }
     node.append(canvas)
-    const label = make('div', 'place-name', one.name)
+    const label = make('div', 'place-name', `${placeCode(project, one)} · ${one.name}`)
     node.append(label)
     plane.append(node)
   })

@@ -201,6 +201,9 @@ export function stampBuilding(
   preset.paint(place.map, col0, row0)
   const inside = buildInsideScene(project, { col, row }, `${t(preset.name)} · ${t('Inside')}`)
   if (!inside) throw new Error('The inside scene could not be built')
+  // The inside is a sub-scene of the map the building was stamped in.
+  const inner = project.places.find((one) => one.id === inside.placeId)
+  if (inner) inner.parentId = place.id
   // The default inside: furniture and windows, placed in the new scene. The
   // active place is switched for the duration because placeCharacter works on
   // the place in hand.

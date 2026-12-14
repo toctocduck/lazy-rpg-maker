@@ -238,7 +238,8 @@ export function createStarterProject(): Project {
           { id: 'z1', name: t('The village green'), col: 1, row: 1, cols: 38, rows: 23, ink: 1 },
           { id: 'z2', name: t('The pond'), col: 4, row: 17, cols: 11, rows: 5, ink: 0 }
         ],
-        portals: []
+        portals: [],
+        parentId: null
       },
       {
         id: 'p2',
@@ -246,7 +247,8 @@ export function createStarterProject(): Project {
         map: createStoreroomMap(),
         characters: [],
         zones: [],
-        portals: []
+        portals: [],
+        parentId: 'p1'
       }
     ],
     activePlaceId: 'p1',
@@ -479,6 +481,50 @@ export function createStarterProject(): Project {
 
   return project
 }
+
+/** A starting point for a new project: what it is called and what it builds. */
+export interface Template {
+  id: string
+  name: string
+  /** One line on what the template gives a new game. */
+  blurb: string
+  /** True while the template is only announced: the button is there, greyed. */
+  soon: boolean
+  /** Builds the project; absent while the template is `soon`. */
+  make?: () => Project
+}
+
+/**
+ * The templates the "Create from template…" window offers. The village is the
+ * one that exists; the others are announced and will be built on request.
+ */
+export const TEMPLATES: Template[] = [
+  {
+    id: 'lazy-village',
+    name: 'The lazy village',
+    blurb: 'A demo world that comes with the app: a mage, an errand, a chest, a pond.',
+    soon: false,
+    make: createStarterProject
+  },
+  {
+    id: 'combat-beasts',
+    name: 'Combat Beasts',
+    blurb: 'Monster-catching and turn fights, inspired by the first hour of a classic monster game.',
+    soon: true
+  },
+  {
+    id: 'cozy-farm',
+    name: 'Cozy Farm',
+    blurb: 'A farm to clear, crops to water, a town that wakes up with you.',
+    soon: true
+  },
+  {
+    id: 'vuvuzela-of-ages',
+    name: 'Vuvuzela of Ages',
+    blurb: 'A top-down adventure with two linked worlds, in the style of Oracle of Seasons and Ages.',
+    soon: true
+  }
+]
 
 /**
  * A new world of the size the maker asked for: all grass, one hero in the middle,

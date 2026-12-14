@@ -1648,6 +1648,12 @@ export interface Place {
   portals: Portal[]
   /** The named areas of the map: the road, the wood, the town. */
   zones: Zone[]
+  /**
+   * The scene this one hangs off, or null for a scene of the world itself. A
+   * building stamped inside a map is a sub-scene of it, and its code is the
+   * parent's code with its own hex number appended (0001 -> 0001000a).
+   */
+  parentId: string | null
 }
 
 export interface Project {
@@ -1714,6 +1720,24 @@ export function placeById(project: Project, id: string | null | undefined): Plac
   return project.places.find((place) => place.id === id) ?? here(project)
 }
 
+/**
+ * The code a scene answers to in the index: a four-digit hex number for a scene
+ * of the world (0001, 0002...), and for a sub-scene the parent's code with its
+ * own hex number appended — the house inside map 0001 is 0001000a. Codes are
+ * computed from the order of the list, never stored, so renaming a scene never
+ * breaks a reference.
+ */
+export function placeCode(project: Project, place: Place): string {
+  const roots = project.places.filter((one) => !one.parentId)
+  const rootIndex = roots.indexOf(place)
+  if (rootIndex >= 0) return (rootIndex + 1).toString(16).padStart(4, '0')
+  const parent = project.places.find((one) => one.id === place.parentId)
+  if (!parent) return (roots.length + 1).toString(16).padStart(4, '0')
+  const siblings = project.places.filter((one) => one.parentId === parent.id)
+  const childIndex = siblings.indexOf(place)
+  return placeCode(project, parent) + ((childIndex < 0 ? 0 : childIndex + 1).toString(16).padStart(4, '0'))
+}
+
 /** A new place of the given size, named after what it is. */
 export function createPlace(name: string, cols = DEFAULT_COLS, rows = DEFAULT_ROWS): Place {
   return {
@@ -1722,7 +1746,8 @@ export function createPlace(name: string, cols = DEFAULT_COLS, rows = DEFAULT_RO
     map: createMap(cols, rows),
     characters: [],
     portals: [],
-    zones: []
+    zones: [],
+    parentId: null
   }
 }
 
@@ -2455,6 +2480,7 @@ export function clonePlace(place: Place): Place {
   return {
     id: place.id,
     name: place.name,
+    parentId: place.parentId,
     map: { cols: place.map.cols, rows: place.map.rows, ground: [...place.map.ground] },
     characters: place.characters.map((c) => ({
       ...c,
@@ -4167,7 +4193,9 @@ export function normalizeProject(data: unknown): Project {
     const zones = normalizeZones(source.zones, map)
     const characters = normalizeCharacters(source.characters, map, assetIds, sceneIds, gateIds)
     const portals = normalizePortals(source.portals, map, sceneIds)
-    places.push({ id, name, map, characters, zones, portals })
+    const parentId =
+      typeof source.parentId === 'string' && source.parentId.trim() ? source.parentId.trim() : null
+    places.push({ id, name, map, characters, zones, portals, parentId })
   })
   if (!places.length) places.push(createPlace(t('New scene')))
 
@@ -4178,6 +4206,11 @@ export function normalizeProject(data: unknown): Project {
       if (portal.placeId && !placeIds.has(portal.placeId)) portal.placeId = null
       if (portal.placeId === place.id) portal.placeId = null
     }
+  }
+  // A sub-scene whose parent is gone becomes a scene of the world itself.
+  for (const place of places) {
+    if (place.parentId && !placeIds.has(place.parentId)) place.parentId = null
+    if (place.parentId === place.id) place.parentId = null
   }
 
   // Without a hero there is nothing to play: one appears in the middle of the

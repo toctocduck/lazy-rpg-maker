@@ -62,7 +62,7 @@ import {
 } from '../../shared/i18n'
 import { History } from '../../shared/history'
 import { THEMES, findTheme, normalizePrefs, type AppPrefs } from '../../shared/prefs'
-import { createEmptyProject, createStarterProject } from '../../shared/starter-world'
+import { createEmptyProject, createStarterProject, TEMPLATES } from '../../shared/starter-world'
 import { openWelcome, type WelcomeHandlers } from './welcome'
 import { cachedDrawings } from '../../shared/art'
 import type { MenuAction } from '../../shared/api'
@@ -1701,9 +1701,16 @@ function firstRunHandlers(): WelcomeHandlers {
       replaceProject(project)
       showToast(t('{name}: a world to fill.', { name: project.name }))
     },
-    example() {
-      replaceProject(createStarterProject())
-      showToast(t('The lazy village is open.'))
+    template(templateId, name) {
+      const template = TEMPLATES.find((one) => one.id === templateId)
+      if (!template?.make) return
+      const project = template.make()
+      // The name from the panel wins only when the maker typed one: otherwise
+      // the template keeps its own name.
+      const typed = name.trim()
+      if (typed && typed !== createEmptyProject().name) project.name = typed
+      replaceProject(project)
+      showToast(t('{name} is open.', { name: project.name }))
     }
   }
 }
@@ -2188,6 +2195,7 @@ async function boot(): Promise<void> {
 
   const placesSelect = element<HTMLSelectElement>('places')
   placesSelect.addEventListener('change', () => switchPlace(placesSelect.value))
+  element('scene-window-close').addEventListener('click', () => closeDialog('scene-overlay'))
   element('place-add').addEventListener('click', () => addPlace())
   const placeName = element<HTMLInputElement>('place-name')
   placeName.addEventListener('change', () => {

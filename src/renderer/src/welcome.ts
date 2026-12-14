@@ -5,7 +5,7 @@
 // The example village is one click away, in the corner, for whoever prefers to
 // look at a finished thing before writing their own.
 
-import { createProjectOfSize } from '../../shared/starter-world'
+import { TEMPLATES, createProjectOfSize } from '../../shared/starter-world'
 import { DEFAULT_TITLE } from '../../shared/doc'
 import { t } from '../../shared/i18n'
 import { closeDialog, openDialog } from './dialogs'
@@ -31,8 +31,8 @@ export function placeSizeName(size: PlaceSize): string {
 export interface WelcomeHandlers {
   /** Starts the project the panel describes. */
   create(project: ReturnType<typeof createProjectOfSize>): void
-  /** Loads the village that comes with the app, to look at or to keep. */
-  example(): void
+  /** Loads a template chosen in the picker, under the name the panel gives it. */
+  template(templateId: string, name: string): void
 }
 
 function make<K extends keyof HTMLElementTagNameMap>(
@@ -56,6 +56,46 @@ function field(text: string, control: HTMLElement): HTMLLabelElement {
   const wrapper = make('label', 'field')
   wrapper.append(make('span', '', text), control)
   return wrapper
+}
+
+/**
+ * The template picker: one row per template, the announced ones greyed with a
+ * "coming soon" tag. Choosing one lights the Create button; Create closes both
+ * windows and hands the template to the caller with the name from the panel.
+ */
+export function openTemplatePicker(handlers: WelcomeHandlers, gameName: string): void {
+  const body = element('template-body')
+  body.replaceChildren()
+  const use = element<HTMLButtonElement>('template-use')
+  use.disabled = true
+  let picked: string | null = null
+
+  for (const template of TEMPLATES) {
+    const row = make('button', 'template-row' + (template.soon ? ' soon' : ''))
+    row.dataset.template = template.id
+    row.disabled = template.soon
+    const text = make('span', 'template-text')
+    text.append(make('strong', '', template.name), make('span', 'muted', template.blurb))
+    row.append(text)
+    if (template.soon) row.append(make('span', 'tag', t('Coming soon')))
+    row.addEventListener('click', () => {
+      picked = template.id
+      for (const node of body.querySelectorAll<HTMLButtonElement>('.template-row')) {
+        node.classList.toggle('active', node.dataset.template === picked)
+      }
+      use.disabled = false
+    })
+    body.append(row)
+  }
+
+  element('template-cancel').onclick = () => closeDialog('template-overlay')
+  use.onclick = () => {
+    if (!picked) return
+    closeDialog('template-overlay')
+    closeDialog('welcome-overlay')
+    handlers.template(picked, gameName)
+  }
+  openDialog('template-overlay')
 }
 
 /** Opens the panel. `firstRun` only changes the sentence at the top. */
@@ -106,16 +146,11 @@ export function openWelcome(
   body.append(menuField)
 
   const row = make('div', 'row end')
-  // The button carries the name of the project, not a description of it: a
-  // maker reading "the example village" does not know whether that is a file, a
-  // place or a tutorial. "The lazy village" is what the door opens.
-  const example = make('button', 'ghost', t('The lazy village'))
-  example.id = 'welcome-example'
-  example.title = t('A demo project that comes with the app: a mage, an errand and a chest.')
-  example.addEventListener('click', () => {
-    closeDialog('welcome-overlay')
-    handlers.example()
-  })
+  // The templates live in their own window: a list to pick from, not a button
+  // that hides which one it loads.
+  const templates = make('button', 'ghost', t('Create from template…'))
+  templates.id = 'welcome-template'
+  templates.addEventListener('click', () => openTemplatePicker(handlers, name.value))
   const create = make('button', 'primary', t('Start'))
   create.id = 'welcome-create'
   create.addEventListener('click', () => {
@@ -130,7 +165,7 @@ export function openWelcome(
       })
     )
   })
-  row.append(example, create)
+  row.append(templates, create)
   body.append(row)
 
   // The keyboard goes where a person would put the cursor.

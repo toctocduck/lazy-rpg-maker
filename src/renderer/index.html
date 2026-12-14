@@ -237,6 +237,28 @@
       </div>
     </div>
 
+    <div id="template-overlay" class="overlay hidden">
+      <div class="dialog template-picker">
+        <h2 data-i18n>Create from template</h2>
+        <p class="muted" data-i18n>Pick a starting point. Every template is a normal project: change anything in it.</p>
+        <div id="template-body"></div>
+        <div class="row end">
+          <button id="template-cancel" class="ghost" data-i18n>Cancel</button>
+          <button id="template-use" class="primary" data-i18n disabled>Create</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="scene-overlay" class="overlay hidden">
+      <div class="dialog scene-window">
+        <header class="view-head">
+          <h2 id="scene-window-title">Scene</h2>
+          <button id="scene-window-close" class="ghost small" data-i18n>Close</button>
+        </header>
+        <div id="scene-window-body" class="scene-window-body"></div>
+      </div>
+    </div>
+
     <div id="steps-overlay" class="overlay hidden">
       <div class="dialog steps">
         <h2 data-i18n data-field="Steps of a character">Character</h2>
