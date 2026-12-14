@@ -393,7 +393,11 @@ export function createCombatBeastsProject(): Project {
       enabled: true,
       currencies: [{ id: 'c1', name: t('Coin'), symbol: 'C', start: 10 }]
     },
-    combat: { kind: 'turn-types' },
+    combat: {
+      kind: 'turn-types',
+      // Wild beasts in the tall grass of the route: 12% per step.
+      encounters: { chance: 12, foes: ['slime', 'moth', 'bird'] }
+    },
     title: { ...DEFAULT_TITLE, menu: true },
     flags: [
       {

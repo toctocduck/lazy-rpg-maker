@@ -8,6 +8,7 @@ import { emptySong, emptyTrack, type Song } from './music'
 import {
   CHAIN_COLOURS,
   DEFAULT_BAG,
+  DEFAULT_COMBAT,
   DEFAULT_JOURNAL,
   DEFAULT_MENU,
   DEFAULT_RULES,
@@ -285,7 +286,7 @@ export function createCozyFarmProject(): Project {
       enabled: true,
       currencies: [{ id: 'c1', name: t('Coin'), symbol: 'C', start: 20 }]
     },
-    combat: { kind: 'none' },
+    combat: { ...DEFAULT_COMBAT },
     title: { ...DEFAULT_TITLE, menu: true },
     flags: [
       {

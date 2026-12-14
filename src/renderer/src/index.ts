@@ -1096,6 +1096,15 @@ const rulesHandlers: RulesHandlers = {
     renderCardNow()
     scheduleSave()
   },
+  setEncounters(chance, foes) {
+    const enc = state.project.combat.encounters
+    if (enc.chance === chance && enc.foes.join() === foes.join()) return
+    state.history.begin(state.project)
+    state.project.combat.encounters = { chance, foes: [...foes] }
+    state.history.commit(state.project)
+    buildRules(state.project, rulesHandlers)
+    scheduleSave()
+  },
   importLogo() {
     wantPicture = (picture) => rulesHandlers.setTitle('logoPictureId', picture.id)
     element<HTMLInputElement>('picture-file').click()

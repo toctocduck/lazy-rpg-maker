@@ -23,6 +23,7 @@ import {
   isWaterAt,
   openingScene,
   portalAt,
+  TILE_INDEX,
   tileAt,
   type ActorEffect,
   type Character,
@@ -231,6 +232,8 @@ export interface GameState {
   cutscene: CutsceneRun | null
   /** True while standing on the portal just used: stops it firing in a loop. */
   ignorePortal: boolean
+  /** The cell the hero stood in last, so a step onto a new cell is seen once. */
+  lastCell: string | null
   /** Where the camera looks instead of the hero, in tiles. */
   focus: { x: number; y: number } | null
   /** The area the hero is in, by id, or null for ground with no name. */
@@ -397,6 +400,7 @@ export function createState(
     cutscene: null,
     // Standing on a portal when the game starts must not fire it at once.
     ignorePortal: portalAt(project, Math.floor(x), Math.floor(y)) !== null,
+    lastCell: `${Math.floor(x)},${Math.floor(y)}`,
     focus: null,
     flags: startingFlags(project),
     usedChoices: [],
@@ -1934,6 +1938,7 @@ export function advance(
     state.hero.y = nextY
     state.hero.steps += step
     takePortal(state, project)
+    maybeEncounter(state, project)
   } else {
     warnAboutGround(state, project, nextX, nextY, walker?.moves ?? 'both')
   }
@@ -2491,6 +2496,7 @@ function startFight(state: GameState, project: Project, foe: Character): boolean
   const name = t(CHARACTERS[foe.kind].name)
   state.fight = {
     foeId: foe.id,
+    sceneId: foe.battleSceneId,
     foeName: name,
     foeKind: foe.kind,
     foeType: foeTypeOf(foe.kind),
@@ -2507,6 +2513,58 @@ function startFight(state: GameState, project: Project, foe: Character): boolean
     pressed: { up: false, down: false }
   }
   return true
+}
+
+/**
+ * A wild beast out of the tall grass: a fight against a foe that is not on the
+ * map, so winning it removes nothing from the world. The battle scene of the
+ * project plays afterwards, if there is one.
+ */
+function startWildFight(state: GameState, project: Project): void {
+  const foes = project.combat.encounters.foes
+  if (!foes.length) return
+  const kind = foes[Math.floor(Math.random() * foes.length)]
+  const hearts = project.rules.health === 'hearts'
+  const hp = foeHpOf(kind)
+  const name = t(CHARACTERS[kind].name)
+  const battle = project.scenes.find((scene) => scene.kind === 'battle') ?? null
+  state.fight = {
+    foeId: 'wild',
+    sceneId: battle?.id ?? null,
+    foeName: name,
+    foeKind: kind,
+    foeType: foeTypeOf(kind),
+    foeHp: hp,
+    foeMax: hp,
+    heroHp: hearts ? state.hp : 20,
+    heroMax: hearts ? project.rules.hearts : 20,
+    heroHeart: hearts,
+    moves: HERO_MOVES,
+    index: 0,
+    phase: null,
+    log: [t('A wild {name} appears!', { name })],
+    turn: 1,
+    pressed: { up: false, down: false }
+  }
+}
+
+/**
+ * Rolls for a wild encounter when the hero steps onto a new cell of tall grass.
+ * The roll is a parameter so the tests can decide it; in the game it is chance.
+ */
+export function maybeEncounter(state: GameState, project: Project, roll = Math.random()): void {
+  if (state.fight || state.cutscene || state.transition || state.dialogue) return
+  const col = Math.floor(state.hero.x)
+  const row = Math.floor(state.hero.y)
+  const cell = `${col},${row}`
+  if (state.lastCell === cell) return
+  state.lastCell = cell
+  const enc = project.combat.encounters
+  if (project.combat.kind !== 'turn-types' || !enc.foes.length || enc.chance <= 0) return
+  if (!inMap(here(project).map, col, row)) return
+  if (tileAt(here(project).map, col, row) !== TILE_INDEX.tallGrass) return
+  if (roll * 100 >= enc.chance) return
+  startWildFight(state, project)
 }
 
 /** The action key inside a fight: play the chosen move, or close a finished one. */
@@ -2555,7 +2613,7 @@ function endFight(state: GameState, project: Project): void {
   const fight = state.fight
   if (!fight) return
   const foe = here(project).characters.find((one) => one.id === fight.foeId) ?? null
-  const sceneId = foe?.battleSceneId ?? null
+  const sceneId = fight.sceneId ?? foe?.battleSceneId ?? null
   const phase = fight.phase
   state.fight = null
   if (phase === 'lost') {

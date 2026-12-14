@@ -116,6 +116,7 @@ describe('one turn of the fight', () => {
   function bareFight(): Fight {
     return {
       foeId: 'f1',
+      sceneId: null,
       foeName: 'Mage',
       foeKind: 'mage',
       foeType: 'fire',

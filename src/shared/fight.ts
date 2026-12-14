@@ -84,8 +84,10 @@ export function foeHpOf(kind: CharacterKind): number {
 export type FightPhase = 'menu' | 'won' | 'lost' | 'caught' | 'ran'
 
 export interface Fight {
-  /** The character being fought, by id. */
+  /** The character being fought, by id. "wild" for a wild encounter. */
   foeId: string
+  /** The battle scene that plays when the fight is won or the foe is caught. */
+  sceneId: string | null
   foeName: string
   foeKind: CharacterKind
   foeType: FightType

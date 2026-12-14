@@ -285,7 +285,7 @@ export function createStarterProject(): Project {
       enabled: true,
       currencies: [{ id: 'c1', name: t('Gold'), symbol: 'G', start: 30 }]
     },
-    combat: { kind: 'none' },
+    combat: { ...DEFAULT_COMBAT },
     title: { ...DEFAULT_TITLE },
     flags: [],
     conversations: [],

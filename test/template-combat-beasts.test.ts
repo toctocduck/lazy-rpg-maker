@@ -30,10 +30,11 @@ describe('Combat Beasts template', () => {
     expect(typeof entry?.make).toBe('function')
   })
 
-  it('builds a turn-fight world with hearts and three places', () => {
+  it('builds a turn-fight world with hearts, three places and wild encounters', () => {
     const project = world()
     expect(project.name).toBe('Combat Beasts')
     expect(project.combat.kind).toBe('turn-types')
+    expect(project.combat.encounters).toEqual({ chance: 12, foes: ['slime', 'moth', 'bird'] })
     expect(project.rules.health).toBe('hearts')
     expect(project.places.map((place) => place.name)).toEqual(['The town', 'The route', 'The lab'])
     // The lab is a sub-scene of the town: its code nests under the town's.

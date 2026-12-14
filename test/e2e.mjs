@@ -260,9 +260,10 @@ async function waitForPage(port, matches) {
 
 async function launch(port, language) {
   const userData = mkdtempSync(join(tmpdir(), 'lazy-rpg-'))
-  // The window is driven by a script, so it can be behind another one or on a
-  // locked screen: Chromium would throttle its timers and stop its animation
-  // frames, and the app would look broken while it is only asleep.
+  // The window is driven by a script and stays in the background while the run
+  // goes on: it can be behind another one or on a locked screen, and Chromium
+  // would throttle its timers and stop its animation frames, so the app would
+  // look broken while it is only asleep. These flags keep it awake.
   const process = spawn(
     ELECTRON,
     [
@@ -306,23 +307,16 @@ async function run(language, port, expected) {
   console.log(`\n== ${language} ==`)
   const app = await launch(port, language)
   let page = null
-  let watch = null
   try {
     const target = await waitForPage(port, (url) => !url.startsWith('file:///tmp'))
     page = await Cdp.connect(target.webSocketDebuggerUrl)
     await page.send('Runtime.enable')
     await page.send('Log.enable')
     await page.send('Page.enable')
-    await page.front()
-    // The window is raised again whenever something covers it: a hidden page
-    // gets no animation frames and no key events, and the game would look
-    // frozen while it is only behind another window.
-    watch = setInterval(() => {
-      void page
-        .evaluate('document.hidden')
-        .then((hidden) => (hidden ? page.front() : null))
-        .catch(() => {})
-    }, 2000)
+    // The window is deliberately never brought to front: it stays in the
+    // background while the run drives it, and the launch flags below keep a
+    // covered window rendering and receiving input, so the game never freezes
+    // just because another window is on top.
     await sleep(1400)
 
     // --- What you see when the app opens: a way to begin, and not somebody
@@ -2133,7 +2127,6 @@ async function run(language, port, expected) {
       })()`)
 
     // --- Play mode
-    await page.front()
     await page.evaluate('window.dispatchEvent(new KeyboardEvent("keydown", { key: "F5" }))')
     await sleep(500)
     check(
@@ -3257,7 +3250,6 @@ async function run(language, port, expected) {
       page.problems.slice(problemsBefore).join(' | ')
     )
   } finally {
-    clearInterval(watch)
     page?.close()
     app.process.kill('SIGTERM')
     await sleep(400)
@@ -3280,7 +3272,6 @@ async function runBeasts(port) {
     page = await Cdp.connect(target.webSocketDebuggerUrl)
     await page.send('Runtime.enable')
     await page.send('Log.enable')
-    await page.front()
     await sleep(1400)
 
     const press = async (code, key, vk) => {
@@ -3358,6 +3349,33 @@ async function runBeasts(port) {
       })
     )
 
+    // Wild encounters: set the chance to 100 so the walk below is deterministic.
+    await page.evaluate('document.getElementById("rules").click()')
+    await sleep(400)
+    await page.evaluate('document.querySelector(".view[data-view=rules] .rules-tabs [data-tab=combat]").click()')
+    await sleep(300)
+    check(
+      'beasts: the combat tab offers wild encounters in tall grass',
+      (await page.evaluate(
+        'document.querySelector(".view[data-view=rules] input[data-field=\'Encounter chance per step, percent\']") !== null'
+      )) === true &&
+        (await page.evaluate('document.querySelectorAll(".view[data-view=rules] .foe-list input").length')) === 6
+    )
+    await page.evaluate(`(() => {
+      const input = document.querySelector(".view[data-view=rules] input[data-field='Encounter chance per step, percent']")
+      input.value = "100"
+      input.dispatchEvent(new Event("change"))
+    })()`)
+    await sleep(500)
+    const encDraft = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      'beasts: the encounter chance and the foes are saved with the world',
+      encDraft.combat.encounters.chance === 100 && encDraft.combat.encounters.foes.length === 3,
+      JSON.stringify(encDraft.combat.encounters)
+    )
+    await page.evaluate('document.querySelector(".view[data-view=rules] .view-back").click()')
+    await sleep(400)
+
     // Play: the menu, a new game, and the town on the screen.
     await page.evaluate('window.dispatchEvent(new KeyboardEvent("keydown", { key: "F5" }))')
     await sleep(500)
@@ -3381,7 +3399,38 @@ async function runBeasts(port) {
       `lit ${lit}`
     )
     await page.screenshot('en-beasts-world.png')
-    check('beasts: the template plays without errors', page.problems.length === 0, page.problems.join(' | '))
+
+    // Walk north: through the edge portal onto the route, and into the tall
+    // grass, where a wild fight starts at once (chance is 100).
+    const worldShot = await page.evaluate('document.getElementById("play-canvas").toDataURL()')
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: 'ArrowUp',
+      code: 'ArrowUp',
+      windowsVirtualKeyCode: 38
+    })
+    await sleep(5200)
+    await page.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: 'ArrowUp',
+      code: 'ArrowUp',
+      windowsVirtualKeyCode: 38
+    })
+    await sleep(800)
+    const fightShot = await page.evaluate('document.getElementById("play-canvas").toDataURL()')
+    check(
+      'beasts: stepping into tall grass starts a wild fight',
+      fightShot !== worldShot && fightShot.length > 8000,
+      `before ${worldShot.length} after ${fightShot.length}`
+    )
+    await page.screenshot('en-beasts-fight.png')
+    // Play the fight out: Tackle until the foe faints, then through the scene.
+    for (let i = 0; i < 6; i++) {
+      await press('Enter', 'Enter', 13)
+      await sleep(450)
+    }
+    await sleep(600)
+    check('beasts: the wild fight can be played and closed without errors', page.problems.length === 0, page.problems.join(' | '))
   } finally {
     page?.close()
     app.process.kill('SIGTERM')
@@ -3405,7 +3454,6 @@ async function runCozyFarm(port) {
     page = await Cdp.connect(target.webSocketDebuggerUrl)
     await page.send('Runtime.enable')
     await page.send('Log.enable')
-    await page.front()
     await sleep(1400)
 
     const press = async (code, key, vk) => {
@@ -3522,7 +3570,6 @@ async function runCardteller(port) {
     page = await Cdp.connect(target.webSocketDebuggerUrl)
     await page.send('Runtime.enable')
     await page.send('Log.enable')
-    await page.front()
     await sleep(1400)
 
     const press = async (code, key, vk) => {

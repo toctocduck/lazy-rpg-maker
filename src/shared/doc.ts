@@ -1013,12 +1013,31 @@ export const RETIRED_COMBAT: Record<string, CombatKind> = {
 
 export const COMBAT_KINDS = Object.keys(COMBAT_SYSTEMS) as CombatKind[]
 
+/**
+ * Wild encounters in tall grass: a chance per step (in percent) and the kinds
+ * of beast that can appear. Only the turn-based mechanic plays them; the other
+ * mechanics are described, and the checks say so.
+ */
+export interface EncounterRule {
+  /** Percent chance per step onto tall grass, 0 to 100. */
+  chance: number
+  /** The kinds of beast that can appear, from FOE_KINDS. */
+  foes: CharacterKind[]
+}
+
+/** The creatures of the palette: the ones that can be met in the grass. */
+export const FOE_KINDS: CharacterKind[] = ['slime', 'moth', 'lizard', 'fish', 'bird', 'golem']
+
 /** The combat a world has. One choice, and everything else follows from it. */
 export interface CombatConfig {
   kind: CombatKind
+  encounters: EncounterRule
 }
 
-export const DEFAULT_COMBAT: CombatConfig = { kind: 'none' }
+export const DEFAULT_COMBAT: CombatConfig = {
+  kind: 'none',
+  encounters: { chance: 0, foes: [] }
+}
 
 export type SceneKind = 'story' | 'battle' | 'title'
 
@@ -2140,6 +2159,7 @@ export function findSheet(project: Project, id: string | null): Sheet | null {
 /** The tiles the maker itself paints with, by index into TILES. */
 export const TILE_INDEX = {
   grass: 0,
+  tallGrass: 1,
   path: 2,
   water: 4,
   stone: 5,
@@ -2669,6 +2689,8 @@ export type IssueKey =
   | 'combat-no-scene'
   | 'combat-none-with-battle-scene'
   | 'combat-without-hearts'
+  | 'encounters-not-playable'
+  | 'encounters-no-grass'
   | 'battle-without-fighters'
   | 'battle-sprite-missing'
   | 'title-twice'
@@ -2810,6 +2832,18 @@ export function checkProject(project: Project): Issue[] {
   if (system.family !== 'none' && project.rules.health === 'none') {
     // A fight that cannot hurt anybody is a scene, not a fight.
     issues.push({ level: 'info', key: 'combat-without-hearts', values: { name: system.name } })
+  }
+  const enc = project.combat.encounters
+  if (enc.foes.length && project.combat.kind !== 'turn-types') {
+    // Only the turn-based mechanic plays wild encounters today.
+    issues.push({ level: 'info', key: 'encounters-not-playable', values: {} })
+  }
+  if (
+    enc.chance > 0 &&
+    enc.foes.length &&
+    !project.places.some((place) => place.map.ground.includes(TILE_INDEX.tallGrass))
+  ) {
+    issues.push({ level: 'info', key: 'encounters-no-grass', values: {} })
   }
   for (const scene of battles) {
     const cast = new Set<string>()
@@ -4151,10 +4185,22 @@ function normalizeBag(data: unknown): BagConfig {
 
 function normalizeCombat(data: unknown): CombatConfig {
   const raw = (data ?? {}) as Partial<CombatConfig>
-  if (typeof raw.kind !== 'string') return { kind: DEFAULT_COMBAT.kind }
-  if (raw.kind in COMBAT_SYSTEMS) return { kind: raw.kind as CombatKind }
-  const retired = RETIRED_COMBAT[raw.kind]
-  return { kind: retired ?? DEFAULT_COMBAT.kind }
+  let kind: CombatKind = DEFAULT_COMBAT.kind
+  if (typeof raw.kind === 'string') {
+    if (raw.kind in COMBAT_SYSTEMS) kind = raw.kind as CombatKind
+    else kind = RETIRED_COMBAT[raw.kind] ?? DEFAULT_COMBAT.kind
+  }
+  const enc = (raw as { encounters?: Partial<EncounterRule> }).encounters ?? {}
+  const chance = wholeNumber(enc.chance, 0, 0, 100)
+  const foes: CharacterKind[] = []
+  if (Array.isArray(enc.foes)) {
+    for (const foe of enc.foes) {
+      if (typeof foe === 'string' && (FOE_KINDS as string[]).includes(foe) && !foes.includes(foe as CharacterKind)) {
+        foes.push(foe as CharacterKind)
+      }
+    }
+  }
+  return { kind, encounters: { chance, foes } }
 }
 
 function normalizeCoins(data: unknown): Coins {

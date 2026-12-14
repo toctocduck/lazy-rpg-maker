@@ -20,6 +20,8 @@ import {
   POCKETS,
   USE_EFFECTS,
   CHARACTERS,
+  type CharacterKind,
+  FOE_KINDS,
   DIRECTIONS,
   FONT_STYLES,
   MAX_FLAGS,
@@ -1483,6 +1485,8 @@ export interface RulesHandlers {
   /** The combat mechanic of the world, and the scene that comes with it. */
   setCombat(kind: CombatKind): void
   makeBattleScene(kind: CombatKind): void
+  /** Wild encounters in tall grass: percent per step, and the beasts that appear. */
+  setEncounters(chance: number, foes: CharacterKind[]): void
   /** How the game opens: the menu, and the introduction after a new game. */
   setTitle<K extends keyof TitleConfig>(key: K, value: TitleConfig[K]): void
   makeOpeningScene(): void
@@ -1555,6 +1559,12 @@ export function issueText(issue: Issue): string {
       return t('{name} is a battle scene, but this world has no fighting.', issue.values)
     case 'combat-without-hearts':
       return t('{name} needs something that can hurt the hero, but health is off.', issue.values)
+    case 'encounters-not-playable':
+      return t(
+        'Wild encounters are set, but only the turn-based fighting plays them: pick "Turns, types and capture", or turn the encounters off.'
+      )
+    case 'encounters-no-grass':
+      return t('Wild encounters are on, but no scene has tall grass to hide in.')
     case 'battle-without-fighters':
       return t('The battle scene {name} has no characters in it.', issue.values)
     case 'battle-sprite-missing':
@@ -1887,6 +1897,39 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   } else if (system.family !== 'none') {
     panel.append(make('p', 'muted', t('No battle scene: the fight happens on the map.')))
   }
+
+  // ---- wild encounters in tall grass, for the turn-based mechanic
+  panel.append(make('h3', '', t('Wild encounters in tall grass')))
+  const enc = project.combat.encounters
+  const chance = numberInput(enc.chance, 0, 100)
+  chance.addEventListener('change', () =>
+    handlers.setEncounters(Math.max(0, Math.min(100, Number(chance.value) || 0)), enc.foes)
+  )
+  panel.append(field(t('Chance per step, in percent'), chance, 'Encounter chance per step, percent'))
+  const foeList = make('div', 'foe-list')
+  for (const kind of FOE_KINDS) {
+    const box = make('input') as HTMLInputElement
+    box.type = 'checkbox'
+    box.checked = enc.foes.includes(kind)
+    box.dataset.field = `Wild foe: ${kind}`
+    box.addEventListener('change', () => {
+      // Rebuild the list from every checkbox, so the order stays FOE_KINDS.
+      const checks = [...foeList.querySelectorAll('input')] as HTMLInputElement[]
+      handlers.setEncounters(enc.chance, FOE_KINDS.filter((_one, i) => checks[i]?.checked))
+    })
+    box.dataset.kind = kind
+    const lab = make('label', 'check')
+    lab.append(box, make('span', '', t(CHARACTERS[kind].name)))
+    foeList.append(lab)
+  }
+  panel.append(foeList)
+  panel.append(
+    make(
+      'p',
+      'muted small-text',
+      t('Stepping onto tall grass can start a fight with one of these. Only the turn-based fighting plays wild encounters.')
+    )
+  )
 
   panel = panels.opening
   panel.append(make('h3', '', t('How the game opens')))

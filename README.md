@@ -703,6 +703,13 @@ option of no fight at all, each of them a mechanic that a Game Boy or Game Boy
 Color game actually shipped, named with the game and the year so that a maker can
 go and play it before choosing.
 
+With the turn-based mechanic, *Rules → Combat* also offers **wild encounters in
+tall grass**: a chance per step (in percent) and the beasts that can appear.
+Stepping onto a tall grass cell rolls the dice, and a wild beast that is not on
+the map fights you — winning it removes nothing from the world, and the battle
+scene plays afterwards. The checks warn when encounters are set but no scene has
+tall grass, or the chosen mechanic cannot play them.
+
 | Mechanic | The game it comes from | In one line | Where it is fought | Playable today |
 | --- | --- | --- | --- | --- |
 | No fighting at all | — | walking, reading, looking around | nowhere | yes |

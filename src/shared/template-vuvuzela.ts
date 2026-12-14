@@ -443,7 +443,7 @@ export function createCardtellerProject(): Project {
       enabled: true,
       currencies: [{ id: 'c1', name: t('Coin'), symbol: 'C', start: 15 }]
     },
-    combat: { kind: 'turn-types' },
+    combat: { kind: 'turn-types', encounters: { chance: 0, foes: [] } },
     title: { ...DEFAULT_TITLE, menu: true },
     flags: [
       {
