@@ -280,7 +280,7 @@ export function terrainOf(kind: CharacterKind): TerrainRule {
 }
 
 /** Whether a kind has the two idle frames, and how long one lasts. */
-export const IDLE_FRAME_SECONDS = 0.75
+export const IDLE_FRAME_SECONDS = 0.6
 
 export function isAnimated(kind: CharacterKind): boolean {
   return CHARACTERS[kind]?.animated ?? false

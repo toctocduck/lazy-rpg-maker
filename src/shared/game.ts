@@ -2696,9 +2696,9 @@ export function camera(
 
 /** Which walking frame to draw: 0 still, 1 and 2 mid-step, cycling 0-1-0-2. */
 export function walkFrame(steps: number): number {
-  // Two phases per step instead of four: the walk is half as quick, the way
-  // it looks on a cartridge.
-  const phase = Math.floor(steps * 2) % 4
+  // Three phases per step: slower than the original four, quicker than two —
+  // the walk of a cartridge, give or take.
+  const phase = Math.floor(steps * 3) % 4
   return phase === 1 ? 1 : phase === 3 ? 2 : 0
 }
 
