@@ -330,7 +330,19 @@ async function run(language, port, expected) {
     )
     check(
       `${expected.lang}: 12 characters to place`,
-      (await page.evaluate('document.querySelectorAll("#characters .character").length')) === 12
+      (await page.evaluate('document.querySelectorAll("#characters .character[data-kind]").length')) ===
+        12
+    )
+    check(
+      `${expected.lang}: building presets on their own shelf`,
+      (await page.evaluate('document.querySelectorAll("#characters .building").length')) === 5 &&
+        (await page.evaluate(
+          '[...document.querySelectorAll("#characters .palette-heading")].map((node) => node.textContent).join(",")'
+        )) ===
+          ['Characters', 'Props', 'Vehicles', 'Buildings'].join(',') ||
+        (await page.evaluate(
+          '[...document.querySelectorAll("#characters .palette-heading")].map((node) => node.textContent).join(",")'
+        )) === ['Personaggi', 'Oggetti di scena', 'Veicoli', 'Edifici'].join(',')
     )
     check(
       `${expected.lang}: a horse and a boat are among them`,

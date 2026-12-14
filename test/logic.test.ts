@@ -55,6 +55,7 @@ import {
   type Zone,
   setTile,
   tileAt,
+  CATEGORY_LABELS,
   COMBAT_KINDS,
   COMBAT_SYSTEMS,
   PORTAL_KINDS,
@@ -72,6 +73,7 @@ import {
   type Scene,
   type SceneStep
 } from '../src/shared/doc'
+import { BUILDING_PRESETS } from '../src/shared/buildings'
 import {
   DROWN_SECONDS,
   NOTICE_SECONDS,
@@ -1460,6 +1462,10 @@ function allPhrases(): Set<string> {
     phrases.add(CHARACTERS[kind].name)
     for (const line of CHARACTERS[kind].lines) phrases.add(line)
   }
+  // The building presets are data too: their names travel through t().
+  for (const preset of BUILDING_PRESETS) phrases.add(preset.name)
+  // The shelves of the palette are data as well.
+  for (const name of Object.values(CATEGORY_LABELS)) phrases.add(name)
   // The quest catalogue is data too: names and pitches travel through t().
   for (const errand of Object.values(QUEST_KINDS)) {
     phrases.add(errand.name)

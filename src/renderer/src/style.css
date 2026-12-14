@@ -394,6 +394,24 @@ button.link {
   gap: 6px;
 }
 
+.palette-heading {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.palette-heading:first-child {
+  margin-top: 0;
+}
+
+.character.building {
+  aspect-ratio: auto;
+}
+
 .character {
   padding: 0;
   border: 2px solid transparent;

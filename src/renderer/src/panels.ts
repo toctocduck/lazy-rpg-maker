@@ -4,9 +4,12 @@
 import {
   here,
   placeById,
+  ASSET_CATEGORIES,
   CHARACTERS,
   COMBAT_SYSTEMS,
   DIRECTIONS,
+  KIND_CATEGORY,
+  CATEGORY_LABELS,
   type Character,
   type Condition,
   MAX_LINES,
@@ -31,6 +34,7 @@ import {
   type Zone,
   ZONE_INKS
 } from '../../shared/doc'
+import { BUILDING_PRESETS } from '../../shared/buildings'
 import { ART_TILE, CHARACTER_HEIGHT, characterImage, portalImage, tileImage } from '../../shared/art'
 import { shapeFor } from '../../shared/assets'
 import { sheetImage } from '../../shared/sheets'
@@ -46,6 +50,8 @@ export interface PanelHandlers {
   pickKind(kind: CharacterKind): void
   pickSheet(sheetId: string): void
   pickPortal(kind: PortalKind): void
+  /** Arms the stamp tool with this building: the next map click is its door. */
+  pickBuilding(presetId: string): void
   setTool(tool: Tool): void
   setLines(id: string, text: string): void
   setFacing(id: string, direction: Direction): void
@@ -151,20 +157,66 @@ export function buildTiles(container: HTMLElement, handlers: PanelHandlers): voi
   })
 }
 
-/** The characters you can place, three to a row. */
+function paletteHeading(text: string): HTMLHeadingElement {
+  const heading = document.createElement('h3')
+  heading.className = 'palette-heading'
+  heading.textContent = text
+  return heading
+}
+
+/**
+ * The things you can put on the map, grouped by what they are: people, furniture,
+ * vehicles, and at the bottom the buildings, which are stamped rather than
+ * placed. Three to a row, each one drawn from its own art.
+ */
 export function buildCharacters(container: HTMLElement, handlers: PanelHandlers): void {
   container.replaceChildren()
   const kinds = Object.keys(CHARACTERS) as CharacterKind[]
-  for (const kind of kinds) {
-    const node = button('character', '', t(CHARACTERS[kind].name))
-    node.dataset.kind = kind
-    node.setAttribute('aria-label', t(CHARACTERS[kind].name))
+  for (const category of ASSET_CATEGORIES) {
+    container.append(paletteHeading(t(CATEGORY_LABELS[category])))
+    for (const kind of kinds.filter((k) => KIND_CATEGORY[k] === category)) {
+      const node = button('character', '', t(CHARACTERS[kind].name))
+      node.dataset.kind = kind
+      node.setAttribute('aria-label', t(CHARACTERS[kind].name))
 
-    const canvas = smallCanvas(ART_TILE, CHARACTER_HEIGHT)
-    canvas.getContext('2d')?.drawImage(characterImage(kind, 'down', 0), 0, 0)
+      const canvas = smallCanvas(ART_TILE, CHARACTER_HEIGHT)
+      canvas.getContext('2d')?.drawImage(characterImage(kind, 'down', 0), 0, 0)
+      node.append(canvas)
+
+      node.addEventListener('click', () => handlers.pickKind(kind))
+      container.append(node)
+    }
+  }
+
+  container.append(paletteHeading(t('Buildings')))
+  for (const preset of BUILDING_PRESETS) {
+    const node = button('character building', '', t(preset.name))
+    node.dataset.building = preset.id
+    node.setAttribute('aria-label', t(preset.name))
+    node.title = t('Click the map where the door goes: the building grows upward from it.')
+
+    // The preview is the preset's own paint on a throwaway map, so the picture
+    // in the palette is exactly what lands on the map.
+    const scale = 3
+    const map = {
+      cols: preset.cols,
+      rows: preset.rows,
+      ground: new Array<number>(preset.cols * preset.rows).fill(0)
+    }
+    preset.paint(map, 0, 0)
+    const canvas = smallCanvas(preset.cols * scale, preset.rows * scale)
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      ctx.imageSmoothingEnabled = false
+      for (let r = 0; r < preset.rows; r += 1) {
+        for (let c = 0; c < preset.cols; c += 1) {
+          ctx.drawImage(tileImage(map.ground[r * preset.cols + c]), c * scale, r * scale, scale, scale)
+        }
+      }
+    }
     node.append(canvas)
 
-    node.addEventListener('click', () => handlers.pickKind(kind))
+    node.addEventListener('click', () => handlers.pickBuilding(preset.id))
     container.append(node)
   }
 }
@@ -224,9 +276,10 @@ export function buildPortals(container: HTMLElement, handlers: PanelHandlers): v
 
 /** Shows which ground and which tool are active. */
 export function markTiles(container: HTMLElement, picked: number, tool: Tool): void {
+  const painting = tool === 'brush' || tool === 'fill'
   for (const node of container.querySelectorAll<HTMLButtonElement>('.tile')) {
     const index = Number(node.dataset.index)
-    node.classList.toggle('active', tool !== 'character' && tool !== 'portal' && index === picked)
+    node.classList.toggle('active', painting && index === picked)
   }
 }
 
@@ -234,6 +287,13 @@ export function markTiles(container: HTMLElement, picked: number, tool: Tool): v
 export function markCharacters(container: HTMLElement, kind: CharacterKind, tool: Tool): void {
   for (const node of container.querySelectorAll<HTMLButtonElement>('.character[data-kind]')) {
     node.classList.toggle('active', tool === 'character' && node.dataset.kind === kind)
+  }
+}
+
+/** Shows which building the stamp tool is going to put down. */
+export function markBuildings(container: HTMLElement, presetId: string | null, tool: Tool): void {
+  for (const node of container.querySelectorAll<HTMLButtonElement>('.building')) {
+    node.classList.toggle('active', tool === 'stamp' && node.dataset.building === presetId)
   }
 }
 

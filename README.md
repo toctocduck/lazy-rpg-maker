@@ -57,10 +57,16 @@ want your own art, there is one format to respect and no metadata to fill in.
   the cell of arrival, chosen on a small map of that scene.
 - **13 grounds** to paint with a brush or a bucket, from grass to water, roofs
   and boulders.
-- **12 characters** to place: a hero, a farmer, a mage, a cat, a sign, a chest, a
-  crate, a gem, a horse, a boat, an electric scooter and a courier's e-bike. Each
-  one already has something to say — the vehicles included — so the first press of
-  Play works before you write a word.
+- **12 characters** to place, grouped on the palette by what they are —
+  **characters**, **props**, **vehicles**: a hero, a farmer, a mage, a cat, a sign,
+  a chest, a crate, a gem, a horse, a boat, an electric scooter and a courier's
+  e-bike. Each one already has something to say — the vehicles included — so the
+  first press of Play works before you write a word.
+- **Building presets**: a house, a shop, an inn, a tower and a cave. Pick one and
+  click the map where the door goes: the building is stamped with its roof and
+  walls, the inside is built as a scene of its own, and a door portal is placed
+  on each side. The ghost under the pointer shows green when it fits and red
+  when something is in the way.
 - **Portals**: doors, stairs up and down, caves, tunnels, elevators, teleport
   circles, and **the edge of the map**: a path that leaves the picture and comes
   back in from the far side of the next place, at the same height, with a

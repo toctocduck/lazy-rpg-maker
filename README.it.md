@@ -25,12 +25,16 @@ metadati da riempire.
   quello scenario.
 - **13 terreni** da dipingere con pennello o secchio, dall'erba all'acqua, dai
   tetti ai sassi.
-- **12 personaggi** da posare: eroe, contadino, maga, gatto, cartello, tesoro,
-  cassa, gemma, cavallo, barca, monopattino elettrico e e-bike da rider. Ognuno ha
-  già qualcosa da dire — i veicoli compresi — quindi il primo Gioca funziona prima
-  che tu scriva una parola.
-  Ognuno ha già qualcosa da dire, quindi il primo Gioca funziona prima ancora che
-  tu scriva una parola.
+- **12 personaggi** da posare, raggruppati nella tavolozza per tipo —
+  **personaggi**, **oggetti di scena**, **veicoli**: eroe, contadino, maga, gatto,
+  cartello, tesoro, cassa, gemma, cavallo, barca, monopattino elettrico e e-bike
+  da rider. Ognuno ha già qualcosa da dire — i veicoli compresi — quindi il primo
+  Gioca funziona prima che tu scriva una parola.
+- **Modelli di edifici**: una casa, un negozio, una locanda, una torre e una grotta.
+  Scegli il modello e clicca sulla mappa dove va la porta: l'edificio viene
+  timbrato con tetto e muri, l'interno nasce come scenario a sé e una porta viene
+  messa su ciascun lato. Il fantasma sotto il puntatore è verde quando ci sta e
+  rosso quando qualcosa ostruisce.
 - **Portali**: porte, scale su e giù, grotte, tunnel, ascensori, cerchi di
   teletrasporto e **il bordo della mappa**: un sentiero che esce dal quadro e
   rientra dal lato opposto del posto successivo, alla stessa altezza, con una

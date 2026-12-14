@@ -210,6 +210,38 @@ export function defaultRide(kind: CharacterKind): Ride | null {
 }
 
 /**
+ * The shelf an asset sits on in the palette. People, furniture, and the things
+ * that carry you are three different errands, and a palette that mixes them
+ * makes the lazy hand click the wrong one.
+ */
+export type AssetCategory = 'character' | 'prop' | 'vehicle'
+
+export const ASSET_CATEGORIES: AssetCategory[] = ['character', 'prop', 'vehicle']
+
+/** The shelf names as the palette shows them; data, so they travel through t(). */
+export const CATEGORY_LABELS: Record<AssetCategory, string> = {
+  character: 'Characters',
+  prop: 'Props',
+  vehicle: 'Vehicles'
+}
+
+/** Which shelf each kind belongs to. Buildings are stamped, not placed, so they are not here. */
+export const KIND_CATEGORY: Record<CharacterKind, AssetCategory> = {
+  hero: 'character',
+  farmer: 'character',
+  mage: 'character',
+  cat: 'character',
+  sign: 'prop',
+  chest: 'prop',
+  crate: 'prop',
+  gem: 'prop',
+  horse: 'vehicle',
+  boat: 'vehicle',
+  scooter: 'vehicle',
+  ebike: 'vehicle'
+}
+
+/**
  * How far above the ground the rider's feet sit on each kind of mount, in sprite
  * pixels. A horse carries you on its back; a boat you stand up in. An imported
  * sheet says nothing about this, so it starts at nothing: the rider stands on
@@ -1871,9 +1903,11 @@ export function findSheet(project: Project, id: string | null): Sheet | null {
 /** The tiles the maker itself paints with, by index into TILES. */
 export const TILE_INDEX = {
   grass: 0,
+  path: 2,
   water: 4,
   stone: 5,
-  wall: 6
+  wall: 6,
+  roof: 9
 } as const
 
 /**

@@ -53,6 +53,7 @@ import {
   nextSongId
 } from '../../shared/music'
 import { pngSize, type SheetProblem } from '../../shared/assets'
+import { canStamp, stampBuilding } from '../../shared/buildings'
 import { importSheet } from '../../shared/sheets'
 import {
   currentLanguage,
@@ -73,6 +74,7 @@ import {
   buildPortals,
   buildSheets,
   buildTiles,
+  markBuildings,
   markCharacters,
   markPortals,
   markSheets,
@@ -137,6 +139,8 @@ interface AppState {
   sheet: string | null
   /** The kind of portal the palette is going to place. */
   portalKind: PortalKind
+  /** The building the stamp tool is going to put down, or null. */
+  building: string | null
   /** The first click of a portal, waiting for the second. */
   portalStart: { col: number; row: number } | null
   selectedId: string | null
@@ -658,6 +662,14 @@ const handlers: PanelHandlers = {
     state.portalStart = null
     syncPanels()
     showToast(t('Click where the portal starts, then where it comes out.'))
+  },
+  pickBuilding(presetId) {
+    state.building = presetId
+    state.tool = 'stamp'
+    state.portalStart = null
+    syncPanels()
+    editor.requestDraw()
+    showToast(t('Click the map where the door goes: the building grows upward from it.'))
   },
   setTool(tool) {
     state.tool = tool
@@ -1353,6 +1365,7 @@ function syncPanels(): void {
   syncPlaces()
   markTiles(element('tiles'), state.tile, state.tool)
   markCharacters(element('characters'), state.kind, state.tool)
+  markBuildings(element('characters'), state.building, state.tool)
   markSheets(element('sheets'), state.sheet)
   markPortals(element('portals'), state.portalKind, state.tool)
   markTools(document.body, state.tool)
@@ -1999,6 +2012,7 @@ async function boot(): Promise<void> {
     tile: 0,
     kind: 'farmer',
     sheet: null,
+    building: null,
     portalKind: 'door',
     portalStart: null,
     selectedId: null,
@@ -2019,6 +2033,32 @@ async function boot(): Promise<void> {
     pickedTile: () => state.tile,
     pickedKind: () => state.kind,
     pickedSheet: () => state.sheet,
+    pickedBuilding: () => state.building,
+    stampAt: (cell) => {
+      const presetId = state.building
+      if (!presetId) return
+      // The check runs before the history opens, so a refused stamp is not an
+      // empty undo step.
+      const verdict = canStamp(state.project, presetId, cell.col, cell.row)
+      if (verdict !== 'ok') {
+        const message =
+          verdict === 'outside'
+            ? t('That building does not fit there: it would hang over the edge of the map.')
+            : t('Something is in the way there: the building needs empty ground.')
+        showToast(message)
+        editor.requestDraw()
+        return
+      }
+      state.history.begin(state.project)
+      stampBuilding(state.project, presetId, cell.col, cell.row)
+      state.history.commit(state.project)
+      state.selectedId = null
+      buildWorld(state.project, worldHandlers)
+      syncPanels()
+      syncStatus()
+      scheduleSave()
+      editor.requestDraw()
+    },
     closePortal: () => closePortalWizard(),
     portalStart: () => state.portalStart,
     setPortalStart: (cell) => {

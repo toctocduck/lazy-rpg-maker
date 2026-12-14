@@ -22,10 +22,11 @@ import {
   type Project
 } from '../../shared/doc'
 import { portalImage, tileImage, tileVariantAt } from '../../shared/art'
+import { canStamp, doorOffset, findBuilding } from '../../shared/buildings'
 import { gateHolds, type Gate } from '../../shared/game'
 import { drawCharacterSprite } from '../../shared/render'
 
-export type Tool = 'brush' | 'fill' | 'character' | 'portal' | 'zone'
+export type Tool = 'brush' | 'fill' | 'character' | 'portal' | 'zone' | 'stamp'
 
 /** Everything the canvas needs to ask the rest of the app. */
 export interface EditorHost {
@@ -35,6 +36,10 @@ export interface EditorHost {
   pickedTile(): number
   /** The character currently picked in the palette. */
   pickedKind(): CharacterKind
+  /** The building the stamp tool is going to put down, or null. */
+  pickedBuilding(): string | null
+  /** Stamps the picked building with its door on this cell. */
+  stampAt(cell: { col: number; row: number }): void
   /** The sprite sheet picked in the palette, or null for the app's drawing. */
   pickedSheet(): string | null
   /** The cell a portal is being placed on: the wizard does the rest. */
@@ -344,6 +349,30 @@ export class MapEditor {
       }
     }
 
+    // The building in hand, as a ghost over the map: the door cell is where
+    // the pointer is, the footprint grows upward from it, green when it fits and
+    // red when something is in the way.
+    if (this.host.tool() === 'stamp' && this.hover) {
+      const preset = findBuilding(this.host.pickedBuilding())
+      if (preset) {
+        const door = doorOffset(preset)
+        const col0 = this.hover.col - door.col
+        const row0 = this.hover.row - door.row
+        const fits = canStamp(project, preset.id, this.hover.col, this.hover.row) === 'ok'
+        ctx.fillStyle = fits ? 'rgba(126, 200, 160, 0.16)' : 'rgba(214, 106, 106, 0.16)'
+        ctx.fillRect(col0 * TILE_SIZE, row0 * TILE_SIZE, preset.cols * TILE_SIZE, preset.rows * TILE_SIZE)
+        ctx.strokeStyle = fits ? '#7ec8a0' : '#d66a6a'
+        ctx.lineWidth = 2 / this.zoom
+        ctx.strokeRect(col0 * TILE_SIZE, row0 * TILE_SIZE, preset.cols * TILE_SIZE, preset.rows * TILE_SIZE)
+        ctx.strokeRect(
+          this.hover.col * TILE_SIZE + 2 / this.zoom,
+          this.hover.row * TILE_SIZE + 2 / this.zoom,
+          TILE_SIZE - 4 / this.zoom,
+          TILE_SIZE - 4 / this.zoom
+        )
+      }
+    }
+
     // The selected character gets a ring around its feet.
     const selectedId = this.host.selectedId()
     const selected = selectedId
@@ -486,6 +515,13 @@ export class MapEditor {
     }
 
     if (event.button !== 0) return
+
+    // The stamp tool goes before the pick-up: a click on a character with a
+    // house in hand is a refused stamp, not a dragged neighbour.
+    if (this.host.tool() === 'stamp') {
+      this.host.stampAt(cell)
+      return
+    }
 
     // Clicking a character picks it up: dragging moves it.
     const hit = characterAt(project, cell.col, cell.row)
@@ -712,6 +748,10 @@ export class MapEditor {
       this.host.setPortalStart({ col, row })
       this.host.openPortalWizard({ col, row })
       this.host.changed()
+      return
+    }
+    if (this.host.tool() === 'stamp') {
+      this.host.stampAt({ col, row })
       return
     }
     if (this.host.tool() !== 'character') {
