@@ -296,10 +296,11 @@ export function canPlaceCharacter(
   project: Project,
   kind: CharacterKind,
   col: number,
-  row: number
+  row: number,
+  place?: Place
 ): 'ok' | TerrainRule {
   const terrain = terrainOf(kind)
-  const map = here(project).map
+  const map = (place ?? here(project)).map
   if (!inMap(map, col, row)) return terrain === 'any' ? movesTerrain(kind) : terrain
   const tile = tileAt(map, col, row)
   if (terrain !== 'any') {
@@ -2738,9 +2739,13 @@ export function checkProject(project: Project): Issue[] {
   if (hasWater && project.rules.water === 'walk' && (hero?.moves ?? 'both') === 'both') {
     issues.push({ level: 'info', key: 'water-walk', values: {} })
   }
-  if (project.rules.health === 'hearts' && project.rules.water !== 'drown') {
-    // Hearts only go down when there is something that can hurt the hero, and
-    // for now the only danger in the engine is deep water.
+  if (
+    project.rules.health === 'hearts' &&
+    project.rules.water !== 'drown' &&
+    COMBAT_SYSTEMS[project.combat.kind].family === 'none'
+  ) {
+    // Hearts only go down when there is something that can hurt the hero:
+    // deep water, or a fight that can be lost.
     issues.push({ level: 'info', key: 'hearts-no-danger', values: {} })
   }
   if (project.rules.water === 'drown' && project.rules.respawn === 'start') {
@@ -2838,7 +2843,10 @@ export function checkProject(project: Project): Issue[] {
   }
 
   const used = new Set(
-    project.places.flatMap((place) => place.portals.map((portal) => portal.sceneId))
+    project.places.flatMap((place) => [
+      ...place.portals.map((portal) => portal.sceneId),
+      ...place.characters.map((character) => character.battleSceneId)
+    ])
   )
   for (const scene of project.scenes) {
     if (!used.has(scene.id)) {
@@ -2941,7 +2949,7 @@ export function checkProject(project: Project): Issue[] {
         const need = terrainOf(character.kind)
         if (
           need !== 'any' &&
-          canPlaceCharacter(project, character.kind, Math.floor(character.x), Math.floor(character.y)) !==
+          canPlaceCharacter(project, character.kind, Math.floor(character.x), Math.floor(character.y), place) !==
             'ok'
         ) {
           issues.push({

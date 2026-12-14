@@ -31,6 +31,7 @@ import {
   type Project
 } from './doc'
 import { DEFAULT_MUSIC } from './music'
+import { createCombatBeastsProject } from './template-combat-beasts'
 
 /** Grounds are looked up by name: adding a tile never shifts this world. */
 function indexOf(name: string): number {
@@ -495,8 +496,8 @@ export interface Template {
 }
 
 /**
- * The templates the "Create from template…" window offers. The village is the
- * one that exists; the others are announced and will be built on request.
+ * The templates the "Create from template…" window offers. The ones without
+ * `make` are announced and greyed; they are built on request.
  */
 export const TEMPLATES: Template[] = [
   {
@@ -510,7 +511,8 @@ export const TEMPLATES: Template[] = [
     id: 'combat-beasts',
     name: 'Combat Beasts',
     blurb: 'Monster-catching and turn fights, inspired by the first hour of a classic monster game.',
-    soon: true
+    soon: false,
+    make: createCombatBeastsProject
   },
   {
     id: 'cozy-farm',
