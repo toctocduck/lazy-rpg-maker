@@ -10,6 +10,7 @@ import {
   TILE_SIZE,
   characterAt,
   inMap,
+  IDLE_FRAME_SECONDS,
   isAnimated,
   moveCharacter,
   portalAt,
@@ -168,7 +169,7 @@ export class MapEditor {
       // the map repaints itself while one of them is on it.
       this.anim += 1
       if (here(this.host.project()).characters.some((one) => isAnimated(one.kind))) {
-        setTimeout(() => this.requestDraw(), 500)
+        setTimeout(() => this.requestDraw(), IDLE_FRAME_SECONDS * 1000)
       }
     })
   }
@@ -218,7 +219,7 @@ export class MapEditor {
 
     for (let row = firstRow; row <= lastRow; row++) {
       for (let col = firstCol; col <= lastCol; col++) {
-        const image = tileImage(tileAt(here(project).map, col, row), tileVariantAt(col, row))
+        const image = tileImage(tileAt(here(project).map, col, row), tileVariantAt(col, row), this.anim % 2)
         ctx.drawImage(image, col * TILE_SIZE, row * TILE_SIZE)
       }
     }

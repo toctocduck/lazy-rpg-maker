@@ -12,6 +12,7 @@ import {
   findPicture,
   findScene,
   findSheet,
+  IDLE_FRAME_SECONDS,
   isAnimated,
   phaseLight,
   portalExitDirection,
@@ -56,7 +57,7 @@ import {
  */
 function frameFor(kind: CharacterKind, walk: number, clock: number): number {
   if (walk > 0) return walkFrame(walk)
-  return isAnimated(kind) ? Math.floor(clock * 2) % 2 : 0
+  return isAnimated(kind) ? Math.floor(clock / IDLE_FRAME_SECONDS) % 2 : 0
 }
 import {
   ART_TILE,
@@ -425,7 +426,7 @@ export function drawCharacterSprite(
   ctx.restore()
 }
 
-function drawGround(ctx: CanvasRenderingContext2D, project: Project, view: View): void {
+function drawGround(ctx: CanvasRenderingContext2D, project: Project, view: View, clock: number): void {
   const firstCol = Math.max(0, Math.floor(view.x))
   const firstRow = Math.max(0, Math.floor(view.y))
   const lastCol = Math.min(here(project).map.cols - 1, Math.ceil(view.x + view.cols))
@@ -433,7 +434,8 @@ function drawGround(ctx: CanvasRenderingContext2D, project: Project, view: View)
 
   for (let row = firstRow; row <= lastRow; row++) {
     for (let col = firstCol; col <= lastCol; col++) {
-      const image = tileImage(tileAt(here(project).map, col, row), tileVariantAt(col, row))
+      const tileFrame = Math.floor(clock / IDLE_FRAME_SECONDS) % 2
+      const image = tileImage(tileAt(here(project).map, col, row), tileVariantAt(col, row), tileFrame)
       ctx.drawImage(image, col * TILE_SIZE, row * TILE_SIZE)
     }
   }
@@ -2044,7 +2046,7 @@ export function drawScene(
     offsetX - view.x * TILE_SIZE + state.screen.shakeX,
     offsetY - view.y * TILE_SIZE + state.screen.shakeY
   )
-  drawGround(ctx, project, view)
+  drawGround(ctx, project, view, state.clock)
   drawPortals(ctx, project, view, options.now)
   drawCharacters(ctx, project, state, view)
   drawEdgeHints(ctx, project, state, options.now)

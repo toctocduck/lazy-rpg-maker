@@ -169,12 +169,19 @@ describe('where a decoration may be placed', () => {
     expect(canPlaceCharacter(project, 'window', 10, 10)).toBe('building')
   })
 
-  it('lets people, props and vehicles go anywhere', () => {
+  it('follows the moves rule: fish in water, horse on land, never the other way round', () => {
     const project = world()
     setTile(here(project).map, 5, 5, TILE_INDEX.water)
-    for (const kind of ['farmer', 'chest', 'horse', 'table'] as CharacterKind[]) {
-      expect(canPlaceCharacter(project, kind, 5, 5)).toBe('ok')
-    }
+    // A fish on the lawn is refused, and a fish in the pond is fine.
+    expect(canPlaceCharacter(project, 'fish', 10, 10)).toBe('water')
+    expect(canPlaceCharacter(project, 'fish', 5, 5)).toBe('ok')
+    // A horse on water is refused; a boat on the lawn is refused.
+    expect(canPlaceCharacter(project, 'horse', 5, 5)).toBe('land')
+    expect(canPlaceCharacter(project, 'boat', 10, 10)).toBe('water')
+    expect(canPlaceCharacter(project, 'boat', 5, 5)).toBe('ok')
+    // Nailed-down props stay on land; a 'both' person goes anywhere.
+    expect(canPlaceCharacter(project, 'table', 5, 5)).toBe('land')
+    expect(canPlaceCharacter(project, 'farmer', 5, 5)).toBe('ok')
   })
 })
 

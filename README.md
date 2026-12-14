@@ -67,9 +67,12 @@ want your own art, there is one format to respect and no metadata to fill in.
   window). Every person and prop already has something to say, so the first
   press of Play works before you write a word; vehicles do not talk — the
   action key mounts them — and each decoration says where it may be placed:
-  on land, in the water, or on a building wall. Assets with the **ANIMATED**
-  flag (living things, vehicles, trees, bushes, the gem) idle on **two frames
-  half a second apart**; stone, buildings and nailed-down furniture stand still.
+  on land, in the water, or on a building wall — and the placement follows the
+  walk rule too: a fish only goes in the water, a horse only on dry land. Assets
+  with the **ANIMATED** flag (living things, vehicles, trees, bushes, the gem)
+  idle on **two frames 0.75 s apart**, with legs that lift up and down like a
+  cartridge walk; the grounds animate too — grass, tall grass, flowers and water
+  shift between two frames — while stone and buildings stand still.
 - **Building presets**: a house, a shop, an inn, a tower and a cave. Pick one and
   click the map where the door goes: the building is stamped with its roof and
   walls, the inside is built as a scene of its own **pre-furnished** (a small

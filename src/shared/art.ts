@@ -63,19 +63,19 @@ function disc(ctx: Ctx, cx: number, cy: number, radius: number, colour: string):
 
 // ----------------------------------- Grounds -----------------------------------
 
-function drawGrass(ctx: Ctx, seed: number): void {
+function drawGrass(ctx: Ctx, seed: number, frame = 0): void {
   rect(ctx, 0, 0, ART_TILE, ART_TILE, P.grass)
   const random = seeded(seed)
   for (let i = 0; i < 6; i++) {
     px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.grassDark)
   }
-  rect(ctx, 4, 6, 1, 2, P.grassLit)
-  px(ctx, 5, 8, P.grassDark)
-  rect(ctx, 11, 3, 1, 2, P.grassLit)
-  px(ctx, 10, 5, P.grassDark)
+  rect(ctx, 4, 6 - frame, 1, 2, P.grassLit)
+  px(ctx, 5, 8 - frame, P.grassDark)
+  rect(ctx, 11, 3 - frame, 1, 2, P.grassLit)
+  px(ctx, 10, 5 - frame, P.grassDark)
 }
 
-function drawTallGrass(ctx: Ctx, seed: number): void {
+function drawTallGrass(ctx: Ctx, seed: number, frame = 0): void {
   // The same green as the lawn: a clump has to blend in, not sit on top.
   rect(ctx, 0, 0, ART_TILE, ART_TILE, P.grass)
   const random = seeded(seed)
@@ -87,11 +87,12 @@ function drawTallGrass(ctx: Ctx, seed: number): void {
     [13, 11],
     [7, 13]
   ]
-  for (const [x, y] of tufts) {
-    const tall = 3 + Math.floor(random() * 3)
-    rect(ctx, x, y - tall, 1, tall, P.grassDark)
-    rect(ctx, x + 1, y - tall + 1, 1, tall - 1, P.grassLit)
-  }
+  tufts.forEach(([x, y], i) => {
+    const sway = frame && i % 2 === 0 ? 1 : 0
+    const tall = 3 + Math.floor(random() * 3) + sway
+    rect(ctx, x + sway, y - tall, 1, tall, P.grassDark)
+    rect(ctx, x + 1 + sway, y - tall + 1, 1, tall - 1, P.grassLit)
+  })
 }
 
 function drawPath(ctx: Ctx, seed: number): void {
@@ -119,10 +120,10 @@ function drawSand(ctx: Ctx, seed: number): void {
   }
 }
 
-function drawWater(ctx: Ctx, seed: number): void {
+function drawWater(ctx: Ctx, seed: number, frame = 0): void {
   rect(ctx, 0, 0, ART_TILE, ART_TILE, P.water)
   const random = seeded(seed)
-  const shift = Math.floor(random() * 3)
+  const shift = Math.floor(random() * 3) + frame
   rect(ctx, 1 + shift, 3, 4, 1, P.waterLit)
   rect(ctx, 8 + shift, 6, 4, 1, P.waterLit)
   rect(ctx, 3 + shift, 10, 5, 1, P.waterDark)
@@ -165,7 +166,7 @@ function drawTree(ctx: Ctx, seed: number): void {
   }
 }
 
-function drawFlowers(ctx: Ctx, seed: number): void {
+function drawFlowers(ctx: Ctx, seed: number, frame = 0): void {
   rect(ctx, 0, 0, ART_TILE, ART_TILE, P.grass)
   const random = seeded(seed)
   const spots: Array<[number, number, string]> = [
@@ -174,13 +175,14 @@ function drawFlowers(ctx: Ctx, seed: number): void {
     [6, 10, P.petalPink],
     [12, 11, P.petalYellow]
   ]
-  for (const [x, y, colour] of spots) {
+  spots.forEach(([x, y, colour], i) => {
     const dx = Math.floor(random() * 2)
-    rect(ctx, x + dx, y + 3, 1, 2, P.grassDark)
-    rect(ctx, x + dx, y + 1, 2, 2, colour)
+    const bob = frame && i % 2 === 0 ? 1 : 0
+    rect(ctx, x + dx, y + 3 - bob, 1, 2, P.grassDark)
+    rect(ctx, x + dx, y + 1 - bob, 2, 2, colour)
     px(ctx, x + dx, y, colour)
     px(ctx, x + dx + 1, y + 3, colour)
-  }
+  })
 }
 
 function drawRoof(ctx: Ctx): void {
@@ -233,7 +235,7 @@ function drawRock(ctx: Ctx, seed: number): void {
 }
 
 /** The drawing of every ground. The index is the position in TILES. */
-const TILE_DRAWINGS: Array<(ctx: Ctx, seed: number) => void> = [
+const TILE_DRAWINGS: Array<(ctx: Ctx, seed: number, frame?: number) => void> = [
   drawGrass,
   drawTallGrass,
   drawPath,
@@ -258,13 +260,13 @@ const tileCache = new Map<string, HTMLCanvasElement>()
  * The drawing of a ground. `variant` picks one of a few versions of the same
  * ground: without it a lawn of forty tiles is the same tile forty times.
  */
-export function tileImage(value: number, variant = 0): HTMLCanvasElement {
-  const key = `${value}:${variant}`
+export function tileImage(value: number, variant = 0, frame = 0): HTMLCanvasElement {
+  const key = `${value}:${variant}:${frame}`
   const cached = tileCache.get(key)
   if (cached) return cached
   const draw = TILE_DRAWINGS[value] ?? drawGrass
   const { canvas, ctx } = canvasOf(ART_TILE, ART_TILE)
-  draw(ctx, value * 31 + variant * 7 + 1)
+  draw(ctx, value * 31 + variant * 7 + 1, frame)
   tileCache.set(key, canvas)
   return canvas
 }
@@ -283,16 +285,16 @@ export function tileVariantAt(col: number, row: number): number {
 
 function drawHero(ctx: Ctx, direction: Direction, step: number): void {
   const feet = CHARACTER_FEET.hero
-  const shiftLeft = step === 1 ? -1 : 0
-  const shiftRight = step === 2 ? 1 : 0
+  const liftLeft = step === 1 ? 1 : 0
+  const liftRight = step === 2 ? 1 : 0
 
   // From the side a person is drawn again, not narrowed: the face is on the
   // leading edge, one eye, a nose, and the hair at the back of the head.
   if (direction === 'left') {
-    rect(ctx, 5 + shiftLeft, 18, 2, 5, P.tunicDark)
-    rect(ctx, 9 + shiftRight, 18, 2, 5, P.tunicDark)
-    rect(ctx, 5 + shiftLeft, 22, 2, 2, P.ink)
-    rect(ctx, 9 + shiftRight, 22, 2, 2, P.ink)
+    rect(ctx, 5, 18 - liftLeft, 2, 5, P.tunicDark)
+    rect(ctx, 9, 18 - liftRight, 2, 5, P.tunicDark)
+    rect(ctx, 5, 22 - liftLeft, 2, 2, P.ink)
+    rect(ctx, 9, 22 - liftRight, 2, 2, P.ink)
     rect(ctx, 5, 10, 6, 7, P.tunic)
     rect(ctx, 5, 15, 6, 1, P.tunicDark)
     rect(ctx, 4, 11, 2, 4, P.skin)
@@ -304,10 +306,10 @@ function drawHero(ctx: Ctx, direction: Direction, step: number): void {
     return
   }
 
-  rect(ctx, feet.x + shiftLeft, 18, 2, 5, P.tunicDark)
-  rect(ctx, feet.x + 4 + shiftRight, 18, 2, 5, P.tunicDark)
-  rect(ctx, feet.x + shiftLeft, 22, 2, 2, P.ink)
-  rect(ctx, feet.x + 4 + shiftRight, 22, 2, 2, P.ink)
+  rect(ctx, feet.x, 18 - liftLeft, 2, 5, P.tunicDark)
+  rect(ctx, feet.x + 4, 18 - liftRight, 2, 5, P.tunicDark)
+  rect(ctx, feet.x, 22 - liftLeft, 2, 2, P.ink)
+  rect(ctx, feet.x + 4, 22 - liftRight, 2, 2, P.ink)
 
   rect(ctx, 4, 10, 8, 7, P.tunic)
   rect(ctx, 4, 15, 8, 1, P.tunicDark)
@@ -330,14 +332,14 @@ function drawHero(ctx: Ctx, direction: Direction, step: number): void {
 
 function drawFarmer(ctx: Ctx, direction: Direction, step: number): void {
   const feet = CHARACTER_FEET.farmer
-  const shiftLeft = step === 1 ? -1 : 0
-  const shiftRight = step === 2 ? 1 : 0
+  const liftLeft = step === 1 ? 1 : 0
+  const liftRight = step === 2 ? 1 : 0
 
   if (direction === 'left') {
-    rect(ctx, 5 + shiftLeft, 18, 2, 5, P.shirt)
-    rect(ctx, 9 + shiftRight, 18, 2, 5, P.shirt)
-    rect(ctx, 5 + shiftLeft, 22, 2, 2, P.ink)
-    rect(ctx, 9 + shiftRight, 22, 2, 2, P.ink)
+    rect(ctx, 5, 18 - liftLeft, 2, 5, P.shirt)
+    rect(ctx, 9, 18 - liftRight, 2, 5, P.shirt)
+    rect(ctx, 5, 22 - liftLeft, 2, 2, P.ink)
+    rect(ctx, 9, 22 - liftRight, 2, 2, P.ink)
     rect(ctx, 5, 10, 6, 7, P.shirt)
     rect(ctx, 4, 11, 2, 4, P.skin)
     rect(ctx, 4, 5, 5, 5, P.skin)
@@ -349,10 +351,10 @@ function drawFarmer(ctx: Ctx, direction: Direction, step: number): void {
     return
   }
 
-  rect(ctx, feet.x + shiftLeft, 18, 2, 5, P.shirt)
-  rect(ctx, feet.x + 4 + shiftRight, 18, 2, 5, P.shirt)
-  rect(ctx, feet.x + shiftLeft, 22, 2, 2, P.ink)
-  rect(ctx, feet.x + 4 + shiftRight, 22, 2, 2, P.ink)
+  rect(ctx, feet.x, 18 - liftLeft, 2, 5, P.shirt)
+  rect(ctx, feet.x + 4, 18 - liftRight, 2, 5, P.shirt)
+  rect(ctx, feet.x, 22 - liftLeft, 2, 2, P.ink)
+  rect(ctx, feet.x + 4, 22 - liftRight, 2, 2, P.ink)
 
   rect(ctx, 4, 10, 8, 7, P.shirt)
   rect(ctx, 2, 11, 2, 4, P.skin)

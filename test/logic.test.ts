@@ -1128,8 +1128,9 @@ describe('the camera', () => {
 })
 
 describe('walking frames', () => {
-  it('cycles 0-1-0-2 and rests on 0', () => {
-    const frames = [0, 0.25, 0.5, 0.75, 1].map((steps) => walkFrame(steps))
+  it('cycles 0-1-0-2 at half speed and rests on 0', () => {
+    // Two phases per step now: each phase lasts twice as long as before.
+    const frames = [0, 0.5, 1, 1.5, 2].map((steps) => walkFrame(steps))
     expect(frames).toEqual([0, 1, 0, 2, 0])
   })
 })

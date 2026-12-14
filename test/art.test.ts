@@ -140,6 +140,25 @@ describe('the ANIMATED flag', () => {
   })
 })
 
+describe('the animated grounds', () => {
+  it('moves grass, tall grass, flowers and water between the two frames, and leaves stone still', async () => {
+    const art = await import('../src/shared/art')
+    const tileImage = art.tileImage as unknown as (
+      value: number,
+      variant?: number,
+      frame?: number
+    ) => Recorded
+    const censusOf = (ops: Op[]): string[] => ops.map((op) => `${op.x},${op.y},${op.w},${op.h},${op.colour}`).sort()
+    for (const tile of [0, 1, 8, 4]) {
+      const still = censusOf(tileImage(tile, 0, 0).ops)
+      const second = censusOf(tileImage(tile, 0, 1).ops)
+      expect(second, `tile ${tile}: frame 1 should differ from frame 0`).not.toEqual(still)
+    }
+    const stone0 = censusOf(tileImage(5, 0, 0).ops)
+    expect(censusOf(tileImage(5, 0, 1).ops)).toEqual(stone0)
+  })
+})
+
 describe('the front of a vehicle is at the front', () => {
   /** Where the boxes of one colour sit, left edge and right edge together. */
   function span(kind: string, colour: string, rows: [number, number]): [number, number] {

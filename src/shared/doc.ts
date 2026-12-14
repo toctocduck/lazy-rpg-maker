@@ -279,7 +279,9 @@ export function terrainOf(kind: CharacterKind): TerrainRule {
   return CHARACTERS[kind]?.terrain ?? 'any'
 }
 
-/** Whether a kind has the two idle frames, shown half a second apart. */
+/** Whether a kind has the two idle frames, and how long one lasts. */
+export const IDLE_FRAME_SECONDS = 0.75
+
 export function isAnimated(kind: CharacterKind): boolean {
   return CHARACTERS[kind]?.animated ?? false
 }
@@ -297,13 +299,28 @@ export function canPlaceCharacter(
   row: number
 ): 'ok' | TerrainRule {
   const terrain = terrainOf(kind)
-  if (terrain === 'any') return 'ok'
   const map = here(project).map
-  if (!inMap(map, col, row)) return terrain
+  if (!inMap(map, col, row)) return terrain === 'any' ? movesTerrain(kind) : terrain
   const tile = tileAt(map, col, row)
-  if (terrain === 'land') return !isSolidTile(tile) ? 'ok' : 'land'
-  if (terrain === 'water') return tile === TILE_INDEX.water ? 'ok' : 'water'
-  return tile === TILE_INDEX.wall || tile === TILE_INDEX.roof ? 'ok' : 'building'
+  if (terrain !== 'any') {
+    if (terrain === 'land') return !isSolidTile(tile) ? 'ok' : 'land'
+    if (terrain === 'water') return tile === TILE_INDEX.water ? 'ok' : 'water'
+    return tile === TILE_INDEX.wall || tile === TILE_INDEX.roof ? 'ok' : 'building'
+  }
+  // A kind with no terrain of its own still follows its moves rule: a fish
+  // belongs in the water, a horse on dry land, and a nailed-down prop on land.
+  const moves = movesTerrain(kind)
+  if (moves === 'water') return tile === TILE_INDEX.water ? 'ok' : 'water'
+  if (moves === 'land') return !isSolidTile(tile) ? 'ok' : 'land'
+  return 'ok'
+}
+
+/** The ground a kind's moves rule asks for: water, land, or anything. */
+function movesTerrain(kind: CharacterKind): 'any' | 'land' | 'water' {
+  const moves = CHARACTERS[kind]?.moves ?? 'both'
+  if (moves === 'water') return 'water'
+  if (moves === 'both') return 'any'
+  return 'land'
 }
 
 /**
