@@ -313,9 +313,9 @@ async function run(language, port, expected) {
     await page.evaluate('document.getElementById("welcome-template").click()')
     await sleep(400)
     check(
-      `${expected.lang}: the picker lists the ready templates and the announced ones`,
+      `${expected.lang}: the picker lists the ready templates and the one announced`,
       (await page.evaluate('document.querySelectorAll("#template-body .template-row").length')) === 4 &&
-        (await page.evaluate('document.querySelectorAll("#template-body .template-row.soon").length')) === 2
+        (await page.evaluate('document.querySelectorAll("#template-body .template-row.soon").length')) === 1
     )
     await page.evaluate('document.querySelector(\'[data-template="lazy-village"]\').click()')
     await sleep(200)
@@ -3164,9 +3164,9 @@ async function runBeasts(port) {
     await page.evaluate('document.getElementById("welcome-template").click()')
     await sleep(400)
     check(
-      'beasts: the picker lists the ready templates and the announced ones',
+      'beasts: the picker lists the ready templates and the one announced',
       (await page.evaluate('document.querySelectorAll("#template-body .template-row").length')) === 4 &&
-        (await page.evaluate('document.querySelectorAll("#template-body .template-row.soon").length')) === 2
+        (await page.evaluate('document.querySelectorAll("#template-body .template-row.soon").length')) === 1
     )
     await page.evaluate('document.querySelector(\'[data-template="combat-beasts"]\').click()')
     await sleep(200)
@@ -3266,6 +3266,124 @@ async function runBeasts(port) {
   }
 }
 
+// The Cozy Farm template gets the same treatment: its own window, its own
+// pass, from the picker to a running world with its own clock.
+async function runCozyFarm(port) {
+  console.log('\n== Cozy Farm template ==')
+  const app = await launch(port, 'en-US')
+  let page = null
+  try {
+    const target = await waitForPage(port, (url) => !url.startsWith('file:///tmp'))
+    page = await Cdp.connect(target.webSocketDebuggerUrl)
+    await page.send('Runtime.enable')
+    await page.send('Log.enable')
+    await page.front()
+    await sleep(1400)
+
+    const press = async (code, key, vk) => {
+      await page.send('Input.dispatchKeyEvent', { type: 'keyDown', code, key, windowsVirtualKeyCode: vk })
+      await page.send('Input.dispatchKeyEvent', { type: 'keyUp', code, key, windowsVirtualKeyCode: vk })
+    }
+
+    await page.evaluate('document.getElementById("welcome-template").click()')
+    await sleep(400)
+    check(
+      'farm: the picker lists the ready templates and the one announced',
+      (await page.evaluate('document.querySelectorAll("#template-body .template-row").length')) === 4 &&
+        (await page.evaluate('document.querySelectorAll("#template-body .template-row.soon").length')) === 1
+    )
+    await page.evaluate('document.querySelector(\'[data-template="cozy-farm"]\').click()')
+    await sleep(200)
+    await page.evaluate('document.getElementById("template-use").click()')
+    await sleep(900)
+    check(
+      'farm: Cozy Farm opens from the picker, with its own name',
+      (await page.evaluate('document.getElementById("welcome-overlay").classList.contains("hidden")')) === true &&
+        (await page.evaluate('document.getElementById("game-name").value')) === 'Cozy Farm',
+      `name is ${await page.evaluate('document.getElementById("game-name").value')}`
+    )
+    check(
+      'farm: the farm and the farmhouse are two scenes',
+      (await page.evaluate('document.querySelectorAll("#places option").length')) === 2
+    )
+
+    // The scene index: the farmhouse nested under the farm.
+    await page.evaluate('document.getElementById("world").click()')
+    await sleep(600)
+    const codes = await page.evaluate(
+      '[...document.querySelectorAll(".scene-row .code")].map((node) => node.textContent).join(",")'
+    )
+    check('farm: the scene index numbers the farm and nests the farmhouse', codes === '0001,00010001', `codes ${codes}`)
+    await page.evaluate('document.querySelector(".view[data-view=world] .view-back").click()')
+    await sleep(400)
+
+    // Rules: no fighting, and the Checks tab has nothing to say.
+    await page.evaluate('document.getElementById("rules").click()')
+    await sleep(500)
+    const combatValue = await page.evaluate(
+      '([ ...document.querySelectorAll(".view[data-view=rules] select")].find((s) => [...s.options].some((o) => o.value === "none")) ?? { value: "" }).value'
+    )
+    check('farm: the world has no fighting', combatValue === 'none', `value ${combatValue}`)
+    await page.evaluate('document.querySelector(".view[data-view=rules] .rules-tabs [data-tab=checks]").click()')
+    await sleep(400)
+    check(
+      'farm: the checks find no problems in the template',
+      (await page.evaluate('document.querySelectorAll(".view[data-view=rules] .rules-panel[data-tab=checks] ul.issues li").length')) === 0 &&
+        (await page.evaluate('document.querySelector(".view[data-view=rules] .rules-panel[data-tab=checks] .muted")?.textContent.trim()')) ===
+          'No problems found.'
+    )
+    await page.evaluate('document.querySelector(".view[data-view=rules] .view-back").click()')
+    await sleep(400)
+
+    // The autosave carries the clock and the two errands.
+    const draft = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      'farm: the autosave carries the game clock and the errands',
+      draft.combat.kind === 'none' &&
+        draft.time.mode === 'game' &&
+        draft.places.length === 2 &&
+        draft.quests.length === 2 &&
+        new Set(draft.quests.map((q) => q.giverId)).size === 2 &&
+        draft.music.songs.length === 1,
+      JSON.stringify({ combat: draft.combat.kind, time: draft.time.mode, quests: draft.quests.length })
+    )
+
+    // Play: the menu, a new game, and the farm on the screen.
+    await page.evaluate('window.dispatchEvent(new KeyboardEvent("keydown", { key: "F5" }))')
+    await sleep(500)
+    check(
+      'farm: Play opens the game',
+      (await page.evaluate('document.getElementById("play-overlay").classList.contains("hidden")')) === false
+    )
+    await sleep(3600)
+    await press('Enter', 'Enter', 13)
+    await sleep(900)
+    const lit = await page.evaluate(`(() => {
+      const canvas = document.getElementById('play-canvas')
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
+      let n = 0
+      for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] > 120) n += 1
+      return n
+    })()`)
+    check(
+      'farm: a new game draws the farm',
+      (await page.evaluate('document.getElementById("play-canvas").width')) > 100 && lit > 400,
+      `lit ${lit}`
+    )
+    await page.screenshot('en-farm-world.png')
+    check('farm: the template plays without errors', page.problems.length === 0, page.problems.join(' | '))
+  } finally {
+    page?.close()
+    app.process.kill('SIGTERM')
+    await sleep(400)
+    if (!app.process.killed) app.process.kill('SIGKILL')
+    if (failures > 0) {
+      console.log('\n--- app log ---')
+      console.log(app.log.join('').slice(-2000))
+    }
+  }
+}
+
 // The workshop speaks English only, so the end-to-end run drives the English
 // window. LAZY_E2E_LANG stays as the way to run a single pass by hand.
 const only = process.env.LAZY_E2E_LANG ?? ''
@@ -3295,6 +3413,7 @@ if (!only || only === 'en-US')
 })
 
 if (!only || only === 'en-US') await runBeasts(9342)
+if (!only || only === 'en-US') await runCozyFarm(9343)
 
 
 console.log(`\nScreenshots in ${SHOTS}`)

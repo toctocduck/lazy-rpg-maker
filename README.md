@@ -170,15 +170,16 @@ game on, and nothing else decided for you.
 
 **Create from template…** opens a picker with the starting projects: *The lazy
 village* (a demo world that comes with the app — a mage, an errand, a chest, a
-pond, a storeroom) and *Combat Beasts* — the first hour of a monster-taming
+pond, a storeroom), *Combat Beasts* — the first hour of a monster-taming
 game: a town with a lab, a route of tall grass with five wild beasts that fight
 when you touch them, turn fights with types and capture, a fight errand from the
-professor, and its own beast sprite sheet. Announced as coming soon: *Cozy Farm*
-(clear the land, water the crops, a town that wakes up with you) and
-*Vuvuzela of Ages* (a top-down adventure with two linked worlds, in the style of
-Oracle of Seasons and Ages). Every template is a normal project: change anything
-in it. **File → New project…** (Ctrl+N) starts again from the panel when the
-project in hand is done.
+professor, and its own beast sprite sheet — and *Cozy Farm*: a fenced field with
+crops, a pond, a barn, a cat and a horse, a clock of the game's own with day and
+night, two errands from two different people, no fighting at all. Announced as
+coming soon: *Vuvuzela of Ages* (a top-down adventure with two linked worlds, in
+the style of Oracle of Seasons and Ages). Every template is a normal project:
+change anything in it. **File → New project…** (Ctrl+N) starts again from the
+panel when the project in hand is done.
 
 A new project starts at its own menu: *new game*, and *continue* when there is
 something to resume. Turning that off is a choice of the project, and then Play

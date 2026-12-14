@@ -32,6 +32,7 @@ import {
 } from './doc'
 import { DEFAULT_MUSIC } from './music'
 import { createCombatBeastsProject } from './template-combat-beasts'
+import { createCozyFarmProject } from './template-cozy-farm'
 
 /** Grounds are looked up by name: adding a tile never shifts this world. */
 function indexOf(name: string): number {
@@ -518,7 +519,8 @@ export const TEMPLATES: Template[] = [
     id: 'cozy-farm',
     name: 'Cozy Farm',
     blurb: 'A farm to clear, crops to water, a town that wakes up with you.',
-    soon: true
+    soon: false,
+    make: createCozyFarmProject
   },
   {
     id: 'vuvuzela-of-ages',
