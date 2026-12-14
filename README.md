@@ -168,7 +168,7 @@ drops the player straight into the world.
 
 **Eight views, one bar.** Everything the maker does is a view of the same game, and
 they are all the same size: **Scene** (the ground, the palette, the card of what you
-picked), **Story** (the map of the threads), **The map** (size, default
+picked), **Story** (the story map: quests and dialogue chains as a graph), **The map** (size, default
 transition), **Cutscenes**, **Quests**, **Music**, **Rules** and **Bag**. A click on
 the bar switches, Escape comes back to the scene, and nothing opens a window on top
 of another window any more — only the three wizards (a portal, a quest, a

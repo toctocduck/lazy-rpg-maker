@@ -127,7 +127,7 @@ function shown(): StoryNode[] {
 
 function draw(): void {
   if (!project) return
-  el('trame-title').textContent = t('The threads of the story')
+  el('trame-title').textContent = t('Story map')
   drawBar()
   drawMap()
   drawSide()
