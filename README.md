@@ -57,15 +57,17 @@ want your own art, there is one format to respect and no metadata to fill in.
   the cell of arrival, chosen on a small map of that scene.
 - **13 grounds** to paint with a brush or a bucket, from grass to water, roofs
   and boulders.
-- **12 characters** to place, grouped on the palette by what they are —
-  **characters**, **props**, **vehicles**: a hero, a farmer, a mage, a cat, a sign,
-  a chest, a crate, a gem, a horse, a boat, an electric scooter and a courier's
-  e-bike, plus **decorations** (tree, bush, rock, reef, lighthouse, fence, cone,
-  window) and furniture props (table, chair, cabinet, TV). Every person and
-  prop already has something to say, so the first press of Play works before
-  you write a word; vehicles do not talk — the action key mounts them — and
-  each decoration says where it may be placed: on land, in the water, or on a
-  building wall.
+- **34 assets** to place, grouped on the palette by what they are —
+  **characters**, **props**, **vehicles**, **decorations**: a hero, a farmer,
+  a mage, a cat, plus original people drawn from zero in the house style (trainer,
+  nurse, doctor, seller) and original creatures that can be given a battle scene
+  to fight (slime, moth, lizard, fish, bird, golem); props (sign, chest, crate,
+  gem, table, chair, cabinet, TV); vehicles (horse, boat, electric scooter,
+  courier's e-bike); decorations (tree, bush, rock, reef, lighthouse, fence, cone,
+  window). Every person and prop already has something to say, so the first
+  press of Play works before you write a word; vehicles do not talk — the
+  action key mounts them — and each decoration says where it may be placed:
+  on land, in the water, or on a building wall.
 - **Building presets**: a house, a shop, an inn, a tower and a cave. Pick one and
   click the map where the door goes: the building is stamped with its roof and
   walls, the inside is built as a scene of its own **pre-furnished** (a small
@@ -818,7 +820,7 @@ box.
 ## The finish of the picture
 
 The *words* tab of the rules holds a single select that changes every frame of the
-game: **the finish of the screen**. Three answers, and the first one is the truth
+game: **the finish of the screen**. Five answers, and the first one is the truth
 of the maker — what you drew is what you get.
 
 | Finish | What it does |
@@ -826,6 +828,8 @@ of the maker — what you drew is what you get.
 | **Clean, as drawn** | nothing at all |
 | **Eight colours, like a Color screen** | every pixel becomes one of eight inks — grass, water, sand, stone, roof, cream, ink — with an ordered dither over the shades in between |
 | **Four greens, like a Game Boy** | the same, down a ramp of brightness, in the four greens of the first Game Boy |
+| **Sixteen colours, like a SNES screen** | the house palette cut to sixteen inks, nearest-colour in RGB with a small ordered dither |
+| **The whole palette, like a GBA screen** | every ink the maker drew with, a 15-bit-colour screen with almost no dithering |
 
 It is done to the **picture**, not to the monitor. The world is drawn at its own
 size, 320 × 224, every pixel is asked which ink it belongs to, and only then is
@@ -1183,6 +1187,21 @@ was taken from each. Naming them costs a paragraph and is the honest thing to do
   and depends on none of them; they were the map of the ground.
 - The **pixel fonts** are drawn by this maker, one pixel at a time, so they carry
   no licence and need no credit.
+- **"Pokemon 8bit Style Asset Pack" by ApoloA4 (itch.io)**: its page states no
+  licence, so not one of its files or pixels is in this project. The trainer,
+  nurse, doctor, seller and the six creatures in the palette are original
+  drawings made for this maker after looking at its 16-pixel grid; the idea of
+  a small monochrome overworld sheet was the only thing taken.
+- Read for ideas only, no code taken: **levy-street/pokemon-claude-red** (no
+  licence stated — its 320×180 framebuffer idea was already this maker's),
+  **blackscythe123/FireRed-RPG** (no licence stated), **jamescastells/pokemonHTML**
+  (no licence stated — warps and ledges were already edge portals here),
+  **akaiHuang/canvas-8bit-game-engine** (no licence stated),
+  **roblouie/gameboy-emulator** (no licence stated — the 160×144, four-colour,
+  four-channel facts were already the shape of the screen and the sound).
+  **MIT** and read but not copied, because this maker embeds no engine: **melonJS**
+  (tilemap and pixel-perfect camera) and **devshareacademy/monster-tamer**
+  (game states, dialogs, inventory).
 
 Those are the works that were read, and they are named here because a licence or a
 plain sense of fairness asks for it. The application carries no runtime dependency

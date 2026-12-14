@@ -329,9 +329,9 @@ async function run(language, port, expected) {
       (await page.evaluate('document.querySelectorAll("#tiles .tile").length')) === 13
     )
     check(
-      `${expected.lang}: 24 assets to place, in four shelves`,
+      `${expected.lang}: 34 assets to place, in four shelves`,
       (await page.evaluate('document.querySelectorAll("#characters .character[data-kind]").length')) ===
-        24
+        34
     )
     check(
       `${expected.lang}: characters, props, vehicles, decorations, then the building presets`,
@@ -458,10 +458,10 @@ async function run(language, port, expected) {
     )
     // The finish of the picture: the Color screen, chosen in the same tab.
     check(
-      `${expected.lang}: the screen can be finished three ways`,
+      `${expected.lang}: the screen can be finished five ways`,
       (await page.evaluate(
         '[...document.querySelectorAll("select")].find((node) => node.dataset.field === "Finish of the screen").options.length'
-      )) === 3
+      )) === 5
     )
     await page.evaluate(
       '(() => { const node = [...document.querySelectorAll("select")].find((entry) => entry.dataset.field === "Finish of the screen"); node.value = "gbc"; node.dispatchEvent(new Event("change")) })()'

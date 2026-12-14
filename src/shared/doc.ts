@@ -90,6 +90,16 @@ export type CharacterKind =
   | 'chair'
   | 'cabinet'
   | 'tv'
+  | 'trainer'
+  | 'nurse'
+  | 'doctor'
+  | 'seller'
+  | 'slime'
+  | 'moth'
+  | 'lizard'
+  | 'fish'
+  | 'bird'
+  | 'golem'
 
 /**
  * Something the hero can climb on: it changes the sprite, the speed, and, for
@@ -220,7 +230,20 @@ export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
   table: { name: 'Table', solid: true, moves: 'still', lines: [] },
   chair: { name: 'Chair', solid: true, moves: 'still', lines: [] },
   cabinet: { name: 'Cabinet', solid: true, moves: 'still', lines: [] },
-  tv: { name: 'TV', solid: true, moves: 'still', lines: [] }
+  tv: { name: 'TV', solid: true, moves: 'still', lines: [] },
+  // NES-style people and creatures, drawn from zero for this maker in four
+  // greys. The creatures are foes: give one a battle scene and talking to it
+  // starts the fight. The fish is the only one that lives in the water.
+  trainer: { name: 'Trainer', solid: true, moves: 'both', lines: ['Let us battle!'] },
+  nurse: { name: 'Nurse', solid: true, moves: 'both', lines: ['I heal your team.'] },
+  doctor: { name: 'Doctor', solid: true, moves: 'both', lines: ['Are you feeling well?'] },
+  seller: { name: 'Seller', solid: true, moves: 'both', lines: ['Take a look at my wares.'] },
+  slime: { name: 'Slime', solid: true, moves: 'both', lines: ['...'] },
+  moth: { name: 'Moth', solid: true, moves: 'both', lines: ['Flap flap.'] },
+  lizard: { name: 'Lizard', solid: true, moves: 'both', lines: ['Hiss.'] },
+  fish: { name: 'Fish', solid: true, moves: 'water', lines: ['Blub.'] },
+  bird: { name: 'Bird', solid: true, moves: 'both', lines: ['Tweet.'] },
+  golem: { name: 'Golem', solid: true, moves: 'both', lines: ['...'] }
 }
 
 /**
@@ -318,7 +341,17 @@ export const KIND_CATEGORY: Record<CharacterKind, AssetCategory> = {
   lighthouse: 'decoration',
   fence: 'decoration',
   cone: 'decoration',
-  window: 'decoration'
+  window: 'decoration',
+  trainer: 'character',
+  nurse: 'character',
+  doctor: 'character',
+  seller: 'character',
+  slime: 'character',
+  moth: 'character',
+  lizard: 'character',
+  fish: 'character',
+  bird: 'character',
+  golem: 'character'
 }
 
 /**
@@ -353,7 +386,17 @@ export const RIDE_SEAT: Record<CharacterKind, number> = {
   table: 0,
   chair: 0,
   cabinet: 0,
-  tv: 0
+  tv: 0,
+  trainer: 0,
+  nurse: 0,
+  doctor: 0,
+  seller: 0,
+  slime: 0,
+  moth: 0,
+  lizard: 0,
+  fish: 0,
+  bird: 0,
+  golem: 0
 }
 
 /** The maximum number of lines one character can say. */

@@ -9,10 +9,31 @@
 // the single exported file).
 
 import { t } from './i18n'
+import { PALETTE } from './palette'
 
-export type FinishId = 'none' | 'gbc' | 'gameboy'
+export type FinishId = 'none' | 'gbc' | 'gameboy' | 'snes' | 'gba'
 
-export const FINISHES: FinishId[] = ['none', 'gbc', 'gameboy']
+export const FINISHES: FinishId[] = ['none', 'gbc', 'gameboy', 'snes', 'gba']
+
+/** Sixteen inks for the SNES screen: the house palette cut down to half. */
+const SNES_INKS = [
+  '#14141f',
+  '#2f6b32',
+  '#5fa34b',
+  '#86c463',
+  '#2a5c9c',
+  '#3f86cf',
+  '#79b8ea',
+  '#b99a63',
+  '#7d8496',
+  '#4a4f63',
+  '#aeb6c6',
+  '#9a6a3f',
+  '#6b4326',
+  '#bf5b45',
+  '#f2e7cd',
+  '#fffdf5'
+]
 
 export interface FinishSpec {
   /** The inks the frame is reduced to, darkest first. Empty leaves the colours. */
@@ -49,6 +70,19 @@ export const FINISH_SPECS: Record<FinishId, FinishSpec> = {
     colours: ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'],
     spread: 14,
     mode: 'luma'
+  },
+  // Sixteen colours, like a SNES background tile in 4bpp mode.
+  snes: {
+    colours: SNES_INKS,
+    spread: 24,
+    mode: 'rgb'
+  },
+  // The whole house palette, like a GBA screen in 15-bit colour: every ink the
+  // maker drew with, no dithering worth the name.
+  gba: {
+    colours: Object.values(PALETTE),
+    spread: 10,
+    mode: 'rgb'
   }
 }
 
@@ -63,6 +97,8 @@ export const BAYER = [
 export function finishName(id: FinishId): string {
   if (id === 'gbc') return t('Eight colours, like a Color screen')
   if (id === 'gameboy') return t('Four greens, like a Game Boy')
+  if (id === 'snes') return t('Sixteen colours, like a SNES screen')
+  if (id === 'gba') return t('The whole palette, like a GBA screen')
   return t('Clean, as drawn')
 }
 

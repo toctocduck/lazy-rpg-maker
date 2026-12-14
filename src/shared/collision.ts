@@ -83,7 +83,19 @@ export const CHARACTER_FEET: Record<CharacterKind, Box> = {
   table: { x: 1, y: 20, w: 14, h: 3 },
   chair: { x: 3, y: 19, w: 9, h: 4 },
   cabinet: { x: 2, y: 20, w: 12, h: 3 },
-  tv: { x: 2, y: 20, w: 12, h: 3 }
+  tv: { x: 2, y: 20, w: 12, h: 3 },
+  // The NES-style people stand on two feet like the hero; the creatures on
+  // whatever their body rests on.
+  trainer: { x: 5, y: 18, w: 6, h: 6 },
+  nurse: { x: 5, y: 18, w: 6, h: 6 },
+  doctor: { x: 5, y: 18, w: 6, h: 6 },
+  seller: { x: 5, y: 18, w: 6, h: 6 },
+  slime: { x: 3, y: 18, w: 10, h: 5 },
+  moth: { x: 4, y: 18, w: 8, h: 4 },
+  lizard: { x: 3, y: 19, w: 10, h: 4 },
+  fish: { x: 3, y: 18, w: 10, h: 5 },
+  bird: { x: 5, y: 19, w: 6, h: 4 },
+  golem: { x: 3, y: 18, w: 10, h: 5 }
 }
 
 function emptyMask(): Uint8Array {

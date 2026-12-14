@@ -1981,7 +1981,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     make(
       'p',
       'muted',
-      t('The finish is applied to every frame the game draws. Eight colours keep the hues and dither the shades between them; four greens turn the picture into a Game Boy screen. Clean draws the picture as it is.')
+      t('The finish is applied to every frame the game draws. Eight colours keep the hues and dither the shades between them; four greens turn the picture into a Game Boy screen, sixteen into a SNES one, the whole palette into a GBA one. Clean draws the picture as it is.')
     )
   )
 

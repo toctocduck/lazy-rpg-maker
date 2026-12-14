@@ -588,6 +588,148 @@ function drawFurnTv(ctx: Ctx): void {
   rect(ctx, 6, 19, 4, 2, P.ink)
 }
 
+// ------------------------- Original creatures and people -----------------------
+// Redrawn from zero for this maker: four inks per drawing, the house rule,
+// taken from the colour palette instead of grey. The itch pack that suggested
+// these shapes ships no licence we can rely on, so not one of its pixels is
+// here; only the idea of a 16-pixel grid.
+
+/** A person in four greys: hair, face, clothes, shoes. Side view is a profile. */
+function drawOrigPerson(
+  ctx: Ctx,
+  direction: Direction,
+  step: number,
+  cloth: string,
+  clothDark: string,
+  hair: string,
+  skin: string
+): void {
+  const left = step === 1 ? -1 : 0
+  const right = step === 2 ? 1 : 0
+  if (direction === 'left') {
+    rect(ctx, 5 + left, 18, 2, 4, clothDark)
+    rect(ctx, 9 + right, 18, 2, 4, clothDark)
+    rect(ctx, 5 + left, 22, 2, 2, hair)
+    rect(ctx, 9 + right, 22, 2, 2, hair)
+    rect(ctx, 5, 10, 6, 8, cloth)
+    rect(ctx, 4, 11, 2, 4, skin)
+    rect(ctx, 4, 4, 6, 6, skin)
+    rect(ctx, 4, 1, 6, 3, hair)
+    px(ctx, 6, 7, hair)
+    return
+  }
+  rect(ctx, 5 + left, 18, 2, 4, clothDark)
+  rect(ctx, 9 + right, 18, 2, 4, clothDark)
+  rect(ctx, 5 + left, 22, 2, 2, hair)
+  rect(ctx, 9 + right, 22, 2, 2, hair)
+  rect(ctx, 4, 10, 8, 8, cloth)
+  rect(ctx, 4, 11, 2, 4, skin)
+  rect(ctx, 10, 11, 2, 4, skin)
+  rect(ctx, 5, 4, 6, 6, skin)
+  rect(ctx, 4, 1, 8, 3, hair)
+  if (direction === 'up') {
+    // From behind: hair all over the head, no face.
+    rect(ctx, 5, 4, 6, 6, hair)
+  } else {
+    rect(ctx, 4, 4, 1, 2, hair)
+    rect(ctx, 11, 4, 1, 2, hair)
+  }
+}
+
+// The creatures face the same way from every side, like the pack's own sheets;
+// the step wiggles a wing, a tail or a foot.
+
+function drawOrigSlime(ctx: Ctx, _direction: Direction, step: number): void {
+  const bob = step === 1 ? 1 : 0
+  rect(ctx, 2, 22, 12, 1, P.ink)
+  rect(ctx, 3, 13 - bob, 10, 9 + bob, P.leaf)
+  rect(ctx, 4, 11 - bob, 8, 3, P.leaf)
+  rect(ctx, 5, 15 - bob, 2, 2, P.ink)
+  rect(ctx, 9, 15 - bob, 2, 2, P.ink)
+  rect(ctx, 4, 12 - bob, 3, 2, P.grassLit)
+  rect(ctx, 3, 20, 10, 2, P.leafDark)
+}
+
+function drawOrigMoth(ctx: Ctx, _direction: Direction, step: number): void {
+  const flap = step === 2 ? 2 : 0
+  rect(ctx, 7, 21, 2, 2, P.ink)
+  rect(ctx, 7, 8, 2, 13, P.robe)
+  rect(ctx, 2, 6 - flap, 5, 9 + flap, P.robeLit)
+  rect(ctx, 9, 6 - flap, 5, 9 + flap, P.robeLit)
+  rect(ctx, 7, 5, 2, 3, P.robe)
+  px(ctx, 6, 6, P.ink)
+  px(ctx, 9, 6, P.ink)
+}
+
+function drawOrigLizard(ctx: Ctx, _direction: Direction, step: number): void {
+  const wag = step === 1 ? 1 : 0
+  rect(ctx, 1, 20 + wag, 4, 2, P.orangeDark)
+  rect(ctx, 4, 14, 9, 7, P.orange)
+  rect(ctx, 5, 19, 7, 2, P.cream)
+  rect(ctx, 12, 12, 4, 5, P.orange)
+  rect(ctx, 13, 10, 2, 2, P.orange)
+  px(ctx, 14, 13, P.ink)
+  rect(ctx, 5, 12, 2, 2, P.orangeDark)
+  rect(ctx, 9, 12, 2, 2, P.orangeDark)
+  rect(ctx, 6, 21, 2, 2, P.ink)
+  rect(ctx, 10, 21, 2, 2, P.ink)
+}
+
+function drawOrigFish(ctx: Ctx, _direction: Direction, step: number): void {
+  const wag = step === 2 ? 1 : 0
+  rect(ctx, 1, 13 - wag, 3, 5, P.waterDark)
+  rect(ctx, 3, 11, 10, 9, P.water)
+  rect(ctx, 5, 18, 6, 2, P.waterLit)
+  rect(ctx, 6, 10, 4, 3, P.waterDark)
+  px(ctx, 11, 13, P.ink)
+  rect(ctx, 4, 20, 8, 1, P.ink)
+}
+
+function drawOrigBird(ctx: Ctx, _direction: Direction, step: number): void {
+  const hop = step === 1 ? 1 : 0
+  rect(ctx, 4, 12 - hop, 8, 8 - hop, P.gold)
+  rect(ctx, 3, 14 - hop, 4, 4, P.orangeDark)
+  rect(ctx, 11, 11 - hop, 4, 3, P.gold)
+  px(ctx, 12, 12 - hop, P.ink)
+  rect(ctx, 14, 12 - hop, 2, 1, P.ink)
+  rect(ctx, 6, 20, 2, 2 + hop, P.ink)
+  rect(ctx, 9, 20, 2, 2 + hop, P.ink)
+  rect(ctx, 3, 10 - hop, 4, 2, P.white)
+}
+
+function drawOrigGolem(ctx: Ctx, _direction: Direction, step: number): void {
+  const thud = step === 2 ? 1 : 0
+  rect(ctx, 2, 22, 12, 1, P.ink)
+  rect(ctx, 3, 10 - thud, 10, 12, P.stone)
+  rect(ctx, 5, 7 - thud, 6, 4, P.stone)
+  rect(ctx, 4, 9 - thud, 3, 3, P.stoneDark)
+  rect(ctx, 9, 9 - thud, 3, 3, P.stoneDark)
+  px(ctx, 6, 10 - thud, P.ink)
+  px(ctx, 9, 10 - thud, P.ink)
+  rect(ctx, 5, 4 - thud, 6, 2, P.stoneDark)
+  rect(ctx, 4, 22, 3, 1, P.stoneDark)
+  rect(ctx, 9, 22, 3, 1, P.stoneDark)
+  rect(ctx, 4, 8 - thud, 3, 2, P.stoneLit)
+}
+
+// One named wrapper per person, so each drawing's four inks stay in its own
+// function and the four-colour rule can see them.
+function drawOrigTrainer(ctx: Ctx, direction: Direction, step: number): void {
+  drawOrigPerson(ctx, direction, step, P.tunic, P.tunicDark, P.ink, P.skin)
+}
+
+function drawOrigNurse(ctx: Ctx, direction: Direction, step: number): void {
+  drawOrigPerson(ctx, direction, step, P.white, P.petalPink, P.ink, P.skin)
+}
+
+function drawOrigDoctor(ctx: Ctx, direction: Direction, step: number): void {
+  drawOrigPerson(ctx, direction, step, P.white, P.stoneDark, P.ink, P.skin)
+}
+
+function drawOrigSeller(ctx: Ctx, direction: Direction, step: number): void {
+  drawOrigPerson(ctx, direction, step, P.orange, P.orangeDark, P.ink, P.skin)
+}
+
 /**
  * A horse, saddled and patient: four legs with hooves, a long back, a head that
  * leans over the cell in front. Side on for left and right, the mirror draws
@@ -823,7 +965,17 @@ const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
   table: (ctx) => drawFurnTable(ctx),
   chair: (ctx) => drawFurnChair(ctx),
   cabinet: (ctx) => drawFurnCabinet(ctx),
-  tv: (ctx) => drawFurnTv(ctx)
+  tv: (ctx) => drawFurnTv(ctx),
+  trainer: (ctx, direction, step) => drawOrigTrainer(ctx, direction, step),
+  nurse: (ctx, direction, step) => drawOrigNurse(ctx, direction, step),
+  doctor: (ctx, direction, step) => drawOrigDoctor(ctx, direction, step),
+  seller: (ctx, direction, step) => drawOrigSeller(ctx, direction, step),
+  slime: (ctx, direction, step) => drawOrigSlime(ctx, direction, step),
+  moth: (ctx, direction, step) => drawOrigMoth(ctx, direction, step),
+  lizard: (ctx, direction, step) => drawOrigLizard(ctx, direction, step),
+  fish: (ctx, direction, step) => drawOrigFish(ctx, direction, step),
+  bird: (ctx, direction, step) => drawOrigBird(ctx, direction, step),
+  golem: (ctx, direction, step) => drawOrigGolem(ctx, direction, step)
 }
 
 const characterCache = new Map<string, HTMLCanvasElement>()
