@@ -1406,6 +1406,21 @@ export function issueText(issue: Issue): string {
         : t('{name} can only walk in the water, and it is standing on dry land.', issue.values)
     case 'still-with-ride':
       return t('{name} never moves, so nobody can ride it anywhere.', issue.values)
+    case 'vehicle-talks':
+      return t(
+        '{name} is a vehicle, and vehicles do not talk: remove its lines and its conversation.',
+        issue.values
+      )
+    case 'vehicle-sinks':
+      return t('{name} goes in the water but does not float, so it would sink.', issue.values)
+    case 'npc-ridden':
+      return t('{name} is not a vehicle, so nobody can ride it: remove the ride.', issue.values)
+    case 'decoration-wrong-ground':
+      return issue.values.where === 'water'
+        ? t('{name} belongs in the water, and it is standing somewhere else.', issue.values)
+        : issue.values.where === 'building'
+          ? t('{name} belongs on a wall of a building, and it is hanging somewhere else.', issue.values)
+          : t('{name} belongs on land, and it is standing somewhere else.', issue.values)
     case 'hero-never-moves':
       return t('The hero is set to never move: the player could not take a step.')
     case 'hero-water-clash':

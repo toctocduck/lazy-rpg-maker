@@ -12,9 +12,11 @@ import {
   inMap,
   isSolidTile,
   nextPortalId,
+  placeCharacter,
   portalAt,
   setTile,
   tileAt,
+  type CharacterKind,
   type GameMap,
   type PortalKind,
   type Project
@@ -36,6 +38,13 @@ export interface BuildingPreset {
    * able to step on it to go in.
    */
   paint(map: GameMap, col: number, row: number): void
+  /**
+   * The default inside: furniture and windows placed in the new interior
+   * scene, as (kind, col, row) in that scene's coordinates. Every building
+   * opens into a furnished room, and the maker can move or remove what is
+   * there like anything else.
+   */
+  furnish: Array<[CharacterKind, number, number]>
 }
 
 /** Where the door sits inside the footprint, for every preset: bottom centre. */
@@ -49,7 +58,9 @@ export function doorOffset(preset: { cols: number; rows: number }): { col: numbe
  * door into walkable path, a shopfront or a doorstep.
  */
 function houseShape(
-  preset: Pick<BuildingPreset, 'id' | 'name' | 'cols' | 'rows' | 'portal'>,
+  preset: Pick<BuildingPreset, 'id' | 'name' | 'cols' | 'rows' | 'portal'> & {
+    furnish: Array<[CharacterKind, number, number]>
+  },
   roofRows: number,
   porch: boolean
 ): BuildingPreset {
@@ -78,17 +89,52 @@ function houseShape(
  * The buildings the palette offers. Like the characters, each one comes with a
  * name that travels through t(), so the palette speaks the language of the app.
  */
+// The default interiors, in the 10x8 hall buildInsideScene makes: walls on the
+// rim, the door at the bottom centre (5,7), floor elsewhere. Windows hang on
+// the top wall; furniture stands on the floor.
+const HOUSE_INSIDE: Array<[CharacterKind, number, number]> = [
+  ['window', 3, 0],
+  ['window', 6, 0],
+  ['cabinet', 1, 1],
+  ['tv', 2, 1],
+  ['table', 4, 3],
+  ['chair', 3, 3],
+  ['chair', 5, 3]
+]
+const SHOP_INSIDE: Array<[CharacterKind, number, number]> = [
+  ['window', 3, 0],
+  ['window', 6, 0],
+  ['cabinet', 1, 1],
+  ['cabinet', 8, 1],
+  ['crate', 4, 2],
+  ['crate', 5, 2]
+]
+const INN_INSIDE: Array<[CharacterKind, number, number]> = [
+  ...HOUSE_INSIDE,
+  ['chair', 4, 2]
+]
+const TOWER_INSIDE: Array<[CharacterKind, number, number]> = [
+  ['crate', 2, 2],
+  ['crate', 2, 3],
+  ['gem', 7, 5]
+]
+const CAVE_INSIDE: Array<[CharacterKind, number, number]> = [
+  ['gem', 4, 3],
+  ['rock', 7, 5]
+]
+
 export const BUILDING_PRESETS: BuildingPreset[] = [
-  houseShape({ id: 'house', name: 'House', cols: 5, rows: 4, portal: 'door' }, 2, true),
-  houseShape({ id: 'shop', name: 'Shop', cols: 6, rows: 4, portal: 'door' }, 1, true),
-  houseShape({ id: 'inn', name: 'Inn', cols: 7, rows: 5, portal: 'door' }, 3, false),
-  houseShape({ id: 'tower', name: 'Tower', cols: 3, rows: 5, portal: 'door' }, 1, false),
+  houseShape({ id: 'house', name: 'House', cols: 5, rows: 4, portal: 'door', furnish: HOUSE_INSIDE }, 2, true),
+  houseShape({ id: 'shop', name: 'Shop', cols: 6, rows: 4, portal: 'door', furnish: SHOP_INSIDE }, 1, true),
+  houseShape({ id: 'inn', name: 'Inn', cols: 7, rows: 5, portal: 'door', furnish: INN_INSIDE }, 3, false),
+  houseShape({ id: 'tower', name: 'Tower', cols: 3, rows: 5, portal: 'door', furnish: TOWER_INSIDE }, 1, false),
   {
     id: 'cave',
     name: 'Cave',
     cols: 5,
     rows: 3,
     portal: 'cave',
+    furnish: CAVE_INSIDE,
     paint(map, col, row) {
       const door = { col: 2, row: 2 }
       for (let r = 0; r < 3; r += 1) {
@@ -155,6 +201,13 @@ export function stampBuilding(
   preset.paint(place.map, col0, row0)
   const inside = buildInsideScene(project, { col, row }, `${t(preset.name)} · ${t('Inside')}`)
   if (!inside) throw new Error('The inside scene could not be built')
+  // The default inside: furniture and windows, placed in the new scene. The
+  // active place is switched for the duration because placeCharacter works on
+  // the place in hand.
+  const active = project.activePlaceId
+  project.activePlaceId = inside.placeId
+  for (const [kind, x, y] of preset.furnish) placeCharacter(project, kind, x, y)
+  project.activePlaceId = active
   place.portals.push({
     id: nextPortalId(project),
     kind: preset.portal,

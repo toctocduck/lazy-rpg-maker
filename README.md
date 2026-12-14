@@ -60,13 +60,19 @@ want your own art, there is one format to respect and no metadata to fill in.
 - **12 characters** to place, grouped on the palette by what they are —
   **characters**, **props**, **vehicles**: a hero, a farmer, a mage, a cat, a sign,
   a chest, a crate, a gem, a horse, a boat, an electric scooter and a courier's
-  e-bike. Each one already has something to say — the vehicles included — so the
-  first press of Play works before you write a word.
+  e-bike, plus **decorations** (tree, bush, rock, reef, lighthouse, fence, cone,
+  window) and furniture props (table, chair, cabinet, TV). Every person and
+  prop already has something to say, so the first press of Play works before
+  you write a word; vehicles do not talk — the action key mounts them — and
+  each decoration says where it may be placed: on land, in the water, or on a
+  building wall.
 - **Building presets**: a house, a shop, an inn, a tower and a cave. Pick one and
   click the map where the door goes: the building is stamped with its roof and
-  walls, the inside is built as a scene of its own, and a door portal is placed
-  on each side. The ghost under the pointer shows green when it fits and red
-  when something is in the way.
+  walls, the inside is built as a scene of its own **pre-furnished** (a small
+  house opens onto windows, a cabinet with a TV, a table and chairs — move or
+  remove them like anything else), and a door portal is placed on each side.
+  The ghost under the pointer shows green when it fits and red when something
+  is in the way.
 - **Portals**: doors, stairs up and down, caves, tunnels, elevators, teleport
   circles, and **the edge of the map**: a path that leaves the picture and comes
   back in from the far side of the next place, at the same height, with a

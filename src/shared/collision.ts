@@ -69,7 +69,21 @@ export const CHARACTER_FEET: Record<CharacterKind, Box> = {
   boat: { x: 2, y: 18, w: 12, h: 4 },
   // Two wheels and the deck between them.
   scooter: { x: 2, y: 19, w: 12, h: 4 },
-  ebike: { x: 2, y: 19, w: 12, h: 4 }
+  ebike: { x: 2, y: 19, w: 12, h: 4 },
+  // Decorations and furniture stand on their base; the window hangs on a wall
+  // and blocks nothing, like the gem.
+  tree: { x: 6, y: 20, w: 4, h: 3 },
+  bush: { x: 2, y: 20, w: 12, h: 3 },
+  rock: { x: 3, y: 20, w: 10, h: 3 },
+  reef: { x: 3, y: 20, w: 10, h: 2 },
+  lighthouse: { x: 5, y: 20, w: 6, h: 3 },
+  fence: { x: 2, y: 20, w: 12, h: 3 },
+  cone: { x: 4, y: 21, w: 8, h: 2 },
+  window: { x: 0, y: 0, w: 1, h: 1 },
+  table: { x: 1, y: 20, w: 14, h: 3 },
+  chair: { x: 3, y: 19, w: 9, h: 4 },
+  cabinet: { x: 2, y: 20, w: 12, h: 3 },
+  tv: { x: 2, y: 20, w: 12, h: 3 }
 }
 
 function emptyMask(): Uint8Array {

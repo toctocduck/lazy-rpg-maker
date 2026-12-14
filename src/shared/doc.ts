@@ -78,6 +78,18 @@ export type CharacterKind =
   | 'boat'
   | 'scooter'
   | 'ebike'
+  | 'tree'
+  | 'bush'
+  | 'rock'
+  | 'reef'
+  | 'lighthouse'
+  | 'fence'
+  | 'cone'
+  | 'window'
+  | 'table'
+  | 'chair'
+  | 'cabinet'
+  | 'tv'
 
 /**
  * Something the hero can climb on: it changes the sprite, the speed, and, for
@@ -106,6 +118,14 @@ export type MovesRule = 'land' | 'water' | 'both' | 'still'
 
 export const MOVES_RULES: MovesRule[] = ['land', 'water', 'both', 'still']
 
+/**
+ * Where a kind may be placed on the map: on walkable land, in the water, or on
+ * the wall or roof of a building. 'any' is the default for people, props and
+ * vehicles; decorations carry their own rule, so a reef never ends up in a
+ * meadow and a window never floats in a pond.
+ */
+export type TerrainRule = 'any' | 'land' | 'water' | 'building'
+
 export const RIDE_SPEEDS = [1.5, 2, 3]
 
 /** What a horse goes like before anybody changes it. */
@@ -126,6 +146,8 @@ export interface CharacterDefinition {
    * editable per character: one horse can be faster than the other.
    */
   ride?: Ride
+  /** Where this kind may be placed; 'any' when nothing says otherwise. */
+  terrain?: TerrainRule
 }
 
 /**
@@ -150,19 +172,21 @@ export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
   crate: { name: 'Crate', solid: true, moves: 'still', lines: ['A wooden crate, nailed shut.'] },
   // A thing worth taking, not a neighbour: it does not block the way.
   gem: { name: 'Gem', solid: false, moves: 'still', lines: ['A gem, humming faintly.'] },
-  // The two that carry you. They block the way too: a horse is not a puddle.
+  // The vehicles that carry you. They block the way too: a horse is not a
+  // puddle. And they do not talk: the action key mounts them, so a line would
+  // never come out. Only the ones that live in the water float.
   horse: {
     name: 'Horse',
     solid: true,
     moves: 'land',
-    lines: ['A patient horse, saddled and waiting.'],
+    lines: [],
     ride: { speed: 3, floats: false }
   },
   boat: {
     name: 'Boat',
     solid: true,
     moves: 'water',
-    lines: ['A little boat, tied to the bank.'],
+    lines: [],
     ride: { speed: 2, floats: true }
   },
   // The city two: a scooter left on its stand and a courier bike with the bag
@@ -171,16 +195,32 @@ export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
     name: 'Scooter',
     solid: true,
     moves: 'land',
-    lines: ['An electric scooter, on its stand.'],
+    lines: [],
     ride: { speed: 4, floats: false }
   },
   ebike: {
     name: 'E-bike',
     solid: true,
     moves: 'land',
-    lines: ['A courier bike, the delivery bag still on the rack.'],
+    lines: [],
     ride: { speed: 4, floats: false }
-  }
+  },
+  // Decorations: each one says where it belongs, and it belongs there only.
+  tree: { name: 'Tree', solid: true, moves: 'still', lines: [], terrain: 'land' },
+  bush: { name: 'Bush', solid: true, moves: 'still', lines: [], terrain: 'land' },
+  rock: { name: 'Rock', solid: true, moves: 'still', lines: [], terrain: 'land' },
+  reef: { name: 'Reef', solid: true, moves: 'still', lines: [], terrain: 'water' },
+  lighthouse: { name: 'Lighthouse', solid: true, moves: 'still', lines: [], terrain: 'land' },
+  fence: { name: 'Fence', solid: true, moves: 'still', lines: [], terrain: 'land' },
+  cone: { name: 'Cone', solid: true, moves: 'still', lines: [], terrain: 'land' },
+  // A window is part of a building: it hangs on a wall or roof cell and blocks
+  // nothing, because the wall under it already does.
+  window: { name: 'Window', solid: false, moves: 'still', lines: [], terrain: 'building' },
+  // Furniture: props for the inside of a building, all of them nailed down.
+  table: { name: 'Table', solid: true, moves: 'still', lines: [] },
+  chair: { name: 'Chair', solid: true, moves: 'still', lines: [] },
+  cabinet: { name: 'Cabinet', solid: true, moves: 'still', lines: [] },
+  tv: { name: 'TV', solid: true, moves: 'still', lines: [] }
 }
 
 /**
@@ -200,6 +240,33 @@ export function defaultMovesFor(kind: CharacterKind): MovesRule {
   return CHARACTERS[kind]?.moves ?? 'both'
 }
 
+/** Where a kind may be placed, read like the moves rule: 'any' when nobody said. */
+export function terrainOf(kind: CharacterKind): TerrainRule {
+  return CHARACTERS[kind]?.terrain ?? 'any'
+}
+
+/**
+ * Whether a kind may be placed on a cell: 'ok', or the terrain it needs when
+ * the cell is wrong. People, props and vehicles go anywhere; a decoration
+ * checks its own rule, so the editor can refuse a tree in the pond before the
+ * map is touched.
+ */
+export function canPlaceCharacter(
+  project: Project,
+  kind: CharacterKind,
+  col: number,
+  row: number
+): 'ok' | TerrainRule {
+  const terrain = terrainOf(kind)
+  if (terrain === 'any') return 'ok'
+  const map = here(project).map
+  if (!inMap(map, col, row)) return terrain
+  const tile = tileAt(map, col, row)
+  if (terrain === 'land') return !isSolidTile(tile) ? 'ok' : 'land'
+  if (terrain === 'water') return tile === TILE_INDEX.water ? 'ok' : 'water'
+  return tile === TILE_INDEX.wall || tile === TILE_INDEX.roof ? 'ok' : 'building'
+}
+
 /**
  * What a kind rides like the moment it is placed, or null for the ones that
  * carry nothing. Copied, not shared: editing one horse must not edit the world.
@@ -214,15 +281,16 @@ export function defaultRide(kind: CharacterKind): Ride | null {
  * that carry you are three different errands, and a palette that mixes them
  * makes the lazy hand click the wrong one.
  */
-export type AssetCategory = 'character' | 'prop' | 'vehicle'
+export type AssetCategory = 'character' | 'prop' | 'vehicle' | 'decoration'
 
-export const ASSET_CATEGORIES: AssetCategory[] = ['character', 'prop', 'vehicle']
+export const ASSET_CATEGORIES: AssetCategory[] = ['character', 'prop', 'vehicle', 'decoration']
 
 /** The shelf names as the palette shows them; data, so they travel through t(). */
 export const CATEGORY_LABELS: Record<AssetCategory, string> = {
   character: 'Characters',
   prop: 'Props',
-  vehicle: 'Vehicles'
+  vehicle: 'Vehicles',
+  decoration: 'Decorations'
 }
 
 /** Which shelf each kind belongs to. Buildings are stamped, not placed, so they are not here. */
@@ -235,10 +303,22 @@ export const KIND_CATEGORY: Record<CharacterKind, AssetCategory> = {
   chest: 'prop',
   crate: 'prop',
   gem: 'prop',
+  table: 'prop',
+  chair: 'prop',
+  cabinet: 'prop',
+  tv: 'prop',
   horse: 'vehicle',
   boat: 'vehicle',
   scooter: 'vehicle',
-  ebike: 'vehicle'
+  ebike: 'vehicle',
+  tree: 'decoration',
+  bush: 'decoration',
+  rock: 'decoration',
+  reef: 'decoration',
+  lighthouse: 'decoration',
+  fence: 'decoration',
+  cone: 'decoration',
+  window: 'decoration'
 }
 
 /**
@@ -260,7 +340,20 @@ export const RIDE_SEAT: Record<CharacterKind, number> = {
   boat: 2,
   // Standing on the deck of a scooter, sitting on the saddle of a bike.
   scooter: 4,
-  ebike: 6
+  ebike: 6,
+  // Decorations and furniture are never ridden.
+  tree: 0,
+  bush: 0,
+  rock: 0,
+  reef: 0,
+  lighthouse: 0,
+  fence: 0,
+  cone: 0,
+  window: 0,
+  table: 0,
+  chair: 0,
+  cabinet: 0,
+  tv: 0
 }
 
 /** The maximum number of lines one character can say. */
@@ -2453,6 +2546,10 @@ export type IssueKey =
   | 'hero-water-clash'
   | 'zone-twice'
   | 'zone-card-no-zones'
+  | 'vehicle-talks'
+  | 'vehicle-sinks'
+  | 'npc-ridden'
+  | 'decoration-wrong-ground'
 
 export interface Issue {
   level: 'error' | 'info'
@@ -2710,6 +2807,47 @@ export function checkProject(project: Project): Issue[] {
           key: 'still-with-ride',
           values: { name: nameOf(project, character) }
         })
+      }
+      // The rules of the shelves: vehicles do not talk, only vehicles are
+      // ridden, a vehicle that lives in the water has to float, and a
+      // decoration stands where its terrain says.
+      const category = KIND_CATEGORY[character.kind] ?? 'character'
+      if (category === 'vehicle') {
+        if (character.lines.length || character.conversationId) {
+          issues.push({
+            level: 'error',
+            key: 'vehicle-talks',
+            values: { name: nameOf(project, character) }
+          })
+        }
+        if (character.moves === 'water' && !character.ride?.floats) {
+          issues.push({
+            level: 'error',
+            key: 'vehicle-sinks',
+            values: { name: nameOf(project, character) }
+          })
+        }
+      }
+      if (category !== 'vehicle' && character.ride) {
+        issues.push({
+          level: 'error',
+          key: 'npc-ridden',
+          values: { name: nameOf(project, character) }
+        })
+      }
+      if (category === 'decoration') {
+        const need = terrainOf(character.kind)
+        if (
+          need !== 'any' &&
+          canPlaceCharacter(project, character.kind, Math.floor(character.x), Math.floor(character.y)) !==
+            'ok'
+        ) {
+          issues.push({
+            level: 'info',
+            key: 'decoration-wrong-ground',
+            values: { name: nameOf(project, character), where: need }
+          })
+        }
       }
     }
   }

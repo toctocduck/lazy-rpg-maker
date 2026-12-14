@@ -7,6 +7,7 @@ import {
   here,
   placeById,
   CHARACTERS,
+  canPlaceCharacter,
   characterAt,
   freeCellBesideHero,
   moveCharacter,
@@ -2034,6 +2035,32 @@ async function boot(): Promise<void> {
     pickedKind: () => state.kind,
     pickedSheet: () => state.sheet,
     pickedBuilding: () => state.building,
+    placeAt: (cell) => {
+      const kind = state.kind
+      // A decoration checks the ground before the history opens: a tree in the
+      // pond is refused with a word, not half placed.
+      const need = canPlaceCharacter(state.project, kind, cell.col, cell.row)
+      if (need !== 'ok') {
+        const name = t(CHARACTERS[kind].name)
+        const message =
+          need === 'water'
+            ? t('{name} belongs in the water.', { name })
+            : need === 'building'
+              ? t('{name} belongs on a wall of a building.', { name })
+              : t('{name} belongs on land.', { name })
+        showToast(message)
+        editor.requestDraw()
+        return
+      }
+      state.history.begin(state.project)
+      const created = placeCharacter(state.project, kind, cell.col, cell.row, state.sheet)
+      select(created.id)
+      state.history.commit(state.project)
+      syncPanels()
+      syncStatus()
+      scheduleSave()
+      editor.requestDraw()
+    },
     stampAt: (cell) => {
       const presetId = state.building
       if (!presetId) return

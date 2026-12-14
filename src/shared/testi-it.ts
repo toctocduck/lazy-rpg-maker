@@ -136,6 +136,16 @@ export const ITALIAN: Record<string, string> = {
   Stone: 'Pietra',
   Wall: 'Muro',
   Tree: 'Albero',
+  Reef: 'Scogliera',
+  Lighthouse: 'Faro',
+  Fence: 'Transenna',
+  Cone: 'Dissuasore',
+  Window: 'Finestra',
+  Table: 'Tavolo',
+  Chair: 'Sedia',
+  Cabinet: 'Mobile',
+  TV: 'TV',
+  Decorations: 'Decorazioni',
   Flowers: 'Fiori',
   Roof: 'Tetto',
   Bridge: 'Ponte',
@@ -923,11 +933,6 @@ export const ITALIAN: Record<string, string> = {
   'Boat': 'Barca',
   Scooter: 'Monopattino',
   'E-bike': 'E-bike',
-  'An electric scooter, on its stand.': 'Un monopattino elettrico, sul cavalletto.',
-  'A courier bike, the delivery bag still on the rack.':
-    'Una bici da fattorino, con la borsa delle consegne ancora sul portapacchi.',
-  'A patient horse, saddled and waiting.': 'Un cavallo paziente, sellato e fermo.',
-  'A little boat, tied to the bank.': 'Una barchetta legata alla riva.',
   'Somebody left this here for you.': 'Qualcuno ha lasciato questo qui per te.',
   'Ten coins, and no note.': 'Dieci monete, e nessun biglietto.',
   'The hero can ride this': 'L\'eroe può cavalcare questo',
@@ -945,6 +950,21 @@ export const ITALIAN: Record<string, string> = {
   '{name} can be ridden and also holds an item. The action key mounts, so the item never comes out.':
     '{name} si può cavalcare e tiene anche un oggetto. Il tasto azione fa salire, quindi l\'oggetto non esce mai.',
   '{name} floats, but this world has no water.': '{name} galleggia, ma in questo mondo non c\'è acqua.',
+  '{name} is a vehicle, and vehicles do not talk: remove its lines and its conversation.':
+    '{name} è un veicolo e i veicoli non parlano: togli le sue battute e la conversazione.',
+  '{name} goes in the water but does not float, so it would sink.':
+    '{name} va in acqua ma non galleggia, quindi affonderebbe.',
+  '{name} is not a vehicle, so nobody can ride it: remove the ride.':
+    '{name} non è un veicolo, quindi nessuno può cavalcarlo: togli la cavalcatura.',
+  '{name} belongs in the water, and it is standing somewhere else.':
+    '{name} va posato in acqua, e invece è da un\'altra parte.',
+  '{name} belongs on a wall of a building, and it is hanging somewhere else.':
+    '{name} va posato su una parete di un edificio, e invece è appeso da un\'altra parte.',
+  '{name} belongs on land, and it is standing somewhere else.':
+    '{name} va posato sul terreno, e invece è da un\'altra parte.',
+  '{name} belongs in the water.': '{name} va posato in acqua.',
+  '{name} belongs on a wall of a building.': '{name} va posato su una parete di un edificio.',
+  '{name} belongs on land.': '{name} va posato sul terreno.',
 
   // Quando una cosa è sulla mappa, e quando non c'è ancora
   'Appears when': 'Compare quando',

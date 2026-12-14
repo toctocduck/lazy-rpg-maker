@@ -7,6 +7,8 @@ import {
   CHARACTERS,
   KIND_CATEGORY,
   TILE_INDEX,
+  canPlaceCharacter,
+  checkProject,
   here,
   placeCharacter,
   portalAt,
@@ -121,5 +123,93 @@ describe('stampBuilding', () => {
     if (!hero) return
     expect(canStamp(project, 'house', hero.x, hero.y)).toBe('blocked')
     expect(project.places).toHaveLength(1)
+  })
+
+  it('furnishes the default inside: a house opens onto windows, cabinet, TV, table and chairs', () => {
+    const project = world()
+    const stamped = stampBuilding(project, 'house', 15, 15)
+    const inside = project.places.find((place) => place.id === stamped.placeId)
+    const kinds = (inside?.characters ?? []).map((one) => one.kind)
+    for (const expected of ['window', 'window', 'cabinet', 'tv', 'table', 'chair', 'chair']) {
+      expect(kinds).toContain(expected)
+    }
+    // The windows hang on wall cells of the inside.
+    const windowChar = inside?.characters.find((one) => one.kind === 'window')
+    expect(windowChar).toBeTruthy()
+    if (windowChar) {
+      expect(tileAt(inside!.map, windowChar.x, windowChar.y)).toBe(TILE_INDEX.wall)
+    }
+  })
+})
+
+describe('where a decoration may be placed', () => {
+  it('lets a tree stand on grass and refuse the water', () => {
+    const project = world()
+    setTile(here(project).map, 5, 5, TILE_INDEX.water)
+    expect(canPlaceCharacter(project, 'tree', 10, 10)).toBe('ok')
+    expect(canPlaceCharacter(project, 'tree', 5, 5)).toBe('land')
+    expect(canPlaceCharacter(project, 'tree', 0, 0)).toBe('ok')
+    setTile(here(project).map, 0, 0, TILE_INDEX.wall)
+    expect(canPlaceCharacter(project, 'tree', 0, 0)).toBe('land')
+  })
+
+  it('lets a reef stand only in the water', () => {
+    const project = world()
+    setTile(here(project).map, 5, 5, TILE_INDEX.water)
+    expect(canPlaceCharacter(project, 'reef', 5, 5)).toBe('ok')
+    expect(canPlaceCharacter(project, 'reef', 10, 10)).toBe('water')
+  })
+
+  it('lets a window stand only on a wall or roof', () => {
+    const project = world()
+    setTile(here(project).map, 5, 5, TILE_INDEX.wall)
+    setTile(here(project).map, 6, 5, TILE_INDEX.roof)
+    expect(canPlaceCharacter(project, 'window', 5, 5)).toBe('ok')
+    expect(canPlaceCharacter(project, 'window', 6, 5)).toBe('ok')
+    expect(canPlaceCharacter(project, 'window', 10, 10)).toBe('building')
+  })
+
+  it('lets people, props and vehicles go anywhere', () => {
+    const project = world()
+    setTile(here(project).map, 5, 5, TILE_INDEX.water)
+    for (const kind of ['farmer', 'chest', 'horse', 'table'] as CharacterKind[]) {
+      expect(canPlaceCharacter(project, kind, 5, 5)).toBe('ok')
+    }
+  })
+})
+
+describe('the rules of the shelves, in the checks', () => {
+  it('flags a vehicle that talks', () => {
+    const project = world()
+    const horse = placeCharacter(project, 'horse', 10, 10)
+    horse.lines = ['Hello.']
+    const keys = checkProject(project).map((issue) => issue.key)
+    expect(keys).toContain('vehicle-talks')
+  })
+
+  it('flags an NPC that is ridden and a water vehicle that does not float', () => {
+    const project = world()
+    const farmer = placeCharacter(project, 'farmer', 10, 10)
+    farmer.ride = { speed: 2, floats: false }
+    const boat = placeCharacter(project, 'boat', 12, 12)
+    boat.ride = { speed: 2, floats: false }
+    const keys = checkProject(project).map((issue) => issue.key)
+    expect(keys).toContain('npc-ridden')
+    expect(keys).toContain('vehicle-sinks')
+  })
+
+  it('flags a decoration standing on the wrong ground', () => {
+    const project = world()
+    setTile(here(project).map, 5, 5, TILE_INDEX.water)
+    placeCharacter(project, 'tree', 5, 5)
+    const keys = checkProject(project).map((issue) => issue.key)
+    expect(keys).toContain('decoration-wrong-ground')
+  })
+
+  it('keeps vehicles silent out of the box', () => {
+    for (const kind of ['horse', 'boat', 'scooter', 'ebike'] as CharacterKind[]) {
+      expect(CHARACTERS[kind].lines).toEqual([])
+      expect(KIND_CATEGORY[kind]).toBe('vehicle')
+    }
   })
 })

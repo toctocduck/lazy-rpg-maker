@@ -25,16 +25,22 @@ metadati da riempire.
   quello scenario.
 - **13 terreni** da dipingere con pennello o secchio, dall'erba all'acqua, dai
   tetti ai sassi.
-- **12 personaggi** da posare, raggruppati nella tavolozza per tipo —
-  **personaggi**, **oggetti di scena**, **veicoli**: eroe, contadino, maga, gatto,
-  cartello, tesoro, cassa, gemma, cavallo, barca, monopattino elettrico e e-bike
-  da rider. Ognuno ha già qualcosa da dire — i veicoli compresi — quindi il primo
-  Gioca funziona prima che tu scriva una parola.
+- **24 risorse** da posare, raggruppate nella tavolozza per tipo — **personaggi**,
+  **oggetti di scena**, **veicoli**, **decorazioni**: eroe, contadino, maga, gatto,
+  cartello, tesoro, cassa, gemma, tavolo, sedia, mobile, TV, cavallo, barca,
+  monopattino elettrico, e-bike da rider, albero, cespuglio, roccia, scogliera,
+  faro, transenna, dissuasore, finestra. Ogni persona e ogni oggetto ha già
+  qualcosa da dire, quindi il primo Gioca funziona prima che tu scriva una
+  parola; i veicoli non parlano — il tasto azione ci fa salire sopra — e ogni
+  decorazione dice dove può essere posata: sul terreno, in acqua o su una
+  parete di un edificio.
 - **Modelli di edifici**: una casa, un negozio, una locanda, una torre e una grotta.
   Scegli il modello e clicca sulla mappa dove va la porta: l'edificio viene
-  timbrato con tetto e muri, l'interno nasce come scenario a sé e una porta viene
-  messa su ciascun lato. Il fantasma sotto il puntatore è verde quando ci sta e
-  rosso quando qualcosa ostruisce.
+  timbrato con tetto e muri, l'interno nasce come scenario a sé **già arredato**
+  (una casa piccola si apre su finestre, mobile con TV, tavolo e sedie —
+  spostabili o eliminabili come tutto il resto) e una porta viene messa su
+  ciascun lato. Il fantasma sotto il puntatore è verde quando ci sta e rosso
+  quando qualcosa ostruisce.
 - **Portali**: porte, scale su e giù, grotte, tunnel, ascensori, cerchi di
   teletrasporto e **il bordo della mappa**: un sentiero che esce dal quadro e
   rientra dal lato opposto del posto successivo, alla stessa altezza, con una

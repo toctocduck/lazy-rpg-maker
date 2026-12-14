@@ -478,6 +478,116 @@ function drawGem(ctx: Ctx): void {
   rect(ctx, 7, 20, 2, 1, P.waterLit)
 }
 
+// ------------------------------- decorations --------------------------------
+// Static things: they never turn and never step, so direction and step are
+// ignored. Each one is drawn to stand on its own terrain.
+
+function drawDecoTree(ctx: Ctx): void {
+  rect(ctx, 5, 22, 6, 1, P.ink)
+  rect(ctx, 7, 13, 3, 9, P.woodDark)
+  rect(ctx, 3, 6, 10, 8, P.leaf)
+  rect(ctx, 5, 3, 6, 4, P.leaf)
+  rect(ctx, 4, 7, 4, 2, P.leafDark)
+  rect(ctx, 9, 10, 3, 3, P.leafDark)
+}
+
+function drawDecoBush(ctx: Ctx): void {
+  rect(ctx, 2, 22, 12, 1, P.ink)
+  rect(ctx, 2, 15, 12, 7, P.leaf)
+  rect(ctx, 4, 12, 8, 4, P.leaf)
+  rect(ctx, 5, 13, 3, 2, P.leafDark)
+  rect(ctx, 3, 16, 3, 2, P.leafDark)
+}
+
+function drawDecoRock(ctx: Ctx): void {
+  rect(ctx, 2, 22, 12, 1, P.ink)
+  rect(ctx, 3, 13, 10, 9, P.stone)
+  rect(ctx, 5, 10, 6, 4, P.stoneLit)
+  rect(ctx, 9, 15, 4, 7, P.stoneDark)
+}
+
+function drawDecoReef(ctx: Ctx): void {
+  // A rock that lives in the water: lower in the frame, with foam on top.
+  rect(ctx, 3, 22, 10, 1, P.stoneDark)
+  rect(ctx, 4, 16, 8, 6, P.stone)
+  rect(ctx, 5, 14, 6, 3, P.stoneLit)
+  rect(ctx, 2, 15, 12, 2, P.waterLit)
+}
+
+function drawDecoLighthouse(ctx: Ctx): void {
+  rect(ctx, 4, 22, 8, 1, P.ink)
+  rect(ctx, 6, 6, 4, 16, P.white)
+  rect(ctx, 6, 9, 4, 2, P.roof)
+  rect(ctx, 6, 15, 4, 2, P.roof)
+  rect(ctx, 7, 11, 2, 2, P.ink)
+  rect(ctx, 5, 4, 6, 3, P.gold)
+  rect(ctx, 6, 1, 4, 3, P.gold)
+  rect(ctx, 7, 0, 2, 1, P.ink)
+}
+
+function drawDecoFence(ctx: Ctx): void {
+  rect(ctx, 1, 22, 14, 1, P.ink)
+  rect(ctx, 2, 10, 2, 12, P.woodDark)
+  rect(ctx, 12, 10, 2, 12, P.woodDark)
+  rect(ctx, 2, 12, 12, 2, P.wood)
+  rect(ctx, 2, 17, 12, 2, P.wood)
+  px(ctx, 2, 10, P.woodLit)
+  px(ctx, 12, 10, P.woodLit)
+}
+
+function drawDecoCone(ctx: Ctx): void {
+  rect(ctx, 3, 22, 10, 1, P.ink)
+  rect(ctx, 4, 20, 8, 2, P.orangeDark)
+  rect(ctx, 6, 10, 4, 10, P.orange)
+  rect(ctx, 6, 14, 4, 2, P.white)
+  rect(ctx, 7, 8, 2, 2, P.orange)
+}
+
+function drawDecoWindow(ctx: Ctx): void {
+  // Hung on a wall cell: frame, glass, crossbar, sill.
+  rect(ctx, 3, 4, 10, 13, P.woodDark)
+  rect(ctx, 4, 5, 8, 11, P.waterLit)
+  rect(ctx, 7, 5, 2, 11, P.woodDark)
+  rect(ctx, 4, 9, 8, 2, P.woodDark)
+  rect(ctx, 5, 6, 3, 2, P.white)
+  rect(ctx, 2, 17, 12, 2, P.plaster)
+}
+
+// --------------------------------- furniture ---------------------------------
+
+function drawFurnTable(ctx: Ctx): void {
+  rect(ctx, 1, 21, 14, 1, P.ink)
+  rect(ctx, 1, 12, 14, 3, P.wood)
+  rect(ctx, 1, 12, 14, 1, P.woodLit)
+  rect(ctx, 3, 15, 2, 6, P.woodDark)
+  rect(ctx, 11, 15, 2, 6, P.woodDark)
+}
+
+function drawFurnChair(ctx: Ctx): void {
+  rect(ctx, 2, 21, 12, 1, P.ink)
+  rect(ctx, 3, 5, 2, 16, P.woodDark)
+  rect(ctx, 3, 13, 9, 3, P.wood)
+  rect(ctx, 10, 16, 2, 5, P.woodDark)
+  rect(ctx, 3, 13, 9, 1, P.woodLit)
+}
+
+function drawFurnCabinet(ctx: Ctx): void {
+  rect(ctx, 2, 22, 12, 1, P.ink)
+  rect(ctx, 2, 8, 12, 14, P.wood)
+  rect(ctx, 3, 10, 4, 10, P.woodDark)
+  rect(ctx, 9, 10, 4, 10, P.woodDark)
+  px(ctx, 7, 15, P.gold)
+  px(ctx, 8, 15, P.gold)
+}
+
+function drawFurnTv(ctx: Ctx): void {
+  rect(ctx, 2, 22, 12, 1, P.ink)
+  rect(ctx, 2, 7, 12, 12, P.ink)
+  rect(ctx, 3, 8, 10, 10, P.stoneDark)
+  rect(ctx, 4, 9, 4, 2, P.waterLit)
+  rect(ctx, 6, 19, 4, 2, P.ink)
+}
+
 /**
  * A horse, saddled and patient: four legs with hooves, a long back, a head that
  * leans over the cell in front. Side on for left and right, the mirror draws
@@ -701,7 +811,19 @@ const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
   horse: (ctx, direction, step) => drawHorse(ctx, direction, step),
   boat: (ctx, direction, step) => drawBoat(ctx, direction, step),
   scooter: (ctx, direction, step) => drawScooter(ctx, direction, step),
-  ebike: (ctx, direction, step) => drawEbike(ctx, direction, step)
+  ebike: (ctx, direction, step) => drawEbike(ctx, direction, step),
+  tree: (ctx) => drawDecoTree(ctx),
+  bush: (ctx) => drawDecoBush(ctx),
+  rock: (ctx) => drawDecoRock(ctx),
+  reef: (ctx) => drawDecoReef(ctx),
+  lighthouse: (ctx) => drawDecoLighthouse(ctx),
+  fence: (ctx) => drawDecoFence(ctx),
+  cone: (ctx) => drawDecoCone(ctx),
+  window: (ctx) => drawDecoWindow(ctx),
+  table: (ctx) => drawFurnTable(ctx),
+  chair: (ctx) => drawFurnChair(ctx),
+  cabinet: (ctx) => drawFurnCabinet(ctx),
+  tv: (ctx) => drawFurnTv(ctx)
 }
 
 const characterCache = new Map<string, HTMLCanvasElement>()

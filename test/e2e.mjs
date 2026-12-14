@@ -329,20 +329,20 @@ async function run(language, port, expected) {
       (await page.evaluate('document.querySelectorAll("#tiles .tile").length')) === 13
     )
     check(
-      `${expected.lang}: 12 characters to place`,
+      `${expected.lang}: 24 assets to place, in four shelves`,
       (await page.evaluate('document.querySelectorAll("#characters .character[data-kind]").length')) ===
-        12
+        24
     )
     check(
-      `${expected.lang}: building presets on their own shelf`,
+      `${expected.lang}: characters, props, vehicles, decorations, then the building presets`,
       (await page.evaluate('document.querySelectorAll("#characters .building").length')) === 5 &&
         (await page.evaluate(
           '[...document.querySelectorAll("#characters .palette-heading")].map((node) => node.textContent).join(",")'
         )) ===
-          ['Characters', 'Props', 'Vehicles', 'Buildings'].join(',') ||
+          ['Characters', 'Props', 'Vehicles', 'Decorations', 'Buildings'].join(',') ||
         (await page.evaluate(
           '[...document.querySelectorAll("#characters .palette-heading")].map((node) => node.textContent).join(",")'
-        )) === ['Personaggi', 'Oggetti di scena', 'Veicoli', 'Edifici'].join(',')
+        )) === ['Personaggi', 'Oggetti di scena', 'Veicoli', 'Decorazioni', 'Edifici'].join(',')
     )
     check(
       `${expected.lang}: a horse and a boat are among them`,

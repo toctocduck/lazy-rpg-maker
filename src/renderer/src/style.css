@@ -366,11 +366,12 @@ button.link {
 .tile {
   position: relative;
   padding: 0;
-  border: 2px solid transparent;
+  border: 2px solid #0c0e13;
   border-radius: 7px;
   background: var(--panel-2);
   overflow: hidden;
   aspect-ratio: 1;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
 }
 
 .tile canvas {
@@ -414,11 +415,12 @@ button.link {
 
 .character {
   padding: 0;
-  border: 2px solid transparent;
+  border: 2px solid #0c0e13;
   border-radius: 7px;
   background: var(--panel-2);
   overflow: hidden;
   aspect-ratio: 2 / 3;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
 }
 
 .character canvas {
@@ -724,11 +726,12 @@ button.danger.small {
 
 .portal {
   padding: 0;
-  border: 2px solid transparent;
+  border: 2px solid #0c0e13;
   border-radius: 7px;
   background: var(--panel-2);
   overflow: hidden;
   aspect-ratio: 1;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
 }
 
 .portal canvas {

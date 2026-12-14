@@ -11,7 +11,6 @@ import {
   characterAt,
   inMap,
   moveCharacter,
-  placeCharacter,
   portalAt,
   removePortal,
   setTile,
@@ -40,6 +39,8 @@ export interface EditorHost {
   pickedBuilding(): string | null
   /** Stamps the picked building with its door on this cell. */
   stampAt(cell: { col: number; row: number }): void
+  /** Places the picked character on the cell, if the cell suits it. */
+  placeAt(cell: { col: number; row: number }): void
   /** The sprite sheet picked in the palette, or null for the app's drawing. */
   pickedSheet(): string | null
   /** The cell a portal is being placed on: the wizard does the rest. */
@@ -535,11 +536,7 @@ export class MapEditor {
     }
 
     if (this.host.tool() === 'character') {
-      this.host.begin()
-      const created = placeCharacter(project, this.host.pickedKind(), cell.col, cell.row)
-      this.host.select(created.id)
-      this.host.end()
-      this.host.changed()
+      this.host.placeAt(cell)
       return
     }
 
@@ -759,17 +756,7 @@ export class MapEditor {
       this.host.changed()
       return
     }
-    this.host.begin()
-    const created = placeCharacter(
-      project,
-      this.host.pickedKind(),
-      col,
-      row,
-      this.host.pickedSheet()
-    )
-    this.host.select(created.id)
-    this.host.end()
-    this.host.changed()
+    this.host.placeAt({ col, row })
   }
 
 
