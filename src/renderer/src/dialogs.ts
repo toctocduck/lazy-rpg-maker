@@ -252,6 +252,8 @@ export interface WorldHandlers {
   setTransition(id: TransitionId): void
   /** Opens a scene on the editor: the node clicked on the plane. */
   selectPlace(id: string): void
+  /** The song of a place: a song id, '' for silence, null to keep what plays. */
+  setPlaceSong(placeId: string, song: string | null): void
 }
 
 export function buildWorld(project: Project, handlers: WorldHandlers): void {
@@ -289,6 +291,32 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
     make('h3', '', t('Transitions')),
     field(t('Default transition'), transition),
     make('p', 'muted small-text', t('A portal or a scene can set its own. This is the default.'))
+  )
+
+  // ---- the music of this scene: a song, silence, or keep what plays
+  const song = selectOf(
+    [
+      { value: 'keep', label: t('The music plays on') },
+      { value: 'silence', label: t('Silence') },
+      ...project.music.songs.map((one) => ({ value: one.id, label: one.name }))
+    ],
+    place.song === null ? 'keep' : place.song === '' ? 'silence' : place.song
+  )
+  song.dataset.field = 'Music of the scene'
+  song.addEventListener('change', () =>
+    handlers.setPlaceSong(
+      place.id,
+      song.value === 'keep' ? null : song.value === 'silence' ? '' : song.value
+    )
+  )
+  side.append(
+    make('h3', '', t('Music')),
+    field(t('Music of this scene'), song),
+    make(
+      'p',
+      'muted small-text',
+      t('A song set here starts when the hero enters this scene, and plays until another scene sets its own.')
+    )
   )
 
   layout.append(mapPile, side)

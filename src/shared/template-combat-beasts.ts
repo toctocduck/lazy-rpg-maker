@@ -329,7 +329,8 @@ export function createCombatBeastsProject(): Project {
         characters: [],
         zones: [{ id: 'z1', name: t('The town'), col: 1, row: 1, cols: TOWN_COLS - 2, rows: TOWN_ROWS - 2, ink: 0 }],
         portals: [],
-        parentId: null
+        parentId: null,
+        song: null
       },
       {
         id: 'p2',
@@ -341,7 +342,8 @@ export function createCombatBeastsProject(): Project {
           { id: 'z3', name: t('The tall grass'), col: 3, row: 3, cols: 18, rows: 12, ink: 2 }
         ],
         portals: [],
-        parentId: null
+        parentId: null,
+        song: null
       },
       {
         id: 'p3',
@@ -350,7 +352,8 @@ export function createCombatBeastsProject(): Project {
         characters: [],
         zones: [],
         portals: [],
-        parentId: 'p1'
+        parentId: 'p1',
+        song: null
       }
     ],
     activePlaceId: 'p1',

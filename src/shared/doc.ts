@@ -1655,6 +1655,12 @@ export interface Place {
    * parent's code with its own hex number appended (0001 -> 0001000a).
    */
   parentId: string | null
+  /**
+   * The song this place plays, by id. Null means "keep whatever is playing":
+   * a tune loops across places until a place with its own song is entered.
+   * The empty string means silence on purpose.
+   */
+  song: string | null
 }
 
 export interface Project {
@@ -1748,7 +1754,8 @@ export function createPlace(name: string, cols = DEFAULT_COLS, rows = DEFAULT_RO
     characters: [],
     portals: [],
     zones: [],
-    parentId: null
+    parentId: null,
+    song: null
   }
 }
 
@@ -2517,6 +2524,7 @@ export function clonePlace(place: Place): Place {
     id: place.id,
     name: place.name,
     parentId: place.parentId,
+    song: place.song,
     map: { cols: place.map.cols, rows: place.map.rows, ground: [...place.map.ground] },
     characters: place.characters.map((c) => ({
       ...c,
@@ -4208,13 +4216,8 @@ export function normalizeProject(data: unknown): Project {
   const maps = sources.map((source) => normalizeMap(source.map))
   const first = maps[0] ?? normalizeMap(null)
 
-  const scenes = normalizeScenes(
-    raw.scenes,
-    first,
-    pictureIds,
-    new Set(music.songs.map((song) => song.id)),
-    chains
-  )
+  const songIds = new Set(music.songs.map((song) => song.id))
+  const scenes = normalizeScenes(raw.scenes, first, pictureIds, songIds, chains)
   const sceneIds = new Set(scenes.map((scene) => scene.id))
 
   const places: Place[] = []
@@ -4238,7 +4241,13 @@ export function normalizeProject(data: unknown): Project {
     const portals = normalizePortals(source.portals, map, sceneIds)
     const parentId =
       typeof source.parentId === 'string' && source.parentId.trim() ? source.parentId.trim() : null
-    places.push({ id, name, map, characters, zones, portals, parentId })
+    // The song of a place: a real song, silence on purpose (''), or null to
+    // keep whatever is playing. A name that is not a song is dropped.
+    const song =
+      typeof source.song === 'string' && (source.song === '' || songIds.has(source.song))
+        ? source.song
+        : null
+    places.push({ id, name, map, characters, zones, portals, parentId, song })
   })
   if (!places.length) places.push(createPlace(t('New scene')))
 

@@ -1060,6 +1060,15 @@ const worldHandlers: WorldHandlers = {
   selectPlace(id) {
     switchPlace(id)
   },
+  setPlaceSong(placeId, song) {
+    const place = placeById(state.project, placeId)
+    if (!place || place.song === song) return
+    state.history.begin(state.project)
+    place.song = song
+    state.history.commit(state.project)
+    buildWorld(state.project, worldHandlers)
+    scheduleSave()
+  },
 }
 
 const rulesHandlers: RulesHandlers = {

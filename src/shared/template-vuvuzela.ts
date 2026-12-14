@@ -382,7 +382,8 @@ export function createCardtellerProject(): Project {
         characters: [],
         zones: [{ id: 'z1', name: t('The village'), col: 1, row: 1, cols: AGE_COLS - 2, rows: AGE_ROWS - 2, ink: 0 }],
         portals: [],
-        parentId: null
+        parentId: null,
+        song: 'song-present'
       },
       {
         id: 'p2',
@@ -391,7 +392,8 @@ export function createCardtellerProject(): Project {
         characters: [],
         zones: [{ id: 'z2', name: t('The village long ago'), col: 1, row: 1, cols: AGE_COLS - 2, rows: AGE_ROWS - 2, ink: 3 }],
         portals: [],
-        parentId: null
+        parentId: null,
+        song: 'song-past'
       },
       {
         id: 'p3',
@@ -400,7 +402,8 @@ export function createCardtellerProject(): Project {
         characters: [],
         zones: [],
         portals: [],
-        parentId: 'p1'
+        parentId: 'p1',
+        song: null
       }
     ],
     activePlaceId: 'p1',
@@ -670,8 +673,7 @@ export function createCardtellerProject(): Project {
       steps: [
         { kind: 'fade', colour: 'black', alpha: 0.8, duration: 0.4 },
         { kind: 'fade', colour: 'black', alpha: 0, duration: 0.4 },
-        { kind: 'say', speaker: '', lines: [t('The air turns cold. This is the past.')] },
-        { kind: 'music', songId: 'song-past' }
+        { kind: 'say', speaker: '', lines: [t('The air turns cold. This is the past.')] }
       ]
     },
     {
@@ -684,8 +686,7 @@ export function createCardtellerProject(): Project {
       steps: [
         { kind: 'fade', colour: 'black', alpha: 0.8, duration: 0.4 },
         { kind: 'fade', colour: 'black', alpha: 0, duration: 0.4 },
-        { kind: 'say', speaker: '', lines: [t('The wind returns. You are back in the present.')] },
-        { kind: 'music', songId: 'song-present' }
+        { kind: 'say', speaker: '', lines: [t('The wind returns. You are back in the present.')] }
       ]
     }
   )

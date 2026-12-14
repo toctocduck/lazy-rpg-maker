@@ -968,10 +968,13 @@ In the game the songs belong to the world. *Rules → The music* turns music on 
 off and chooses the tune a new game starts with, from a list that **plays each song
 before you choose it**. A scene brings in a song of its own, and a scene without one
 lets the music play on: that is how a theme carries from room to room, and how a
-boss theme can start in the corridor before the door. The songs travel inside the
-project file and inside the exported HTML: they are numbers, not recordings, so a
-song of two bars weighs less than a line of this README and the single file you send
-still plays it.
+boss theme can start in the corridor before the door. A **place** (a map) can do the
+same: *The map* window has a *Music of this scene* selector — pick a song and it
+starts when the hero enters that place, pick *Silence* for a quiet cave, pick
+*The music plays on* to let the previous tune continue, which is the default. The
+songs travel inside the project file and inside the exported HTML: they are
+numbers, not recordings, so a song of two bars weighs less than a line of this
+README and the single file you send still plays it.
 
 What it is not: there is no MIDI import and no sound effect editor. A song is
 written by hand, as it was on the machines this maker looks like. The shape of a
@@ -1233,14 +1236,21 @@ was taken from each. Naming them costs a paragraph and is the honest thing to do
   a small monochrome overworld sheet was the only thing taken.
 - Read for ideas only, no code taken: **levy-street/pokemon-claude-red** (no
   licence stated — its 320×180 framebuffer idea was already this maker's),
-  **blackscythe123/FireRed-RPG** (no licence stated), **jamescastells/pokemonHTML**
-  (no licence stated — warps and ledges were already edge portals here),
-  **akaiHuang/canvas-8bit-game-engine** (no licence stated),
+  **blackscythe123/FireRed-RPG** (no licence stated — its tall-grass random
+  encounters and trainer sightlines are planned, not yet here),
+  **jamescastells/pokemonHTML** (no licence stated — warps and ledges were
+  already edge portals here; its per-location `music` line is now the song of a
+  scene in the World window), **akaiHuang/canvas-8bit-game-engine** (the
+  repository does not exist; the closest project by that author is a pixel-art
+  studio, not an engine — nothing was taken),
   **roblouie/gameboy-emulator** (no licence stated — the 160×144, four-colour,
   four-channel facts were already the shape of the screen and the sound).
   **MIT** and read but not copied, because this maker embeds no engine: **melonJS**
-  (tilemap and pixel-perfect camera) and **devshareacademy/monster-tamer**
-  (game states, dialogs, inventory).
+  (tilemap and pixel-perfect camera; its freeze/hit-stop on a hit is planned)
+  and **devshareacademy/monster-tamer** (game states, dialogs, inventory — the
+  state object here already has that shape). **RPGReactor** (MIT) was read for
+  its collapsible event blocks: the step list of a cutscene is flat today, and
+  grouping and copy-paste between scenes are planned.
 
 Those are the works that were read, and they are named here because a licence or a
 plain sense of fairness asks for it. The application carries no runtime dependency

@@ -1632,7 +1632,40 @@ async function run(language, port, expected) {
     )
     check(
       `${expected.lang}: it offers the seven transitions`,
-      (await page.evaluate('document.querySelectorAll("#world-body select option").length')) === 8
+      (await page.evaluate(
+        '[...document.querySelectorAll("#world-body select")].find((one) => one.dataset.field === "Default transition").options.length'
+      )) === 8
+    )
+    // The music of the scene: a place can carry its own song, or silence.
+    check(
+      `${expected.lang}: the world window offers the music of the scene`,
+      (await page.evaluate(
+        '[...document.querySelectorAll("#world-body select")].some((one) => one.dataset.field === "Music of this scene")'
+      )) === true
+    )
+    await page.evaluate(`(() => {
+      const song = [...document.querySelectorAll("#world-body select")].find((one) => one.dataset.field === "Music of this scene")
+      song.value = "silence"
+      song.dispatchEvent(new Event("change"))
+    })()`)
+    await sleep(500)
+    const withPlaceSong = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: a scene can be set to silence, and it is saved with the place`,
+      withPlaceSong.places.some((p) => p.song === ''),
+      `songs ${JSON.stringify(withPlaceSong.places.map((p) => p.song))}`
+    )
+    await page.evaluate(`(() => {
+      const song = [...document.querySelectorAll("#world-body select")].find((one) => one.dataset.field === "Music of this scene")
+      song.value = "keep"
+      song.dispatchEvent(new Event("change"))
+    })()`)
+    await sleep(400)
+    const backToKeep = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: and back to "the music plays on"`,
+      backToKeep.places.every((p) => p.song === null),
+      `songs ${JSON.stringify(backToKeep.places.map((p) => p.song))}`
     )
     const placeCount = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8')).places.length
     check(

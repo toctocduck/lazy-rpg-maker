@@ -74,11 +74,12 @@ describe('Cardteller of the Year template', () => {
     const nowCells = now.map((p) => `${p.col},${p.row}`).sort()
     const pastCells = past.map((p) => `${p.col},${p.row}`).sort()
     expect(nowCells).toEqual(pastCells)
-    // The shift scenes change the song with the age.
+    // Each age carries its own song on the place: entering it starts the tune.
+    expect(project.places[0].song).toBe('song-present')
+    expect(project.places[1].song).toBe('song-past')
+    // The shift scenes only say the words now; the music belongs to the places.
     const shiftPast = project.scenes.find((s) => s.id === 'shift-past')
-    const shiftPresent = project.scenes.find((s) => s.id === 'shift-present')
-    expect(JSON.stringify(shiftPast?.steps)).toContain('song-past')
-    expect(JSON.stringify(shiftPresent?.steps)).toContain('song-present')
+    expect(JSON.stringify(shiftPast?.steps)).not.toContain('song-')
   })
 
   it('keeps the old key only in the past, and the golem only there too', () => {

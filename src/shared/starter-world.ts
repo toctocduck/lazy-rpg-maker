@@ -242,7 +242,8 @@ export function createStarterProject(): Project {
           { id: 'z2', name: t('The pond'), col: 4, row: 17, cols: 11, rows: 5, ink: 0 }
         ],
         portals: [],
-        parentId: null
+        parentId: null,
+        song: null
       },
       {
         id: 'p2',
@@ -251,7 +252,8 @@ export function createStarterProject(): Project {
         characters: [],
         zones: [],
         portals: [],
-        parentId: 'p1'
+        parentId: 'p1',
+        song: null
       }
     ],
     activePlaceId: 'p1',

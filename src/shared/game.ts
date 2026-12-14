@@ -363,6 +363,16 @@ function freshScreen(): ScreenState {
  * where saves go: the same code runs in a world with one (the exported game,
  * Play mode) and in a test with none at all.
  */
+/**
+ * The song a place asks for, in the shape the state keeps: a song id, or null
+ * for silence. A place with no song of its own (null) gives the fallback, so
+ * a tune loops across places until one sets its own.
+ */
+function songOfPlace(project: Project, fallback: string | null): string | null {
+  const song = here(project).song
+  return song !== null ? song || null : fallback
+}
+
 export function createState(
   project: Project,
   store: SaveStore | null = null,
@@ -400,7 +410,9 @@ export function createState(
     zoneCard: null,
     notice: null,
     ask: null,
-    song: project.music.enabled ? project.music.defaultSongId : null,
+    // A place with its own song starts with it; the world default is the
+    // fallback for places that keep whatever is playing.
+    song: project.music.enabled ? songOfPlace(project, project.music.defaultSongId) : null,
     clock: 0,
     bag: startingBag(project),
     purse: startingPurse(project),
@@ -1088,8 +1100,9 @@ export function resumeFrom(state: GameState, project: Project, data: SaveData | 
   state.pick = null
   state.menu = null
   state.fileTask = null
-  // A save does not carry a song: a loaded game hums the theme of the world.
-  state.song = project.music.enabled ? project.music.defaultSongId : null
+  // A save does not carry a song: a loaded game hums the song of the place
+  // the hero was standing in, or the theme of the world.
+  state.song = project.music.enabled ? songOfPlace(project, project.music.defaultSongId) : null
   tell(state, t('Loaded.'))
   return true
 }
@@ -1243,6 +1256,11 @@ function land(
     // A death sends the hero back to the door they came through, not to a
     // meadow in a scene they may never see again.
     state.start = { x: toCol + 0.5, y: toRow + FEET_IN_CELL, direction: toDirection }
+  }
+  // A place can carry its own song: landing in it starts that song, and a
+  // place with no song of its own lets whatever was playing play on.
+  if (project.music.enabled && here(project).song !== null) {
+    state.song = songOfPlace(project, state.song)
   }
   state.hero.x = toCol + 0.5
   state.hero.y = toRow + FEET_IN_CELL
