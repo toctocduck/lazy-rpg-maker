@@ -72,6 +72,15 @@ import {
 } from './save'
 import { t } from './i18n'
 import { characterMask, maskBlocksBox, tileMask } from './collision'
+import {
+  HERO_MOVES,
+  foeHpOf,
+  foeTypeOf,
+  fightMoveCursor,
+  playTurn,
+  type Fight,
+  type FightEvent
+} from './fight'
 
 export type { Direction }
 
@@ -297,6 +306,8 @@ export interface GameState {
    * promise of never touching the DOM.
    */
   fileTask: 'save' | 'load' | null
+  /** The fight being played, or null. The world waits under it. */
+  fight: Fight | null
   /** The opening menu, or null while the game itself is being played. */
   menu: MenuRun | null
   /** Where this game keeps its save, or null in a world that never saves. */
@@ -403,6 +414,7 @@ export function createState(
     minutes: project.time.startHour * 60,
     journalOpen: false,
     journalIndex: 0,
+    fight: null,
     pause: null,
     heroDoll: null,
     creator: null,
@@ -1844,6 +1856,16 @@ export function advance(
     settle(state, project, dt)
     return
   }
+  if (state.fight) {
+    // A fight is a screen of its own: the world waits, the cursor moves on edges.
+    const fight = state.fight
+    if (input.up && !fight.pressed.up) fightMoveCursor(fight, -1)
+    if (input.down && !fight.pressed.down) fightMoveCursor(fight, 1)
+    fight.pressed.up = input.up
+    fight.pressed.down = input.down
+    settle(state, project, dt)
+    return
+  }
   if (state.dialogue) {
     // The cross of the controller picks an answer, exactly as the arrows do.
     if (state.dialogue.awaiting && input.up !== input.down) {
@@ -2442,11 +2464,103 @@ function takeChoice(state: GameState, project: Project): void {
   if (who) enterNode(state, project, who, found.talk, picked.to)
 }
 
+/** A foe with a battle scene starts a fight when the world fights in turns. */
+function startFight(state: GameState, project: Project, foe: Character): boolean {
+  if (project.combat.kind !== 'turn-types') return false
+  if (!foe.battleSceneId) return false
+  const hearts = project.rules.health === 'hearts'
+  const hp = foeHpOf(foe.kind)
+  const name = t(CHARACTERS[foe.kind].name)
+  state.fight = {
+    foeId: foe.id,
+    foeName: name,
+    foeKind: foe.kind,
+    foeType: foeTypeOf(foe.kind),
+    foeHp: hp,
+    foeMax: hp,
+    heroHp: hearts ? state.hp : 20,
+    heroMax: hearts ? project.rules.hearts : 20,
+    heroHeart: hearts,
+    moves: HERO_MOVES,
+    index: 0,
+    phase: null,
+    log: [t('{name} wants to fight!', { name })],
+    turn: 1,
+    pressed: { up: false, down: false }
+  }
+  return true
+}
+
+/** The action key inside a fight: play the chosen move, or close a finished one. */
+export function fightConfirm(state: GameState, project: Project): void {
+  const fight = state.fight
+  if (!fight) return
+  if (fight.phase) {
+    endFight(state, project)
+    return
+  }
+  for (const event of playTurn(fight, Math.random())) logFightEvent(fight, event)
+  fight.log = fight.log.slice(-3)
+}
+
+function logFightEvent(fight: Fight, event: FightEvent): void {
+  switch (event.kind) {
+    case 'hero':
+      fight.log.push(t('The hero uses {move}.', { move: event.move.name }))
+      if (event.note) fight.log.push(event.note)
+      fight.log.push(t('The foe loses {n} HP.', { n: String(event.hurt) }))
+      break
+    case 'foe':
+      fight.log.push(t('{name} uses {move}.', { name: fight.foeName, move: event.move.name }))
+      fight.log.push(t('The hero loses {n} HP.', { n: String(event.hurt) }))
+      break
+    case 'caught':
+      fight.log.push(t('Gotcha! {name} was caught!', { name: fight.foeName }))
+      break
+    case 'broke':
+      fight.log.push(t('Oh no! {name} broke free!', { name: fight.foeName }))
+      break
+    case 'ran':
+      fight.log.push(t('Got away safely!'))
+      break
+    case 'won':
+      fight.log.push(t('{name} faints!', { name: fight.foeName }))
+      break
+    case 'lost':
+      fight.log.push(t('The hero faints…'))
+      break
+  }
+}
+
+/** A fight is over: the foe, the hearts and the scene it came from are settled. */
+function endFight(state: GameState, project: Project): void {
+  const fight = state.fight
+  if (!fight) return
+  const foe = here(project).characters.find((one) => one.id === fight.foeId) ?? null
+  const sceneId = foe?.battleSceneId ?? null
+  const phase = fight.phase
+  state.fight = null
+  if (phase === 'lost') {
+    if (project.rules.health === 'hearts') state.hp = project.rules.hearts
+    respawnTo(state, state.start)
+    return
+  }
+  if (phase === 'won' || phase === 'caught') {
+    if (foe) here(project).characters = here(project).characters.filter((one) => one.id !== foe.id)
+    if (project.rules.health === 'hearts') state.hp = Math.max(1, fight.heroHp)
+    if (sceneId) startScene(state, project, sceneId)
+  }
+}
+
 /**
  * The talk key does two things: opens the dialogue with whoever is in front,
  * or moves the open one along. Returns true when something happened.
  */
 export function talk(state: GameState, project: Project): boolean {
+  if (state.fight) {
+    fightConfirm(state, project)
+    return true
+  }
   if (state.dialogue) {
     advanceDialogue(state, project)
     return true
@@ -2468,7 +2582,9 @@ export function talk(state: GameState, project: Project): boolean {
     // Somebody with an errand to give has three things to say.
     const errand = questByGiver(project, who.id)
     if (errand && talkQuest(state, project, errand)) return true
-    // A foe does not chat: it starts the fight.
+    // A foe does not chat: it starts the fight. With the turn mechanic the fight
+    // is played on a screen of its own and the scene is its ending.
+    if (who.battleSceneId && startFight(state, project, who)) return true
     if (who.battleSceneId && startScene(state, project, who.battleSceneId)) return true
   }
   if (who) {

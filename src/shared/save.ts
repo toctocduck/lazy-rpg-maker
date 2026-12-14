@@ -404,6 +404,8 @@ function clamp(value: number, low: number, high: number): number {
  */
 export function applySave(state: GameState, project: Project, data: SaveData | null): boolean {
   if (!data) return false
+  // A fight is not saved: a game that is loaded starts where the hero stands.
+  state.fight = null
 
   // The place comes first: the ground the hero is clamped to is that one.
   const place = data.placeId

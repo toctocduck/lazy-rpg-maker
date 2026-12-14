@@ -373,9 +373,9 @@ export interface Style {
 
 export const DEFAULT_STYLE: Style = {
   box: 'rounded',
-  // A game that starts in a system sans is a game that looks like a form. The
-  // face of a cartridge is the one it starts with.
-  font: 'unscii',
+  // The face of a cartridge is the one a game starts with: Pocket thin, the same
+  // letters in every menu of the game, from the title to the bag.
+  font: 'pocket',
   text: 'cream',
   size: 'normal'
 }
@@ -670,6 +670,12 @@ export interface CombatSystem {
   sprite: CombatSprite
   /** True when a fight is played out in a scene instead of on the map. */
   scene: boolean
+  /**
+   * True when the mechanic is actually wired to the keys in the game. Only one
+   * is today; the others are described and can be built, and the window says so
+   * instead of letting a maker pick a fight that does nothing.
+   */
+  playable: boolean
 }
 
 /**
@@ -685,9 +691,11 @@ export const COMBAT_SYSTEMS: Record<CombatKind, CombatSystem> = {
     how: ['The hero never takes damage.', 'No battle scene, no hearts, no foe.'],
     parts: [],
     sprite: 'none',
+    playable: false,
     scene: false
   },
   'turn-types': {
+    playable: true,
     name: 'Turns, types and capture',
     family: 'turns',
     pitch:
@@ -715,6 +723,7 @@ export const COMBAT_SYSTEMS: Record<CombatKind, CombatSystem> = {
     ],
     parts: ['A shield', 'Two items on two keys', 'A tool for each kind of foe'],
     sprite: 'weapon',
+    playable: false,
     scene: false
   },
   'time-energy': {
@@ -730,6 +739,7 @@ export const COMBAT_SYSTEMS: Record<CombatKind, CombatSystem> = {
     ],
     parts: ['Stamina', 'Days and seasons', 'Crops and animals'],
     sprite: 'none',
+    playable: false,
     scene: false
   },
   'grid-3x3': {
@@ -745,6 +755,7 @@ export const COMBAT_SYSTEMS: Record<CombatKind, CombatSystem> = {
     ],
     parts: ['A 3 by 3 grid', 'Nine fighters', 'Element combos'],
     sprite: 'creature',
+    playable: false,
     scene: true
   },
   timebar: {
@@ -760,6 +771,7 @@ export const COMBAT_SYSTEMS: Record<CombatKind, CombatSystem> = {
     ],
     parts: ['A shared bar', 'Attacks that interrupt', 'A delay after a heavy move'],
     sprite: 'creature',
+    playable: false,
     scene: true
   },
   'cursor-timing': {
@@ -775,6 +787,7 @@ export const COMBAT_SYSTEMS: Record<CombatKind, CombatSystem> = {
     ],
     parts: ['A first person view', 'A sliding cursor', 'Distance as reward'],
     sprite: 'creature',
+    playable: false,
     scene: true
   }
 }

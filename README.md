@@ -657,20 +657,26 @@ option of no fight at all, each of them a mechanic that a Game Boy or Game Boy
 Color game actually shipped, named with the game and the year so that a maker can
 go and play it before choosing.
 
-| Mechanic | The game it comes from | In one line | Where it is fought |
-| --- | --- | --- | --- |
-| No fighting at all | — | walking, reading, looking around | nowhere |
-| Turns, types and capture | *Pokémon Oro / Argento / Cristallo* (GBC, 1999) | one against one, four moves, a type that hits harder, a weakened foe to catch | a battle scene |
-| Action on the map, two items on two keys | *The Legend of Zelda: Link's Awakening* (GB, 1993) | position, a shield, two items on two keys | on the map |
-| Days, stamina and no enemies | *Harvest Moon GBC 2* (GBC, 1999) | the clock and the fatigue are the challenge | on the map |
-| Nine slots on a grid | *Lufia: The Legend Returns* (GBC, 2001) | nine fighters, the row decides who strikes, elements combine | a battle scene |
-| One shared time bar | *Grandia: Parallel Trippers* (GBC, 2000) | everyone walks one bar, a timed hit cancels a move | a battle scene |
-| A cursor, one press | *Resident Evil Gaiden* (GBC, 2001) | a bar slides over the foe, and the middle of it hits hardest | a battle scene |
+| Mechanic | The game it comes from | In one line | Where it is fought | Playable today |
+| --- | --- | --- | --- | --- |
+| No fighting at all | — | walking, reading, looking around | nowhere | yes |
+| Turns, types and capture | *Pokémon Oro / Argento / Cristallo* (GBC, 1999) | one against one, four moves, a type that hits harder, a weakened foe to catch | a battle screen | **yes** |
+| Action on the map, two items on two keys | *The Legend of Zelda: Link's Awakening* (GB, 1993) | position, a shield, two items on two keys | on the map | no, described |
+| Days, stamina and no enemies | *Harvest Moon GBC 2* (GBC, 1999) | the clock and the fatigue are the challenge | on the map | no, described |
+| Nine slots on a grid | *Lufia: The Legend Returns* (GBC, 2001) | nine fighters, the row decides who strikes, elements combine | a battle scene | no, described |
+| One shared time bar | *Grandia: Parallel Trippers* (GBC, 2000) | everyone walks one bar, a timed hit cancels a move | a battle scene | no, described |
+| A cursor, one press | *Resident Evil Gaiden* (GBC, 2001) | a bar slides over the foe, and the middle of it hits hardest | a battle scene | no, described |
 
 Six and not fifteen: nine mechanics were taken out because a catalogue nobody can
 test is a catalogue that lies about what the maker supports. A project written
 with one of them still opens — the kind becomes the nearest one that is still
 there, and nothing else moves.
+
+Of the six, **one is played for real today**: turns, types and capture, on its own
+battle screen — four moves, the type chart, hit-point bars, a ball for a worn foe,
+running away, and the scene that came with the foe playing when the fight is won.
+The other five are described in the window and marked as not playable yet, so
+nobody builds a game around a fight that does nothing.
 
 **What changes when you choose one.** The Rules window stops being a form and
 starts answering: it names the game, **draws the mechanic** in a small green

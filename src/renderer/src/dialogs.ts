@@ -1640,6 +1640,13 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   )
   combat.addEventListener('change', () => handlers.setCombat(combat.value as CombatKind))
   panel.append(field(t('Fighting style'), combat))
+  if (!system.playable) {
+    // A mechanic that is described but not wired to the keys yet: say so before
+    // a maker builds a world around a fight that cannot happen.
+    panel.append(
+      make('p', 'warning', t('This one is described, not playable yet: the game plays the scene, not the fight.'))
+    )
+  }
   if (system.game) {
     // The game it comes from, under the name: a maker who has played it knows
     // what the fight feels like, and a name alone has never said that.

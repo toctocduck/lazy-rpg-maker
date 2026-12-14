@@ -71,6 +71,7 @@ import {
   type Doll
 } from './doll'
 import { directionRow, frameBox, shapeFor } from './assets'
+import { fightChoices, type Fight } from './fight'
 import { pictureImage, sheetImage } from './sheets'
 import { finishPixels } from './look'
 import { PALETTE } from './palette'
@@ -1855,6 +1856,146 @@ function finishCanvas(width: number, height: number): HTMLCanvasElement | null {
   return finishSurface
 }
 
+/**
+ * The battle screen: a stage of sky and grass, the foe up right and the hero down
+ * left, two boxes with the hit points, the log of the fight and the menu of
+ * moves. Everything is in the world's pixels, like every other screen.
+ */
+function drawFight(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  width: number,
+  height: number,
+  now: number
+): void {
+  const fight = state.fight as Fight
+  const look = boxLook(project)
+  const step = Math.floor(now / 0.25) % 3
+
+  // The stage: sky above, grass below, both flat colours of the palette.
+  ctx.fillStyle = PALETTE.waterLit
+  ctx.fillRect(0, 0, width, Math.round(height * 0.62))
+  ctx.fillStyle = PALETTE.grass
+  ctx.fillRect(0, Math.round(height * 0.62), width, height - Math.round(height * 0.62))
+
+  // The foe, big, on the right, looking at the hero.
+  const foeSprite = characterImage(fight.foeKind, 'left', step)
+  const foeSize = 3
+  const foeX = Math.round(width * 0.62)
+  const foeY = Math.round(height * 0.34)
+  ctx.drawImage(
+    foeSprite,
+    0,
+    0,
+    foeSprite.width,
+    foeSprite.height,
+    foeX,
+    foeY,
+    foeSprite.width * foeSize,
+    foeSprite.height * foeSize
+  )
+  // The hero, big, on the left, looking back.
+  const heroSprite = state.heroDoll
+    ? dollFrame(state.heroDoll, 'right', step)
+    : characterImage('hero', 'right', step)
+  const heroX = Math.round(width * 0.12)
+  const heroY = Math.round(height * 0.62) - heroSprite.height * foeSize
+  ctx.drawImage(
+    heroSprite,
+    0,
+    0,
+    heroSprite.width,
+    heroSprite.height,
+    heroX,
+    heroY,
+    heroSprite.width * foeSize,
+    heroSprite.height * foeSize
+  )
+
+  // The foe's card, top left: name, level, and the bar of hit points.
+  paintPanel(ctx, 8, 8, Math.round(width * 0.42), 46, look, look.fill)
+  useText(ctx, project, 11)
+  ctx.textBaseline = 'top'
+  ctx.fillStyle = look.speaker
+  writeText(ctx, fight.foeName.toUpperCase(), 16, 14)
+  ctx.fillStyle = look.body
+  useText(ctx, project, 9)
+  writeText(ctx, t('Lv {n}', { n: String(3 + fight.turn) }), 16, 32)
+  drawHpBar(ctx, look, Math.round(width * 0.42) - 78, 30, 62, fight.foeHp, fight.foeMax)
+
+  // The hero's card, over the grass, right: the bar and the number of points.
+  paintPanel(ctx, Math.round(width * 0.5), Math.round(height * 0.5), Math.round(width * 0.48), 52, look, look.fill)
+  useText(ctx, project, 11)
+  ctx.fillStyle = look.speaker
+  writeText(ctx, t('Hero').toUpperCase(), Math.round(width * 0.5) + 8, Math.round(height * 0.5) + 6)
+  useText(ctx, project, 9)
+  ctx.fillStyle = look.body
+  writeText(ctx, t('HP'), Math.round(width * 0.5) + 8, Math.round(height * 0.5) + 26)
+  drawHpBar(
+    ctx,
+    look,
+    Math.round(width * 0.5) + 30,
+    Math.round(height * 0.5) + 26,
+    62,
+    fight.heroHp,
+    fight.heroMax
+  )
+  writeText(
+    ctx,
+    `${fight.heroHp}/${fight.heroMax}`,
+    Math.round(width * 0.5) + 100,
+    Math.round(height * 0.5) + 26
+  )
+
+  // The bottom half is the two boxes of the menu: the log on the left, the moves
+  // on the right, like the games of that era.
+  const bottom = Math.round(height * 0.66)
+  const boxH = height - bottom - 8
+  paintPanel(ctx, 8, bottom, Math.round(width * 0.5) - 12, boxH, look, look.fill)
+  useText(ctx, project, 10)
+  ctx.fillStyle = look.body
+  const rowH = lineBox(ctx)
+  const lines = fight.log.slice(-Math.max(1, Math.floor((boxH - 12) / rowH)))
+  lines.forEach((line, index) => writeText(ctx, line, 16, bottom + 8 + index * rowH))
+
+  paintPanel(ctx, Math.round(width * 0.5), bottom, Math.round(width * 0.5) - 8, boxH, look, look.fill)
+  useText(ctx, project, 10)
+  ctx.fillStyle = look.speaker
+  writeText(ctx, fight.phase ? t('…') : t('What will you do?'), Math.round(width * 0.5) + 8, bottom + 7)
+  if (!fight.phase) {
+    const choices = fightChoices(fight)
+    useText(ctx, project, 10)
+    const rows = Math.max(1, Math.floor((boxH - 24) / rowH))
+    choices.slice(0, rows).forEach((choice, index) => {
+      const at = bottom + 22 + index * rowH
+      if (index === fight.index) {
+        ctx.fillStyle = look.speaker
+        writeText(ctx, '>', Math.round(width * 0.5) + 8, at)
+      }
+      ctx.fillStyle = look.body
+      writeText(ctx, choice, Math.round(width * 0.5) + 20, at)
+    })
+  }
+}
+
+/** A bar of hit points: green while it lasts, then amber, then red. */
+function drawHpBar(
+  ctx: CanvasRenderingContext2D,
+  look: BoxLook,
+  x: number,
+  y: number,
+  w: number,
+  hp: number,
+  max: number
+): void {
+  ctx.fillStyle = look.border
+  ctx.fillRect(x - 1, y - 1, w + 2, 7)
+  const ratio = max > 0 ? hp / max : 0
+  ctx.fillStyle = ratio > 0.5 ? PALETTE.grass : ratio > 0.2 ? PALETTE.gold : PALETTE.roofDark
+  ctx.fillRect(x, y, Math.round(w * Math.max(0, ratio)), 5)
+}
+
 export function drawScene(
   root: CanvasRenderingContext2D,
   project: Project,
@@ -1902,6 +2043,11 @@ export function drawScene(
   // After the world, everything is drawn in the world's own pixels: the
   // transform is still the scale one, so a box of 320 units wide is the width of
   // the picture on every screen.
+  if (state.fight) {
+    drawFight(ctx, project, state, worldWidth, worldHeight, options.now)
+    drawNotice(ctx, project, state, worldWidth)
+    return
+  }
   drawDialogue(ctx, project, state, worldWidth, worldHeight, options.now)
   drawAsk(ctx, project, state, worldWidth, worldHeight)
   drawHud(ctx, project, state)

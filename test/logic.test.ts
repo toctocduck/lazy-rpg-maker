@@ -2874,9 +2874,34 @@ describe('the kind of fight a world has', () => {
     here(project).characters[0].direction = 'right'
     const state = createState(project)
     expect(talk(state, project)).toBe(true)
-    expect(state.cutscene?.sceneId).toBe('s1')
-    // The line on screen is the scene's, not the mage's greeting.
-    expect(state.dialogue?.lines).toEqual(['It begins.'])
+    // With the turn mechanic the fight is played on its own screen, and the scene
+    // is what plays when the fight is won.
+    expect(state.fight?.foeId).toBe(here(project).characters[1].id)
+    expect(state.fight?.foeHp).toBeGreaterThan(0)
+    expect(state.cutscene).toBeNull()
+    expect(state.dialogue).toBeNull()
+
+    // A world whose mechanic is not the one wired to the keys still plays the
+    // scene straight away.
+    const plain = fightProject({
+      combat: { kind: 'cursor-timing' },
+      scenes: [
+        {
+          id: 's1',
+          name: 'The fight',
+          kind: 'battle',
+          transition: null,
+          steps: [{ kind: 'say', speaker: '', lines: ['It begins.'] }]
+        }
+      ]
+    })
+    here(plain).characters[1].battleSceneId = 's1'
+    here(plain).characters[0].direction = 'right'
+    const staged = createState(plain)
+    expect(talk(staged, plain)).toBe(true)
+    expect(staged.fight).toBeNull()
+    expect(staged.cutscene?.sceneId).toBe('s1')
+    expect(staged.dialogue?.lines).toEqual(['It begins.'])
 
     // Without a fight scene the same neighbour is back to talking.
     here(project).characters[1].battleSceneId = null

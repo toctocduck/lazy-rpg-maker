@@ -642,20 +642,26 @@ scelta di non combattere: ognuna è una meccanica che un gioco per Game Boy o Ga
 Boy Color ha davvero pubblicato, con il gioco e l'anno accanto, così chi fa il gioco
 può andarlo a provare prima di scegliere.
 
-| Meccanica | Il gioco da cui viene | In una riga | Dove si combatte |
-| --- | --- | --- | --- |
-| Nessun combattimento | — | camminare, leggere, guardarsi intorno | da nessuna parte |
-| Turni, tipi e cattura | *Pokémon Oro / Argento / Cristallo* (GBC, 1999) | uno contro uno, quattro mosse, un tipo che fa più male, un nemico indebolito da catturare | una scena di battaglia |
-| Azione sulla mappa, due oggetti su due tasti | *The Legend of Zelda: Link's Awakening* (GB, 1993) | posizione, scudo, due oggetti su due tasti | sulla mappa |
-| Giorni, stanchezza e nessun nemico | *Harvest Moon GBC 2* (GBC, 1999) | la sfida sono l'orologio e la fatica | sulla mappa |
-| Nove posti su una griglia | *Lufia: The Legend Returns* (GBC, 2001) | nove combattenti, la fila decide chi colpisce, gli elementi si combinano | una scena di battaglia |
-| Una barra del tempo condivisa | *Grandia: Parallel Trippers* (GBC, 2000) | tutti percorrono una barra, un colpo a tempo annulla una mossa | una scena di battaglia |
-| Un cursore, una pressione | *Resident Evil Gaiden* (GBC, 2001) | una barra scorre sul nemico, e il centro colpisce più forte | una scena di battaglia |
+| Meccanica | Il gioco da cui viene | In una riga | Dove si combatte | Giocabile oggi |
+| --- | --- | --- | --- | --- |
+| Nessun combattimento | — | camminare, leggere, guardarsi intorno | da nessuna parte | sì |
+| Turni, tipi e cattura | *Pokémon Oro / Argento / Cristallo* (GBC, 1999) | uno contro uno, quattro mosse, un tipo che fa più male, un nemico indebolito da catturare | uno schermo di lotta | **sì** |
+| Azione sulla mappa, due oggetti su due tasti | *The Legend of Zelda: Link's Awakening* (GB, 1993) | posizione, scudo, due oggetti su due tasti | sulla mappa | no, descritta |
+| Giorni, stanchezza e nessun nemico | *Harvest Moon GBC 2* (GBC, 1999) | la sfida sono l'orologio e la fatica | sulla mappa | no, descritta |
+| Nove posti su una griglia | *Lufia: The Legend Returns* (GBC, 2001) | nove combattenti, la fila decide chi colpisce, gli elementi si combinano | una scena di battaglia | no, descritta |
+| Una barra del tempo condivisa | *Grandia: Parallel Trippers* (GBC, 2000) | tutti percorrono una barra, un colpo a tempo annulla una mossa | una scena di battaglia | no, descritta |
+| Un cursore, una pressione | *Resident Evil Gaiden* (GBC, 2001) | una barra scorre sul nemico, e il centro colpisce più forte | una scena di battaglia | no, descritta |
 
 Sei e non quindici: nove meccaniche sono state tolte perché un catalogo che nessuno
 può provare è un catalogo che mente su quello che il maker sa fare. Un progetto
 scritto con una di quelle si apre lo stesso — il tipo diventa il più vicino che c'è
 ancora, e il resto non si muove.
+
+Delle sei, **una si gioca davvero oggi**: turni, tipi e cattura, su uno schermo di
+lotta a sé — quattro mosse, la tabella dei tipi, le barre dei punti vita, una palla
+per un nemico indebolito, la fuga, e la scena del nemico che si vede quando la lotta
+è vinta. Le altre cinque sono descritte nella finestra e segnate come non ancora
+giocabili, così nessuno costruisce un gioco intorno a una lotta che non succede.
 
 **Cosa cambia quando ne scegli una.** La finestra Regole smette di essere un
 modulo e comincia a rispondere: nomina il gioco, **disegna la meccanica** in un
