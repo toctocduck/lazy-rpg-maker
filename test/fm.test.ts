@@ -130,6 +130,38 @@ describe('the FM presets', () => {
   })
 })
 
+describe('the soft DX7-style FM presets', () => {
+  const SOFT = ['fm-epiano', 'fm-pluck', 'fm-pad', 'fm-bass', 'fm-marimba']
+
+  it('exist, wear the FM voice, and use simple ratios only', () => {
+    for (const id of SOFT) {
+      const preset = PRESETS.find((one) => one.id === id)
+      expect(preset, id).toBeDefined()
+      expect(preset?.instrument).toBe('fm')
+      expect(preset?.fm?.operators).toHaveLength(4)
+      for (const op of preset?.fm?.operators ?? []) {
+        // 1:1, 2:1, 1:2 — nothing inharmonic, nothing buzzy.
+        expect([0.5, 1, 2]).toContain(op.mul)
+        // Short but real attack ramp on every operator: no clicks.
+        expect(op.ar).toBeGreaterThanOrEqual(0.004)
+      }
+      // Moderate feedback, never the chip's max.
+      expect(preset?.fm?.feedback).toBeGreaterThanOrEqual(1)
+      expect(preset?.fm?.feedback).toBeLessThanOrEqual(4)
+    }
+  })
+
+  it('have a modulator envelope faster than the carrier envelope (the pluck)', () => {
+    for (const id of ['fm-pluck', 'fm-bass']) {
+      const preset = PRESETS.find((one) => one.id === id)
+      const ops = preset?.fm?.operators ?? []
+      // Algorithm 4 wires op1 into op2: op1 is the modulator, op2 the carrier.
+      expect(preset?.fm?.algorithm).toBe(4)
+      expect(ops[0].dr).toBeLessThan(ops[1].dr)
+    }
+  })
+})
+
 describe('booking an FM voice', () => {
   it('starts four operators at the multiplied frequencies, and stops after the release', () => {
     const bell = PRESETS.find((preset) => preset.id === 'fm-bell')?.fm as FmPatch

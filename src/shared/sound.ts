@@ -357,7 +357,8 @@ export function scheduleFm(
     osc.frequency.setValueAtTime(f0 * (cfg.mul === 0 ? 0.5 : cfg.mul), at)
     osc.detune.setValueAtTime(cfg.detune, at)
     const peak = Math.pow(10, -cfg.tl * 2) * level
-    const attackEnd = at + Math.max(0.002, cfg.ar)
+    // A short but real attack ramp on every operator: a 0-time start is a click.
+    const attackEnd = at + Math.max(0.004, cfg.ar)
     const decayEnd = attackEnd + Math.max(0.01, cfg.dr)
     const sustain = Math.max(0.0001, peak * cfg.sl)
     const releaseEnd = end + Math.max(0.01, cfg.rr)
@@ -682,7 +683,24 @@ const MEDIAS: Record<MediaId, { highpass: number; lowpass: number; hiss: number 
   vinyl: { highpass: 60, lowpass: 5200, hiss: 0.012 }
 }
 
-/** Builds the whole chain of a song: four tracks, an echo, a colour, a medium. */
+/**
+ * The impulse of the light reverb: decaying noise from a seeded generator.
+ * Seeded, because the wave export must come out the same on every machine.
+ */
+function reverbImpulse(ctx: BaseAudioContext): AudioBuffer {
+  const length = Math.floor(ctx.sampleRate * 1.1)
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  let seed = 0x2f6e2b1
+  for (let i = 0; i < length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const noise = (seed / 0xffffffff) * 2 - 1
+    data[i] = noise * Math.pow(1 - i / length, 2.6)
+  }
+  return buffer
+}
+
+/** Builds the whole chain of a song: four tracks, an echo, a reverb, a colour, a medium. */
 function buildRig(ctx: BaseAudioContext, song: Song, destination: AudioNode): Rig {
   const stop: Array<() => void> = []
   const out = ctx.createGain()
@@ -770,9 +788,25 @@ function buildRig(ctx: BaseAudioContext, song: Song, destination: AudioNode): Ri
     return { input, post, vibrato }
   })
 
+  // A light reverb over the sum of the tracks: one convolver whose impulse is
+  // noise from a seeded generator, so the wave export is byte-identical on every
+  // machine (Math.random in a render would not be). The dry path stays dominant.
+  const mix = ctx.createGain()
+  const dry = ctx.createGain()
+  dry.gain.value = 0.85
+  const verb = ctx.createConvolver()
+  verb.buffer = reverbImpulse(ctx)
+  const wet = ctx.createGain()
+  wet.gain.value = 0.15
+  out.connect(dry)
+  dry.connect(mix)
+  out.connect(verb)
+  verb.connect(wet)
+  wet.connect(mix)
+
   // Colour: a shaper and a filter over everything, or nothing at all.
   const colour = COLOURS[song.colour] ?? COLOURS.off
-  let tail: AudioNode = out
+  let tail: AudioNode = mix
   if (colour.amount !== 1 || colour.steps > 0) {
     const shaper = ctx.createWaveShaper()
     shaper.curve = curveOf(colour.steps, colour.amount)

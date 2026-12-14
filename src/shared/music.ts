@@ -241,27 +241,49 @@ export const PRESETS: Preset[] = [
       ]
     }
   },
+  // The five soft FM patches below are this maker's own, in the DX7 style:
+  // sine operators only, simple ratios (1:1, 2:1, 1:2), a low modulation
+  // index (the modulator sits at a high total level), moderate feedback, and
+  // a modulator envelope faster than the carrier's — that is the pluck.
   {
     id: 'fm-epiano',
-    name: 'FM E. Piano',
+    name: 'FM E. Piano (DX7)',
     instrument: 'fm',
     duty: 50,
     envelope: { ...DEFAULT_ENVELOPE },
     motion: 'off',
     fm: {
-      algorithm: 6,
+      algorithm: 7,
+      feedback: 2,
+      operators: [
+        { mul: 1, tl: 0, ar: 0.004, dr: 0.45, sl: 0.05, rr: 0.3, detune: 0 },
+        { mul: 2, tl: 0.4, ar: 0.004, dr: 0.18, sl: 0, rr: 0.2, detune: 2 },
+        { mul: 1, tl: 0.55, ar: 0.004, dr: 0.3, sl: 0, rr: 0.25, detune: -2 },
+        { mul: 0.5, tl: 0.65, ar: 0.004, dr: 0.22, sl: 0, rr: 0.25, detune: 0 }
+      ]
+    }
+  },
+  {
+    id: 'fm-pluck',
+    name: 'FM Pluck/Bell',
+    instrument: 'fm',
+    duty: 50,
+    envelope: { ...DEFAULT_ENVELOPE },
+    motion: 'off',
+    fm: {
+      algorithm: 4,
       feedback: 3,
       operators: [
-        { mul: 1.0, tl: 0.0, ar: 0.004, dr: 0.5, sl: 0.0, rr: 0.3, detune: 0 },
-        { mul: 1.0, tl: 0.05, ar: 0.004, dr: 0.45, sl: 0.0, rr: 0.3, detune: 3 },
-        { mul: 2.0, tl: 0.25, ar: 0.004, dr: 0.4, sl: 0.1, rr: 0.25, detune: -3 },
-        { mul: 1.0, tl: 0.0, ar: 0.004, dr: 0.5, sl: 0.0, rr: 0.3, detune: 0 }
+        { mul: 1, tl: 0.5, ar: 0.004, dr: 0.12, sl: 0, rr: 0.15, detune: 0 },
+        { mul: 1, tl: 0, ar: 0.004, dr: 0.7, sl: 0.25, rr: 0.45, detune: 0 },
+        { mul: 2, tl: 0.55, ar: 0.004, dr: 0.1, sl: 0, rr: 0.15, detune: 3 },
+        { mul: 1, tl: 0.15, ar: 0.004, dr: 0.5, sl: 0.1, rr: 0.4, detune: -3 }
       ]
     }
   },
   {
     id: 'fm-pad',
-    name: 'FM Pad',
+    name: 'FM Pad (soft)',
     instrument: 'fm',
     duty: 50,
     envelope: { on: true, start: 6, direction: 'up', length: 5 },
@@ -270,10 +292,46 @@ export const PRESETS: Preset[] = [
       algorithm: 7,
       feedback: 1,
       operators: [
-        { mul: 1.0, tl: 0.1, ar: 0.09, dr: 0.4, sl: 0.8, rr: 0.4, detune: 0 },
-        { mul: 1.0, tl: 0.12, ar: 0.1, dr: 0.4, sl: 0.8, rr: 0.4, detune: 6 },
-        { mul: 2.0, tl: 0.3, ar: 0.09, dr: 0.4, sl: 0.8, rr: 0.4, detune: -6 },
-        { mul: 0.5, tl: 0.35, ar: 0.08, dr: 0.4, sl: 0.8, rr: 0.4, detune: 0 }
+        { mul: 1, tl: 0.15, ar: 0.09, dr: 0.5, sl: 0.85, rr: 0.5, detune: 0 },
+        { mul: 1, tl: 0.18, ar: 0.1, dr: 0.5, sl: 0.85, rr: 0.5, detune: 5 },
+        { mul: 2, tl: 0.35, ar: 0.09, dr: 0.5, sl: 0.8, rr: 0.5, detune: -5 },
+        { mul: 0.5, tl: 0.4, ar: 0.08, dr: 0.5, sl: 0.8, rr: 0.5, detune: 0 }
+      ]
+    }
+  },
+  {
+    id: 'fm-bass',
+    name: 'FM Bass (DX7)',
+    instrument: 'fm',
+    duty: 50,
+    envelope: { ...DEFAULT_ENVELOPE },
+    motion: 'off',
+    fm: {
+      algorithm: 4,
+      feedback: 4,
+      operators: [
+        { mul: 1, tl: 0.35, ar: 0.004, dr: 0.15, sl: 0.1, rr: 0.15, detune: 0 },
+        { mul: 1, tl: 0, ar: 0.004, dr: 0.35, sl: 0.35, rr: 0.2, detune: 0 },
+        { mul: 2, tl: 0.6, ar: 0.004, dr: 0.1, sl: 0, rr: 0.12, detune: 2 },
+        { mul: 0.5, tl: 0.5, ar: 0.004, dr: 0.25, sl: 0.2, rr: 0.2, detune: -2 }
+      ]
+    }
+  },
+  {
+    id: 'fm-marimba',
+    name: 'FM Marimba',
+    instrument: 'fm',
+    duty: 50,
+    envelope: { ...DEFAULT_ENVELOPE },
+    motion: 'off',
+    fm: {
+      algorithm: 7,
+      feedback: 1,
+      operators: [
+        { mul: 1, tl: 0, ar: 0.004, dr: 0.3, sl: 0, rr: 0.25, detune: 0 },
+        { mul: 2, tl: 0.45, ar: 0.004, dr: 0.12, sl: 0, rr: 0.15, detune: 1 },
+        { mul: 1, tl: 0.6, ar: 0.004, dr: 0.2, sl: 0, rr: 0.2, detune: -1 },
+        { mul: 0.5, tl: 0.7, ar: 0.004, dr: 0.15, sl: 0, rr: 0.2, detune: 0 }
       ]
     }
   }
