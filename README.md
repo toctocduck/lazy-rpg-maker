@@ -36,7 +36,7 @@ want your own art, there is one format to respect and no metadata to fill in.
 - [The box, the font, and the world outside](#the-box-the-font-and-the-world-outside)
 - [Nothing is ever cut off](#nothing-is-ever-cut-off)
 - [The finish of the picture](#the-finish-of-the-picture)
-- [Four tracks, and each one keeps its own time](#four-tracks-and-each-one-keeps-its-own-time)
+- [Two to eight tracks, each one in its own time](#two-to-eight-tracks-each-one-in-its-own-time)
 - [The sets of sounds](#the-sets-of-sounds)
 - [The preferences of the workshop](#the-preferences-of-the-workshop)
 - [Pictures, and a logo instead of a name](#pictures-and-a-logo-instead-of-a-name)
@@ -909,16 +909,20 @@ way tomorrow, and turning it off gives back the drawing pixel for pixel. The
 exported game carries the same code, so the file you hand to somebody looks like
 the one you tested.
 
-## Four tracks, and each one keeps its own time
+## Two to eight tracks, each one in its own time
 
 The Music window is a tracker and a piano roll at the same time, because that is
 how the two trades drew the same thing: **time runs left to right, pitch bottom to
-top**, one lane per track, the four lanes stacked so a bar reads down the page like
+top**, one lane per track, the lanes stacked so a bar reads down the page like
 a tracker. A note is a bar you can click, drag longer, and delete by clicking it
 again.
 
-A track says what it plays: **a melody, drums, or nothing**. A melody picks an
-instrument (pulse with its four duty cycles, triangle, saw, sine, noise) and reads
+A song holds **2 to 8 tracks** — the buttons next to the channel name add and
+remove them — and a new song starts with the **4 of a Game Boy**; the ceiling is
+the 8 of an SNES, because the maker also makes 16-bit games. A track says what it
+plays: **a melody, drums, or nothing**. A melody picks an
+instrument (the voices of a set — the built-in palette has an ocarina, strings, a
+harp, brass, a choir, a flute, a bell, an organ and a pluck) and reads
 its notes from a scale; a drum track is eight lines instead of twelve semitones
 (kick, snare, closed and open hat, tom, clap, shaker, crash), and a hat left long is
 an open hat. A silent track keeps what is written on it without making a sound.
@@ -985,7 +989,7 @@ README and the single file you send still plays it.
 
 A song can also travel the other way: **Export MIDI** writes it as a standard
 MIDI file (format 1, one track per lane, drums on channel 10, 96 PPQ) and
-**Import MIDI** reads one back — files with more than four tracks ask which to
+**Import MIDI** reads one back — files with more than eight tracks ask which to
 keep, melody lanes come in monophonic, and everything is quantised to the row
 grid, with a note of what changed. So a song written here can be finished in any
 sequencer, and a sketch made there can be dropped into a scene. What it is not:
@@ -1193,7 +1197,7 @@ version does not have falls back to the drawing instead of to a blank screen; an
 the music: a melody that stays monophonic whatever is written on it, a kick and a
 snare that sound together while two kicks do not, a note cut instead of dropped when
 a pattern is made shorter, the rows a bar holds in every metre, a 3/4 track against a
-4/4 one, a click that snaps onto the scale with the ties going up, the four tracks a
+4/4 one, a click that snaps onto the scale with the ties going up, the default tracks a
 broken file asks for and gets anyway, a song of the first version turned into
 patterns without losing a note, the events a silent track does not produce, the
 oscillators and the noise a pass books on a context that counts them, the header of

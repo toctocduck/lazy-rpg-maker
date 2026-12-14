@@ -175,16 +175,21 @@ describe('import', () => {
     expect(warnings.some((w) => /metre|7\/8/.test(w))).toBe(true)
   })
 
-  it('offers a choice when the file has more than four tracks', () => {
-    const tracks = [0, 1, 2, 3, 4, 5].map((i) =>
+  it('offers a choice when the file has more tracks than a song can hold', () => {
+    const tracks = Array.from({ length: 10 }, (_, i) =>
       trackChunk([tempoEvent(120), [0, noteOn(i % 9, 60 + i)], [100, noteOff(i % 9, 60 + i)]])
     )
     const file = parseMidi(buildMidi(MIDI_PPQ, tracks))
     const infos = midiTrackInfos(file)
-    expect(infos).toHaveLength(6)
-    const { song } = midiToSong(file, [0, 1, 2, 3])
-    expect(song.tracks).toHaveLength(4)
+    expect(infos).toHaveLength(10)
+    // Eight is the ceiling: the first eight chosen tracks become the song.
+    const { song } = midiToSong(file, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+    expect(song.tracks).toHaveLength(8)
     expect(song.tracks[0].patterns.flatMap((p) => p.notes)).toHaveLength(1)
+    // Fewer than the minimum are padded with silent tracks.
+    const { song: short } = midiToSong(file, [0])
+    expect(short.tracks).toHaveLength(2)
+    expect(short.tracks[1].role).toBe('silent')
   })
 
   it('truncates past four patterns of eight bars, with a warning', () => {

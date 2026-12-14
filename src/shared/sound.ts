@@ -65,8 +65,8 @@ export function setSamplePlayer(player: SamplePlayer | null): void {
 const LOOKAHEAD = 0.25
 /** Where a noise sample is taken from, in steps per second, before pitching. */
 const NOISE_BASE = 22050
-/** Headroom for four tracks at once: one of them alone would be louder. */
-// The whole mix is kept well under full scale: four tracks at volume 15 sum
+/** Headroom for a full mix at once: one track alone would be louder. */
+// The whole mix is kept well under full scale: eight tracks at volume 15 sum
 // past 1.0 at 0.5 and clip, which is what "max volume" sounds like. 0.32 leaves
 // headroom for the drums on top of the melodies.
 const MASTER_GAIN = 0.32
@@ -700,7 +700,7 @@ function reverbImpulse(ctx: BaseAudioContext): AudioBuffer {
   return buffer
 }
 
-/** Builds the whole chain of a song: four tracks, an echo, a reverb, a colour, a medium. */
+/** Builds the whole chain of a song: its tracks, an echo, a reverb, a colour, a medium. */
 function buildRig(ctx: BaseAudioContext, song: Song, destination: AudioNode): Rig {
   const stop: Array<() => void> = []
   const out = ctx.createGain()

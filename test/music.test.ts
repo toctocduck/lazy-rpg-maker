@@ -298,12 +298,21 @@ describe('the scales', () => {
 })
 
 describe('reading a song out of a file', () => {
-  it('always comes back with four tracks', () => {
+  it('comes back with the default four tracks when it has none', () => {
     const song = normalizeSong({ id: 'm1', name: 'One', tracks: [] }, 0)
     expect(song.tracks).toHaveLength(4)
     expect(song.tracks[3].role).toBe('melody')
     expect(song.tracks.map((track) => track.patterns.length)).toEqual([1, 1, 1, 1])
     expect(song.loop).toBe(true)
+  })
+
+  it('keeps two to eight tracks, pads below two and cuts above eight', () => {
+    const six = normalizeSong({ tracks: [{}, {}, {}, {}, {}, {}] }, 0)
+    expect(six.tracks).toHaveLength(6)
+    const one = normalizeSong({ tracks: [{}] }, 0)
+    expect(one.tracks).toHaveLength(2)
+    const twelve = normalizeSong({ tracks: Array.from({ length: 12 }, () => ({})) }, 0)
+    expect(twelve.tracks).toHaveLength(8)
   })
 
   it('turns a song of the first version into one pattern, and loses nothing', () => {

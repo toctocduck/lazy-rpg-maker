@@ -9,7 +9,9 @@
 import {
   MAX_BARS,
   MAX_PATTERNS,
+  MAX_TRACKS,
   MAX_VOLUME,
+  MIN_TRACKS,
   MIN_BPM,
   MAX_BPM,
   SIGNATURES,
@@ -290,7 +292,7 @@ export function parseMidi(bytes: Uint8Array): MidiFile {
   return { format, division, bpm, warnings, tracks }
 }
 
-/** What the picker shows when a file has more than four tracks. */
+/** What the picker shows when a file has more tracks than a song can hold. */
 export function midiTrackInfos(file: MidiFile): MidiTrackInfo[] {
   return file.tracks.map((track, index) => ({
     index,
@@ -449,11 +451,12 @@ export interface MidiImport {
  */
 export function midiToSong(file: MidiFile, chosen: number[]): MidiImport {
   const warnings: string[] = [...file.warnings]
-  const picks = chosen.slice(0, 4)
-  while (picks.length < 4) picks.push(-1)
+  const picks = chosen.slice(0, MAX_TRACKS)
+  while (picks.length < MIN_TRACKS) picks.push(-1)
 
   const song = emptySong('m1', 'Imported song')
   song.bpm = file.bpm
+  song.tracks = []
   const ticksPerRow = file.division / 4
 
   picks.forEach((index, slot) => {

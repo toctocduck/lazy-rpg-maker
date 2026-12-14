@@ -10,10 +10,14 @@ write one by hand, or teach a script to write one. The numbers live in
 `src/shared/music.ts`, and the tests check them. If this document and that file
 ever disagree, the file is right.
 
-## Four tracks, always
+## Two to eight tracks
 
-A song has exactly **four tracks**, in the order of the screen. There is no way to
-ask for a fifth: the maker makes games for a handheld, and a handheld had four.
+A song holds **between 2 and 8 tracks**, in the order of the screen, and the music
+window has buttons to add and remove them. A new song starts with **4** — the four
+channels of a Game Boy. The ceiling is 8, the channels of an SNES (a GBA has 6
+counting its two direct-sound PCM channels, a Game Boy 4): more than a handheld,
+but the maker also makes 16-bit games, and nobody should have to delete a channel
+to finish a song.
 
 A track is not a fixed voice. Each one says what it plays:
 
@@ -163,7 +167,7 @@ A project is read with the assumption that it may be old, hand-edited, or broken
 - a missing or unknown song id becomes `m1`, `m2`, in the order they appear;
 - a duplicate id is renamed instead of overwriting the song that already had it;
 - a song that is not an object is skipped;
-- more than four tracks are cut to four, fewer are filled with empty melodies;
+- more than eight tracks are cut to eight, fewer than two are padded with empty melodies, and a song with none gets the default four;
 - more than four patterns on a track are cut to four;
 - `bars` is pulled into 1 to 8, `bpm` into 40 to 300, the volume into 0 to 15;
 - a note before the beginning is dropped, a note past the end is cut;
@@ -245,7 +249,7 @@ signature as a meta event. A rhythm track writes channel 10 with the GM drum key
 for its instrument. A silent track, or one at volume 0, writes no notes at all.
 
 **Import** reads format 0 and 1. One tempo is used — the first — and if the file
-has more, a warning says so. A file with more than four tracks opens a picker to
+has more, a warning says so. A file with more than eight tracks opens a picker to
 choose which come in. Channel 10 becomes the rhythm track; a percussion key with
 no equivalent in the eight drums becomes a closed hat, with a warning. A melody
 track is made monophonic: of two overlapping notes the higher one is kept and the

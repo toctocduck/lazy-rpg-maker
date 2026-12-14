@@ -1,4 +1,4 @@
-// The music of a world: four tracks, and each one is a decision.
+// The music of a world: a handful of tracks, and each one is a decision.
 //
 // A track is a melody, a drum kit or silence. A melody picks an instrument, a
 // scale (so a wrong note is hard to write on purpose) and its own time
@@ -26,8 +26,13 @@ export const MAX_PATTERNS = 4
 export const MAX_BARS = 8
 /** How many notes a pattern may hold, so a file cannot ask for a million. */
 export const MAX_NOTES = 512
-/** Four tracks, always: two hands, a bass and a drum. */
-export const TRACK_COUNT = 4
+/** The fewest tracks a song may have: a melody and a drum. */
+export const MIN_TRACKS = 2
+/** The tracks a new song starts with: the four of a Game Boy. */
+export const DEFAULT_TRACKS = 4
+/** The most tracks a song may have: the eight of an SNES. (A GBA has six,
+ *  counting the two direct-sound PCM channels; a Game Boy has four.) */
+export const MAX_TRACKS = 8
 export const MIN_PITCH = 36
 export const MAX_PITCH = 107
 export const MAX_VOLUME = 15
@@ -224,7 +229,7 @@ export interface Song {
   /** The medium of the whole mix. */
   media: MediaId
   loop: boolean
-  /** Exactly four, in the order of the screen. */
+  /** Between MIN_TRACKS and MAX_TRACKS, in the order of the screen. */
   tracks: Track[]
 }
 
@@ -604,12 +609,12 @@ export function emptySong(id: string, name: string): Song {
     colour: 'off',
     media: 'off',
     loop: true,
-    tracks: [
-      emptyTrack('melody', 12),
-      emptyTrack('melody', 8),
-      emptyTrack('melody', 11),
-      emptyTrack('rhythm', 9)
-    ]
+    tracks: Array.from({ length: DEFAULT_TRACKS }, (_, index) =>
+      emptyTrack(
+        index === DEFAULT_TRACKS - 1 ? 'rhythm' : 'melody',
+        index === 0 ? 12 : index === DEFAULT_TRACKS - 1 ? 9 : 10
+      )
+    )
   }
 }
 
@@ -728,13 +733,18 @@ export function normalizeTrack(data: unknown, index: number, legacyRows = 0): Tr
   }
 }
 
-/** Reads a song. Four tracks, always: a missing one is an empty melody. */
+/** Reads a song. A song holds between MIN_TRACKS and MAX_TRACKS tracks: fewer
+ *  than the minimum are padded with empty melodies, more than the maximum are
+ *  cut, and a song with none at all gets the default set. */
 export function normalizeSong(data: unknown, index: number): Song {
   const raw = (data ?? {}) as Partial<Song> & { rows?: number }
   const legacyRows = raw.rows === undefined ? 0 : wholeNumber(raw.rows, 0, 0, 512)
   const tracks: Track[] = []
   const source = Array.isArray(raw.tracks) ? raw.tracks : []
-  for (let track = 0; track < TRACK_COUNT; track++) {
+  const count = source.length
+    ? Math.max(MIN_TRACKS, Math.min(MAX_TRACKS, source.length))
+    : DEFAULT_TRACKS
+  for (let track = 0; track < count; track++) {
     tracks.push(normalizeTrack(source[track], track, legacyRows))
   }
   const id =

@@ -2938,6 +2938,43 @@ async function run(language, port, expected) {
       `${expected.lang}: the notes outside the scale are dimmed`,
       (await page.evaluate('document.querySelectorAll(\'[data-roll="0"] .grid-row.outside\').length')) === 5
     )
+    // A song can hold two to eight channels: the buttons add and remove them.
+    await page.evaluate('document.querySelector("#music-body [data-act=add-track]").click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: a fifth channel can be added`,
+      (await page.evaluate('document.querySelectorAll("#music-body [data-roll]").length')) === 5,
+      `${await page.evaluate('document.querySelectorAll("#music-body [data-roll]").length')} lanes`
+    )
+    await page.evaluate('document.querySelector("#music-body [data-act=remove-track]").click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: and taken away again`,
+      (await page.evaluate('document.querySelectorAll("#music-body [data-roll]").length')) === 4
+    )
+    for (let i = 0; i < 6; i++) {
+      await page.evaluate('document.querySelector("#music-body [data-act=add-track]").click()')
+      await sleep(120)
+    }
+    check(
+      `${expected.lang}: eight channels is the ceiling, and the button says so`,
+      (await page.evaluate('document.querySelectorAll("#music-body [data-roll]").length')) === 8 &&
+        (await page.evaluate('document.querySelector("#music-body [data-act=add-track]").disabled')) === true
+    )
+    for (let i = 0; i < 7; i++) {
+      await page.evaluate('document.querySelector("#music-body [data-act=remove-track]").click()')
+      await sleep(120)
+    }
+    check(
+      `${expected.lang}: two channels is the floor`,
+      (await page.evaluate('document.querySelectorAll("#music-body [data-roll]").length')) === 2 &&
+        (await page.evaluate('document.querySelector("#music-body [data-act=remove-track]").disabled')) === true
+    )
+    // Back to four for the rest of the checks.
+    for (let i = 0; i < 2; i++) {
+      await page.evaluate('document.querySelector("#music-body [data-act=add-track]").click()')
+      await sleep(120)
+    }
     // The banks: the instrument of a melody lane is the voices of the palette,
     // and nothing else — no presets, no bare oscillators.
     check(

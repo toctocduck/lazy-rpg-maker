@@ -1,4 +1,4 @@
-// The music window: four tracks, a grid each, and one panel that explains the
+// The music window: a handful of tracks, a grid each, and one panel that explains the
 // track you have selected.
 //
 // The grid is a piano roll for a melody and a drum grid for a rhythm, because
@@ -19,8 +19,10 @@ import {
   MAX_PATTERNS,
   MAX_PITCH,
   MAX_SONGS,
+  MAX_TRACKS,
   MAX_VOLUME,
   MIN_BPM,
+  MIN_TRACKS,
   MIN_PITCH,
   NOTE_NAMES,
   ROLES,
@@ -36,6 +38,7 @@ import {
   defaultVoiceId,
   drumName,
   emptyPattern,
+  emptyTrack,
   fitNotes,
   pasteInto,
   inScale,
@@ -102,14 +105,14 @@ const VISIBLE = 12
 const STEP = 9
 /** Height of a drum line, in pixels. */
 const DRUM_STEP = 12
-/** Where each melody lane starts looking, so the four do not all show C4. */
+/** Where each melody lane starts looking, so the lanes do not all show C4. */
 const BASES = [60, 48, 36, 84]
 
 let shown: Project | null = null
 let handlers: MusicHandlers | null = null
 let songId: string | null = null
 let trackIndex = 0
-let shownPattern = [0, 0, 0, 0]
+let shownPattern: number[] = []
 let cursorRow = 0
 let cursorPitch = 60
 /** How long a note made with a click is, in rows. */
@@ -262,6 +265,8 @@ export function buildMusic(project: Project, next: MusicHandlers): void {
     const track = song.tracks[trackIndex]
     const pattern = shownOf(track, trackIndex)
     cursorRow = Math.min(cursorRow, Math.max(0, patternRows(track, pattern) - 1))
+    shownPattern = song.tracks.map((_, index) => shownPattern[index] ?? 0)
+    bases = song.tracks.map((_, index) => bases[index] ?? BASES[index % BASES.length])
     for (let index = 0; index < song.tracks.length; index++) fitOctave(song.tracks[index], index)
   }
   draw()
@@ -474,10 +479,38 @@ function trackPanel(song: Song): HTMLElement {
   const box = make('div', 'music-track')
   const track = song.tracks[trackIndex]
   const pattern = shownOf(track, trackIndex)
-  box.append(
-    make('h3', '', t('Channel {n} of 4', { n: trackIndex + 1 })),
-    make('p', 'muted small-text', trackSummary(track))
+  const head = make('div', 'pair')
+  head.append(
+    make('h3', '', t('Channel {n} of {count}', { n: trackIndex + 1, count: song.tracks.length }))
   )
+  const trackButtons = make('div', 'row')
+  const addTrack = button('tiny', '+')
+  addTrack.dataset.act = 'add-track'
+  addTrack.title = t('Add a channel ({min} to {max})', { min: MIN_TRACKS, max: MAX_TRACKS })
+  addTrack.disabled = song.tracks.length >= MAX_TRACKS
+  addTrack.addEventListener('click', () => {
+    if (song.tracks.length >= MAX_TRACKS) return
+    handlers?.begin()
+    song.tracks.push(emptyTrack('melody', 10))
+    handlers?.commit()
+    trackIndex = song.tracks.length - 1
+    draw()
+  })
+  const removeTrack = button('tiny', '−')
+  removeTrack.dataset.act = 'remove-track'
+  removeTrack.title = t('Remove this channel')
+  removeTrack.disabled = song.tracks.length <= MIN_TRACKS
+  removeTrack.addEventListener('click', () => {
+    if (song.tracks.length <= MIN_TRACKS) return
+    handlers?.begin()
+    song.tracks.splice(trackIndex, 1)
+    if (trackIndex >= song.tracks.length) trackIndex = song.tracks.length - 1
+    handlers?.commit()
+    draw()
+  })
+  trackButtons.append(addTrack, removeTrack)
+  head.append(trackButtons)
+  box.append(head, make('p', 'muted small-text', trackSummary(track)))
 
   const role = selectOf(
     ROLES.map((id) => ({ value: id, label: roleName(id) })),
@@ -1417,7 +1450,7 @@ async function loadMidi(file: File): Promise<void> {
   }
   const infos = midiTrackInfos(parsed)
   let chosen: number[]
-  if (infos.length > 4) {
+  if (infos.length > MAX_TRACKS) {
     const picked = await pickMidiTracks(infos)
     if (!picked) return
     chosen = picked
@@ -1436,14 +1469,18 @@ async function loadMidi(file: File): Promise<void> {
   handlers?.notice(warnings.length ? warnings.join(' ') : t('Song imported.'))
 }
 
-/** A MIDI file with more than four tracks: choose which ones come in. */
+/** A MIDI file with more tracks than a song can hold: choose which ones come in. */
 function pickMidiTracks(infos: MidiTrackInfo[]): Promise<number[] | null> {
   return new Promise((resolve) => {
     const overlay = make('div', 'overlay')
     const dialog = make('div', 'dialog midi-pick')
-    dialog.append(make('h2', '', t('This file has more than four tracks')))
+    dialog.append(make('h2', '', t('This file has more tracks than a song can hold')))
     dialog.append(
-      make('p', 'muted', t('Choose up to four: the drum track and three melody tracks, or four melody tracks.'))
+      make(
+        'p',
+        'muted',
+        t('Choose up to {max}: the drum track plus melody tracks.', { max: MAX_TRACKS })
+      )
     )
     const list = make('div', 'song-list')
     const boxes: HTMLInputElement[] = []
@@ -1451,10 +1488,10 @@ function pickMidiTracks(infos: MidiTrackInfo[]): Promise<number[] | null> {
       const row = make('label', 'pick-row')
       const box = make('input') as HTMLInputElement
       box.type = 'checkbox'
-      box.checked = info.drum || boxes.length < 3
+      box.checked = info.drum || boxes.length < MAX_TRACKS - 1
       box.addEventListener('change', () => {
         const on = boxes.filter((entry) => entry.checked)
-        if (on.length > 4) box.checked = false
+        if (on.length > MAX_TRACKS) box.checked = false
       })
       boxes.push(box)
       const label = make(
