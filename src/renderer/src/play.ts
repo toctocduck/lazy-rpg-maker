@@ -113,6 +113,11 @@ export class PlayMode {
 
   /** The overlay fills the window: work out how many tiles fit, at what scale. */
   private resize(): void {
+    // The backdrop around the screen is one of the plain CSS patterns; the
+    // choice lives in localStorage, so it survives a closed window.
+    const backdrops = ['dots', 'grid', 'stars', 'field', 'plain']
+    const chosen = localStorage.getItem('lrm-play-backdrop') ?? 'dots'
+    this.overlay.dataset.backdrop = backdrops.includes(chosen) ? chosen : 'dots'
     // The bar of keys takes its room from the picture, not from the picture's
     // bottom edge: the canvas is measured on what is left.
     const bar = this.overlay.querySelector<HTMLElement>('.play-hint')

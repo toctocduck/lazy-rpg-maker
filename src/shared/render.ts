@@ -120,11 +120,13 @@ export function chooseViewport(width: number, height: number): Viewport {
   const fitCols = width / (MIN_VIEW_COLS * TILE_SIZE)
   const fitRows = height / (MIN_VIEW_ROWS * TILE_SIZE)
   const scale = Math.max(1, Math.min(8, Math.floor(Math.min(fitCols, fitRows))))
-  return {
-    cols: Math.max(MIN_VIEW_COLS, Math.floor(width / (TILE_SIZE * scale))),
-    rows: Math.max(MIN_VIEW_ROWS, Math.floor(height / (TILE_SIZE * scale))),
-    scale
-  }
+  let cols = Math.max(MIN_VIEW_COLS, Math.floor(width / (TILE_SIZE * scale)))
+  let rows = Math.max(MIN_VIEW_ROWS, Math.floor(height / (TILE_SIZE * scale)))
+  // The picture has the shape of a Game Boy screen, 10 tiles by 9: the window
+  // around it is backdrop, never a stretched world.
+  rows = Math.min(rows, Math.floor((cols * 9) / 10))
+  cols = Math.max(MIN_VIEW_COLS, Math.floor((rows * 10) / 9))
+  return { cols, rows, scale }
 }
 
 export interface SceneOptions {
@@ -1090,25 +1092,62 @@ function drawBagSlots(
 }
 
 /** Hearts, in the top left corner, in real pixels so they stay crisp. */
+/**
+ * A heart, drawn pixel by pixel like every other asset of the game: the shape
+ * is a 7x6 grid, scaled to fit. A full heart is red, an empty one is a dark
+ * outline, so the two read at a glance even in a small window.
+ */
+const HEART_PIXELS = [
+  '0110110',
+  '1111111',
+  '1111111',
+  '1111111',
+  '0111110',
+  '0011100'
+]
+
+function drawHeart(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  full: boolean
+): void {
+  const scale = size / 7
+  for (let row = 0; row < HEART_PIXELS.length; row++) {
+    for (let col = 0; col < HEART_PIXELS[row].length; col++) {
+      if (HEART_PIXELS[row][col] !== '1') continue
+      const edge =
+        row === 0 ||
+        row === HEART_PIXELS.length - 1 ||
+        col === 0 ||
+        col === 6 ||
+        (HEART_PIXELS[row + 1] && HEART_PIXELS[row + 1][col] === '0') ||
+        (HEART_PIXELS[row - 1] && HEART_PIXELS[row - 1][col] === '0') ||
+        HEART_PIXELS[row][col + 1] === '0' ||
+        HEART_PIXELS[row][col - 1] === '0'
+      // A full heart is solid red; an empty one keeps only the dark outline.
+      ctx.fillStyle = full ? PALETTE.roof : PALETTE.ink
+      if (full || edge) {
+        ctx.fillRect(Math.round(x + col * scale), Math.round(y + row * scale), Math.ceil(scale), Math.ceil(scale))
+      }
+    }
+  }
+}
+
 function drawHud(
   ctx: CanvasRenderingContext2D,
   project: Project,
-  state: GameState
+  state: GameState,
+  offsetX = 0,
+  offsetY = 0
 ): void {
   if (project.rules.health !== 'hearts') return
   const total = project.rules.hearts
   const size = 12
   const gap = 4
   for (let i = 0; i < total; i++) {
-    const x = 10 + i * (size + gap)
-    const y = 10
-    const full = i < state.hp
-    ctx.fillStyle = PALETTE.ink
-    ctx.fillRect(x, y + 2, size, size - 4)
-    ctx.fillRect(x + 2, y, size - 4, size)
-    ctx.fillStyle = full ? PALETTE.roof : PALETTE.stoneDark
-    ctx.fillRect(x + 2, y + 2, size - 4, size - 6)
-    ctx.fillRect(x + 4, y + 2, size - 8, size - 4)
+    drawHeart(ctx, offsetX + 10 + i * (size + gap), offsetY + 10, size, i < state.hp)
   }
 }
 
@@ -1971,21 +2010,36 @@ function drawFight(
   useText(ctx, project, 9)
   ctx.fillStyle = look.body
   writeText(ctx, t('HP'), Math.round(width * 0.5) + 8, Math.round(height * 0.5) + 26)
-  drawHpBar(
-    ctx,
-    look,
-    Math.round(width * 0.5) + 30,
-    Math.round(height * 0.5) + 26,
-    62,
-    fight.heroHp,
-    fight.heroMax
-  )
-  writeText(
-    ctx,
-    `${fight.heroHp}/${fight.heroMax}`,
-    Math.round(width * 0.5) + 100,
-    Math.round(height * 0.5) + 26
-  )
+  if (fight.heroHeart) {
+    // Hearts, not a number: the same hearts the world shows, in the hero's card.
+    const size = 12
+    const gap = 4
+    for (let i = 0; i < fight.heroMax; i++) {
+      drawHeart(
+        ctx,
+        Math.round(width * 0.5) + 30 + i * (size + gap),
+        Math.round(height * 0.5) + 24,
+        size,
+        i < fight.heroHp
+      )
+    }
+  } else {
+    drawHpBar(
+      ctx,
+      look,
+      Math.round(width * 0.5) + 30,
+      Math.round(height * 0.5) + 26,
+      62,
+      fight.heroHp,
+      fight.heroMax
+    )
+    writeText(
+      ctx,
+      `${fight.heroHp}/${fight.heroMax}`,
+      Math.round(width * 0.5) + 100,
+      Math.round(height * 0.5) + 26
+    )
+  }
 
   // The bottom half is the two boxes of the menu: the log on the left, the moves
   // on the right, like the games of that era.
@@ -2096,7 +2150,7 @@ export function drawScene(
   }
   drawDialogue(ctx, project, state, worldWidth, worldHeight, options.now)
   drawAsk(ctx, project, state, worldWidth, worldHeight)
-  drawHud(ctx, project, state)
+  drawHud(ctx, project, state, offsetX, offsetY)
   // The name of the area belongs to the world: the bag, the journal and the menu
   // are screens over it, and a card floating on top of them would be a pane of
   // glass in a window.
