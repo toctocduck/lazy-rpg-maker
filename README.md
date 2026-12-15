@@ -1279,7 +1279,8 @@ a paragraph and is the honest thing to do.
 - Read for ideas only, no code taken: **levy-street/pokemon-claude-red** (no
   licence stated — its 320×180 framebuffer idea was already this maker's),
   **blackscythe123/FireRed-RPG** (no licence stated — its tall-grass random
-  encounters and trainer sightlines are planned, not yet here),
+  encounters are here since 0.61.0; its trainer sightlines are planned as an
+  optional per-project rule (off by default), not yet here),
   **jamescastells/pokemonHTML** (no licence stated — warps and ledges were
   already edge portals here; its per-location `music` line is now the song of a
   scene in the World window), **akaiHuang/canvas-8bit-game-engine** (the
@@ -1288,11 +1289,11 @@ a paragraph and is the honest thing to do.
   **roblouie/gameboy-emulator** (no licence stated — the 160×144, four-colour,
   four-channel facts were already the shape of the screen and the sound).
   **MIT** and read but not copied, because this maker embeds no engine: **melonJS**
-  (tilemap and pixel-perfect camera; its freeze/hit-stop on a hit is planned)
+  (tilemap and pixel-perfect camera are already the shape here; its freeze/hit-stop on a hit is here since 0.62.0)
   and **devshareacademy/monster-tamer** (game states, dialogs, inventory — the
   state object here already has that shape). **RPGReactor** (MIT) was read for
-  its collapsible event blocks: the step list of a cutscene is flat today, and
-  grouping and copy-paste between scenes are planned.
+  its collapsible event blocks: grouping of the cutscene steps and
+  copy-paste between scenes are here since 0.62.0.
 
 Those are the works that were read, and they are named here because a licence or a
 plain sense of fairness asks for it. The application carries no runtime dependency
