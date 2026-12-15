@@ -118,6 +118,23 @@ describe('scheduling a note with an envelope', () => {
     expect(linears.some((ramp) => ramp.value > level * 0.9 && ramp.time > 0.1)).toBe(true)
   })
 
+  it('sweeps even when the channel has a voice of its own', () => {
+    // Every melody channel of a real project carries a voice, so an envelope that
+    // only shaped "plain oscillators" never shaped anything at all.
+    const song = emptySong('m1', 'T')
+    const track = song.tracks[0]
+    track.voice = 'ocarina'
+    track.envelope = { on: true, start: 15, direction: 'down', length: 3 }
+    track.patterns[0].notes = [{ row: 0, length: 4, pitch: 60, drum: null }]
+    const { ctx, ramps } = recordingContext()
+    schedulePattern(ctx, ctx.createGain() as AudioNode, song, track, track.patterns[0], 0)
+    const linears = ramps.filter((ramp) => ramp.kind === 'linear')
+    expect(linears[0].value).toBeCloseTo(level, 5)
+    // The sweep reaches silence inside the note (0.22 s), not only at the release
+    // that follows it (0.57 s), which is the only 0 a voice leaves behind.
+    expect(linears.some((ramp) => ramp.value === 0 && ramp.time < 0.4)).toBe(true)
+  })
+
   it('holds the note softly when the envelope is off', () => {
     const linears = oneNote({ on: false, start: 15, direction: 'down', length: 3 }).filter(
       (ramp) => ramp.kind === 'linear'

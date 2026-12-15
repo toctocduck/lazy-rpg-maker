@@ -33,8 +33,10 @@ async function sizeOf(): Promise<{ files: number; bytes: number }> {
   for (const name of SAMPLED_INSTRUMENTS) {
     try {
       const stat = await fs.stat(join(dir(), `${name}.js`))
-      files++
-      bytes += stat.size
+      if (stat.size > 0) {
+        files++
+        bytes += stat.size
+      }
     } catch {
       /* not there yet */
     }
@@ -49,28 +51,37 @@ export async function bankStatus(): Promise<BankStatus> {
 
 /** Downloads the instruments, one by one, and says how far it has come. */
 export async function bankDownload(
-  send: (progress: { status: 'file' | 'done' | 'error'; name?: string; loaded?: number; total?: number; message?: string }) => void
+  send: (progress: {
+    status: 'file' | 'done' | 'error'
+    name?: string
+    loaded?: number
+    total?: number
+    message?: string
+  }) => void
 ): Promise<void> {
   if (busy) return
   busy = true
   try {
     await fs.mkdir(dir(), { recursive: true })
-    const known = await sizeOf()
     let index = 0
     for (const name of SAMPLED_INSTRUMENTS) {
       index++
-      const path = join(dir(), `${name}.js`)
+      const target = join(dir(), `${name}.js`)
       try {
-        await fs.stat(path)
-        send({ status: 'file', name, loaded: index, total: SAMPLED_INSTRUMENTS.length })
-        continue
+        const stat = await fs.stat(target)
+        if (stat.size > 0) {
+          send({ status: 'file', name, loaded: index, total: SAMPLED_INSTRUMENTS.length })
+          continue
+        }
       } catch {
         /* fetch it */
       }
       const response = await fetch(`${BASE}/${name}-ogg.js`)
       if (!response.ok) throw new Error(`${name}: ${response.status}`)
       const text = await response.text()
-      await fs.writeFile(path, text, 'utf8')
+      const temp = `${target}.${process.pid}.${Date.now()}.tmp`
+      await fs.writeFile(temp, text, 'utf8')
+      await fs.rename(temp, target)
       send({
         status: 'file',
         name,
@@ -78,7 +89,6 @@ export async function bankDownload(
         total: SAMPLED_INSTRUMENTS.length
       })
     }
-    void known
     send({ status: 'done' })
   } catch (error) {
     send({ status: 'error', message: error instanceof Error ? error.message : String(error) })

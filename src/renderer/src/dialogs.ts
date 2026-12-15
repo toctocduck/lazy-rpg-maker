@@ -134,8 +134,6 @@ function button(className: string, label: string): HTMLButtonElement {
  */
 function field(text: string, control: HTMLElement, key?: string): HTMLLabelElement {
   const wrapper = make('label', 'field')
-  // "Name" labels six different things in this window: the third argument names
-  // the one this is, so each of them can be told from the others.
   if (text) control.dataset.field = key ?? englishOf(text)
   wrapper.append(make('span', '', text), control)
   return wrapper
@@ -240,6 +238,14 @@ export function stepName(kind: SceneStepKind): string {
   }
 }
 
+function findCharacterAnywhere(project: Project, id: string) {
+  for (const place of project.places) {
+    const found = place.characters.find((c) => c.id === id)
+    if (found) return found
+  }
+  return undefined
+}
+
 function characterOptions(project: Project): Array<{ value: string; label: string }> {
   return here(project).characters.map((character) => ({
     value: character.id,
@@ -248,9 +254,6 @@ function characterOptions(project: Project): Array<{ value: string; label: strin
 }
 
 // ---------------------------------- world ----------------------------------
-//
-// The map of the scene comes first: it is the thing you look at, and the
-// settings sit beside it, not the other way round.
 
 export interface WorldHandlers {
   resizeMap(cols: number, rows: number): void
@@ -320,7 +323,9 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
     make(
       'p',
       'muted small-text',
-      t('A song set here starts when the hero enters this scene, and plays until another scene sets its own.')
+      t(
+        'A song set here starts when the hero enters this scene, and plays until another scene sets its own.'
+      )
     )
   )
 
@@ -328,12 +333,6 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
   body.append(layout)
 }
 
-/**
- * The scene index: every scene of the project as one row — a hex code, the
- * name, sub-scenes indented under their parent — with a search box on top.
- * Click a row to open the scene in the editor; double-click to open it alone in
- * its own window, the "only this scene" view.
- */
 function sceneIndex(project: Project, handlers: WorldHandlers): HTMLElement {
   const wrap = make('div', 'scene-index')
   wrap.append(make('h3', '', t('Scene index')))
@@ -349,9 +348,11 @@ function sceneIndex(project: Project, handlers: WorldHandlers): HTMLElement {
     for (const place of project.places) {
       const code = placeCode(project, place)
       if (query && !place.name.toLowerCase().includes(query) && !code.includes(query)) continue
-      const row = make(
-        'button',
-        'scene-row' + (place.id === project.activePlaceId ? ' active' : '') + (place.parentId ? ' child' : '')
+      const row = button(
+        'scene-row' +
+          (place.id === project.activePlaceId ? ' active' : '') +
+          (place.parentId ? ' child' : ''),
+        ''
       )
       row.dataset.place = place.id
       row.dataset.code = code
@@ -377,13 +378,6 @@ export function openSceneWindow(project: Project, place: Place): void {
   openDialog('scene-overlay')
 }
 
-/**
- * All the scenes on one plane, the way a world editor shows them: one small
- * picture of each map, named, and the links between them as dashed lines — a
- * portal that opens into another scene is a line from its cell to the arrival
- * cell. The spawn points are circles on the pictures: where a portal drops the
- * hero, and where the hero starts.
- */
 function planeOfScenes(project: Project, handlers: WorldHandlers): HTMLElement {
   const wrap = make('div', 'plane-wrap')
   wrap.append(make('h3', '', t('All the scenes, on one plane')))
@@ -421,11 +415,15 @@ function planeOfScenes(project: Project, handlers: WorldHandlers): HTMLElement {
       ctx.imageSmoothingEnabled = false
       for (let row = 0; row < one.map.rows; row++) {
         for (let col = 0; col < one.map.cols; col++) {
-          ctx.drawImage(tileImage(tileAt(one.map, col, row), 0), col * SCALE, row * SCALE, SCALE, SCALE)
+          ctx.drawImage(
+            tileImage(tileAt(one.map, col, row), 0),
+            col * SCALE,
+            row * SCALE,
+            SCALE,
+            SCALE
+          )
         }
       }
-      // Spawn points as circles: where a portal into this scene drops the hero
-      // (gold), and where the hero starts (mint).
       const ring = (col: number, row: number, colour: string): void => {
         ctx.strokeStyle = colour
         ctx.lineWidth = 1.5
@@ -435,7 +433,8 @@ function planeOfScenes(project: Project, handlers: WorldHandlers): HTMLElement {
       }
       for (const from of project.places) {
         for (const portal of from.portals) {
-          if (portal.placeId === one.id) ring(portal.toCol, portal.toRow, '#e8c451')
+          const destId = portal.placeId ?? from.id
+          if (destId === one.id) ring(portal.toCol, portal.toRow, '#e8c451')
         }
       }
       const hero = one.characters.find((character) => character.kind === 'hero')
@@ -447,8 +446,6 @@ function planeOfScenes(project: Project, handlers: WorldHandlers): HTMLElement {
     plane.append(node)
   })
 
-  // The links between scenes: one dashed line per portal that opens into
-  // another scene, from its cell to the arrival cell.
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   svg.setAttribute('class', 'plane-links')
   svg.setAttribute('width', String(COLS * cellW))
@@ -457,7 +454,7 @@ function planeOfScenes(project: Project, handlers: WorldHandlers): HTMLElement {
     const origin = spots.get(from.id)
     if (!origin) continue
     for (const portal of from.portals) {
-      const target = portal.placeId ? spots.get(portal.placeId) : null
+      const target = portal.placeId && portal.placeId !== from.id ? spots.get(portal.placeId) : null
       if (!target) continue
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line')
       line.setAttribute('x1', String(origin.x + (portal.col + 0.5) * SCALE))
@@ -471,11 +468,6 @@ function planeOfScenes(project: Project, handlers: WorldHandlers): HTMLElement {
   return wrap
 }
 
-/**
- * The scene drawn whole: every cell of the map, as the game will show it. The
- * view is the picture of the world and nothing else, so a maker paints here and
- * reads the numbers beside it.
- */
 function mapView(place: Place): HTMLCanvasElement {
   const canvas = make('canvas', 'world-canvas')
   canvas.width = place.map.cols * ART_TILE
@@ -493,58 +485,38 @@ function mapView(place: Place): HTMLCanvasElement {
 
 // ---------------------------------- scenes ---------------------------------
 
-/**
- * Where a step lives: one index per level, so `[2]` is the third step of the
- * scene and `[2, 0]` is the first step inside the group at index 2.
- */
 export type StepPath = number[]
 
 export interface SceneHandlers {
   addScene(): void
-  /** A scene is a story beat or a fight: the kind decides how it is checked. */
   setSceneKind(id: string, kind: SceneKind): void
-  /** The "ask an AI" link, next to the lines of a scene. */
   askAi(): void
   removeScene(id: string): void
   renameScene(id: string, name: string): void
   setSceneTransition(id: string, transition: TransitionId | null): void
-  /** The song a scene starts, or null to let the one playing play on. */
   setSceneSong(id: string, song: string | null): void
-  /** Opens the list of songs for the scene being edited. */
   pickSceneSong(id: string): void
-  /** Adds a step at the end of the scene. */
   addStep(sceneId: string): void
-  /** Adds an empty group at the end of the scene. */
   addGroup(sceneId: string): void
-  /** Adds a step at the end of the group at `groupPath`. */
   addStepToGroup(sceneId: string, groupPath: StepPath): void
   removeStep(sceneId: string, path: StepPath): void
   moveStep(sceneId: string, path: StepPath, delta: number): void
   changeStep(sceneId: string, path: StepPath, step: SceneStep): void
-  /** Copies the step at `path` — a whole group, when it is one — to paste later. */
   copyStep(sceneId: string, path: StepPath): void
-  /** Pastes the copied steps after `after`, in the list that holds it. */
   pasteSteps(sceneId: string, after: StepPath): void
-  /** Opens the file picker for a picture: it lands in the scene being edited. */
   importPicture(): void
 }
 
-/** Which scene and which step the window is showing. It survives a rebuild. */
 let openSceneId: string | null = null
 let openPath: StepPath = [0]
 
-/** Groups folded shut in the list, by path ("2", "2.1"). Purely a view state. */
 const folded = new Set<string>()
-
-/** Steps copied from any scene, ready to paste. Never saved to the project. */
 let stepClipboard: SceneStep[] = []
 
-/** Puts steps on the editor clipboard. */
 export function setStepClipboard(steps: SceneStep[]): void {
   stepClipboard = steps
 }
 
-/** What is on the editor clipboard right now. */
 export function getStepClipboard(): SceneStep[] {
   return stepClipboard
 }
@@ -553,7 +525,6 @@ function samePath(a: StepPath, b: StepPath): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index])
 }
 
-/** Cuts a path back to where it still exists, so a rebuild never points at air. */
 function clampPath(steps: SceneStep[], path: StepPath): StepPath {
   let list = steps
   const out: StepPath = []
@@ -567,7 +538,6 @@ function clampPath(steps: SceneStep[], path: StepPath): StepPath {
   return out.length ? out : [0]
 }
 
-/** The step the window is on, for a file that arrives from the picker. */
 export function currentStep(): { sceneId: string; path: StepPath } | null {
   if (!openSceneId) return null
   return { sceneId: openSceneId, path: [...openPath] }
@@ -575,7 +545,9 @@ export function currentStep(): { sceneId: string; path: StepPath } | null {
 
 function summary(project: Project, step: SceneStep): string {
   const who = (id: string): string => {
-    const character = here(project).characters.find((entry) => entry.id === id)
+    const character =
+      here(project).characters.find((entry) => entry.id === id) ??
+      findCharacterAnywhere(project, id)
     return character ? `${id} · ${t(CHARACTERS[character.kind].name)}` : `${id} (?)`
   }
   switch (step.kind) {
@@ -630,30 +602,50 @@ function stepEditor(
   )
   kind.addEventListener('change', () => {
     const chosen = kind.value as SceneStepKind
-    const fallback: SceneStep = chosen === 'say'
-      ? { kind: 'say', speaker: '', lines: [''] }
-      : chosen === 'logo'
-        ? { kind: 'logo', text: project.name, duration: 1.4 }
-      : chosen === 'picture'
-        ? { kind: 'picture', pictureId: project.pictures[0]?.id ?? '', fit: 'contain', duration: 2 }
-
-      : chosen === 'face'
-        ? { kind: 'face', characterId: here(project).characters[0]?.id ?? '', direction: 'down' }
-        : chosen === 'move'
-          ? { kind: 'move', characterId: here(project).characters[0]?.id ?? '', col: 0, row: 0, duration: 0.8 }
-          : chosen === 'appear' || chosen === 'disappear'
-            ? { kind: chosen, characterId: here(project).characters[0]?.id ?? '', effect: 'fade', duration: 0.6 }
-            : chosen === 'fade'
-              ? { kind: 'fade', colour: 'black', alpha: 1, duration: 0.5 }
-              : chosen === 'shake'
-                ? { kind: 'shake', strength: 3, duration: 0.4 }
-                : chosen === 'look'
-                  ? { kind: 'look', col: 0, row: 0, duration: 0.8 }
-                  : chosen === 'music'
-                    ? { kind: 'music', songId: project.music.songs[0]?.id ?? null }
-                    : chosen === 'group'
-                      ? { kind: 'group', name: t('New group'), steps: [] }
-                      : { kind: 'wait', duration: 0.5 }
+    const fallback: SceneStep =
+      chosen === 'say'
+        ? { kind: 'say', speaker: '', lines: [''] }
+        : chosen === 'logo'
+          ? { kind: 'logo', text: project.name, duration: 1.4 }
+          : chosen === 'picture'
+            ? {
+                kind: 'picture',
+                pictureId: project.pictures[0]?.id ?? '',
+                fit: 'contain',
+                duration: 2
+              }
+            : chosen === 'face'
+              ? {
+                  kind: 'face',
+                  characterId: here(project).characters[0]?.id ?? '',
+                  direction: 'down'
+                }
+              : chosen === 'move'
+                ? {
+                    kind: 'move',
+                    characterId: here(project).characters[0]?.id ?? '',
+                    col: 0,
+                    row: 0,
+                    duration: 0.8
+                  }
+                : chosen === 'appear' || chosen === 'disappear'
+                  ? {
+                      kind: chosen,
+                      characterId: here(project).characters[0]?.id ?? '',
+                      effect: 'fade',
+                      duration: 0.6
+                    }
+                  : chosen === 'fade'
+                    ? { kind: 'fade', colour: 'black', alpha: 1, duration: 0.5 }
+                    : chosen === 'shake'
+                      ? { kind: 'shake', strength: 3, duration: 0.4 }
+                      : chosen === 'look'
+                        ? { kind: 'look', col: 0, row: 0, duration: 0.8 }
+                        : chosen === 'music'
+                          ? { kind: 'music', songId: project.music.songs[0]?.id ?? null }
+                          : chosen === 'group'
+                            ? { kind: 'group', name: t('New group'), steps: [] }
+                            : { kind: 'wait', duration: 0.5 }
     change(fallback)
   })
   box.append(field(t('What happens'), kind))
@@ -686,7 +678,10 @@ function stepEditor(
     text.addEventListener('change', () => change({ ...step, text: text.value.trim() }))
     const duration = numberInput(step.duration, 0.1, 20)
     duration.step = '0.1'
-    duration.addEventListener('change', () => change({ ...step, duration: Number(duration.value) }))
+    duration.value = String(step.duration)
+    duration.addEventListener('change', () =>
+      change({ ...step, duration: Math.max(0.1, Number(duration.value) || 0.5) })
+    )
     box.append(field(t('The words on the card'), text), field(t('Seconds'), duration))
     return box
   }
@@ -702,8 +697,6 @@ function stepEditor(
       ],
       step.pictureId
     )
-    // The browser of the assets is this list: it shows what a world has, with
-    // the size of each file, and the import button beside it adds another.
     picture.dataset.field = 'Picture'
     picture.addEventListener('change', () => change({ ...step, pictureId: picture.value }))
     const fit = selectOf(
@@ -714,7 +707,10 @@ function stepEditor(
     fit.addEventListener('change', () => change({ ...step, fit: fit.value as PictureFit }))
     const duration = numberInput(step.duration, 0.1, 20)
     duration.step = '0.1'
-    duration.addEventListener('change', () => change({ ...step, duration: Number(duration.value) }))
+    duration.value = String(step.duration)
+    duration.addEventListener('change', () =>
+      change({ ...step, duration: Math.max(0.1, Number(duration.value) || 0.5) })
+    )
     box.append(
       field(t('Picture'), picture),
       field(t('How it fills the frame'), fit),
@@ -729,7 +725,10 @@ function stepEditor(
   if (step.kind === 'wait') {
     const duration = numberInput(step.duration, 0.1, 20)
     duration.step = '0.1'
-    duration.addEventListener('change', () => change({ ...step, duration: Number(duration.value) }))
+    duration.value = String(step.duration)
+    duration.addEventListener('change', () =>
+      change({ ...step, duration: Math.max(0.1, Number(duration.value) || 0.5) })
+    )
     box.append(field(t('Seconds'), duration))
     return box
   }
@@ -746,20 +745,34 @@ function stepEditor(
       change({ ...step, colour: colour.value === 'white' ? 'white' : 'black' })
     )
     const alpha = numberInput(step.alpha * 10, 0, 10)
-    alpha.addEventListener('change', () => change({ ...step, alpha: Number(alpha.value) / 10 }))
+    alpha.addEventListener('change', () =>
+      change({ ...step, alpha: Math.min(1, Math.max(0, Number(alpha.value) / 10)) })
+    )
     const duration = numberInput(step.duration, 0.1, 20)
     duration.step = '0.1'
-    duration.addEventListener('change', () => change({ ...step, duration: Number(duration.value) }))
-    box.append(field(t('Colour'), colour), field(t('How dark'), alpha), field(t('Seconds'), duration))
+    duration.value = String(step.duration)
+    duration.addEventListener('change', () =>
+      change({ ...step, duration: Math.max(0.1, Number(duration.value) || 0.5) })
+    )
+    box.append(
+      field(t('Colour'), colour),
+      field(t('How dark'), alpha),
+      field(t('Seconds'), duration)
+    )
     return box
   }
 
   if (step.kind === 'shake') {
     const strength = numberInput(step.strength, 1, 8)
-    strength.addEventListener('change', () => change({ ...step, strength: Number(strength.value) }))
+    strength.addEventListener('change', () =>
+      change({ ...step, strength: Math.max(1, Number(strength.value) || 1) })
+    )
     const duration = numberInput(step.duration, 0.1, 20)
     duration.step = '0.1'
-    duration.addEventListener('change', () => change({ ...step, duration: Number(duration.value) }))
+    duration.value = String(step.duration)
+    duration.addEventListener('change', () =>
+      change({ ...step, duration: Math.max(0.1, Number(duration.value) || 0.5) })
+    )
     box.append(field(t('Strength'), strength), field(t('Seconds'), duration))
     return box
   }
@@ -769,9 +782,12 @@ function stepEditor(
     const row = numberInput(step.row, 0, here(project).map.rows - 1)
     const duration = numberInput(step.duration, 0.1, 20)
     duration.step = '0.1'
+    duration.value = String(step.duration)
     col.addEventListener('change', () => change({ ...step, col: Number(col.value) }))
     row.addEventListener('change', () => change({ ...step, row: Number(row.value) }))
-    duration.addEventListener('change', () => change({ ...step, duration: Number(duration.value) }))
+    duration.addEventListener('change', () =>
+      change({ ...step, duration: Math.max(0.1, Number(duration.value) || 0.5) })
+    )
     box.append(field(t('Column'), col), field(t('Row'), row), field(t('Seconds'), duration))
     return box
   }
@@ -787,7 +803,9 @@ function stepEditor(
     song.addEventListener('change', () => change({ ...step, songId: song.value || null }))
     box.append(field(t('Which song'), song))
     if (!project.music.songs.length) {
-      box.append(make('p', 'muted', t('There are no songs yet: the music window makes the first one.')))
+      box.append(
+        make('p', 'muted', t('There are no songs yet: the music window makes the first one.'))
+      )
     }
     return box
   }
@@ -801,14 +819,20 @@ function stepEditor(
       make(
         'p',
         'muted',
-        t('The steps inside the group are listed under it. Fold the group in the list to hide them.')
+        t(
+          'The steps inside the group are listed under it. Fold the group in the list to hide them.'
+        )
       )
     )
     return box
   }
 
-  // Everything left has a character in it.
-  if (step.kind !== 'appear' && step.kind !== 'disappear' && step.kind !== 'move' && step.kind !== 'face') {
+  if (
+    step.kind !== 'appear' &&
+    step.kind !== 'disappear' &&
+    step.kind !== 'move' &&
+    step.kind !== 'face'
+  ) {
     return box
   }
   const who = selectOf(characterOptions(project), step.characterId)
@@ -817,7 +841,7 @@ function stepEditor(
 
   if (step.kind === 'appear' || step.kind === 'disappear') {
     const effect = selectOf(
-      ACTOR_EFFECTS.map((entry) => ({ value: entry, label: t(effectName(entry)) })),
+      ACTOR_EFFECTS.map((entry) => ({ value: entry, label: effectName(entry) })),
       step.effect
     )
     effect.addEventListener('change', () =>
@@ -825,7 +849,10 @@ function stepEditor(
     )
     const duration = numberInput(step.duration, 0.1, 20)
     duration.step = '0.1'
-    duration.addEventListener('change', () => change({ ...step, duration: Number(duration.value) }))
+    duration.value = String(step.duration)
+    duration.addEventListener('change', () =>
+      change({ ...step, duration: Math.max(0.1, Number(duration.value) || 0.5) })
+    )
     box.append(field(t('Effect'), effect), field(t('Seconds'), duration))
     return box
   }
@@ -835,9 +862,12 @@ function stepEditor(
     const row = numberInput(step.row, 0, here(project).map.rows - 1)
     const duration = numberInput(step.duration, 0.1, 20)
     duration.step = '0.1'
+    duration.value = String(step.duration)
     col.addEventListener('change', () => change({ ...step, col: Number(col.value) }))
     row.addEventListener('change', () => change({ ...step, row: Number(row.value) }))
-    duration.addEventListener('change', () => change({ ...step, duration: Number(duration.value) }))
+    duration.addEventListener('change', () =>
+      change({ ...step, duration: Math.max(0.1, Number(duration.value) || 0.5) })
+    )
     box.append(field(t('Column'), col), field(t('Row'), row), field(t('Seconds'), duration))
     return box
   }
@@ -882,25 +912,24 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
 
   const scene = project.scenes.find((entry) => entry.id === openSceneId)
   if (!scene) {
-    detail.append(make('p', 'muted', t('No scenes yet. A scene is a cutscene: steps played in order.')))
+    detail.append(
+      make('p', 'muted', t('No scenes yet. A scene is a cutscene: steps played in order.'))
+    )
     return
   }
 
   const name = textInput(scene.name)
-  name.addEventListener('change', () => handlers.renameScene(scene.id, name.value.trim() || scene.id))
+  name.addEventListener('change', () =>
+    handlers.renameScene(scene.id, name.value.trim() || scene.id)
+  )
 
   const transition = selectOf(transitionOptions(), scene.transition ?? '')
   transition.addEventListener('change', () =>
     handlers.setSceneTransition(scene.id, (transition.value || null) as TransitionId | null)
   )
 
-  // The music of the scene, shown as the one line that matters: which song, or
-  // that nothing changes. The list itself is a window of its own.
   const tune = project.music.songs.find((song) => song.id === scene.song)
-  const song = button(
-    'ghost small',
-    `${tune ? tune.name : t('The music plays on')} ▾`
-  )
+  const song = button('ghost small', `${tune ? tune.name : t('The music plays on')} ▾`)
   song.dataset.act = 'pick-scene-song'
   song.addEventListener('click', () => handlers.pickSceneSong(scene.id))
 
@@ -925,27 +954,23 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
       make(
         'p',
         'muted',
-        t('A battle scene starts when the hero talks to a foe. Choose it in the character card, under Fight scene.')
+        t(
+          'A battle scene starts when the hero talks to a foe. Choose it in the character card, under Fight scene.'
+        )
       )
     )
   }
   if (scene.kind === 'title') {
     detail.append(
-      make(
-        'p',
-        'muted',
-        t('The opening plays before the menu. Only the first one counts.')
-      )
+      make('p', 'muted', t('The opening plays before the menu. Only the first one counts.'))
     )
   }
 
   openPath = clampPath(scene.steps, openPath)
 
-  // The steps, groups included: a group row folds its children, and every row
-  // can be copied — the copy pastes in this scene or any other.
   const stepsBox = make('div', 'steps')
-  const renderRows = (list: SceneStep[], base: StepPath): void => {
-    list.forEach((step, index) => {
+  const renderRows = (rowsList: SceneStep[], base: StepPath): void => {
+    rowsList.forEach((step, index) => {
       const path = [...base, index]
       const row = make('div', `step${samePath(path, openPath) ? ' active' : ''}`)
       row.dataset.depth = String(base.length)
@@ -971,14 +996,16 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
         buildScenes(project, handlers)
       })
       const copy = button('tiny copy', t('Copy'))
-      copy.title = t('Copy this step — a whole group, when it is one — to paste it in any scene')
+      copy.title = t(
+        'Copy this step — a whole group, when it is one — to paste it in any scene'
+      )
       copy.addEventListener('click', () => handlers.copyStep(scene.id, path))
       const up = button('tiny', '↑')
       up.disabled = index === 0
       up.title = t('Move up')
       up.addEventListener('click', () => handlers.moveStep(scene.id, path, -1))
       const down = button('tiny', '↓')
-      down.disabled = index === list.length - 1
+      down.disabled = index === rowsList.length - 1
       down.title = t('Move down')
       down.addEventListener('click', () => handlers.moveStep(scene.id, path, 1))
       const cut = button('tiny danger', '×')
@@ -1035,7 +1062,6 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
   )
 }
 
-/** Opens a window and remembers what is inside it. */
 export function openDialog(id: string): void {
   const view = viewOfDialog(id)
   if (view) {
@@ -1061,16 +1087,9 @@ export function isDialogOpen(id: string): boolean {
 }
 
 // ----------------------------------- views ----------------------------------
-//
-// The work is a handful of views of the same game — the scene you paint, the map
-// of the story, the music, the rules — and they are all the same size on the
-// screen, one at a time, from a single bar. A window that used to be an overlay
-// now answers through the same three functions, so every caller stayed as it was.
 
-/** The views: the scene, and the windows that were overlays and are now peers. */
 export type ViewId = 'scene' | 'trame' | 'world' | 'scenes' | 'quests' | 'music' | 'rules' | 'bag'
 
-/** The dialog id each view used to have. */
 const DIALOG_OF_VIEW: Record<ViewId, string | null> = {
   scene: null,
   trame: 'trame-overlay',
@@ -1093,25 +1112,18 @@ function viewOfDialog(id: string): ViewId | null {
   return null
 }
 
-/** Which view the window is showing. The scene, unless somebody asked for more. */
 export function currentViewId(): ViewId {
   return currentView
 }
 
-/**
- * Something to do when a view is left: the music stops playing, a window puts
- * its cursor away. Registered once, by whoever owns the sound.
- */
 export function onLeaveView(view: ViewId, hook: () => void): void {
   leaveHooks.set(view, hook)
 }
 
-/** Something to do once a view is on screen: the canvas measures itself again. */
 export function onEnterView(view: ViewId, hook: () => void): void {
   enterHooks.set(view, hook)
 }
 
-/** Shows one view and hides the rest, and moves the bar with it. */
 export function showView(view: ViewId): void {
   if (view === currentView) return
   closeContextMenu()
@@ -1126,17 +1138,13 @@ export function showView(view: ViewId): void {
     tab.classList.toggle('active', active)
     tab.setAttribute('aria-current', active ? 'page' : 'false')
   }
-  // The canvas was hidden while the view was elsewhere: it has to measure itself
-  // again before the next frame, or the grid lands somewhere else.
   enterHooks.get(view)?.()
 }
 
-/** Picks which step the window is showing, after adding or moving one. */
 export function showStep(path: StepPath): void {
   openPath = [...path]
 }
 
-/** The scene the window is showing, for the "play this scene" button. */
 export function shownScene(): string | null {
   return openSceneId
 }
@@ -1146,7 +1154,6 @@ export function resetShownScene(): void {
   openPath = [0]
 }
 
-/** Only used by the tests to be sure a step is never drawn without its name. */
 export function allStepNames(): string[] {
   return STEP_KINDS.map((kind) => stepName(kind))
 }
@@ -1155,7 +1162,6 @@ export { transitionName }
 
 // ------------------------------- portal wizard -------------------------------
 
-/** What the wizard is filling in, while it is open. */
 let draft: {
   kind: PortalKind
   toCol: number
@@ -1169,17 +1175,9 @@ let draft: {
 export interface PortalWizardHandlers {
   create(portal: Omit<Portal, 'id'>): void
   cancel(): void
-  /**
-   * Builds the inside of a place that is also a way in — a ship's deck — as a
-   * scene of its own, and says which scene it is and where the hero lands.
-   */
   buildInside?(kind: PortalKind): { placeId: string; col: number; row: number } | null
 }
 
-/**
- * The other end of a path: the opposite border of another scene, at the same
- * distance along it, nudged to the nearest cell the hero can stand on.
- */
 function edgeTarget(
   project: Project,
   start: { col: number; row: number },
@@ -1196,24 +1194,38 @@ function edgeTarget(
   }
 }
 
-/** The first free cell around a point, so a new portal is not born in a wall. */
-function freeCellNear(
-  project: Project,
+/** The first free cell around a point on a given place, so a portal is not born in a wall. */
+function freeCellNearPlace(
+  place: Place,
   col: number,
-  row: number
+  row: number,
+  allowSameCell = false
 ): { col: number; row: number } {
+  if (
+    allowSameCell &&
+    col >= 0 &&
+    row >= 0 &&
+    col < place.map.cols &&
+    row < place.map.rows &&
+    !isSolidTile(tileAt(place.map, col, row))
+  ) {
+    return { col, row }
+  }
   for (let radius = 1; radius <= 8; radius++) {
     for (let dy = -radius; dy <= radius; dy++) {
       for (let dx = -radius; dx <= radius; dx++) {
         const c = col + dx
         const r = row + dy
-        if (c < 0 || r < 0 || c >= here(project).map.cols || r >= here(project).map.rows) continue
-        if (c === col && r === row) continue
-        if (!isSolidTile(tileAt(here(project).map, c, r))) return { col: c, row: r }
+        if (c < 0 || r < 0 || c >= place.map.cols || r >= place.map.rows) continue
+        if (!allowSameCell && c === col && r === row) continue
+        if (!isSolidTile(tileAt(place.map, c, r))) return { col: c, row: r }
       }
     }
   }
-  return { col, row }
+  return {
+    col: Math.max(0, Math.min(place.map.cols - 1, col)),
+    row: Math.max(0, Math.min(place.map.rows - 1, row))
+  }
 }
 
 export function openPortalWizard(
@@ -1222,7 +1234,7 @@ export function openPortalWizard(
   kind: PortalKind,
   handlers: PortalWizardHandlers
 ): void {
-  const free = freeCellNear(project, start.col, start.row)
+  const free = freeCellNearPlace(here(project), start.col, start.row, false)
   draft = {
     kind,
     toCol: free.col,
@@ -1232,9 +1244,6 @@ export function openPortalWizard(
     sceneId: null,
     placeId: null
   }
-  // A path has its other end by definition: the opposite border of another
-  // scene, at the same distance along it. The wizard opens with that already
-  // written, so the maker is not asked a question with one answer.
   if (kind === 'edge') {
     const next = project.places.find((place) => place.id !== here(project).id) ?? here(project)
     const dest = edgeTarget(project, start, next)
@@ -1243,16 +1252,18 @@ export function openPortalWizard(
     draft.toRow = dest.row
     draft.toDirection = dest.toDirection
   }
-  // A door, a stair, a cave or a lift leaves the map it stands in: only the
-  // teleport circle may come out in the same scene, and a ship has an inside of
-  // its own to build. So the rest opens with another scene already chosen, and
-  // the far cell in the middle of it.
   if (kind !== 'edge' && kind !== 'teleport' && kind !== 'ship') {
     const next = project.places.find((place) => place.id !== here(project).id)
     if (next) {
       draft.placeId = next.id
-      draft.toCol = Math.floor(next.map.cols / 2)
-      draft.toRow = Math.floor(next.map.rows / 2)
+      const centre = freeCellNearPlace(
+        next,
+        Math.floor(next.map.cols / 2),
+        Math.floor(next.map.rows / 2),
+        true
+      )
+      draft.toCol = centre.col
+      draft.toRow = centre.row
     }
   }
   drawer = () => drawPortalWizard(project, start, handlers)
@@ -1260,7 +1271,6 @@ export function openPortalWizard(
   openDialog('portal-overlay')
 }
 
-/** Rebuilt on every change: a wizard with a hidden state is a trap. */
 let drawer: (() => void) | null = null
 
 function redrawWizard(): void {
@@ -1297,21 +1307,22 @@ function drawPortalWizard(
     draft.kind = kind.value as PortalKind
     draft.transition = PORTALS[draft.kind].transition
     if (draft.kind === 'edge') {
-      // A path continues into another scene, and the other end is the opposite
-      // border, at the same distance along it.
       const next = project.places.find((place) => place.id !== here(project).id) ?? here(project)
       const dest = edgeTarget(project, start, next)
       draft.placeId = dest.placeId
       draft.toCol = dest.col
       draft.toRow = dest.row
       draft.toDirection = dest.toDirection
+    } else if (draft.kind === 'teleport') {
+      draft.placeId = null
+      const free = freeCellNearPlace(here(project), start.col, start.row, false)
+      draft.toCol = free.col
+      draft.toRow = free.row
     }
     redrawWizard()
   })
   body.append(field(t('Kind of way out'), kind))
 
-  // What this kind of way out does, in its own words: a train only carries you,
-  // and a ship is a place. The author should not have to remember which is which.
   const definition = PORTALS[draft.kind]
   if (definition.card) {
     body.append(make('p', 'muted', t(definition.card)))
@@ -1326,8 +1337,7 @@ function drawPortalWizard(
     )
   }
 
-  // 2. A path continues into another scene: the other end is the opposite border,
-  // at the same distance along it, so the road reads as one road.
+  // 2. Edge portals
   if (draft.kind === 'edge') {
     const from = mapBox(here(project).map)
     if (!onBoxBorder(from, start.col, start.row)) {
@@ -1348,13 +1358,13 @@ function drawPortalWizard(
       draft.toRow = dest.row
       draft.toDirection = dest.toDirection
     }
-    const target = selectOf(
+    const targetSelect = selectOf(
       project.places.map((place) => ({ value: place.id, label: place.name })),
       current.id
     )
-    target.addEventListener('change', () => {
+    targetSelect.addEventListener('change', () => {
       if (!draft) return
-      const place = project.places.find((entry) => entry.id === target.value)
+      const place = project.places.find((entry) => entry.id === targetSelect.value)
       if (!place) return
       const dest = edgeTarget(project, start, place)
       draft.placeId = dest.placeId
@@ -1363,12 +1373,14 @@ function drawPortalWizard(
       draft.toDirection = dest.toDirection
       redrawWizard()
     })
-    body.append(field(t('Continues into'), target))
+    body.append(field(t('Continues into'), targetSelect))
     body.append(
       make(
         'p',
         'muted',
-        t('It comes out at the opposite border, at the same distance along it, facing back into the scene.')
+        t(
+          'It comes out at the opposite border, at the same distance along it, facing back into the scene.'
+        )
       )
     )
     body.append(
@@ -1385,11 +1397,11 @@ function drawPortalWizard(
     )
   }
 
-  // 3. Where it comes out: the scene of arrival, and a map to click. A path has
-  // no numbers to type: its other end is the opposite border, and it is computed.
+  // 3. Where it comes out
   const target = placeById(project, draft.placeId)
+  const sameScene = target.id === here(project).id
   if (draft.kind !== 'edge') {
-    const preview = mapPreview(project, target, start, (col, row) => {
+    const preview = mapPreview(target, sameScene ? start : null, (col, row) => {
       if (!draft) return
       draft.toCol = col
       draft.toRow = row
@@ -1405,11 +1417,15 @@ function drawPortalWizard(
     const toCol = numberInput(draft.toCol, 0, target.map.cols - 1)
     const toRow = numberInput(draft.toRow, 0, target.map.rows - 1)
     toCol.addEventListener('change', () => {
-      if (draft) draft.toCol = Number(toCol.value)
+      if (draft) {
+        draft.toCol = Math.max(0, Math.min(target.map.cols - 1, Number(toCol.value) || 0))
+      }
       redrawWizard()
     })
     toRow.addEventListener('change', () => {
-      if (draft) draft.toRow = Number(toRow.value)
+      if (draft) {
+        draft.toRow = Math.max(0, Math.min(target.map.rows - 1, Number(toRow.value) || 0))
+      }
       redrawWizard()
     })
     const facing = selectOf(
@@ -1423,16 +1439,19 @@ function drawPortalWizard(
     body.append(coords)
   }
 
-  // 3b. A way in with an inside: a scene of its own, and if there is none yet the
-  // wizard builds the deck for you.
+  // 3b. Indoor scene builder (ship)
   if (definition.indoor) {
     body.append(make('h3', '', t('The inside')))
     const inside = placeById(project, draft.placeId)
-    if (inside && inside.id !== here(project).id) {
+    if (draft.placeId && inside.id !== here(project).id) {
       body.append(make('p', 'muted', t('It opens into the scene {name}.', { name: inside.name })))
     } else {
       body.append(
-        make('p', 'warning', t('A ship has an inside of its own. This way in opens onto the scene it stands in.'))
+        make(
+          'p',
+          'warning',
+          t('A ship has an inside of its own. This way in opens onto the scene it stands in.')
+        )
       )
       if (handlers.buildInside) {
         const build = button('ghost small', t('Make the inside of the ship'))
@@ -1450,16 +1469,11 @@ function drawPortalWizard(
     }
   }
 
-  // 4. How it looks going there, and what happens on arrival.
-  // Which scene: the door of a house opens into the house, and this is where a
-  // maker says so. One scene means one choice, so the field only appears when
-  // there is something to choose.
+  // 4. Destination scene selector
   if (project.places.length > 1 && draft.kind !== 'edge') {
     const where = selectOf(
       [
-        ...(draft.kind === 'teleport'
-          ? [{ value: '', label: t('The scene it stands in') }]
-          : []),
+        ...(draft.kind === 'teleport' ? [{ value: '', label: t('The scene it stands in') }] : []),
         ...project.places
           .filter((place) => place.id !== project.activePlaceId)
           .map((place) => ({ value: place.id, label: place.name }))
@@ -1470,11 +1484,15 @@ function drawPortalWizard(
     where.addEventListener('change', () => {
       if (!draft) return
       draft.placeId = where.value || null
-      // The cell of arrival belongs to the scene of arrival: start from its
-      // middle rather than from a coordinate of another map.
-      const target = placeById(project, draft.placeId)
-      draft.toCol = Math.floor(target.map.cols / 2)
-      draft.toRow = Math.floor(target.map.rows / 2)
+      const destPlace = placeById(project, draft.placeId)
+      const free = freeCellNearPlace(
+        destPlace,
+        Math.floor(destPlace.map.cols / 2),
+        Math.floor(destPlace.map.rows / 2),
+        destPlace.id !== here(project).id
+      )
+      draft.toCol = free.col
+      draft.toRow = free.row
       drawer?.()
     })
     body.append(field(t('Which scene'), where))
@@ -1498,31 +1516,30 @@ function drawPortalWizard(
   })
   body.append(field(t('Scene on arrival'), scene))
 
-  // 5. What would go wrong, before it goes wrong.
+  // 5. Validation
   const problems: string[] = []
   if (isSolidTile(tileAt(target.map, draft.toCol, draft.toRow))) {
     if (draft.kind === 'edge') {
-      // The other end of a path is computed, not chosen: a scene whose border is
-      // solid all the way is painted wrong, and the maker should hear it without
-      // the wizard refusing to make the portal they asked for.
       body.append(
         make(
           'p',
           'muted',
-          t('The path arrives on a solid cell. Paint ground there, or the hero ends up inside a wall.')
+          t(
+            'The path arrives on a solid cell. Paint ground there, or the hero ends up inside a wall.'
+          )
         )
       )
     } else {
       problems.push(t('That cell is solid. The hero would arrive inside a wall.'))
     }
   }
-  if (draft.toCol === start.col && draft.toRow === start.row) {
+  if (sameScene && draft.toCol === start.col && draft.toRow === start.row) {
     problems.push(t('A portal that comes out where it starts goes nowhere.'))
   }
   if (here(project).portals.some((p) => p.col === start.col && p.row === start.row)) {
     problems.push(t('There is already a portal on this cell.'))
   }
-  if (definition.indoor && draft.placeId === null) {
+  if (definition.indoor && (draft.placeId === null || draft.placeId === here(project).id)) {
     problems.push(t('A ship needs a scene to open into: its inside.'))
   }
   for (const problem of problems) body.append(make('p', 'warning', problem))
@@ -1550,11 +1567,10 @@ function drawPortalWizard(
   body.append(row)
 }
 
-/** The whole scene, small enough to click, with both ends marked. */
+/** The arrival scene, small enough to click, using its own dimensions (not the origin map's). */
 function mapPreview(
-  project: Project,
   place: Place,
-  start: { col: number; row: number },
+  startInSamePlace: { col: number; row: number } | null,
   onPick: (col: number, row: number) => void
 ): HTMLCanvasElement {
   const scale = Math.min(5, Math.max(2, Math.floor(300 / place.map.cols)))
@@ -1583,13 +1599,13 @@ function mapPreview(
     ctx.fillStyle = 'rgba(0,0,0,0.45)'
     ctx.fillRect(col * scale + 1, row * scale + 1, scale - 2, scale - 2)
   }
-  mark(start.col, start.row, '#e8c451')
+  if (startInSamePlace) mark(startInSamePlace.col, startInSamePlace.row, '#e8c451')
   if (draft) mark(draft.toCol, draft.toRow, '#7ec8a0')
   canvas.addEventListener('click', (event) => {
     const rect = canvas.getBoundingClientRect()
-    const col = Math.floor(((event.clientX - rect.left) / rect.width) * here(project).map.cols)
-    const row = Math.floor(((event.clientY - rect.top) / rect.height) * here(project).map.rows)
-    if (col < 0 || row < 0 || col >= here(project).map.cols || row >= here(project).map.rows) return
+    const col = Math.floor(((event.clientX - rect.left) / rect.width) * place.map.cols)
+    const row = Math.floor(((event.clientY - rect.top) / rect.height) * place.map.rows)
+    if (col < 0 || row < 0 || col >= place.map.cols || row >= place.map.rows) return
     onPick(col, row)
   })
   return canvas
@@ -1600,29 +1616,19 @@ function mapPreview(
 export interface RulesHandlers {
   setRule<K extends keyof Rules>(key: K, value: Rules[K]): void
   setStyle<K extends keyof Style>(key: K, value: Style[K]): void
-  /** The combat mechanic of the world, and the scene that comes with it. */
   setCombat(kind: CombatKind): void
   makeBattleScene(kind: CombatKind): void
-  /** Wild encounters in tall grass: percent per step, and the beasts that appear. */
   setEncounters(chance: number, foes: CharacterKind[]): void
-  /** How the game opens: the menu, and the introduction after a new game. */
   setTitle<K extends keyof TitleConfig>(key: K, value: TitleConfig[K]): void
   makeOpeningScene(): void
-  /** Opens the picker for the logo standing in for the typed title. */
   importLogo(): void
-  /** The clock, and the journal the player can open. */
   setTime<K extends keyof TimeConfig>(key: K, value: TimeConfig[K]): void
   setJournal(enabled: boolean): void
-  /** How the menu of the game looks. */
   setMenu(style: MenuStyle): void
-  /** The songs of the world: whether they play, and which one starts. */
   setMusic(enabled: boolean): void
   setDefaultSong(id: string | null): void
-  /** Opens the window where the songs are written. */
   openMusic(): void
-  /** Opens the list of songs, to hear one before making it the theme. */
   pickDefaultSong(): void
-  /** The flags: what the story remembers between one scene and the next. */
   addFlag(): void
   changeFlag(id: string, patch: Partial<Flag>): void
   removeFlag(id: string): void
@@ -1643,7 +1649,6 @@ export function waterName(rule: WaterRule): string {
   }
 }
 
-/** One line for each thing the checks found. */
 export function issueText(issue: Issue): string {
   switch (issue.key) {
     case 'portal-in-wall':
@@ -1700,7 +1705,10 @@ export function issueText(issue: Issue): string {
     case 'quest-no-fight':
       return t('The quest {name} asks to beat {target}, who has no battle scene.', issue.values)
     case 'ride-gives':
-      return t('{name} can be ridden and also holds an item. The action key mounts, so the item never comes out.', issue.values)
+      return t(
+        '{name} can be ridden and also holds an item. The action key mounts, so the item never comes out.',
+        issue.values
+      )
     case 'float-without-water':
       return t('{name} floats, but this world has no water.', issue.values)
     case 'two-in-a-cell':
@@ -1724,13 +1732,18 @@ export function issueText(issue: Issue): string {
       return issue.values.where === 'water'
         ? t('{name} belongs in the water, and it is standing somewhere else.', issue.values)
         : issue.values.where === 'building'
-          ? t('{name} belongs on a wall of a building, and it is hanging somewhere else.', issue.values)
+          ? t(
+              '{name} belongs on a wall of a building, and it is hanging somewhere else.',
+              issue.values
+            )
           : t('{name} belongs on land, and it is standing somewhere else.', issue.values)
     case 'hero-never-moves':
       return t('The hero is set to never move: the player could not take a step.')
     case 'hero-water-clash':
       return issue.values.mode === 'water'
-        ? t('The hero can only walk in the water, and the water rule stops anybody from entering it.')
+        ? t(
+            'The hero can only walk in the water, and the water rule stops anybody from entering it.'
+          )
         : t('The hero cannot walk on water, so the rule for water has nothing to work on.')
     case 'hero-hidden':
       return t('The hero is always on the map: a condition on the hero does nothing.')
@@ -1755,15 +1768,10 @@ export function sceneKindName(kind: SceneKind): string {
   return t('A story beat')
 }
 
-/**
- * The name of a combat mechanic. The catalogue keeps the English; t() turns it
- * into the language the author is reading.
- */
 export function combatName(kind: CombatKind): string {
   return t(COMBAT_SYSTEMS[kind].name)
 }
 
-/** The extra art a mechanic asks for, said plainly. */
 export function spriteNeedName(sprite: CombatSprite): string {
   if (sprite === 'creature') return t('A battle sheet for each creature')
   if (sprite === 'weapon') return t('A battle sheet for each weapon and each foe')
@@ -1771,7 +1779,6 @@ export function spriteNeedName(sprite: CombatSprite): string {
   return t('No extra art needed')
 }
 
-/** The tab bar of the rules window: one panel per group, all of them in the page. */
 export type RulesTab =
   | 'water'
   | 'combat'
@@ -1783,10 +1790,8 @@ export type RulesTab =
   | 'story'
   | 'checks'
 
-/** The tab that is open: a setting may rebuild the window, and it must stay put. */
 let activeTab: RulesTab = 'water'
 
-/** Opens the rules on a tab of somebody else's choosing: the water, the checks. */
 export function showRulesTab(tab: RulesTab): void {
   activeTab = tab
 }
@@ -1838,18 +1843,13 @@ function rulesTabs(body: HTMLElement): Record<RulesTab, HTMLElement> {
   return panels
 }
 
-/** What a flag holds, in the words of a maker rather than of a programmer. */
 function flagKindName(kind: Flag['kind']): string {
   if (kind === 'number') return t('A number')
   if (kind === 'text') return t('A word')
   return t('Yes or no')
 }
 
-/** The starting value, typed as the flag it belongs to. */
-function startControl(
-  flag: Flag,
-  onChange: (value: FlagValue) => void
-): HTMLElement {
+function startControl(flag: Flag, onChange: (value: FlagValue) => void): HTMLElement {
   if (flag.kind === 'number') {
     const input = numberInput(typeof flag.start === 'number' ? flag.start : 0, -999, 999)
     input.addEventListener('change', () => onChange(Math.round(Number(input.value) || 0)))
@@ -1872,7 +1872,6 @@ function startControl(
   return select
 }
 
-/** One flag: what it is called, what it holds, and where it starts. */
 function flagRow(flag: Flag, handlers: RulesHandlers): HTMLElement {
   const row = make('div', 'flag-row')
   const name = textInput(flag.name)
@@ -1891,8 +1890,6 @@ function flagRow(flag: Flag, handlers: RulesHandlers): HTMLElement {
   const cut = button('tiny danger', '×')
   cut.title = t('Remove this flag')
   cut.addEventListener('click', () => handlers.removeFlag(flag.id))
-  // "Name" labels five different things in this window, so the note that
-  // explains this one is kept under a name of its own.
   const nameField = field(t('Name'), name, 'Flag name')
   row.append(nameField, field(t('Holds'), kind), field(t('Starts as'), start), cut)
   return row
@@ -1902,8 +1899,6 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   const body = el('rules-body')
   body.replaceChildren()
 
-  // Too many settings for one scroll: they live in tabs, and every panel stays
-  // in the page so a search or a test finds it.
   const panels = rulesTabs(body)
   let panel = panels.water
 
@@ -1912,9 +1907,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     WATER_RULES.map((rule) => ({ value: rule, label: waterName(rule) })),
     project.rules.water
   )
-  water.addEventListener('change', () =>
-    handlers.setRule('water', water.value as WaterRule)
-  )
+  water.addEventListener('change', () => handlers.setRule('water', water.value as WaterRule))
   panel.append(field(t('When the hero walks into water'), water))
 
   panel = panels.water
@@ -1926,11 +1919,11 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     ],
     project.rules.health
   )
-  health.addEventListener('change', () =>
-    handlers.setRule('health', health.value as HealthRule)
-  )
+  health.addEventListener('change', () => handlers.setRule('health', health.value as HealthRule))
   const hearts = numberInput(project.rules.hearts, 1, 9)
-  hearts.addEventListener('change', () => handlers.setRule('hearts', Number(hearts.value)))
+  hearts.addEventListener('change', () =>
+    handlers.setRule('hearts', Math.min(9, Math.max(1, Math.round(Number(hearts.value) || 3))))
+  )
   const respawn = selectOf(
     [
       { value: 'start', label: t('Back to where the game began') },
@@ -1942,8 +1935,6 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     handlers.setRule('respawn', respawn.value as RespawnRule)
   )
   panel.append(field(t('Health'), health))
-  // Only ask what does not apply: a number of hearts with no hearts is noise,
-  // and a respawn point in a world where nothing can go wrong is a riddle.
   if (project.rules.health === 'hearts') {
     panel.append(field(t('How many hearts'), hearts))
   }
@@ -1961,15 +1952,15 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   combat.addEventListener('change', () => handlers.setCombat(combat.value as CombatKind))
   panel.append(field(t('Fighting style'), combat))
   if (!system.playable) {
-    // A mechanic that is described but not wired to the keys yet: say so before
-    // a maker builds a world around a fight that cannot happen.
     panel.append(
-      make('p', 'warning', t('This one is described, not playable yet: the game plays the scene, not the fight.'))
+      make(
+        'p',
+        'warning',
+        t('This one is described, not playable yet: the game plays the scene, not the fight.')
+      )
     )
   }
   if (system.game) {
-    // The game it comes from, under the name: a maker who has played it knows
-    // what the fight feels like, and a name alone has never said that.
     panel.append(make('p', 'combat-game', t(system.game)))
   }
   const picture = make('div', 'combat-picture')
@@ -2004,9 +1995,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
         )
       )
     } else {
-      hint.append(
-        make('p', 'muted', t('This mechanic plays out in a scene, not on the map.'))
-      )
+      hint.append(make('p', 'muted', t('This mechanic plays out in a scene, not on the map.')))
       const makeScene = button('ghost small', t('Make the battle scene'))
       makeScene.addEventListener('click', () => handlers.makeBattleScene(project.combat.kind))
       hint.append(makeScene)
@@ -2016,14 +2005,19 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     panel.append(make('p', 'muted', t('No battle scene: the fight happens on the map.')))
   }
 
-  // ---- wild encounters in tall grass, for the turn-based mechanic
+  // ---- wild encounters in tall grass
   panel.append(make('h3', '', t('Wild encounters in tall grass')))
   const enc = project.combat.encounters
   const chance = numberInput(enc.chance, 0, 100)
   chance.addEventListener('change', () =>
-    handlers.setEncounters(Math.max(0, Math.min(100, Number(chance.value) || 0)), enc.foes)
+    handlers.setEncounters(
+      Math.max(0, Math.min(100, Number(chance.value) || 0)),
+      project.combat.encounters.foes
+    )
   )
-  panel.append(field(t('Chance per step, in percent'), chance, 'Encounter chance per step, percent'))
+  panel.append(
+    field(t('Chance per step, in percent'), chance, 'Encounter chance per step, percent')
+  )
   const foeList = make('div', 'foe-list')
   for (const kind of FOE_KINDS) {
     const box = make('input') as HTMLInputElement
@@ -2031,9 +2025,11 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     box.checked = enc.foes.includes(kind)
     box.dataset.field = `Wild foe: ${kind}`
     box.addEventListener('change', () => {
-      // Rebuild the list from every checkbox, so the order stays FOE_KINDS.
       const checks = [...foeList.querySelectorAll('input')] as HTMLInputElement[]
-      handlers.setEncounters(enc.chance, FOE_KINDS.filter((_one, i) => checks[i]?.checked))
+      handlers.setEncounters(
+        project.combat.encounters.chance,
+        FOE_KINDS.filter((_one, i) => checks[i]?.checked)
+      )
     })
     box.dataset.kind = kind
     const lab = make('label', 'check')
@@ -2045,7 +2041,9 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     make(
       'p',
       'muted small-text',
-      t('Stepping onto tall grass can start a fight with one of these. Only the turn-based fighting plays wild encounters.')
+      t(
+        'Stepping onto tall grass can start a fight with one of these. Only the turn-based fighting plays wild encounters.'
+      )
     )
   )
 
@@ -2058,9 +2056,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     ],
     project.title.menu ? 'on' : 'off'
   )
-  menu.addEventListener('change', () =>
-    handlers.setTitle('menu', menu.value === 'on')
-  )
+  menu.addEventListener('change', () => handlers.setTitle('menu', menu.value === 'on'))
   const intro = selectOf(
     [
       { value: '', label: t('Nothing: the game begins') },
@@ -2070,12 +2066,8 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     ],
     project.title.introSceneId ?? ''
   )
-  intro.addEventListener('change', () =>
-    handlers.setTitle('introSceneId', intro.value || null)
-  )
-  // Who the hero is: drawn in the editor, or chosen by the player at the top of
-  // a new game. It changes what the first minute of the game looks like, so it
-  // lives with the opening.
+  intro.addEventListener('change', () => handlers.setTitle('introSceneId', intro.value || null))
+
   const maker = selectOf(
     [
       { value: 'off', label: t('The hero the world drew') },
@@ -2090,16 +2082,10 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   panel.append(field(t('Hero builder'), maker))
   if (project.rules.playerDoll === 'on') {
     panel.append(
-      make(
-        'p',
-        'muted',
-        t('A new game starts with the hero builder. The recipe is kept in the save.')
-      )
+      make('p', 'muted', t('A new game starts with the hero builder. The recipe is kept in the save.'))
     )
   }
 
-  // A logo instead of the typed name: the browser of the pictures is here too,
-  // and the import button puts a new one straight into the title.
   const logo = selectOf(
     [
       { value: '', label: t('The name, typed') },
@@ -2108,9 +2094,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     project.title.logoPictureId ?? ''
   )
   logo.dataset.field = 'Title logo'
-  logo.addEventListener('change', () =>
-    handlers.setTitle('logoPictureId', logo.value || null)
-  )
+  logo.addEventListener('change', () => handlers.setTitle('logoPictureId', logo.value || null))
   const importLogo = button('ghost small import-picture', t('Import a PNG'))
   importLogo.addEventListener('click', () => handlers.importLogo())
   const logoRow = make('div', 'inline-row')
@@ -2131,11 +2115,8 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       )
     )
   } else {
-    panel.append(
-      make('p', 'muted', t('No opening scene: the game starts directly.'))
-    )
+    panel.append(make('p', 'muted', t('No opening scene: the game starts directly.')))
     const makeOpening = button('ghost small', t('Make the opening scene'))
-    // Named for the tests: the label is translated, the job is not.
     makeOpening.dataset.act = 'make-opening'
     makeOpening.addEventListener('click', () => handlers.makeOpeningScene())
     panel.append(makeOpening)
@@ -2150,14 +2131,8 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   time.addEventListener('change', () => handlers.setTime('mode', time.value as TimeMode))
   panel.append(field(t('How the day goes by'), time))
   if (project.time.mode !== 'off') {
-    // The three parts of a day are the same as the handhelds of the era, so the
-    // maker says where they are instead of inventing new ones.
     panel.append(
-      make(
-        'p',
-        'muted',
-        t('Morning 4:00 to 9:59, day 10:00 to 17:59, night 18:00 to 3:59.')
-      )
+      make('p', 'muted', t('Morning 4:00 to 9:59, day 10:00 to 17:59, night 18:00 to 3:59.'))
     )
     const hour = selectOf(
       Array.from({ length: 24 }, (_, value) => ({
@@ -2170,7 +2145,9 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     panel.append(field(t('The hour a new game starts at'), hour))
     if (project.time.mode === 'game') {
       const day = numberInput(project.time.daySeconds, 30, 3600)
-      day.addEventListener('change', () => handlers.setTime('daySeconds', Number(day.value)))
+      day.addEventListener('change', () =>
+        handlers.setTime('daySeconds', Math.min(3600, Math.max(30, Number(day.value) || 300)))
+      )
       panel.append(field(t('Seconds for a whole day'), day))
     }
     const tint = selectOf(
@@ -2193,9 +2170,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   journal.addEventListener('change', () => handlers.setJournal(journal.value === 'on'))
   panel.append(field(t('The journal'), journal))
   if (project.journal.enabled) {
-    panel.append(
-      make('p', 'muted', t('The player opens it with J: done, waiting, behind.'))
-    )
+    panel.append(make('p', 'muted', t('The player opens it with J: done, waiting, behind.')))
   }
 
   panel = panels.menu
@@ -2206,18 +2181,8 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   )
   menuStyle.addEventListener('change', () => handlers.setMenu(menuStyle.value as MenuStyle))
   panel.append(field(t('How the menu opens'), menuStyle))
-  panel.append(
-    make(
-      'p',
-      'muted',
-      t('M or Start: bag, journal, save, load.')
-    )
-  )
+  panel.append(make('p', 'muted', t('M or Start: bag, journal, save, load.')))
 
-  // ---- the name of the zone, on screen
-  //
-  // It is not a dialogue and not a message: it is the game saying where you are,
-  // and it says it in a panel of its own, at the top of the screen.
   panel.append(make('h3', '', t('Zones')))
   const zoneCard = selectOf(
     [
@@ -2251,13 +2216,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       })
     )
     panel.append(field(t('Seconds on screen'), seconds))
-    panel.append(
-      make(
-        'p',
-        'muted',
-        t('The zones are drawn with the Zone tool, in the Scene view.')
-      )
-    )
+    panel.append(make('p', 'muted', t('The zones are drawn with the Zone tool, in the Scene view.')))
   }
 
   panel = panels.words
@@ -2294,20 +2253,18 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   strip.width = 320
   strip.height = 56
   const ink = strip.getContext('2d')
-  // Short on purpose: the strip shows the face and the size, and a long line
-  // would be cut in the middle of a letter at the largest size.
   if (ink) drawTextPreview(ink, project, t('Hello! How are you?'), 320, 56)
   panel.append(
     strip,
     make(
       'p',
       'muted',
-      t('Three of the pixel faces are drawn by the maker; the fourth, Unscii, is public domain. No file to download, and the credit is in the README.')
+      t(
+        'Three of the pixel faces are drawn by the maker; the fourth, Unscii, is public domain. No file to download, and the credit is in the README.'
+      )
     )
   )
 
-  // The finish of the picture: a post card over the whole frame, menus included,
-  // so it must be chosen looking at the game and not at a list.
   const finish = selectOf(
     FINISHES.map((id) => ({ value: id, label: finishName(id) })),
     project.rules.finish
@@ -2319,13 +2276,12 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     make(
       'p',
       'muted',
-      t('The finish is applied to every frame the game draws. Eight colours keep the hues and dither the shades between them; four greens turn the picture into a Game Boy screen, sixteen into a SNES one, the whole palette into a GBA one. Clean draws the picture as it is.')
+      t(
+        'The finish is applied to every frame the game draws. Eight colours keep the hues and dither the shades between them; four greens turn the picture into a Game Boy screen, sixteen into a SNES one, the whole palette into a GBA one. Clean draws the picture as it is.'
+      )
     )
   )
 
-  // Music: four channels of a handheld, written in the music window. A scene can
-  // change the song with a step, so this is only where the world's own tune is
-  // chosen.
   panel = panels.music
   panel.append(make('h3', '', t('Music')))
   const music = selectOf(
@@ -2414,17 +2370,13 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   }
 }
 
-/** How a clock is kept, in words a maker can choose between. */
 export function timeName(mode: TimeMode): string {
   if (mode === 'real') return t('The clock of the machine')
   if (mode === 'game') return t("The game's own clock")
   return t('No clock: always day')
 }
 
-/** The two ways the menu of the game can look. */
 // ------------------------------- preferences ---------------------------------
-// The preferences of the editor itself, not of the game being made: the language
-// it speaks and the palette it wears.
 
 export interface PrefsHandlers {
   set<K extends keyof AppPrefs>(key: K, value: AppPrefs[K]): void
@@ -2435,8 +2387,6 @@ export function buildPrefs(prefs: AppPrefs, handlers: PrefsHandlers): void {
   const body = el('prefs-body')
   body.replaceChildren()
 
-  // The themes go by their own names: Monokai is Monokai everywhere. A small
-  // swatch of each shows what it does to the window.
   const theme = selectOf(
     THEMES.map((entry) => ({ value: entry.id, label: entry.name })),
     prefs.theme
@@ -2491,7 +2441,6 @@ export function toneName(tone: TextTone): string {
   return t('Cream')
 }
 
-/** Closes the wizard and forgets what was in it. */
 export function closePortalWizard(): void {
   draft = null
   drawer = null
@@ -2510,7 +2459,6 @@ export interface BagHandlers {
   toggleCoins(enabled: boolean): void
 }
 
-/** The name of a pocket, in the language of the maker. */
 export function pocketName(pocket: Pocket): string {
   return pocket === 'quest' ? t('Quest, and never dropped') : t('In the bag')
 }
@@ -2544,7 +2492,6 @@ function iconName(icon: ItemIcon): string {
   }
 }
 
-/** A small canvas with an item icon, for the list. */
 function iconPreview(icon: ItemIcon): HTMLCanvasElement {
   const canvas = make('canvas', 'icon')
   canvas.width = 18
@@ -2557,11 +2504,6 @@ function iconPreview(icon: ItemIcon): HTMLCanvasElement {
   return canvas
 }
 
-/**
- * Everything the hero can carry, and what it does. A window, not a page of
- * settings: add a thing, say where it lives and what it does, and it is in the
- * game, in the bag and in the export.
- */
 export function buildBag(project: Project, handlers: BagHandlers): void {
   const body = el('bag-body')
   body.replaceChildren()
@@ -2620,7 +2562,9 @@ export function buildBag(project: Project, handlers: BagHandlers): void {
 
     const start = numberInput(item.start, 0, 99)
     start.addEventListener('change', () =>
-      handlers.changeItem(item.id, { start: Number(start.value) })
+      handlers.changeItem(item.id, {
+        start: Math.min(99, Math.max(0, Math.round(Number(start.value) || 0)))
+      })
     )
 
     const lines = make('textarea')
@@ -2660,16 +2604,17 @@ export function buildBag(project: Project, handlers: BagHandlers): void {
   )
   const capacity = numberInput(project.bag.capacity, MIN_CAPACITY, MAX_CAPACITY)
   capacity.addEventListener('change', () =>
-    handlers.changeBag({ capacity: Number(capacity.value) })
+    handlers.changeBag({
+      capacity: Math.min(
+        MAX_CAPACITY,
+        Math.max(MIN_CAPACITY, Math.round(Number(capacity.value) || MIN_CAPACITY))
+      )
+    })
   )
   body.append(
     field(t('How it looks'), style),
     field(t('How many kinds fit'), capacity),
-    make(
-      'p',
-      'muted',
-      t('Quest items take no space and cannot be dropped.')
-    )
+    make('p', 'muted', t('Quest items take no space and cannot be dropped.'))
   )
 
   body.append(make('h3', '', t('Money')))
@@ -2682,9 +2627,7 @@ export function buildBag(project: Project, handlers: BagHandlers): void {
   body.append(enableRow)
 
   if (project.coins.enabled) {
-    body.append(
-      make('p', 'muted', t('Any number of currencies, kept in one purse.'))
-    )
+    body.append(make('p', 'muted', t('Any number of currencies, kept in one purse.')))
     for (const currency of project.coins.currencies) {
       const card = make('div', 'currency-card')
       const row = make('div', 'triple')
@@ -2699,7 +2642,9 @@ export function buildBag(project: Project, handlers: BagHandlers): void {
       )
       const start = numberInput(currency.start, 0, 999999)
       start.addEventListener('change', () =>
-        handlers.changeCurrency(currency.id, { start: Number(start.value) })
+        handlers.changeCurrency(currency.id, {
+          start: Math.min(999999, Math.max(0, Math.round(Number(start.value) || 0)))
+        })
       )
       row.append(
         field(t('Name'), coinName, 'The name of the coin'),
@@ -2721,17 +2666,11 @@ export function buildBag(project: Project, handlers: BagHandlers): void {
 // ---------------------------------- asking an AI -------------------------------
 
 export interface AiHandlers {
-  /** Opens that site in the panel at the bottom of the window. */
   open(id: string): void
 }
 
-/** The last site chosen: reopening the picker shows what you used last. */
 let chosenAi = DEFAULT_AI
 
-/**
- * The list of helpers you can ask about a line of dialogue. It is a dialog and
- * not a menu on purpose: it explains itself the first time you see it.
- */
 export function buildAiPicker(handlers: AiHandlers): void {
   const body = el('ai-body')
   body.replaceChildren()
@@ -2778,10 +2717,11 @@ export function questKindName(kind: QuestKind): string {
   return t(QUEST_KINDS[kind].name)
 }
 
-/** The one line that says what an errand wants, for the list and the wizard. */
 export function questTargetName(project: Project, quest: Quest): string {
   const who = (id: string): string => {
-    const found = here(project).characters.find((character) => character.id === id)
+    const found =
+      here(project).characters.find((character) => character.id === id) ??
+      findCharacterAnywhere(project, id)
     if (!found) return `${id} (?)`
     return `${id} · ${t(CHARACTERS[found.kind].name)}`
   }
@@ -2801,7 +2741,6 @@ export interface QuestHandlers {
   openWizard(): void
 }
 
-/** What a giver hands over at the end, in words. */
 function rewardName(project: Project, reward: QuestReward | null): string {
   if (!reward) return ''
   if (reward.itemId) {
@@ -2817,11 +2756,6 @@ function rewardName(project: Project, reward: QuestReward | null): string {
   return ''
 }
 
-/**
- * The errands of the world, in one window: who gives them, what they want, the
- * three things they say, and what they hand over at the end. The lines are
- * editable here because they are the quest: everything else is a pointer.
- */
 export function buildQuests(project: Project, handlers: QuestHandlers): void {
   const body = el('quest-body')
   body.replaceChildren()
@@ -2854,7 +2788,9 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
     head.append(remove)
     card.append(head)
 
-    const giver = here(project).characters.find((character) => character.id === quest.giverId)
+    const giver =
+      here(project).characters.find((character) => character.id === quest.giverId) ??
+      findCharacterAnywhere(project, quest.giverId)
     const giverLine = make(
       'p',
       'muted',
@@ -2890,11 +2826,12 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
     body.append(card)
   }
 
+  const nonHeroes = project.places.flatMap((p) => p.characters).filter((c) => c.kind !== 'hero')
   const add = button('ghost small', t('New quest'))
-  add.disabled = project.quests.length >= MAX_QUESTS || here(project).characters.length < 2
+  add.disabled = project.quests.length >= MAX_QUESTS || nonHeroes.length < 1
   add.addEventListener('click', handlers.openWizard)
   body.append(add)
-  if (here(project).characters.length < 2) {
+  if (nonHeroes.length < 1) {
     body.append(make('p', 'muted', t('A quest needs someone to give it. Place a character first.')))
   }
 }
@@ -2920,39 +2857,31 @@ interface QuestDraft {
 
 let questDraft: QuestDraft | null = null
 
-/**
- * Characters that can hand out an errand: everybody but the hero. Somebody who
- * already gives one says so, because only the first errand of a giver is played.
- */
 function giversOf(project: Project): Array<{ value: string; label: string }> {
-  return here(project).characters
-    .filter((character) => character.kind !== 'hero')
-    .map((character) => {
-      const busy = project.quests.some((quest) => quest.giverId === character.id)
-      const name = `${character.id} · ${t(CHARACTERS[character.kind].name)}`
-      return {
-        value: character.id,
-        label: busy ? `${name} · ${t('already gives a quest')}` : name
-      }
-    })
+  const active = here(project)
+  const list = [
+    ...active.characters.filter((c) => c.kind !== 'hero'),
+    ...project.places
+      .filter((p) => p.id !== active.id)
+      .flatMap((p) => p.characters.filter((c) => c.kind !== 'hero'))
+  ]
+  return list.map((character) => {
+    const busy = project.quests.some((quest) => quest.giverId === character.id)
+    const name = `${character.id} · ${t(CHARACTERS[character.kind].name)}`
+    return {
+      value: character.id,
+      label: busy ? `${name} · ${t('already gives a quest')}` : name
+    }
+  })
 }
 
 export function closeQuestWizard(): void {
   questDraft = null
 }
 
-/**
- * The guided way to make an errand: what it is and who gives it, what everybody
- * says, and what the hero gets. Three steps, because a form with twenty fields on
- * one page is not a maker, it is a tax form.
- */
 export function openQuestWizard(project: Project, handlers: QuestHandlers): void {
   const givers = giversOf(project)
-  // Start from somebody who has no errand yet: the first giver of a quest is the
-  // only one who is heard.
-  const free = givers.find(
-    (one) => !project.quests.some((quest) => quest.giverId === one.value)
-  )
+  const free = givers.find((one) => !project.quests.some((quest) => quest.giverId === one.value))
   const giverId = free?.value ?? givers[0]?.value ?? ''
   const targets = givers.filter((one) => one.value !== giverId)
   questDraft = {
@@ -2978,39 +2907,43 @@ export function openQuestWizard(project: Project, handlers: QuestHandlers): void
 function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
   const body = el('quest-wizard-body')
   body.replaceChildren()
-  const draft = questDraft
-  if (!draft) return
+  const currentDraft = questDraft
+  if (!currentDraft) return
 
-  body.append(
-    make('p', 'muted', t('Step {n} of 3', { n: draft.step + 1 }))
-  )
+  body.append(make('p', 'muted', t('Step {n} of 3', { n: currentDraft.step + 1 })))
 
-  if (draft.step === 0) {
-    const name = textInput(draft.name)
+  if (currentDraft.step === 0) {
+    const name = textInput(currentDraft.name)
     name.addEventListener('input', () => {
       if (questDraft) questDraft.name = name.value
     })
     const kind = selectOf(
       QUEST_KIND_LIST.map((entry) => ({ value: entry, label: questKindName(entry) })),
-      draft.kind
+      currentDraft.kind
     )
-    body.append(field(t('What kind of errand'), kind), make('p', 'muted', t(QUEST_KINDS[draft.kind].pitch)))
+    body.append(
+      field(t('What kind of errand'), kind),
+      make('p', 'muted', t(QUEST_KINDS[currentDraft.kind].pitch))
+    )
 
-    const giver = selectOf(giversOf(project), draft.giverId)
-    body.append(field(t('Who gives it'), giver), field(t('Name'), name, 'The name of the quest'))
+    const giver = selectOf(giversOf(project), currentDraft.giverId)
+    body.append(
+      field(t('Who gives it'), giver),
+      field(t('Name'), name, 'The name of the quest')
+    )
 
     const target = make('div')
     body.append(target)
     const drawTarget = (): void => {
       target.replaceChildren()
-      const info = QUEST_KINDS[draft.kind]
+      const info = QUEST_KINDS[currentDraft.kind]
       if (info.target === 'character') {
-        const options = giversOf(project).filter((one) => one.value !== draft.giverId)
+        const options = giversOf(project).filter((one) => one.value !== currentDraft.giverId)
         if (!options.length) {
           target.append(make('p', 'muted', t('This needs two characters in the world.')))
           return
         }
-        const select = selectOf(options, draft.targetId || options[0].value)
+        const select = selectOf(options, currentDraft.targetId || options[0].value)
         questDraft!.targetId = select.value
         select.addEventListener('change', () => {
           questDraft!.targetId = select.value
@@ -3025,32 +2958,36 @@ function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
         }
         const select = selectOf(
           project.items.map((item) => ({ value: item.id, label: item.name })),
-          draft.itemId || project.items[0].id
+          currentDraft.itemId || project.items[0].id
         )
         questDraft!.itemId = select.value
         select.addEventListener('change', () => {
           questDraft!.itemId = select.value
         })
-        const count = numberInput(draft.count, 1, 99)
+        const count = numberInput(currentDraft.count, 1, 99)
         count.addEventListener('change', () => {
-          questDraft!.count = Math.max(1, Math.round(Number(count.value)))
+          questDraft!.count = Math.max(1, Math.round(Number(count.value) || 1))
         })
         target.append(field(t('Which thing'), select), field(t('How many'), count))
         return
       }
-      const col = numberInput(draft.col, 0, here(project).map.cols - 1)
-      const row = numberInput(draft.row, 0, here(project).map.rows - 1)
+      const col = numberInput(currentDraft.col, 0, here(project).map.cols - 1)
+      const row = numberInput(currentDraft.row, 0, here(project).map.rows - 1)
       col.addEventListener('change', () => {
-        questDraft!.col = Math.max(0, Math.round(Number(col.value)))
+        questDraft!.col = Math.max(0, Math.round(Number(col.value) || 0))
       })
       row.addEventListener('change', () => {
-        questDraft!.row = Math.max(0, Math.round(Number(row.value)))
+        questDraft!.row = Math.max(0, Math.round(Number(row.value) || 0))
       })
       target.append(
-        make('p', 'muted', t('Destination cell. The map is {cols} × {rows} cells.', {
-          cols: here(project).map.cols,
-          rows: here(project).map.rows
-        })),
+        make(
+          'p',
+          'muted',
+          t('Destination cell. The map is {cols} × {rows} cells.', {
+            cols: here(project).map.cols,
+            rows: here(project).map.rows
+          })
+        ),
         field(t('Column'), col),
         field(t('Row'), row)
       )
@@ -3069,7 +3006,7 @@ function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
       questDraft.targetId = others[0]?.value ?? ''
       drawQuestWizard(project, handlers)
     })
-  } else if (draft.step === 1) {
+  } else if (currentDraft.step === 1) {
     const area = (title: string, value: string, set: (text: string) => void): HTMLElement => {
       const box = make('textarea')
       box.spellcheck = false
@@ -3080,13 +3017,13 @@ function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
     }
     body.append(
       make('p', 'muted', t('Three lines, one per stage. Empty is allowed.')),
-      area(t('When they ask'), draft.offer, (text) => {
+      area(t('When they ask'), currentDraft.offer, (text) => {
         if (questDraft) questDraft.offer = text
       }),
-      area(t('While you are at it'), draft.remind, (text) => {
+      area(t('While you are at it'), currentDraft.remind, (text) => {
         if (questDraft) questDraft.remind = text
       }),
-      area(t('When you bring it back'), draft.done, (text) => {
+      area(t('When you bring it back'), currentDraft.done, (text) => {
         if (questDraft) questDraft.done = text
       })
     )
@@ -3100,31 +3037,35 @@ function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
         options.push({ value: `coin:${currency.id}`, label: `${t('Coins')}: ${currency.name}` })
       }
     }
-    const reward = selectOf(options, draft.reward)
-    const count = numberInput(draft.rewardCount, 1, 99)
+    const reward = selectOf(options, currentDraft.reward)
+    const count = numberInput(currentDraft.rewardCount, 1, 99)
     reward.addEventListener('change', () => {
       if (questDraft) questDraft.reward = reward.value
     })
     count.addEventListener('change', () => {
-      if (questDraft) questDraft.rewardCount = Math.max(1, Math.round(Number(count.value)))
+      if (questDraft) questDraft.rewardCount = Math.max(1, Math.round(Number(count.value) || 1))
     })
     body.append(
-      make('p', 'muted', `${questKindName(draft.kind)} · ${questTargetName(project, {
-        id: 'draft',
-        name: draft.name,
-        kind: draft.kind,
-        giverId: draft.giverId,
-        chainId: null,
-        targetId: draft.targetId,
-        itemId: draft.itemId || null,
-        count: draft.count,
-        col: draft.col,
-        row: draft.row,
-        offer: [],
-        remind: [],
-        done: [],
-        reward: null
-      })}`),
+      make(
+        'p',
+        'muted',
+        `${questKindName(currentDraft.kind)} · ${questTargetName(project, {
+          id: 'draft',
+          name: currentDraft.name,
+          kind: currentDraft.kind,
+          giverId: currentDraft.giverId,
+          chainId: null,
+          targetId: currentDraft.targetId,
+          itemId: currentDraft.itemId || null,
+          count: currentDraft.count,
+          col: currentDraft.col,
+          row: currentDraft.row,
+          offer: [],
+          remind: [],
+          done: [],
+          reward: null
+        })}`
+      ),
       field(t('What they give'), reward),
       field(t('How many'), count)
     )
@@ -3138,7 +3079,7 @@ function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
   })
   row.append(cancel)
 
-  if (draft.step > 0) {
+  if (currentDraft.step > 0) {
     const back = button('ghost', t('Back'))
     back.addEventListener('click', () => {
       if (!questDraft) return
@@ -3148,8 +3089,16 @@ function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
     row.append(back)
   }
 
-  if (draft.step < 2) {
+  if (currentDraft.step < 2) {
     const next = button('primary', t('Next'))
+    const info = QUEST_KINDS[currentDraft.kind]
+    if (
+      currentDraft.step === 0 &&
+      ((info.target === 'character' && !currentDraft.targetId) ||
+        (info.target === 'item' && !currentDraft.itemId))
+    ) {
+      next.disabled = true
+    }
     next.addEventListener('click', () => {
       if (!questDraft) return
       questDraft.step += 1
@@ -3170,11 +3119,10 @@ function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
   body.append(row)
 }
 
-/** Turns the draft into a quest, or null when there is nothing to make. */
 function finishQuest(project: Project): Quest | null {
-  const draft = questDraft
-  if (!draft) return null
-  const info = QUEST_KINDS[draft.kind]
+  const currentDraft = questDraft
+  if (!currentDraft) return null
+  const info = QUEST_KINDS[currentDraft.kind]
   const clean = (text: string): string[] =>
     text
       .split('\n')
@@ -3182,27 +3130,27 @@ function finishQuest(project: Project): Quest | null {
       .filter((line) => line.length > 0)
 
   let reward: QuestReward | null = null
-  const [type, id] = draft.reward.split(':')
+  const [type, id] = currentDraft.reward.split(':')
   if (id && type === 'item') {
-    reward = { itemId: id, currencyId: null, count: draft.rewardCount }
+    reward = { itemId: id, currencyId: null, count: currentDraft.rewardCount }
   } else if (id && type === 'coin') {
-    reward = { itemId: null, currencyId: id, count: draft.rewardCount }
+    reward = { itemId: null, currencyId: id, count: currentDraft.rewardCount }
   }
 
   return {
     id: nextQuestId(project),
-    name: draft.name.trim() || t('The errand'),
-    kind: draft.kind,
-    giverId: draft.giverId,
-    targetId: info.target === 'character' ? draft.targetId : '',
-    itemId: info.target === 'item' ? draft.itemId || null : null,
-    count: Math.max(1, draft.count),
-    col: draft.col,
-    row: draft.row,
+    name: currentDraft.name.trim() || t('The errand'),
+    kind: currentDraft.kind,
+    giverId: currentDraft.giverId,
+    targetId: info.target === 'character' ? currentDraft.targetId : '',
+    itemId: info.target === 'item' ? currentDraft.itemId || null : null,
+    count: Math.max(1, currentDraft.count),
+    col: currentDraft.col,
+    row: currentDraft.row,
     chainId: null,
-    offer: clean(draft.offer),
-    remind: clean(draft.remind),
-    done: clean(draft.done),
+    offer: clean(currentDraft.offer),
+    remind: clean(currentDraft.remind),
+    done: clean(currentDraft.done),
     reward
   }
 }

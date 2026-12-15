@@ -298,7 +298,7 @@ export function midiTrackInfos(file: MidiFile): MidiTrackInfo[] {
     index,
     name: track.name,
     channel: track.channel,
-    drum: track.channel === 9,
+    drum: track.notes.length > 0 && track.notes.every((note) => note.channel === 9),
     notes: track.notes.length
   }))
 }
@@ -475,20 +475,33 @@ export function midiToSong(file: MidiFile, chosen: number[]): MidiImport {
 
     // Monophony first (melody only), then quantise every note to the row grid:
     // nothing is lost, and a too-short note still holds one row.
-    let source = parsed.notes
-    if (parsed.channel !== 9) {
-      const kept = monophonic(parsed.notes)
+    //
+    // What makes a drum is the channel of the note, not the channel the track
+    // happened to end on: a format 0 file keeps every instrument of the file in
+    // one track, and reading the whole track as drums turned a melody into hats.
+    const drumNotes = parsed.notes.filter((note) => note.channel === 9)
+    const melodyNotes = parsed.notes.filter((note) => note.channel !== 9)
+    const onlyDrums = drumNotes.length > 0 && melodyNotes.length === 0
+    let source = melodyNotes
+    if (!onlyDrums) {
+      const kept = monophonic(melodyNotes)
       source = kept.notes
       warnings.push(...kept.warnings)
+      if (drumNotes.length > 0) {
+        warnings.push(
+          `${drumNotes.length} percussion notes share a track with the melodies: pick the track of the drums on its own to keep them.`
+        )
+      }
     }
+    const pairs = (onlyDrums ? drumNotes : source).map((note) => ({ note, drum: onlyDrums }))
     let moved = 0
     let unknownDrums = 0
     const quantised: Note[] = []
-    for (const note of source) {
+    for (const { note, drum: isDrum } of pairs) {
       const row = Math.round(note.start / ticksPerRow)
       const length = Math.max(1, Math.round((note.end - note.start) / ticksPerRow))
       if (row !== note.start / ticksPerRow || length !== (note.end - note.start) / ticksPerRow) moved++
-      if (parsed.channel === 9) {
+      if (isDrum) {
         const drum = GM_DRUM_BY_KEY[note.pitch]
         if (!drum) unknownDrums++
         // A key with no equivalent becomes a closed hat, the nearest noise voice.
@@ -507,14 +520,14 @@ export function midiToSong(file: MidiFile, chosen: number[]): MidiImport {
       warnings.push(`${unknownDrums} percussion notes had no equivalent drum and became closed hats.`)
     }
 
-    if (parsed.channel === 9) {
+    if (onlyDrums) {
       track.role = 'rhythm'
       track.instrument = 'noise'
     } else {
       track.role = 'melody'
       track.instrument = (parsed.program !== null && INSTRUMENT_BY_PROGRAM[parsed.program]) || 'pulse'
     }
-    track.volume = velocityToVolume(parsed.notes)
+    track.volume = velocityToVolume(onlyDrums ? drumNotes : source)
 
     // Split into patterns of at most eight bars; more than four patterns truncates.
     let truncated = 0

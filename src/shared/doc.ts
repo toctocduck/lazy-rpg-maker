@@ -3831,8 +3831,8 @@ function normalizePortals(data: unknown, map: GameMap, sceneIds: Set<string>): P
       kind: raw.kind,
       col: wholeNumber(raw.col, 0, 0, map.cols - 1),
       row: wholeNumber(raw.row, 0, 0, map.rows - 1),
-      toCol: wholeNumber(raw.toCol, Math.floor(map.cols / 2), 0, map.cols - 1),
-      toRow: wholeNumber(raw.toRow, Math.floor(map.rows / 2), 0, map.rows - 1),
+      toCol: wholeNumber(raw.toCol, Math.floor(map.cols / 2), 0, MAX_SIDE - 1),
+      toRow: wholeNumber(raw.toRow, Math.floor(map.rows / 2), 0, MAX_SIDE - 1),
       toDirection: isDirection(raw.toDirection) ? raw.toDirection : 'down',
       transition: isTransition(raw.transition) ? raw.transition : null,
       sceneId:
@@ -3848,8 +3848,6 @@ function normalizePortals(data: unknown, map: GameMap, sceneIds: Set<string>): P
 
 function normalizeSteps(
   data: unknown,
-  cols: number,
-  rows: number,
   pictures: Set<string>,
   songs: Set<string>
 ): SceneStep[] {
@@ -3887,8 +3885,8 @@ function normalizeSteps(
         steps.push({
           kind: 'move',
           characterId,
-          col: wholeNumber(raw.col, 0, 0, cols - 1),
-          row: wholeNumber(raw.row, 0, 0, rows - 1),
+          col: wholeNumber(raw.col, 0, 0, MAX_SIDE - 1),
+          row: wholeNumber(raw.row, 0, 0, MAX_SIDE - 1),
           duration
         })
         break
@@ -3939,8 +3937,8 @@ function normalizeSteps(
       case 'look':
         steps.push({
           kind: 'look',
-          col: wholeNumber(raw.col, 0, 0, cols - 1),
-          row: wholeNumber(raw.row, 0, 0, rows - 1),
+          col: wholeNumber(raw.col, 0, 0, MAX_SIDE - 1),
+          row: wholeNumber(raw.row, 0, 0, MAX_SIDE - 1),
           duration
         })
         break
@@ -3957,7 +3955,7 @@ function normalizeSteps(
         steps.push({
           kind: 'group',
           name,
-          steps: normalizeSteps(raw.steps, cols, rows, pictures, songs)
+          steps: normalizeSteps(raw.steps, pictures, songs)
         })
         break
       }
@@ -3971,7 +3969,6 @@ function normalizeSteps(
 
 function normalizeScenes(
   data: unknown,
-  map: GameMap,
   pictures: Set<string>,
   songs: Set<string>,
   chains: Chain[]
@@ -3992,7 +3989,7 @@ function normalizeScenes(
     scenes.push({
       id,
       name: name.slice(0, 40),
-      steps: normalizeSteps(raw.steps, map.cols, map.rows, pictures, songs),
+      steps: normalizeSteps(raw.steps, pictures, songs),
       transition: isTransition(raw.transition) ? raw.transition : null,
       kind:
         raw.kind === 'battle' ? 'battle' : raw.kind === 'title' ? 'title' : 'story',
@@ -4013,7 +4010,6 @@ function normalizeQuests(
   characters: Character[],
   items: Item[],
   coins: Coins,
-  map: GameMap,
   chains: Chain[]
 ): Quest[] {
   if (!Array.isArray(data)) return []
@@ -4082,8 +4078,8 @@ function normalizeQuests(
       targetId,
       itemId,
       count: wholeNumber(raw.count, 1, 1, 99),
-      col: wholeNumber(raw.col, 0, 0, map.cols - 1),
-      row: wholeNumber(raw.row, 0, 0, map.rows - 1),
+      col: wholeNumber(raw.col, 0, 0, MAX_SIDE - 1),
+      row: wholeNumber(raw.row, 0, 0, MAX_SIDE - 1),
       offer: normalizeLines(raw.offer),
       remind: normalizeLines(raw.remind),
       done: normalizeLines(raw.done),
@@ -4313,10 +4309,9 @@ export function normalizeProject(data: unknown): Project {
     ? [raw as Partial<Place> & Record<string, unknown>]
     : (rawPlaces as Array<Partial<Place> & Record<string, unknown>>)
   const maps = sources.map((source) => normalizeMap(source.map))
-  const first = maps[0] ?? normalizeMap(null)
 
   const songIds = new Set(music.songs.map((song) => song.id))
-  const scenes = normalizeScenes(raw.scenes, first, pictureIds, songIds, chains)
+  const scenes = normalizeScenes(raw.scenes, pictureIds, songIds, chains)
   const sceneIds = new Set(scenes.map((scene) => scene.id))
 
   const places: Place[] = []
@@ -4356,6 +4351,11 @@ export function normalizeProject(data: unknown): Project {
     for (const portal of place.portals) {
       if (portal.placeId && !placeIds.has(portal.placeId)) portal.placeId = null
       if (portal.placeId === place.id) portal.placeId = null
+      // The arrival cell belongs to the scene the door opens into, not to the
+      // one that holds the door: it is pulled in only when that scene is known.
+      const arrival = portal.placeId ? places.find((one) => one.id === portal.placeId) ?? place : place
+      portal.toCol = Math.min(portal.toCol, arrival.map.cols - 1)
+      portal.toRow = Math.min(portal.toRow, arrival.map.rows - 1)
     }
   }
   // A sub-scene whose parent is gone becomes a scene of the world itself.
@@ -4399,7 +4399,7 @@ export function normalizeProject(data: unknown): Project {
   // The story comes last, because a choice can name anything at all: a quest, a
   // scene, an item, a coin. The lists are known only here, and the people of
   // every place count: a giver can live in another scene.
-  const quests = normalizeQuests(raw.quests, everybody, items, coins, first, chains)
+  const quests = normalizeQuests(raw.quests, everybody, items, coins, chains)
   const flags = normalizeFlags(raw.flags, chains)
   const conversations = normalizeConversations(raw.conversations, everybody, chains, {
     flags: new Set(flags.map((flag) => flag.id)),

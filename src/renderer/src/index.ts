@@ -98,7 +98,7 @@ import { buildMusic, musicKeys, stopMusicWindow, type MusicHandlers } from './mu
 import { cancelSongPick, confirmSongPick, openSongPicker } from './songs'
 import { buildTalk, openTalk, type TalkHandlers } from './talks'
 import { closeContextMenu, isContextMenuOpen, openContextMenu, type MenuItem } from './menu'
-import { closeCharacterSteps, openCharacterSteps, renderCharacterSteps } from './steps'
+import { closeCharacterSteps, openCharacterSteps, renderCharacterSteps, setCharacterStepsProject } from './steps'
 import { buildTrame, openTrame, type TrameHandlers } from './trame'
 import type { StoryPlace } from '../../shared/trame'
 import {
@@ -240,6 +240,17 @@ function applyProject(next: Project): void {
   projectReplaced()
 }
 
+/**
+ * Visits the people of every scene. A gate, a gift or an effect can name one
+ * anywhere, so a rule that says "everything that named it goes" must walk the
+ * whole world, not only the scene that happens to be open.
+ */
+function forEveryCharacter(project: Project, visit: (who: Character) => void): void {
+  for (const place of project.places) {
+    for (const who of place.characters) visit(who)
+  }
+}
+
 function sheetProblemText(problem: SheetProblem): string {
   if (problem.reason === 'not-png') return t('That file is not a PNG.')
   if (problem.reason === 'unreadable') return t('That PNG could not be read.')
@@ -302,6 +313,10 @@ function readAsDataUrl(file: File): Promise<string> {
 
 async function importSpriteFile(file: File): Promise<void> {
   try {
+    if (state.project.assets.length >= MAX_ASSETS) {
+      showToast(t('This project already has {count} sprite sheets, the maximum.', { count: MAX_ASSETS }))
+      return
+    }
     const png = await readAsDataUrl(file)
     const result = await importSheet(png)
     if (!result.ok) {
@@ -356,10 +371,11 @@ const bagHandlers: BagHandlers = {
   removeItem(id) {
     state.history.begin(state.project)
     state.project.items = state.project.items.filter((item) => item.id !== id)
-    // A chest that held it must not point into the void.
-    for (const character of here(state.project).characters) {
+    // A chest that held it must not point into the void, in this scene or any
+    // other.
+    forEveryCharacter(state.project, (character) => {
       if (character.gives?.itemId === id) character.gives = null
-    }
+    })
     state.history.commit(state.project)
     buildBag(state.project, bagHandlers)
     renderCardNow()
@@ -410,9 +426,9 @@ const bagHandlers: BagHandlers = {
     state.project.coins.currencies = state.project.coins.currencies.filter(
       (entry) => entry.id !== id
     )
-    for (const character of here(state.project).characters) {
+    forEveryCharacter(state.project, (character) => {
       if (character.gives?.currencyId === id) character.gives = null
-    }
+    })
     state.history.commit(state.project)
     buildBag(state.project, bagHandlers)
     renderCardNow()
@@ -448,12 +464,13 @@ const questHandlers: QuestHandlers = {
     const project = state.project
     state.history.begin(project)
     project.quests = project.quests.filter((quest) => quest.id !== id)
-    // An errand that is gone takes its gates and its effects with it.
-    for (const who of here(project).characters) {
+    // An errand that is gone takes its gates and its effects with it, wherever
+    // the people who carry them live.
+    forEveryCharacter(project, (who) => {
       who.visibleIf.tests = who.visibleIf.tests.filter(
         (test) => !(test.kind === 'quest' && test.questId === id)
       )
-    }
+    })
     for (const talk of project.conversations) {
       for (const node of talk.nodes) {
         for (const choice of node.choices) {
@@ -1110,9 +1127,15 @@ const sceneHandlers: SceneHandlers = {
 
 const worldHandlers: WorldHandlers = {
   resizeMap(cols, rows) {
-    if (cols === here(state.project).map.cols && rows === here(state.project).map.rows) return
-    const map = resizeMap(here(state.project).map, cols, rows)
-    applyProject(normalizeProject({ ...state.project, map }))
+    const active = here(state.project)
+    if (cols === active.map.cols && rows === active.map.rows) return
+    const map = resizeMap(active.map, cols, rows)
+    // The ground of a scene lives in that scene, not at the top of the file: the
+    // new map goes back into the place it came from, or the resize is a no-op.
+    const places = state.project.places.map((place) =>
+      place.id === active.id ? { ...place, map } : place
+    )
+    applyProject(normalizeProject({ ...state.project, places }))
     buildWorld(state.project, worldHandlers)
     showToast(t('The world is now {cols}×{rows} tiles.', { cols, rows }))
   },
@@ -1265,11 +1288,11 @@ const rulesHandlers: RulesHandlers = {
     project.flags = project.flags.filter((flag) => flag.id !== id)
     // Every gate and every effect that named it goes with it, rather than
     // keeping a name that answers nothing.
-    for (const who of here(project).characters) {
+    forEveryCharacter(project, (who) => {
       who.visibleIf.tests = who.visibleIf.tests.filter(
         (test) => !(test.kind === 'flag' && test.flagId === id)
       )
-    }
+    })
     for (const talk of project.conversations) {
       for (const node of talk.nodes) {
         for (const choice of node.choices) {
@@ -1529,6 +1552,10 @@ function syncStatus(): void {
 }
 
 function renderCardNow(): void {
+  // The four steps window holds the project it was opened on, and an undo or an
+  // import hands the editor a new object: it is pointed at the one in hand, so
+  // the two windows never tell different stories.
+  setCharacterStepsProject(state.project)
   if (state.tool === 'zone') {
     renderZones(element('card'), state.project, state.selectedZoneId, handlers)
     renderCharacterSteps()

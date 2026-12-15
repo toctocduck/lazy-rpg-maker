@@ -94,7 +94,8 @@ export class MapEditor {
   private panStart = { x: 0, y: 0, offsetX: 0, offsetY: 0 }
   private keyboardCell: Cell | null = null
   private frame = 0
-  /** Counts the repaints, so idle animation can flip its frame every 0.5 s. */
+  private animTimer = 0
+  /** Idle animation step, flipped strictly on the idle clock (every 0.5 s). */
   private anim = 0
 
   constructor(
@@ -159,17 +160,25 @@ export class MapEditor {
     this.requestDraw()
   }
 
+  /** Ensures a single idle-animation timer runs while animated assets or water exist. */
+  private scheduleIdleTick(): void {
+    if (this.animTimer) return
+    this.animTimer = window.setTimeout(() => {
+      this.animTimer = 0
+      if (this.canvas.clientWidth === 0 || this.canvas.clientHeight === 0) return
+      this.anim = (this.anim + 1) % 2
+      this.requestDraw()
+    }, IDLE_FRAME_SECONDS * 1000)
+  }
+
   /** Asks for a repaint on the next frame, so dragging stays smooth. */
   requestDraw(): void {
     if (this.frame) return
     this.frame = requestAnimationFrame(() => {
       this.frame = 0
       this.draw()
-      // ANIMATED assets flip frame every half second while they stand still, so
-      // the map repaints itself while one of them is on it.
-      this.anim += 1
       if (here(this.host.project()).characters.some((one) => isAnimated(one.kind))) {
-        setTimeout(() => this.requestDraw(), IDLE_FRAME_SECONDS * 1000)
+        this.scheduleIdleTick()
       }
     })
   }
@@ -185,7 +194,10 @@ export class MapEditor {
     const width = this.canvas.clientWidth
     const height = this.canvas.clientHeight
     if (width === 0 || height === 0) return
-    if (this.canvas.width !== Math.round(width * dpr)) {
+    if (
+      this.canvas.width !== Math.round(width * dpr) ||
+      this.canvas.height !== Math.round(height * dpr)
+    ) {
       this.canvas.width = Math.round(width * dpr)
       this.canvas.height = Math.round(height * dpr)
     }
@@ -219,7 +231,11 @@ export class MapEditor {
 
     for (let row = firstRow; row <= lastRow; row++) {
       for (let col = firstCol; col <= lastCol; col++) {
-        const image = tileImage(tileAt(here(project).map, col, row), tileVariantAt(col, row), this.anim % 2)
+        const image = tileImage(
+          tileAt(here(project).map, col, row),
+          tileVariantAt(col, row),
+          this.anim % 2
+        )
         ctx.drawImage(image, col * TILE_SIZE, row * TILE_SIZE)
       }
     }
@@ -252,9 +268,9 @@ export class MapEditor {
     const opening: Gate = { flags: {}, quests: {} }
     for (const flag of project.flags) opening.flags[flag.id] = flag.start
     for (const character of ordered) {
-      const here = gateHolds(opening, character.visibleIf)
+      const visible = gateHolds(opening, character.visibleIf)
       ctx.save()
-      if (!here) ctx.globalAlpha = 0.35
+      if (!visible) ctx.globalAlpha = 0.35
       drawCharacterSprite(ctx, project, character, {
         direction: character.direction,
         step: isAnimated(character.kind) ? this.anim % 2 : 0,
@@ -262,7 +278,7 @@ export class MapEditor {
         y: (character.y + FEET_IN_CELL) * TILE_SIZE
       })
       ctx.restore()
-      if (here) continue
+      if (visible) continue
       ctx.save()
       ctx.strokeStyle = 'rgba(178, 148, 232, 0.85)'
       ctx.lineWidth = 1 / this.zoom
@@ -287,18 +303,22 @@ export class MapEditor {
         TILE_SIZE - 4,
         TILE_SIZE - 4
       )
-      if (selected) {
+      // Draw the destination marker only when the portal stays in this scene.
+      if (selected && (!portal.placeId || portal.placeId === here(project).id)) {
         ctx.strokeStyle = '#7ec8a0'
         ctx.beginPath()
-        ctx.moveTo((portal.toCol + 0.5) * TILE_SIZE, (portal.toRow + 0.5) * TILE_SIZE)
-        ctx.arc((portal.toCol + 0.5) * TILE_SIZE, (portal.toRow + 0.5) * TILE_SIZE, 5, 0, Math.PI * 2)
+        ctx.arc(
+          (portal.toCol + 0.5) * TILE_SIZE,
+          (portal.toRow + 0.5) * TILE_SIZE,
+          5,
+          0,
+          Math.PI * 2
+        )
         ctx.stroke()
       }
     }
 
-    // The areas of the map, each in its own colour. They stay light while a
-    // person is painting and come forward when the zone tool is in hand: a tint
-    // nobody can see through would be a stained map, not a marked one.
+    // The areas of the map, each in its own colour.
     const zoning = this.host.tool() === 'zone'
     for (const zone of here(project).zones) {
       const ink = ZONE_INKS[zone.ink] ?? ZONE_INKS[0]
@@ -329,8 +349,6 @@ export class MapEditor {
       ctx.fillText(zone.name, zone.col * TILE_SIZE + 3, zone.row * TILE_SIZE + size + 2)
     }
 
-    // The area being dragged: the same gold a portal's first click uses, because
-    // it is the same sentence — this is what you are about to make.
     if (this.zoneFrom && this.zoneTo) {
       const col = Math.min(this.zoneFrom.col, this.zoneTo.col)
       const row = Math.min(this.zoneFrom.row, this.zoneTo.row)
@@ -360,9 +378,7 @@ export class MapEditor {
       }
     }
 
-    // The building in hand, as a ghost over the map: the door cell is where
-    // the pointer is, the footprint grows upward from it, green when it fits and
-    // red when something is in the way.
+    // The building in hand, as a ghost over the map.
     if (this.host.tool() === 'stamp' && this.hover) {
       const preset = findBuilding(this.host.pickedBuilding())
       if (preset) {
@@ -371,10 +387,20 @@ export class MapEditor {
         const row0 = this.hover.row - door.row
         const fits = canStamp(project, preset.id, this.hover.col, this.hover.row) === 'ok'
         ctx.fillStyle = fits ? 'rgba(126, 200, 160, 0.16)' : 'rgba(214, 106, 106, 0.16)'
-        ctx.fillRect(col0 * TILE_SIZE, row0 * TILE_SIZE, preset.cols * TILE_SIZE, preset.rows * TILE_SIZE)
+        ctx.fillRect(
+          col0 * TILE_SIZE,
+          row0 * TILE_SIZE,
+          preset.cols * TILE_SIZE,
+          preset.rows * TILE_SIZE
+        )
         ctx.strokeStyle = fits ? '#7ec8a0' : '#d66a6a'
         ctx.lineWidth = 2 / this.zoom
-        ctx.strokeRect(col0 * TILE_SIZE, row0 * TILE_SIZE, preset.cols * TILE_SIZE, preset.rows * TILE_SIZE)
+        ctx.strokeRect(
+          col0 * TILE_SIZE,
+          row0 * TILE_SIZE,
+          preset.cols * TILE_SIZE,
+          preset.rows * TILE_SIZE
+        )
         ctx.strokeRect(
           this.hover.col * TILE_SIZE + 2 / this.zoom,
           this.hover.row * TILE_SIZE + 2 / this.zoom,
@@ -413,7 +439,12 @@ export class MapEditor {
       ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE)
       ctx.strokeStyle = '#7ec8a0'
       ctx.lineWidth = 2 / this.zoom
-      ctx.strokeRect(x + 1 / this.zoom, y + 1 / this.zoom, TILE_SIZE - 2 / this.zoom, TILE_SIZE - 2 / this.zoom)
+      ctx.strokeRect(
+        x + 1 / this.zoom,
+        y + 1 / this.zoom,
+        TILE_SIZE - 2 / this.zoom,
+        TILE_SIZE - 2 / this.zoom
+      )
     }
 
     // The cell under the mouse.
@@ -448,7 +479,11 @@ export class MapEditor {
   }
 
   private onPointerDown = (event: PointerEvent): void => {
-    this.canvas.setPointerCapture(event.pointerId)
+    try {
+      this.canvas.setPointerCapture(event.pointerId)
+    } catch {
+      /* synthetic events in tests may not carry an active pointerId */
+    }
     const cell = this.cellFromEvent(event)
     const project = this.host.project()
     const inside = inMap(here(project).map, cell.col, cell.row)
@@ -490,10 +525,6 @@ export class MapEditor {
       return
     }
 
-    // An area is drawn, never painted: the right button does nothing here, so a
-    // slip of the hand cannot rub out the ground under an area. A drag marks a
-    // new one wherever it starts — over another area too, since areas nest — and
-    // a click without a drag picks the one already there.
     if (this.host.tool() === 'zone') {
       if (event.button !== 0) return
       this.zoneFrom = cell
@@ -527,8 +558,6 @@ export class MapEditor {
 
     if (event.button !== 0) return
 
-    // The stamp tool goes before the pick-up: a click on a character with a
-    // house in hand is a refused stamp, not a dragged neighbour.
     if (this.host.tool() === 'stamp') {
       this.host.stampAt(cell)
       return
@@ -606,7 +635,14 @@ export class MapEditor {
     this.requestDraw()
   }
 
-  private onPointerUp = (): void => {
+  private onPointerUp = (event: PointerEvent): void => {
+    try {
+      if (this.canvas.hasPointerCapture(event.pointerId)) {
+        this.canvas.releasePointerCapture(event.pointerId)
+      }
+    } catch {
+      /* ignore */
+    }
     if (this.dragging === 'paint' || this.dragging === 'character') {
       this.host.end()
     }
@@ -616,7 +652,6 @@ export class MapEditor {
       this.zoneFrom = null
       this.zoneTo = null
       if (from.col === to.col && from.row === to.row) {
-        // A click, not a drag: pick the area under the cell, if there is one.
         const project = this.host.project()
         this.host.selectZone(zoneAt(project, from.col, from.row)?.id ?? null)
         this.host.changed()
@@ -704,10 +739,6 @@ export class MapEditor {
 
   // --------------------------------- painting ---------------------------------
 
-  /**
-   * One shot of the brush on a cell, keyboard style: a whole undo step on its
-   * own, so pressing space five times gives five steps to undo.
-   */
   paintCell(col: number, row: number, value: number): void {
     this.host.begin()
     const project = this.host.project()
@@ -727,8 +758,6 @@ export class MapEditor {
   /** Places the picked character, or picks the one already standing there. */
   placeOrSelect(col: number, row: number): void {
     const project = this.host.project()
-    // The area comes first: a person marking where a place is must be able to
-    // start the mark on the cell a villager happens to be standing on.
     if (this.host.tool() === 'zone') {
       const zone = zoneAt(project, col, row)
       if (zone) {
@@ -768,7 +797,6 @@ export class MapEditor {
     }
     this.host.placeAt({ col, row })
   }
-
 
   /** Paints from the last cell to this one, so fast drags leave no gaps. */
   private paintTo(cell: Cell): void {

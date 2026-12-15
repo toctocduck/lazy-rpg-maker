@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 
@@ -11,7 +12,7 @@ export default defineConfig({
     outDir: 'out/runtime',
     emptyOutDir: false,
     lib: {
-      entry: `${here}src/web/index.ts`,
+      entry: resolve(here, 'src/web/index.ts'),
       formats: ['iife'],
       name: 'LazyGioco',
       fileName: () => 'gioco.js'

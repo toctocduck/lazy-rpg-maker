@@ -34,7 +34,7 @@ import {
   MEDIAS,
   MOTIONS,
   TONES,
-  autoPan,
+  panOfTrack,
   clipOf,
   defaultVoiceId,
   drumName,
@@ -256,6 +256,16 @@ function trackSummary(track: Track): string {
 
 // ------------------------------- the window ----------------------------------
 
+/**
+ * Makes the view state of the channels match the song: one pattern shown and one
+ * window per lane. A channel added, or a whole song imported, otherwise leaves
+ * the header reading "Pattern NaN" and a click writing a note at no pitch.
+ */
+function fitChannels(song: Song): void {
+  shownPattern = song.tracks.map((_, index) => shownPattern[index] ?? 0)
+  bases = song.tracks.map((_, index) => bases[index] ?? BASES[index % BASES.length])
+}
+
 export function buildMusic(project: Project, next: MusicHandlers): void {
   shown = project
   handlers = next
@@ -266,8 +276,7 @@ export function buildMusic(project: Project, next: MusicHandlers): void {
     const track = song.tracks[trackIndex]
     const pattern = shownOf(track, trackIndex)
     cursorRow = Math.min(cursorRow, Math.max(0, patternRows(track, pattern) - 1))
-    shownPattern = song.tracks.map((_, index) => shownPattern[index] ?? 0)
-    bases = song.tracks.map((_, index) => bases[index] ?? BASES[index % BASES.length])
+    fitChannels(song)
     for (let index = 0; index < song.tracks.length; index++) fitOctave(song.tracks[index], index)
   }
   draw()
@@ -495,6 +504,7 @@ function trackPanel(song: Song): HTMLElement {
     song.tracks.push(emptyTrack('melody', 10))
     handlers?.commit()
     trackIndex = song.tracks.length - 1
+    fitChannels(song)
     draw()
   })
   const removeTrack = button('tiny', '−')
@@ -672,9 +682,7 @@ function trackPanel(song: Song): HTMLElement {
   panSlider.type = 'range'
   panSlider.min = '-100'
   panSlider.max = '100'
-  panSlider.value = String(
-    Math.round((track.pan ?? autoPan(trackIndex, song.tracks.length, track.role)) * 100)
-  )
+  panSlider.value = String(Math.round((track.pan ?? panOfTrack(song, trackIndex)) * 100))
   panSlider.disabled = track.pan === null
   panSlider.dataset.field = 'Pan'
   panSlider.title = t('From left to right')
@@ -997,7 +1005,7 @@ function laneBox(track: Track, index: number): HTMLElement {
   const pattern = shownOf(track, index)
   const rows = patternRows(track, pattern)
   const step = laneStep(track)
-  box.append(rulerRow(track, pattern))
+  box.append(rulerRow(track, pattern, index))
   const rowsBox = make('div', 'lane-rows')
   const keys = make('div', 'lane-keys')
   keys.style.gridAutoRows = `${step}px`
@@ -1060,11 +1068,11 @@ function laneBox(track: Track, index: number): HTMLElement {
  * and not a grip: a pattern starts where the one before it ends, or at the top
  * of the song, so there is nothing there to move.
  */
-function rulerRow(track: Track, pattern: Pattern): HTMLElement {
+function rulerRow(track: Track, pattern: Pattern, index: number): HTMLElement {
   const row = make('div', 'lane-ruler-row')
   row.append(make('div', 'lane-ruler-pad', ''))
   const ruler = make('div', 'lane-ruler')
-  ruler.dataset.ruler = String(trackIndex)
+  ruler.dataset.ruler = String(index)
   ruler.style.backgroundSize = `calc(100% / ${Math.max(1, pattern.bars)}) 100%`
 
   const start = make('div', 'ruler-start')
@@ -1157,10 +1165,14 @@ function startDrag(
       ? pattern.notes.find(
           (one) =>
             one.drum === null &&
-            one.row === spot.row &&
-            one.pitch === snapToScale(spot.pitch, track.scale, track.scaleRoot)
+            one.pitch === snapToScale(spot.pitch, track.scale, track.scaleRoot) &&
+            one.row <= spot.row &&
+            spot.row < one.row + one.length
         )
-      : pattern.notes.find((one) => one.drum === spot.drum && one.row === spot.row)
+      : pattern.notes.find(
+          (one) =>
+            one.drum === spot.drum && one.row <= spot.row && spot.row < one.row + one.length
+        )
   handlers?.begin()
   if (existing) {
     pattern.notes = pattern.notes.filter((note) => note !== existing)
@@ -1192,12 +1204,26 @@ function startDrag(
   drawNotes()
 }
 
+/** The row where the next note of the same line begins, or the end of the lane. */
+function nextNoteRow(pattern: Pattern, note: Note, rows: number): number {
+  let nearest = rows
+  for (const other of pattern.notes) {
+    if (other === note || other.drum !== note.drum) continue
+    if (other.row > note.row) nearest = Math.min(nearest, other.row)
+  }
+  return nearest
+}
+
 function moveDrag(event: PointerEvent, pattern: Pattern): void {
   if (!dragging || dragging.pattern !== pattern) return
   const roll = event.currentTarget as HTMLElement
   const box = roll.getBoundingClientRect()
   const share = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width))
-  const length = stretchedLength(dragging.note, share * dragging.rows, dragging.rows)
+  const wanted = stretchedLength(dragging.note, share * dragging.rows, dragging.rows)
+  // A line plays one note at a time: the stretch stops where the next note of
+  // the line begins, exactly as a note put by hand is cut short.
+  const limit = nextNoteRow(pattern, dragging.note, dragging.rows)
+  const length = Math.max(1, Math.min(wanted, limit - dragging.note.row))
   if (length === dragging.note.length) return
   dragging.note.length = length
   drawNotes()
@@ -1501,6 +1527,12 @@ async function loadMidi(file: File): Promise<void> {
   target.bpm = song.bpm
   target.tracks = song.tracks
   handlers?.commit()
+  // The imported song can have fewer channels than the one that was open: the
+  // channel on show has to come back inside it, or every later draw reads past
+  // the end of the list.
+  if (trackIndex >= target.tracks.length) trackIndex = target.tracks.length - 1
+  if (trackIndex < 0) trackIndex = 0
+  fitChannels(target)
   draw()
   handlers?.notice(warnings.length ? warnings.join(' ') : t('Song imported.'))
 }

@@ -493,6 +493,22 @@ function characterById(project: Project, id: string): Character | null {
 }
 
 /**
+ * The hero's own card, wherever it lives: a world can put the hero in one scene
+ * and the walking still has to obey the rule written on that card, in every
+ * scene the hero wanders into.
+ */
+function heroCard(project: Project, id: string | null): Character | null {
+  if (!id) return findHero(project)
+  const found = characterById(project, id)
+  if (found) return found
+  for (const place of project.places) {
+    const one = place.characters.find((c) => c.id === id)
+    if (one) return one
+  }
+  return findHero(project)
+}
+
+/**
  * The pixels a character blocks with: the sheet's, the doll's, or null for the
  * drawing that comes with the app, which brings its own numbers.
  */
@@ -1982,7 +1998,7 @@ export function advance(
   // On foot the hero's own rule decides where they can walk; on a horse or in a
   // boat it is the mount's, because what moves is the mount.
   const mount = state.riding ? characterById(project, state.riding) : null
-  const walker = mount ?? (state.heroId ? characterById(project, state.heroId) : findHero(project))
+  const walker = mount ?? heroCard(project, state.heroId)
   const step = SPEED * (ride ? ride.speed : 1) * dt
   const nextX = state.hero.x + dx * step
   const nextY = state.hero.y + dy * step
@@ -2265,7 +2281,7 @@ function dismount(state: GameState, project: Project): boolean {
   for (const [nextCol, nextRow] of order) {
     if (nextCol === col && nextRow === row) continue
     // The hero steps off on their own feet: what floats stays behind.
-    const hero = state.heroId ? characterById(project, state.heroId) : findHero(project)
+    const hero = heroCard(project, state.heroId)
     const standing = canStand(
       project,
       nextCol + 0.5,
@@ -2456,11 +2472,37 @@ function nodeOf(
   return talk && node ? { talk, node } : null
 }
 
+/**
+ * The name an answer is remembered by. Answers are numbered inside their node,
+ * so `c1` names a different answer in every node and in every talk: the talk and
+ * the node have to come in front of it, or "only once" closes answers the player
+ * never gave.
+ */
+function choiceKey(talkId: string, nodeId: string, choiceId: string): string {
+  return `${talkId}/${nodeId}/${choiceId}`
+}
+
+/** Whether an answer was already taken. A save from before the key had the bare id. */
+function choiceWasTaken(
+  state: GameState,
+  talkId: string | undefined,
+  nodeId: string,
+  choiceId: string
+): boolean {
+  if (state.usedChoices.includes(choiceId)) return true
+  return talkId !== undefined && state.usedChoices.includes(choiceKey(talkId, nodeId, choiceId))
+}
+
 /** The answers that are on offer right now: conditions open, unused ones stay. */
-export function offeredChoices(state: GameState, node: DialogueNode): Choice[] {
+export function offeredChoices(
+  state: GameState,
+  node: DialogueNode,
+  talkId?: string
+): Choice[] {
   return node.choices.filter(
     (choice) =>
-      (!choice.once || !state.usedChoices.includes(choice.id)) && checkCondition(state, choice.when)
+      (!choice.once || !choiceWasTaken(state, talkId, node.id, choice.id)) &&
+      checkCondition(state, choice.when)
   )
 }
 
@@ -2479,7 +2521,7 @@ function enterNode(
   if (depth > MAX_NODES) return false
   const node = talk.nodes.find((one) => one.id === nodeId)
   if (!node) return false
-  const choices = offeredChoices(state, node)
+  const choices = offeredChoices(state, node, talk.id)
   if (!node.lines.length && !choices.length) {
     if (node.next) return enterNode(state, project, who, talk, node.next, depth + 1)
     state.dialogue = null
@@ -2527,13 +2569,16 @@ function takeChoice(state: GameState, project: Project): void {
     state.dialogue = null
     return
   }
-  const options = offeredChoices(state, found.node)
+  const options = offeredChoices(state, found.node, found.talk.id)
   const picked = options[Math.max(0, Math.min(options.length - 1, dialogue.choice ?? 0))]
   if (!picked) {
     state.dialogue = null
     return
   }
-  if (picked.once && !state.usedChoices.includes(picked.id)) state.usedChoices.push(picked.id)
+  if (picked.once) {
+    const key = choiceKey(found.talk.id, found.node.id, picked.id)
+    if (!state.usedChoices.includes(key)) state.usedChoices.push(key)
+  }
   const before = state.cutscene
   for (const effect of picked.effects) applyEffect(state, project, effect)
   // A choice that opens a scene has said everything: the scene speaks now.
@@ -2728,6 +2773,10 @@ function endFight(state: GameState, project: Project): void {
  * or moves the open one along. Returns true when something happened.
  */
 export function talk(state: GameState, project: Project): boolean {
+  // A question with two answers owns the action key: the press confirms the one
+  // the player picked. Without this the answer never comes back to the engine,
+  // and a horse could never be ridden in an exported game.
+  if (state.ask) return answerAsk(state, project, state.ask.yes !== false)
   if (state.fight) {
     fightConfirm(state, project)
     return true
@@ -2816,7 +2865,7 @@ export function advanceDialogue(state: GameState, project: Project): void {
   }
   const found = nodeOf(project, dialogue.conversationId, dialogue.nodeId)
   if (found) {
-    if (offeredChoices(state, found.node).length) {
+    if (offeredChoices(state, found.node, found.talk.id).length) {
       // The question stays on the screen; the rest of what was said has had its
       // turn, and the answers take the room under it.
       dialogue.lines = [dialogue.lines[dialogue.lines.length - 1] ?? '']

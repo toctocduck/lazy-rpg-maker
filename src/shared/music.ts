@@ -612,6 +612,18 @@ export function autoPan(index: number, count: number, role: TrackRole): number {
   return Math.round((-0.7 + (1.4 * index) / (count - 1)) * 100) / 100
 }
 
+/**
+ * The place of one track, counting only the melodies: the drums are not part of
+ * the spread, or a song with drums would fan its melodies out to the left and
+ * never reach the right.
+ */
+export function panOfTrack(song: Song, index: number): number {
+  const track = song.tracks[index]
+  if (!track) return 0
+  const melodies = song.tracks.filter((one) => one.role === 'melody')
+  return autoPan(melodies.indexOf(track), melodies.length, track.role)
+}
+
 export function emptySong(id: string, name: string): Song {
   return {
     id,
@@ -787,7 +799,13 @@ export function normalizeMusic(data: unknown): MusicConfig {
       // A song is an object: a string in the list is corruption, not a song.
       if (!entry || typeof entry !== 'object') continue
       const song = normalizeSong(entry, songs.length)
-      if (songs.some((one) => one.id === song.id)) song.id = `m${songs.length + 1}`
+      // A name already taken is given the first free one: the song that is being
+      // read may be the very one the next number would land on.
+      if (songs.some((one) => one.id === song.id)) {
+        let number = songs.length + 1
+        while (songs.some((one) => one.id === `m${number}`)) number += 1
+        song.id = `m${number}`
+      }
       songs.push(song)
       if (songs.length >= MAX_SONGS) break
     }

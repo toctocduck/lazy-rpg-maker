@@ -55,6 +55,8 @@ let zoom = 1
 let pendingFit = false
 /** The chains that are shown, the kinds that are shown, and what is hidden. */
 let chainsOn = new Set<string>()
+/** Every thread the map already knew: a name that is not here is a new one. */
+let knownChains = new Set<string>()
 let kindsOn = new Set<StoryKind>(['talk', 'node', 'flag', 'quest', 'scene', 'prop'])
 let onlyChanges = false
 let whatIf = false
@@ -87,9 +89,19 @@ function button(className: string, label: string): HTMLButtonElement {
 
 
 function change(mutate: () => void): void {
+  if (!project) return
   handlers?.begin()
   mutate()
   handlers?.commit()
+  // The picture is built from the project, so it is built again after an edit: a
+  // map drawn from the copy it was opened on would show the world as it was. A
+  // thread that has just been made starts switched on, or the card put in it
+  // would vanish instead of taking its colour.
+  graph = buildStoryGraph(project)
+  const known = new Set(project.chains.map((chain) => chain.id))
+  for (const id of known) if (!knownChains.has(id)) chainsOn.add(id)
+  knownChains = known
+  if (selected && !graph.nodes.some((node) => node.id === selected)) selected = null
   draw()
 }
 
@@ -100,7 +112,8 @@ export function openTrame(next: Project, nextHandlers: TrameHandlers): void {
   handlers = nextHandlers
   graph = buildStoryGraph(next)
   selected = null
-  chainsOn = new Set(next.chains.map((chain) => chain.id))
+  knownChains = new Set(next.chains.map((chain) => chain.id))
+  chainsOn = new Set(knownChains)
   for (const flag of next.flags) assumed[flag.id] = flag.start
   for (const quest of next.quests) assumedQuests[quest.id] = 'offered'
   zoom = 1
@@ -112,6 +125,7 @@ export function openTrame(next: Project, nextHandlers: TrameHandlers): void {
 export function buildTrame(next: Project): void {
   project = next
   graph = buildStoryGraph(next)
+  knownChains = new Set(next.chains.map((chain) => chain.id))
   if (selected && !graph.nodes.some((node) => node.id === selected)) selected = null
   draw()
 }

@@ -226,6 +226,45 @@ describe('import', () => {
   })
 })
 
+describe('a format 0 file, which keeps every channel in one track', () => {
+  it('reads a drum from the channel of the note, not from the last channel seen', () => {
+    // The melody is on channel 1 and the kick on channel 10, in the same track: the
+    // whole track used to be read as drums (or as a melody) from one number.
+    const track = trackChunk([
+      tempoEvent(120),
+      [0, noteOn(0, 72)],
+      [96, noteOff(0, 72)],
+      [0, noteOn(9, 36)],
+      [24, noteOff(9, 36)]
+    ])
+    const file = parseMidi(buildMidi(MIDI_PPQ, [track]))
+    const { song, warnings } = midiToSong(file, [0])
+
+    expect(song.tracks[0].role).toBe('melody')
+    const notes = song.tracks[0].patterns.flatMap((p) => p.notes)
+    expect(notes.map((note) => note.drum)).toEqual([null])
+    expect(notes[0].pitch).toBe(72)
+    // The drums of the same track are not silently turned into a low melody: the
+    // import says where they went.
+    expect(warnings.some((one) => /percussion notes share a track/.test(one))).toBe(true)
+  })
+
+  it('still makes a rhythm track out of a track that holds drums alone', () => {
+    const track = trackChunk([
+      tempoEvent(120),
+      [0, noteOn(9, 36)],
+      [TICKS_PER_ROW, noteOff(9, 36)],
+      [0, noteOn(9, 38)],
+      [TICKS_PER_ROW, noteOff(9, 38)]
+    ])
+    const file = parseMidi(buildMidi(MIDI_PPQ, [track]))
+    const { song } = midiToSong(file, [0])
+    expect(song.tracks[0].role).toBe('rhythm')
+    const drums = song.tracks[0].patterns.flatMap((p) => p.notes).map((note) => note.drum)
+    expect(drums).toEqual(['kick', 'snare'])
+  })
+})
+
 describe('a bad file', () => {
   it('is refused with a readable error, and nothing is parsed', () => {
     expect(() => parseMidi(new Uint8Array([1, 2, 3]))).toThrow(MidiError)

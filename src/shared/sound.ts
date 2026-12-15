@@ -18,7 +18,7 @@ import { voiceOf, type VoiceShape } from './banks'
 import type { Project } from './doc'
 import type { GameState } from './game'
 import {
-  autoPan,
+  panOfTrack,
   patternEvents,
   patternRows,
   pitchFrequency,
@@ -52,7 +52,6 @@ export interface SamplePlayer {
     at: number
     into: AudioNode
     ctx: BaseAudioContext
-    level: number
   }): boolean
 }
 
@@ -108,7 +107,7 @@ let master: GainNode | null = null
 let bus: GainNode | null = null
 let rig: Rig | null = null
 let playing: Playing | null = null
-let resumeAskedAt = -1
+let resumeAskedAt = 0
 const noiseBuffers = new WeakMap<BaseAudioContext, AudioBuffer>()
 const waveCaches = new WeakMap<BaseAudioContext, Map<Duty, PeriodicWave>>()
 
@@ -485,9 +484,10 @@ function scheduleMelody(
   const attack = voice ? Math.min(voice.attack, Math.max(0.008, duration * 0.8)) : 0.012
   const fall = voice ? Math.min(voice.fall, Math.max(0.01, duration - attack)) : 0
   const held = voice ? voice.hold : instrument === 'noise' ? 0.5 : 0.8
-  // The APU-style envelope shapes the plain oscillators only: a sampled voice
-  // already carries its own attack and decay.
-  const env = !voice && envelope && envelope.on ? envelope : null
+  // The APU-style envelope owns the volume shape of the note when it is on. A
+  // voice keeps its wave, its breath and its vibrato, but not its own fall: what
+  // the panel draws as a sweep has to be the sweep that is heard.
+  const env = envelope && envelope.on ? envelope : null
   const startShare = env ? Math.max(0, Math.min(1, env.start / 15)) : 1
   const targetShare = env ? (env.direction === 'down' ? 0 : 1) : held
   // Each sweep step is a fixed slice of time, like the APU's 1/64 s, clamped
@@ -495,11 +495,11 @@ function scheduleMelody(
   const sweep = env ? Math.min(Math.max(0, end - at - attack), (env.length + 1) * 0.05) : 0
   gain.gain.setValueAtTime(0, at)
   gain.gain.linearRampToValueAtTime(level * startShare, at + attack)
-  if (fall > 0) gain.gain.linearRampToValueAtTime(level * held, at + attack + fall)
-  else if (env) {
+  if (env) {
     gain.gain.linearRampToValueAtTime(level * targetShare, at + attack + sweep)
     if (sweep < end - at - attack) gain.gain.linearRampToValueAtTime(level * targetShare, end)
-  } else gain.gain.linearRampToValueAtTime(level * held, end)
+  } else if (fall > 0) gain.gain.linearRampToValueAtTime(level * held, at + attack + fall)
+  else gain.gain.linearRampToValueAtTime(level * held, end)
   gain.gain.linearRampToValueAtTime(0, end + release)
 
   if (instrument === 'noise') {
@@ -534,8 +534,7 @@ function scheduleMelody(
           pitch,
           at,
           into: gain,
-          ctx,
-          level
+          ctx
         })
       : false
   if (sampled) return
@@ -782,7 +781,7 @@ function buildRig(ctx: BaseAudioContext, song: Song, destination: AudioNode): Ri
     // set, the automatic spread otherwise, drums in the middle.
     if (typeof ctx.createStereoPanner === 'function') {
       const panner = ctx.createStereoPanner()
-      panner.pan.value = track.pan ?? autoPan(index, song.tracks.length, track.role)
+      panner.pan.value = track.pan ?? panOfTrack(song, index)
       post.connect(panner)
       panner.connect(out)
     } else {
@@ -946,9 +945,11 @@ export function pumpMusic(): void {
   const current = rig
   if (!ctx || !current || !state) return
   // A browser blocks sound until somebody touches the page: this asks again,
-  // twice a second, instead of throwing away a song nobody will hear.
-  if (ctx.state === 'suspended' && ctx.currentTime - resumeAskedAt > 0.5) {
-    resumeAskedAt = ctx.currentTime
+  // twice a second, instead of throwing away a song nobody will hear. The clock
+  // is the wall clock, because a suspended context does not advance its own: a
+  // second ask timed on the audio clock would never come.
+  if (ctx.state === 'suspended' && Date.now() - resumeAskedAt > 500) {
+    resumeAskedAt = Date.now()
     void ctx.resume().catch(() => undefined)
   }
   const horizon = ctx.currentTime + LOOKAHEAD

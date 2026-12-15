@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest'
 const here = process.cwd()
 
 function issueKeys(): string[] {
-  const source = readFileSync(join(here, 'src/shared/doc.ts'), 'utf8')
+  const source = readFileSync(join(here, 'src/shared/doc.ts'), 'utf8').replace(/\r\n/g, '\n')
   const start = source.indexOf('export type IssueKey =')
   expect(start).toBeGreaterThan(-1)
   const block = source.slice(start, source.indexOf('\n\n', start))
@@ -20,7 +20,7 @@ function issueKeys(): string[] {
 }
 
 function describedKeys(): string[] {
-  const source = readFileSync(join(here, 'src/renderer/src/dialogs.ts'), 'utf8')
+  const source = readFileSync(join(here, 'src/renderer/src/dialogs.ts'), 'utf8').replace(/\r\n/g, '\n')
   const start = source.indexOf('export function issueText')
   expect(start).toBeGreaterThan(-1)
   const end = source.indexOf('\n}\n', start)

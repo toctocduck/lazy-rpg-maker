@@ -44,6 +44,7 @@ import {
   trackRows,
   trackSeconds,
   autoPan,
+  panOfTrack,
   normalizeTrack
 } from '../src/shared/music'
 import { gainOf, schedulePattern, scheduleTrack, wavBytes } from '../src/shared/sound'
@@ -696,5 +697,37 @@ describe('the stereo place of a track', () => {
     expect(autoPan(1, 4, 'melody')).toBeCloseTo(-0.23, 2)
     expect(autoPan(3, 4, 'rhythm')).toBe(0)
     expect(autoPan(0, 1, 'melody')).toBe(0)
+  })
+
+  it('spreads the melodies among themselves, leaving the drums out of the count', () => {
+    const song = emptySong('m1', 'One')
+    // Two melodies and two drum lanes: the last lane is the rhythm one by default.
+    song.tracks[2].role = 'rhythm'
+    expect(panOfTrack(song, 0)).toBeCloseTo(-0.7, 2)
+    expect(panOfTrack(song, 1)).toBeCloseTo(0.7, 2)
+    expect(panOfTrack(song, 2)).toBe(0)
+    expect(panOfTrack(song, 3)).toBe(0)
+    // One melody alone is the centre, whatever the drums and the silent lanes do.
+    const alone = emptySong('m2', 'Two')
+    alone.tracks[0].role = 'melody'
+    alone.tracks[1].role = 'silent'
+    alone.tracks[2].role = 'silent'
+    alone.tracks[3].role = 'rhythm'
+    expect(panOfTrack(alone, 0)).toBe(0)
+  })
+})
+
+describe('songs read from a file', () => {
+  it('gives a second song with a borrowed name a name of its own', () => {
+    // Handing out "the next number" can land on the name that is being repaired:
+    // two songs called m2 must not both keep it.
+    const music = normalizeMusic({
+      enabled: true,
+      songs: [
+        { id: 'm2', name: 'One' },
+        { id: 'm2', name: 'Two' }
+      ]
+    })
+    expect(music.songs.map((song) => song.id)).toEqual(['m2', 'm3'])
   })
 })

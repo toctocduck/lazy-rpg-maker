@@ -351,7 +351,9 @@ export function readSave(data: unknown): SaveData | null {
     purse,
     opened,
     quests,
-    minutes: wholeNumber(raw.minutes, 0, 1439) ?? 0
+    minutes: wholeNumber(raw.minutes, 0, 1439) ?? 0,
+    placeId: typeof raw.placeId === 'string' && raw.placeId ? raw.placeId : null,
+    heroDoll: raw.heroDoll ? normalizeDoll(raw.heroDoll) : null
   }
 }
 
@@ -456,9 +458,14 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
   }
   state.purse = purse
 
-  state.opened = data.opened.filter((id) =>
-    here(project).characters.some((character) => character.id === id && character.gives !== null)
+  // A chest that was emptied stays empty, whichever scene it stood in: the list
+  // is kept for the world, and a scene the hero is not in still owns its props.
+  const givers = new Set(
+    project.places.flatMap((place) =>
+      place.characters.filter((character) => character.gives !== null).map((character) => character.id)
+    )
   )
+  state.opened = data.opened.filter((id) => givers.has(id))
 
   const quests: Record<string, QuestState> = {}
   for (const quest of project.quests) {

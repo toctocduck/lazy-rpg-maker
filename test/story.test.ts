@@ -268,13 +268,40 @@ describe('a conversation', () => {
     advanceDialogue(state, project)
     advanceDialogue(state, project)
 
-    expect(state.usedChoices).toEqual(['c1'])
+    expect(state.usedChoices).toEqual(['t1/n1/c1'])
     expect(state.dialogue).toBeNull()
     // The second visit reads the same line and has nothing to offer.
     expect(startConversation(state, project, mage)).toBe(true)
     expect(state.dialogue?.choices).toEqual([])
     advanceDialogue(state, project)
     expect(state.dialogue).toBeNull()
+  })
+
+  it('keeps "once" to the answer it was given on, not to its number', () => {
+    // Answers are numbered inside their node, so two nodes both call their first
+    // answer c1: taking one must not close the other.
+    const nodes = [
+      {
+        id: 'n1',
+        lines: ['Ask A.'],
+        choices: [answer({ id: 'c1', text: 'Ask A once.', once: true, to: 'n2' })],
+        next: null
+      },
+      {
+        id: 'n2',
+        lines: ['Ask B.'],
+        choices: [answer({ id: 'c1', text: 'Ask B once.', once: true, to: null })],
+        next: null
+      }
+    ]
+    const { project, state, mage } = storyWorld(nodes)
+    startConversation(state, project, mage)
+    advanceDialogue(state, project)
+    advanceDialogue(state, project)
+
+    expect(state.dialogue?.nodeId).toBe('n2')
+    expect(state.dialogue?.choices).toEqual(['Ask B once.'])
+    expect(state.usedChoices).toEqual(['t1/n1/c1'])
   })
 
   it('walks the cursor of the answers in a ring', () => {
@@ -381,12 +408,12 @@ describe('a conversation in a save', () => {
 
     const saved = captureSave(state)
     expect(saved.flags).toEqual({ f1: false, f2: 2, f3: '' })
-    expect(saved.usedChoices).toEqual(['c1'])
+    expect(saved.usedChoices).toEqual(['t1/n1/c1'])
 
     const fresh = createState(project)
     expect(applySave(fresh, project, readSave(JSON.parse(JSON.stringify(saved))))).toBe(true)
     expect(fresh.flags.f2).toBe(2)
-    expect(fresh.usedChoices).toEqual(['c1'])
+    expect(fresh.usedChoices).toEqual(['t1/n1/c1'])
   })
 
   it('keeps a flag born anew at its start, and drops a value of the wrong kind', () => {

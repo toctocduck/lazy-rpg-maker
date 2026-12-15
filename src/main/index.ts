@@ -16,6 +16,8 @@ const APP_NAME = 'Lazy RPG Maker'
 app.setName(APP_NAME)
 
 let mainWindow: BrowserWindow | null = null
+let writeCounter = 0
+const writeQueues = new Map<string, Promise<void>>()
 
 /** Where the automatic save lives. Not in the project: in the app folder. */
 function autosavePath(): string {
@@ -43,7 +45,7 @@ function runtimePath(): string {
 }
 
 function createWindow(): void {
-  mainWindow = new BrowserWindow({
+  const win = new BrowserWindow({
     width: 1320,
     height: 860,
     minWidth: 1000,
@@ -61,43 +63,56 @@ function createWindow(): void {
       webviewTag: true
     }
   })
+  mainWindow = win
 
   // Avoid the white flash on launch: show the window only when it is ready.
   // If the interface never says it is ready, show it anyway after a few seconds:
   // an empty window is better than an app that never appears.
-  const fallback = setTimeout(() => mainWindow?.show(), 3000)
-  mainWindow.once('ready-to-show', () => {
+  const fallback = setTimeout(() => {
+    if (!win.isDestroyed()) win.show()
+  }, 3000)
+
+  win.once('ready-to-show', () => {
     clearTimeout(fallback)
-    mainWindow?.show()
+    if (!win.isDestroyed()) win.show()
   })
 
-  // External links open in the browser, never inside the app.
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url)
+  win.on('closed', () => {
+    clearTimeout(fallback)
+    if (mainWindow === win) mainWindow = null
+  })
+
+  // External links open in the browser, never inside the app (HTTPS only).
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//i.test(url)) {
+      void shell.openExternal(url)
+    }
     return { action: 'deny' }
   })
 
   // The panel that holds an AI page gets no bridge, no Node and no preload: it
   // is somebody else's page, and it stays that way. Only https gets in.
-  mainWindow.webContents.on('will-attach-webview', (event, preferences, params) => {
+  win.webContents.on('will-attach-webview', (event, preferences, params) => {
     delete preferences.preload
     preferences.nodeIntegration = false
     preferences.contextIsolation = true
     preferences.sandbox = true
-    if (!/^https:\/\//.test(params.src)) event.preventDefault()
+    if (!/^https:\/\//i.test(params.src)) event.preventDefault()
   })
 
   const devUrl = process.env['ELECTRON_RENDERER_URL']
   if (devUrl) {
-    void mainWindow.loadURL(devUrl)
+    void win.loadURL(devUrl)
   } else {
-    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    void win.loadFile(join(__dirname, '../renderer/index.html'))
   }
 }
 
 /** Sends a command to the interface (for example "undo"). */
 function sendAction(action: MenuAction): void {
-  mainWindow?.webContents.send('menu:action', action)
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('menu:action', action)
+  }
 }
 
 function createMenu(): void {
@@ -146,11 +161,31 @@ function createMenu(): void {
   Menu.setApplicationMenu(menu)
 }
 
-/** Writes a file so that a crash in the middle cannot leave a half file behind. */
+/**
+ * Writes a file atomically and serializes writes per destination path, so two
+ * overlapping autosaves (e.g. timer + window blur on Windows) never collide on
+ * the same temporary file.
+ */
 async function writeFileSafely(path: string, content: string | Uint8Array): Promise<void> {
-  const temporary = `${path}.tmp`
-  await fs.writeFile(temporary, content)
-  await fs.rename(temporary, path)
+  const previous = writeQueues.get(path) ?? Promise.resolve()
+  const next = previous
+    .catch(() => undefined)
+    .then(async () => {
+      const temporary = `${path}.${process.pid}.${++writeCounter}.tmp`
+      try {
+        await fs.writeFile(temporary, content)
+        await fs.rename(temporary, path)
+      } catch (error) {
+        await fs.rm(temporary, { force: true }).catch(() => undefined)
+        throw error
+      }
+    })
+  writeQueues.set(path, next)
+  try {
+    await next
+  } finally {
+    if (writeQueues.get(path) === next) writeQueues.delete(path)
+  }
 }
 
 async function exportGame(projectJson: string, name: string): Promise<FileResult> {
@@ -232,7 +267,7 @@ function registerHandlers(): void {
   })
 
   ipcMain.handle('autosave:write', async (_event, content: string) => {
-    await writeFileSafely(autosavePath(), content)
+    await writeFileSafely(autosavePath(), String(content))
   })
 
   ipcMain.handle('game:export', async (_event, projectJson: string, name: string) =>
@@ -244,7 +279,6 @@ function registerHandlers(): void {
   )
 
   ipcMain.handle('project:import', async () => importProject())
-
 
   ipcMain.handle('system:info', (): SystemInfo => ({
     version: app.getVersion(),
@@ -264,8 +298,14 @@ function registerHandlers(): void {
   })
 
   ipcMain.handle('prefs:write', async (_event, json: string) => {
-    const prefs = normalizePrefs(JSON.parse(String(json)))
-    await fs.writeFile(prefsPath(), JSON.stringify(prefs, null, 2), 'utf8')
+    let parsed: unknown = null
+    try {
+      parsed = JSON.parse(String(json))
+    } catch {
+      parsed = null
+    }
+    const prefs = normalizePrefs(parsed)
+    await writeFileSafely(prefsPath(), JSON.stringify(prefs, null, 2))
     createMenu()
   })
 
@@ -275,7 +315,9 @@ function registerHandlers(): void {
   ipcMain.handle('bank:status', () => bankStatus())
   ipcMain.handle('bank:download', async () => {
     await bankDownload((progress) => {
-      mainWindow?.webContents.send('bank:progress', progress)
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('bank:progress', progress)
+      }
     })
     return bankStatus()
   })
@@ -286,11 +328,15 @@ function registerHandlers(): void {
   })
 
   ipcMain.handle('system:showFile', async (_event, path: string) => {
-    shell.showItemInFolder(path)
+    if (typeof path === 'string' && path.length > 0) {
+      shell.showItemInFolder(path)
+    }
   })
 
   ipcMain.handle('system:openLink', async (_event, url: string) => {
-    if (/^https:\/\//i.test(url)) await shell.openExternal(url)
+    if (typeof url === 'string' && /^https:\/\//i.test(url)) {
+      await shell.openExternal(url)
+    }
   })
 }
 

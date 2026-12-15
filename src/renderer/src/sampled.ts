@@ -73,11 +73,9 @@ export interface SampleAsk {
   pitch: number
   /** When the note starts, on the clock of the context. */
   at: number
-  /** The gain the note sings into: the envelope is already on it. */
+  /** The gain the note sings into: the envelope and the level are already on it. */
   into: AudioNode
   ctx: BaseAudioContext
-  /** How loud, already turned into gain. */
-  level: number
 }
 
 /**
@@ -93,10 +91,10 @@ export function playSample(ask: SampleAsk): boolean {
   }
   const source = ask.ctx.createBufferSource()
   source.buffer = buffer
-  const gain = ask.ctx.createGain()
-  gain.gain.value = ask.level
-  source.connect(gain)
-  gain.connect(ask.into)
+  // The note's own gain already carries the level and the envelope: the sample
+  // goes straight into it, or the same number would be applied twice and the
+  // bank would sound quieter than the oscillators it replaces.
+  source.connect(ask.into)
   // A held note loops over its own body; what is not a loop simply rings out.
   source.start(Math.max(ask.at, ask.ctx.currentTime))
   return true

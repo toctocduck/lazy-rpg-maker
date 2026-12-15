@@ -58,6 +58,11 @@ export function closeCharacterSteps(): void {
   if (redraw) redraw()
 }
 
+/** Points the window at the project as it is now: undo swaps the object. */
+export function setCharacterStepsProject(project: Project): void {
+  if (opened) opened.project = project
+}
+
 /** Draws the window again. Does nothing while the window is closed. */
 export function renderCharacterSteps(): void {
   if (!opened) return
