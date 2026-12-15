@@ -1,7 +1,7 @@
 {
   "name": "lazy-rpg-maker",
   "productName": "Lazy RPG Maker",
-  "version": "0.70.0",
+  "version": "0.71.0",
   "description": "A tiny top-down role playing game maker for people who cannot be bothered: paint, place, press Play",
   "author": {
     "name": "toctocduck"
@@ -12,17 +12,34 @@
     "dev": "electron-vite dev",
     "start": "electron-vite preview",
     "build": "electron-vite build && vite build --config vite.gioco.config.mts",
+    "web": "npm run build && node scripts/copia-runtime-web.mjs",
+    "android:sync": "npm run web && npx cap sync android",
+    "android:open": "npx cap open android",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:e2e": "npm run build && node test/e2e.mjs",
-    "dist": "npm run icone && npm run build && electron-builder --linux",
+    "test:web": "npm run web && node test/web-smoke.mjs",
+    "dist:linux": "npm run icone && npm run build && electron-builder --linux",
+    "dist:win": "npm run icone && npm run build && electron-builder --win",
+    "dist:android": "npm run android:sync",
+    "dist": "npm run dist:linux && npm run dist:win",
     "icone": "node scripts/crea-icona.mjs"
   },
+  "dependencies": {
+    "@capacitor/browser": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/filesystem": "^7.0.0",
+    "@capacitor/share": "^7.0.0"
+  },
   "devDependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
     "@types/node": "^22.15.0",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "happy-dom": "^21.0.4",
+    "playwright": "^1.66.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"

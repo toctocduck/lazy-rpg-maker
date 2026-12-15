@@ -177,6 +177,13 @@ export const SAMPLED_INSTRUMENTS = SAMPLED_BANK.voices
   .map((voice) => voice.sample)
   .filter((one): one is string => Boolean(one))
 
+/**
+ * Where the files of the sampled bank are published, one per instrument. The
+ * desktop app downloads them to disk, the web editor to IndexedDB: same files.
+ */
+export const BANK_BASE_URL =
+  'https://cdn.jsdelivr.net/gh/gleitz/midi-js-soundfonts@gh-pages/FluidR3_GM'
+
 /** The voice of a song, by the name the project keeps. Null is an oscillator. */
 export function voiceOf(id: string | null | undefined): BankVoice | null {
   if (!id) return null

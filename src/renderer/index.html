@@ -2,9 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- On a phone the editor is panned and zoomed like any page: the layout is
+         the desktop one, the fingers do the rest. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-src https:; connect-src 'self' ws://localhost:* http://localhost:*"
+      content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-src https:; connect-src 'self' https: ws://localhost:* http://localhost:*"
     />
     <title data-i18n>Lazy RPG Maker</title>
     <link rel="stylesheet" href="./src/style.css" />
@@ -56,6 +59,18 @@
             <path d="M12 11v5M12 8v.5" />
           </svg>
         </button>
+        <!-- Only on the web (browser, Android app): Electron has the real menu. -->
+        <button id="web-menu" class="icon" data-i18n-title title="Menu" aria-label="Menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+        <div id="web-menu-panel" class="context-menu hidden" role="menu">
+          <button class="context-item" data-action="new-project" data-i18n>New project…</button>
+          <button class="context-item" data-action="example-village" data-i18n>Open the lazy village</button>
+          <button class="context-item" data-action="import-project" data-i18n>Import project…</button>
+          <button class="context-item" data-action="export-project" data-i18n>Export project…</button>
+        </div>
       </div>
     </header>
 
@@ -148,6 +163,8 @@
       <header>
         <span id="ai-name" class="ai-name"></span>
         <span class="grow"></span>
+        <!-- A sandboxed iframe can be refused by the site; this opens it out. -->
+        <button id="ai-open" class="ghost small hidden" data-i18n>Open in browser</button>
         <button id="ai-close" class="ghost small" data-i18n>Close the helper</button>
       </header>
       <div id="ai-page" class="ai-page"></div>
@@ -358,6 +375,9 @@
       <button id="toast-action" class="link hidden"></button>
     </div>
 
+    <!-- In Electron the preload already put window.lazy in place; everywhere
+         else (browser, Android WebView) this installs the web bridge first. -->
+    <script type="module" src="./src/web-bridge.ts"></script>
     <script type="module" src="./src/index.ts"></script>
   </body>
 </html>

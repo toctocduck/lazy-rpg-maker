@@ -1,4 +1,5 @@
-# Come si impacchetta l'app per Linux (AppImage e .deb)
+# Come si impacchetta l'app: Linux (AppImage e .deb) e Windows (installatore
+# NSIS e portable). L'icona PNG viene convertita in .ico da electron-builder.
 appId: it.lazyrpgmaker.app
 productName: Lazy RPG Maker
 copyright: toctocduck
@@ -34,3 +35,17 @@ linux:
       Name: Lazy RPG Maker
       Comment: Make a tiny role playing game in a few minutes
       Keywords: rpg;game;map;tile;editor;adventure;
+
+win:
+  target:
+    - nsis
+    - portable
+  icon: build/icon.png
+
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Lazy-RPG-Maker-${version}-setup.${ext}
+
+portable:
+  artifactName: Lazy-RPG-Maker-${version}-portable.${ext}

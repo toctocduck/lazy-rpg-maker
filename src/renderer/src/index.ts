@@ -92,6 +92,7 @@ import {
   type PanelHandlers
 } from './panels'
 import { findAi } from '../../shared/ai'
+import { isElectron } from './runtime'
 import { setSamplePlayer } from '../../shared/sound'
 import { playSample } from './sampled'
 import { buildMusic, musicKeys, stopMusicWindow, type MusicHandlers } from './music'
@@ -1435,28 +1436,40 @@ function showAiDock(id: string): void {
 
   const page = element('ai-page')
   page.replaceChildren()
-  const view = document.createElement('webview') as HTMLElement
-  view.setAttribute('src', site.url)
-  view.setAttribute('partition', 'persist:ai-helper')
+  if (isElectron) {
+    const view = document.createElement('webview') as HTMLElement
+    view.setAttribute('src', site.url)
+    view.setAttribute('partition', 'persist:ai-helper')
 
-  let fellBack = false
-  const fallback = (): void => {
-    if (fellBack) return
-    fellBack = true
-    hideAiDock()
-    void window.lazy.system.openLink(site.url)
-    showToast(t('The page cannot be shown here. It opens in your browser.'))
+    let fellBack = false
+    const fallback = (): void => {
+      if (fellBack) return
+      fellBack = true
+      hideAiDock()
+      void window.lazy.system.openLink(site.url)
+      showToast(t('The page cannot be shown here. It opens in your browser.'))
+    }
+    view.addEventListener('did-fail-load', fallback)
+    view.addEventListener('render-process-gone', fallback)
+
+    page.append(view)
+  } else {
+    // A plain page has no <webview>: a sandboxed iframe is the same wall, and
+    // the "open in browser" button covers the sites that refuse to be framed.
+    element('ai-open').classList.remove('hidden')
+    const view = document.createElement('iframe')
+    view.setAttribute('src', site.url)
+    view.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-modals')
+    view.setAttribute('referrerpolicy', 'no-referrer')
+    page.append(view)
   }
-  view.addEventListener('did-fail-load', fallback)
-  view.addEventListener('render-process-gone', fallback)
-
-  page.append(view)
 }
 
 function hideAiDock(): void {
   shownAi = null
   element('ai-page').replaceChildren()
   element('ai-dock').classList.add('hidden')
+  element('ai-open').classList.add('hidden')
 }
 
 function cancelPortal(): void {
@@ -1797,6 +1810,33 @@ function bindButtons(): void {
   element('play-exit').addEventListener('click', () => play.stop())
   undoButton.addEventListener('click', () => undo())
   redoButton.addEventListener('click', () => redo())
+
+  // On the web there is no application menu: the hamburger holds the actions
+  // Electron sends through lazyMenu. In Electron the button stays hidden.
+  const webMenu = element('web-menu')
+  const webMenuPanel = element('web-menu-panel')
+  if (isElectron) {
+    webMenu.classList.add('hidden')
+  } else {
+    webMenu.addEventListener('click', (event) => {
+      event.stopPropagation()
+      const box = webMenu.getBoundingClientRect()
+      webMenuPanel.style.left = `${Math.max(8, box.right - 220)}px`
+      webMenuPanel.style.top = `${box.bottom + 6}px`
+      webMenuPanel.classList.toggle('hidden')
+    })
+    document.addEventListener('click', () => webMenuPanel.classList.add('hidden'))
+    for (const item of webMenuPanel.querySelectorAll<HTMLButtonElement>('button[data-action]')) {
+      item.addEventListener('click', () => {
+        webMenuPanel.classList.add('hidden')
+        onMenu(item.dataset.action as MenuAction)
+      })
+    }
+  }
+  element('ai-open').addEventListener('click', () => {
+    const site = shownAi ? findAi(shownAi) : null
+    if (site) void window.lazy.system.openLink(site.url)
+  })
 
   for (const button of document.querySelectorAll<HTMLButtonElement>('.tool')) {
     button.addEventListener('click', () => {

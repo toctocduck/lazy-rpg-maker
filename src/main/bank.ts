@@ -8,9 +8,7 @@
 import { app } from 'electron'
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
-import { SAMPLED_INSTRUMENTS } from '../shared/banks'
-
-const BASE = 'https://cdn.jsdelivr.net/gh/gleitz/midi-js-soundfonts@gh-pages/FluidR3_GM'
+import { BANK_BASE_URL, SAMPLED_INSTRUMENTS } from '../shared/banks'
 
 export interface BankStatus {
   /** How many instruments are on the disk. */
@@ -76,7 +74,7 @@ export async function bankDownload(
       } catch {
         /* fetch it */
       }
-      const response = await fetch(`${BASE}/${name}-ogg.js`)
+      const response = await fetch(`${BANK_BASE_URL}/${name}-ogg.js`)
       if (!response.ok) throw new Error(`${name}: ${response.status}`)
       const text = await response.text()
       const temp = `${target}.${process.pid}.${Date.now()}.tmp`

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Lazy RPG Maker</string>
+    <string name="title_activity_main">Lazy RPG Maker</string>
+    <string name="package_name">com.toctocduck.lazyrpgmaker</string>
+    <string name="custom_url_scheme">com.toctocduck.lazyrpgmaker</string>
+</resources>

@@ -206,14 +206,29 @@ npm run dev        # development, with reload
 ./run.sh           # build once, then open it like a normal program
 ```
 
-To build the Linux packages (AppImage and `.deb`):
+To build the desktop packages — Linux (AppImage and `.deb`) and Windows
+(installer `.exe` and portable `.exe`):
 
 ```bash
-./build-installer.sh
+./build-installer.sh        # Linux only
+npm run dist:linux         # Linux: AppImage and .deb
+npm run dist:win           # Windows: NSIS installer and portable exe
+npm run dist               # both
 ```
 
-Everything lands in `dist/`. The AppImage is a single file you can copy
-anywhere.
+Everything lands in `dist/`. The AppImage and the portable exe are single
+files you can copy anywhere.
+
+On **Android** the editor runs as an app (Capacitor WebView around the same
+page): see [docs/ANDROID.md](docs/ANDROID.md). Short version:
+
+```bash
+npm run android:sync       # build the web app into android/
+npm run android:open       # open it in Android Studio, then Build > Generate APK
+```
+
+And the exported game is universal by itself: one HTML file that runs in any
+browser, on any system, with no install and no internet.
 
 ## Controls
 
