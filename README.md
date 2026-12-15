@@ -295,7 +295,19 @@ in Node without a window.
 out of a fixed set, and that discipline is most of why those games look like
 themselves. Here the master palette is bigger, but every single drawing still
 picks four at most. It is not a comment in a style guide: a test reads `art.ts`
-and fails if any drawing uses a fifth colour, or writes a colour by hand.
+and fails if any drawing uses a fifth colour, or writes a colour by hand. The
+light comes from the top left everywhere: a shadow falls on the right, and the
+same shade is reused as the side of the tunic that faces away from the sun.
+
+**Nothing stands in the air.** Every character and prop lays a small pixel shadow
+at its feet, so it sits on the ground instead of floating over it — the shadow is
+drawn first, and the tile below tints it, so one shape works on grass, sand and
+stone. Where two grounds meet, the ground itself gets a rim: a pond has a darker
+edge on the water side, and the lawn that touches the road has a shaded line, so
+the two do not butt together as a drawing of a grid. Nothing is placed on a tile
+edge, either: the tufts of grass and the pebbles of a path take their place from
+the tile's own seed, or a field of forty tiles would repeat the same dot forty
+times.
 
 **Collision by pixels, not by squares.** Walk into a tree and you stop at the
 tree: its canopy and trunk have a shape, and only those pixels block you. Same

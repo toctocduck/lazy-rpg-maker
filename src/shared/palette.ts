@@ -50,6 +50,10 @@ export const PALETTE = {
   roofDark: '#8c3a2e',
   roofLit: '#dd8168',
 
+  /** What everything lays on the ground: a soft dark that lets the tile below
+   *  show through, so a shadow works on grass, sand and stone alike. */
+  shadow: 'rgba(20, 20, 31, 0.32)',
+
   // Details
   petalPink: '#e8799b',
   petalYellow: '#f2d95c',

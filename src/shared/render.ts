@@ -22,7 +22,10 @@ import {
   type Direction,
   type FontStyle,
   type PictureFit,
-  type Project
+  type Project,
+  inMap,
+  TILE_INDEX,
+  TILES
 } from './doc'
 
 
@@ -59,6 +62,7 @@ function frameFor(kind: CharacterKind, walk: number, clock: number): number {
   return isAnimated(kind) ? Math.floor(clock / IDLE_FRAME_SECONDS) % 2 : 0
 }
 import {
+  drawFeetShadow,
   ART_TILE,
   CHARACTER_HEIGHT,
   PORTAL_FRAMES,
@@ -398,6 +402,8 @@ export interface Placement {
   scale?: number
   offsetX?: number
   offsetY?: number
+  /** False for somebody standing on a mount or in the water: no ground to shade. */
+  shadow?: boolean
 }
 
 /**
@@ -422,6 +428,7 @@ export function drawCharacterSprite(
     Math.round(place.x + (place.offsetX ?? 0)),
     Math.round(place.y + (place.offsetY ?? 0))
   )
+  if (place.shadow !== false) drawFeetShadow(ctx, character.kind)
   const scale = place.scale ?? 1
   if (scale !== 1) ctx.scale(scale, scale)
 
@@ -452,10 +459,65 @@ function drawGround(ctx: CanvasRenderingContext2D, project: Project, view: View,
   for (let row = firstRow; row <= lastRow; row++) {
     for (let col = firstCol; col <= lastCol; col++) {
       const tileFrame = Math.floor(clock / IDLE_FRAME_SECONDS) % 2
-      const image = tileImage(tileAt(here(project).map, col, row), tileVariantAt(col, row), tileFrame)
-      ctx.drawImage(image, col * TILE_SIZE, row * TILE_SIZE)
+      const value = tileAt(here(project).map, col, row)
+      const image = tileImage(value, tileVariantAt(col, row), tileFrame)
+      const x = col * TILE_SIZE
+      const y = row * TILE_SIZE
+      ctx.drawImage(image, x, y)
+      drawShore(ctx, project, col, row, value, x, y)
     }
   }
+}
+
+/**
+ * The line where one ground meets another: a pond gets a dark rim on the water
+ * side, and the lawn that touches it (or the sand) gets a shaded edge. Two
+ * grounds that butt against each other with hard pixels read as a drawing of a
+ * grid; a rim reads as a bank.
+ */
+function drawShore(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  col: number,
+  row: number,
+  value: number,
+  x: number,
+  y: number
+): void {
+  const map = here(project).map
+  const at = (c: number, r: number): number => (inMap(map, c, r) ? tileAt(map, c, r) : value)
+  const up = at(col, row - 1)
+  const down = at(col, row + 1)
+  const left = at(col - 1, row)
+  const right = at(col + 1, row)
+  const water = TILE_INDEX.water
+  const dry = (other: number): boolean => other !== water
+  if (value === water) {
+    ctx.fillStyle = PALETTE.waterDark
+    if (dry(up)) ctx.fillRect(x, y, TILE_SIZE, 1)
+    if (dry(left)) ctx.fillRect(x, y, 1, TILE_SIZE)
+    if (dry(right)) ctx.fillRect(x + TILE_SIZE - 1, y, 1, TILE_SIZE)
+    if (dry(down)) ctx.fillRect(x, y + TILE_SIZE - 1, TILE_SIZE, 1)
+    return
+  }
+  const sand = TILES.findIndex((tile) => tile.name === 'Sand')
+  if (value !== TILE_INDEX.grass && value !== TILE_INDEX.path) return
+  // Grass that runs along water or sand, and the road that runs along the lawn:
+  // a darker edge on the side where the two grounds meet.
+  const edge = (other: number): boolean => other === water || other === sand
+  ctx.fillStyle = value === TILE_INDEX.path ? PALETTE.sandDark : PALETTE.grassDark
+  if (value === TILE_INDEX.path) {
+    const lawn = (other: number): boolean => other === TILE_INDEX.grass
+    if (lawn(up)) ctx.fillRect(x, y, TILE_SIZE, 1)
+    if (lawn(left)) ctx.fillRect(x, y, 1, TILE_SIZE)
+    if (lawn(right)) ctx.fillRect(x + TILE_SIZE - 1, y, 1, TILE_SIZE)
+    if (lawn(down)) ctx.fillRect(x, y + TILE_SIZE - 1, TILE_SIZE, 1)
+    return
+  }
+  if (edge(up)) ctx.fillRect(x, y, TILE_SIZE, 1)
+  if (edge(left)) ctx.fillRect(x, y, 1, TILE_SIZE)
+  if (edge(right)) ctx.fillRect(x + TILE_SIZE - 1, y, 1, TILE_SIZE)
+  if (edge(down)) ctx.fillRect(x, y + TILE_SIZE - 1, TILE_SIZE, 1)
 }
 
 /** Portals are floor pieces: drawn over the ground, under everybody. */
@@ -608,7 +670,8 @@ function drawCharacters(
         opacity: item.opacity,
         scale: item.scale,
         offsetX: item.offsetX,
-        offsetY: item.offsetY
+        offsetY: item.offsetY,
+        shadow: false
       })
       ctx.restore()
       ctx.fillStyle = PALETTE.waterLit
@@ -624,7 +687,8 @@ function drawCharacters(
       opacity: item.opacity,
       scale: item.scale,
       offsetX: item.offsetX,
-      offsetY: item.offsetY
+      offsetY: item.offsetY,
+      shadow: !(mount && item.character.id === state.heroId)
     })
   }
 }

@@ -66,13 +66,21 @@ function disc(ctx: Ctx, cx: number, cy: number, radius: number, colour: string):
 function drawGrass(ctx: Ctx, seed: number, frame = 0): void {
   rect(ctx, 0, 0, ART_TILE, ART_TILE, P.grass)
   const random = seeded(seed)
-  for (let i = 0; i < 6; i++) {
-    px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.grassDark)
+  // Two or three tufts, each with its own place and height: the same drawing at
+  // every cell would read as a grid of dots across the lawn.
+  const tufts = 2 + Math.floor(random() * 2)
+  for (let i = 0; i < tufts; i++) {
+    const x = 2 + Math.floor(random() * 11)
+    const y = 4 + Math.floor(random() * 9)
+    const tall = 1 + Math.floor(random() * 2)
+    rect(ctx, x, y - tall + frame, 1, tall, P.grassLit)
+    px(ctx, x + 1, y - 1 + frame, P.grassLit)
+    px(ctx, x, y + 1 + frame, P.grassDark)
+    px(ctx, x + 1, y + 1 + frame, P.grassDark)
   }
-  rect(ctx, 4, 6 - frame, 1, 2, P.grassLit)
-  px(ctx, 5, 8 - frame, P.grassDark)
-  rect(ctx, 11, 3 - frame, 1, 2, P.grassLit)
-  px(ctx, 10, 5 - frame, P.grassDark)
+  for (let i = 0; i < 4; i++) {
+    px(ctx, 2 + Math.floor(random() * 12), 2 + Math.floor(random() * 12), P.grassDark)
+  }
 }
 
 function drawTallGrass(ctx: Ctx, seed: number, frame = 0): void {
@@ -98,13 +106,18 @@ function drawTallGrass(ctx: Ctx, seed: number, frame = 0): void {
 function drawPath(ctx: Ctx, seed: number): void {
   rect(ctx, 0, 0, ART_TILE, ART_TILE, P.sand)
   const random = seeded(seed)
-  for (let i = 0; i < 8; i++) {
-    px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.sandDark)
+  // Pebbles at their own places, each lit on its left pixel: fixed spots would
+  // repeat down every tile of the road.
+  const pebbles = 1 + Math.floor(random() * 2)
+  for (let i = 0; i < pebbles; i++) {
+    const x = 2 + Math.floor(random() * 11)
+    const y = 2 + Math.floor(random() * 11)
+    rect(ctx, x, y, 2, 1, P.sandDark)
+    px(ctx, x, y, P.sandLit)
   }
-  rect(ctx, 3, 5, 2, 1, P.sandDark)
-  px(ctx, 3, 5, P.sandLit)
-  rect(ctx, 10, 11, 3, 1, P.sandDark)
-  px(ctx, 10, 11, P.sandLit)
+  for (let i = 0; i < 4; i++) {
+    px(ctx, 2 + Math.floor(random() * 12), 2 + Math.floor(random() * 12), P.sandDark)
+  }
 }
 
 function drawSand(ctx: Ctx, seed: number): void {
@@ -144,9 +157,12 @@ function drawStone(ctx: Ctx): void {
 }
 
 function drawWall(ctx: Ctx): void {
-  // Plaster above, a wooden baseboard below: the front of a house.
+  // Plaster above, a timber baseboard below. The courses run across tiles and
+  // nothing stands at the middle of a tile: a seam every sixteen pixels reads
+  // as the grid of the map, not as a wall.
   rect(ctx, 0, 0, ART_TILE, ART_TILE, P.plaster)
-  rect(ctx, 8, 0, 1, 12, P.plasterDark)
+  rect(ctx, 0, 0, ART_TILE, 1, P.plasterDark)
+  rect(ctx, 0, 3, ART_TILE, 1, P.plasterDark)
   rect(ctx, 0, 12, ART_TILE, 1, P.woodDark)
   rect(ctx, 0, 13, ART_TILE, 2, P.wood)
   rect(ctx, 0, 15, ART_TILE, 1, P.woodDark)
@@ -312,9 +328,15 @@ function drawHero(ctx: Ctx, direction: Direction, step: number): void {
   rect(ctx, feet.x + 4, 22 - liftRight, 2, 2, P.ink)
 
   rect(ctx, 4, 10, 8, 7, P.tunic)
+  // The light comes from the top left: the right column of the tunic is the
+  // side in shadow, and the hem under the belt is the same shade.
+  rect(ctx, 11, 10, 1, 5, P.tunicDark)
   rect(ctx, 4, 15, 8, 1, P.tunicDark)
   rect(ctx, 2, 11, 2, 4, P.skin)
   rect(ctx, 12, 11, 2, 4, P.skin)
+  // The shadow the arms throw on the tunic, one pixel under each sleeve.
+  px(ctx, 4, 11, P.tunicDark)
+  px(ctx, 11, 11, P.tunicDark)
 
   rect(ctx, 5, 4, 6, 6, P.skin)
   rect(ctx, 4, 1, 8, 3, P.ink)
@@ -357,12 +379,15 @@ function drawFarmer(ctx: Ctx, direction: Direction, step: number): void {
   rect(ctx, feet.x + 4, 22 - liftRight, 2, 2, P.ink)
 
   rect(ctx, 4, 10, 8, 7, P.shirt)
+  rect(ctx, 11, 10, 1, 6, P.ink)
   rect(ctx, 2, 11, 2, 4, P.skin)
   rect(ctx, 12, 11, 2, 4, P.skin)
 
   rect(ctx, 5, 5, 6, 5, P.skin)
   rect(ctx, 3, 3, 10, 2, P.sand)
   rect(ctx, 5, 1, 6, 2, P.sand)
+  // The brim shades the face: the only ink the skin ever needs.
+  rect(ctx, 5, 5, 6, 1, P.ink)
 
   if (direction !== 'up') {
     px(ctx, 6, 7, P.ink)
@@ -986,6 +1011,21 @@ const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
   fish: (ctx, direction, step) => drawOrigFish(ctx, direction, step),
   bird: (ctx, direction, step) => drawOrigBird(ctx, direction, step),
   golem: (ctx, direction, step) => drawOrigGolem(ctx, direction, step)
+}
+
+/** The kinds that do not touch the ground: a shadow under them would lie. */
+const AIRBORNE: CharacterKind[] = ['fish', 'boat', 'reef', 'bird', 'moth']
+
+/**
+ * The shadow a character lays on the ground: a flattened diamond of whole
+ * pixels, one pixel wider than tall, leaning to the right because the light
+ * comes from the top left. Drawn at the feet, before the sprite, so the tile
+ * below tints it and the same shadow works on grass, sand and stone.
+ */
+export function drawFeetShadow(ctx: Ctx, kind: CharacterKind): void {
+  if (AIRBORNE.includes(kind)) return
+  rect(ctx, 4, -2, 8, 1, P.shadow)
+  rect(ctx, 2, -1, 12, 1, P.shadow)
 }
 
 const characterCache = new Map<string, HTMLCanvasElement>()
