@@ -66,5 +66,14 @@ npm run test:web       # headless Chromium smoke test (playwright)
 - The sampled bank is fetched from the jsdelivr CDN on first use and kept in
   IndexedDB, so it survives the app being closed.
 - The app id is `com.toctocduck.lazyrpgmaker`; change it in
-  `capacitor.config.ts` before publishing. The launcher icon is the default
-  Capacitor one under `android/app/src/main/res/`.
+  `capacitor.config.ts` before publishing.
+- The launcher icon is drawn by `npm run icone` (`scripts/crea-icona.mjs`) on
+  the same 16 by 16 grid as the app art, in the colours of
+  `src/shared/palette.ts`: the desktop `build/icon.png` at 512, the launcher at
+  every density in `android/app/src/main/res/mipmap-*`, and the adaptive
+  foreground as the hero alone, transparent outside, over the dark set in
+  `values/ic_launcher_background.xml`. Re-run it after touching the palette;
+  `npm run dist:linux` and `dist:win` run it for you.
+- The icon is 16 cells of drawing blown up with no filtering, so it stays sharp
+  at 48 pixels; `node scripts/crea-icona.mjs --preview` writes the same drawing
+  at 32, 48, 64 and 128 to `/tmp` to look at the small sizes.
