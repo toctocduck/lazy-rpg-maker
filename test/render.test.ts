@@ -1,0 +1,441 @@
+// The picture of a game is one window, and everything the player reads lives
+// inside it: the words, the boxes, the titles, the card of a journey. There is no
+// canvas in this environment, so every rectangle, every image and every line of
+// text is recorded, and the test asks what a proofreader would ask: is it all
+// inside the frame, and is a title in the middle of its box?
+
+import { describe, expect, it } from 'vitest'
+
+import { DEFAULT_DOLL } from '../src/shared/doll'
+import type { Project } from '../src/shared/doc'
+import { HERO_MOVES, type Fight } from '../src/shared/fight'
+import { createState, type GameState } from '../src/shared/game'
+import {
+  FRAME_COLS,
+  FRAME_ROWS,
+  chooseViewport,
+  drawScene,
+  sceneHeight,
+  sceneWidth
+} from '../src/shared/render'
+import { createStarterProject } from '../src/shared/starter-world'
+
+const TILE = 16
+const FRAME = { width: FRAME_COLS * TILE, height: FRAME_ROWS * TILE }
+const INSIDE = 0.51
+
+/** How wide this environment says a line is: one rule for the drawing and the test. */
+const widthOf = (text: string): number => text.length * 7
+
+interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+interface Mark {
+  text: string
+  x: number
+  y: number
+  align: string
+  /** The width the drawing allowed itself, when it named one. */
+  max?: number
+}
+
+interface Sheet {
+  boxes: Box[]
+  images: Box[]
+  lines: Mark[]
+}
+
+interface Draft {
+  width: number
+  height: number
+  getContext: () => CanvasRenderingContext2D
+}
+
+/**
+ * A canvas that paints nothing and remembers everything. The transform is kept,
+ * because the scene is drawn at a zoom; what is drawn inside a clip is dropped,
+ * because the world runs on past the edges of the frame and the canvas cuts it.
+ */
+function draft(width = 0, height = 0): { canvas: Draft; sheet: Sheet } {
+  const sheet: Sheet = { boxes: [], images: [], lines: [] }
+  const target: Record<string, unknown> = {}
+  const canvas: Draft = { width, height, getContext: () => ctx }
+  let tx = 0
+  let ty = 0
+  let sx = 1
+  let sy = 1
+  let clipped = 0
+  const stack: { tx: number; ty: number; sx: number; sy: number; clipped: number }[] = []
+  const at = (x: number, y: number, w: number, h: number): Box => ({
+    x: tx + x * sx,
+    y: ty + y * sy,
+    w: w * sx,
+    h: h * sy
+  })
+  Object.assign(target, {
+    canvas,
+    save: () => stack.push({ tx, ty, sx, sy, clipped }),
+    restore: () => {
+      const last = stack.pop()
+      if (!last) return
+      tx = last.tx
+      ty = last.ty
+      sx = last.sx
+      sy = last.sy
+      clipped = last.clipped
+    },
+    setTransform: (a: number, _b: number, _c: number, d: number, e: number, f: number) => {
+      sx = a
+      sy = d
+      tx = e
+      ty = f
+    },
+    translate: (x: number, y: number) => {
+      tx += x * sx
+      ty += y * sy
+    },
+    scale: (x: number, y: number) => {
+      sx *= x
+      sy *= y
+    },
+    clip: () => {
+      clipped += 1
+    },
+    fillRect: (x: number, y: number, w: number, h: number) => {
+      if (!clipped) sheet.boxes.push(at(x, y, w, h))
+    },
+    strokeRect: (x: number, y: number, w: number, h: number) => {
+      if (!clipped) sheet.boxes.push(at(x, y, w, h))
+    },
+    measureText: (text: string) => ({ width: widthOf(String(text)) }),
+    fillText: (text: string, x: number, y: number, max?: number) => {
+      if (clipped) return
+      const place = at(x, y, 0, 0)
+      sheet.lines.push({
+        text: String(text),
+        x: place.x,
+        y: place.y,
+        align: String(target.textAlign),
+        max
+      })
+    },
+    drawImage: (_image: unknown, ...rest: number[]) => {
+      if (clipped) return
+      const [x, y, w, h] = rest.length === 4 ? rest : rest.slice(4)
+      sheet.images.push(at(x, y, w, h))
+    },
+    getImageData: (_x: number, _y: number, w: number, h: number) => ({
+      width: Math.max(1, Math.round(w)),
+      height: Math.max(1, Math.round(h)),
+      data: new Uint8ClampedArray(Math.max(1, Math.round(w * h * 4)))
+    })
+  })
+  const ctx = new Proxy(target, {
+    get: (box, key) => (Reflect.has(box, key) ? Reflect.get(box, key) : () => undefined),
+    set: (box, key, value) => Reflect.set(box, key, value)
+  }) as unknown as CanvasRenderingContext2D
+  return { canvas, sheet }
+}
+
+/** The drawings ask for canvases of their own, and this environment has none. */
+function installCanvas(): void {
+  ;(globalThis as unknown as { document: unknown }).document = {
+    createElement: () => draft().canvas
+  }
+}
+
+installCanvas()
+
+/** A world of the starter, with a face this test can read back as lines. */
+function world(): { project: Project; state: GameState } {
+  const project = createStarterProject()
+  project.style = { ...project.style, font: 'system' }
+  return { project, state: createState(project) }
+}
+
+function aFight(): Fight {
+  return {
+    foeId: 'wild',
+    sceneId: null,
+    foeName: 'A horse',
+    foeKind: 'horse',
+    foeType: 'normal',
+    foeHp: 6,
+    foeMax: 8,
+    heroHp: 2,
+    heroMax: 3,
+    heroHeart: false,
+    moves: HERO_MOVES,
+    index: 0,
+    phase: null,
+    log: ['A horse blocks the road.', 'You hit it.'],
+    turn: 1,
+    pressed: { up: false, down: false }
+  }
+}
+
+const LONG = 'The road out of the village is long. '.repeat(12)
+
+/** Every screen of a game, as the player opens it. */
+const SCREENS: { name: string; open: (state: GameState, project: Project) => void }[] = [
+  { name: 'the world', open: () => undefined },
+  {
+    name: 'the name of the area and a notice',
+    open: (state) => {
+      state.zoneCard = { text: 'The village green', left: 1 }
+      state.notice = { text: 'You cannot swim.', left: 1 }
+    }
+  },
+  {
+    name: 'a dialogue with a speaker',
+    open: (state) => {
+      state.dialogue = { speaker: 'Farmer', kind: 'farmer', lines: [LONG], index: 0, page: 0 }
+    }
+  },
+  {
+    name: 'a dialogue with answers',
+    open: (state) => {
+      state.dialogue = {
+        speaker: 'Farmer',
+        kind: 'farmer',
+        lines: ['Will you help me?'],
+        index: 0,
+        awaiting: true,
+        choices: ['Yes, gladly', 'No, not today', 'Another time'],
+        choice: 0
+      }
+    }
+  },
+  {
+    name: 'a question with two answers',
+    open: (state) => {
+      state.ask = { text: 'Get on the horse?', mountId: 'm1', yes: true }
+    }
+  },
+  {
+    name: 'the bag',
+    open: (state) => {
+      state.bagOpen = true
+    }
+  },
+  {
+    name: 'the journal',
+    open: (state) => {
+      state.journalOpen = true
+    }
+  },
+  {
+    name: 'the menu of the game',
+    open: (state) => {
+      state.pause = { index: 1 }
+    }
+  },
+  {
+    name: 'the menu of the game, over the whole picture',
+    open: (state, project) => {
+      project.menu = { ...project.menu, style: 'full' }
+      state.pause = { index: 1 }
+    }
+  },
+  {
+    name: 'the screen of the slots',
+    open: (state) => {
+      state.pick = { mode: 'save', index: 0 }
+    }
+  },
+  {
+    name: 'the maker of heroes',
+    open: (state) => {
+      state.creator = { doll: { ...DEFAULT_DOLL }, row: 0 }
+    }
+  },
+  {
+    name: 'the opening menu',
+    open: (state) => {
+      state.menu = { index: 0 }
+    }
+  },
+  {
+    name: 'a fight',
+    open: (state) => {
+      state.fight = aFight()
+    }
+  },
+  {
+    name: 'a journey, while the screen is black',
+    open: (state) => {
+      state.transition = {
+        transition: 'fade-black',
+        phase: 'out',
+        elapsed: 1.5,
+        half: 2,
+        toCol: 0,
+        toRow: 0,
+        toDirection: 'down',
+        sceneId: null,
+        placeId: null,
+        card: 'All aboard.',
+        fight: null,
+        song: undefined
+      }
+    }
+  },
+  {
+    name: 'a wipe, half way',
+    open: (state) => {
+      state.transition = {
+        transition: 'wipe-left',
+        phase: 'out',
+        elapsed: 0.5,
+        half: 1,
+        toCol: 0,
+        toRow: 0,
+        toDirection: 'down',
+        sceneId: null,
+        placeId: null,
+        card: null,
+        fight: null,
+        song: undefined
+      }
+    }
+  }
+]
+
+/** The scene of one screen, drawn at one zoom, with everything it painted. */
+function paint(open: (state: GameState, project: Project) => void, scale: number): Sheet {
+  const { project, state } = world()
+  open(state, project)
+  const options = { cols: FRAME_COLS, rows: FRAME_ROWS, scale, now: 0 }
+  const { canvas, sheet } = draft(sceneWidth(options), sceneHeight(options))
+  drawScene(canvas.getContext(), project, state, options)
+  return sheet
+}
+
+/** The whole picture painted over, which is allowed: it is the frame itself. */
+function isTheWholePicture(box: Box, scale: number): boolean {
+  return (
+    Math.abs(box.x) < INSIDE &&
+    Math.abs(box.y) < INSIDE &&
+    Math.abs(box.w - FRAME.width * scale) < 1 &&
+    Math.abs(box.h - FRAME.height * scale) < 1
+  )
+}
+
+function inside(box: Box, scale: number): boolean {
+  return (
+    box.x >= -INSIDE &&
+    box.y >= -INSIDE &&
+    box.x + box.w <= FRAME.width * scale + INSIDE &&
+    box.y + box.h <= FRAME.height * scale + INSIDE
+  )
+}
+
+describe('the frame of the game', () => {
+  it('is one window, the same on every machine, and only the zoom changes', () => {
+    for (const [width, height] of [
+      [640, 480],
+      [1024, 768],
+      [1440, 900],
+      [1920, 1080],
+      [3840, 2160],
+      [390, 844]
+    ]) {
+      const one = chooseViewport(width, height)
+      const options = { cols: one.cols, rows: one.rows, scale: one.scale, now: 0 }
+      expect(options.cols).toBe(FRAME_COLS)
+      expect(options.rows).toBe(FRAME_ROWS)
+      // A tile is whole device pixels, and the picture is the frame at that zoom.
+      expect(sceneWidth(options)).toBe(FRAME.width * one.scale)
+      expect(sceneHeight(options)).toBe(FRAME.height * one.scale)
+      if (width >= FRAME.width && height >= FRAME.height) {
+        expect(sceneWidth(options)).toBeLessThanOrEqual(width)
+        expect(sceneHeight(options)).toBeLessThanOrEqual(height)
+      }
+    }
+  })
+
+  it('is the shape of a Game Boy screen, ten tiles by nine', () => {
+    expect(FRAME_COLS * 9).toBe(FRAME_ROWS * 10)
+  })
+})
+
+describe('what the player reads', () => {
+  for (const screen of SCREENS) {
+    it(`keeps ${screen.name} inside the frame, at every zoom`, () => {
+      for (const scale of [1, 2, 3, 5]) {
+        const sheet = paint(screen.open, scale)
+
+        // The frame is painted over completely, so a screen is never half a picture.
+        expect(sheet.boxes.some((box) => isTheWholePicture(box, scale))).toBe(true)
+
+        for (const box of sheet.boxes) {
+          if (isTheWholePicture(box, scale)) continue
+          expect(inside(box, scale)).toBe(true)
+        }
+        for (const box of sheet.images) expect(inside(box, scale)).toBe(true)
+        for (const line of sheet.lines) {
+          expect(line.x).toBeGreaterThanOrEqual(-INSIDE)
+          expect(line.y).toBeGreaterThanOrEqual(-INSIDE)
+          expect(line.y).toBeLessThanOrEqual(FRAME.height * scale + INSIDE)
+          // Room named for a line is room it may not leave, on either side.
+          if (line.max === undefined) continue
+          if (line.align === 'center') {
+            expect(line.x - line.max / 2).toBeGreaterThanOrEqual(-INSIDE)
+            expect(line.x + line.max / 2).toBeLessThanOrEqual(FRAME.width * scale + INSIDE)
+          } else if (line.align === 'right') {
+            expect(line.x - line.max).toBeGreaterThanOrEqual(-INSIDE)
+          } else {
+            expect(line.x + line.max).toBeLessThanOrEqual(FRAME.width * scale + INSIDE)
+          }
+        }
+      }
+    })
+  }
+})
+
+/** The middle of the panel a title belongs to: the picture, at this zoom. */
+function theMiddle(scale: number): number {
+  return (FRAME.width * scale) / 2
+}
+
+describe('the titles of the screens', () => {
+  const CENTERED = ['JOURNAL', 'MENU', 'SAVE GAME', 'Who walks in this story?']
+
+  it('are written in the middle of their box, never against a corner', () => {
+    const seen = new Set<string>()
+    for (const screen of SCREENS) {
+      const sheet = paint(screen.open, 1)
+      const middles = sheet.boxes.map((box) => box.x + box.w / 2)
+      for (const line of sheet.lines) {
+        if (!CENTERED.includes(line.text)) continue
+        seen.add(line.text)
+        expect(line.align).toBe('center')
+        // A title is as far from one edge of its panel as from the other: the
+        // menu on the side is a panel of its own, and its middle is not the
+        // middle of the picture.
+        expect(middles.some((middle) => Math.abs(middle - line.x) <= 1)).toBe(true)
+      }
+    }
+    for (const title of CENTERED) expect(seen.has(title)).toBe(true)
+  })
+
+  it('carry the bag with its number, the two of them in the middle', () => {
+    const sheet = paint(
+      (state) => {
+        state.bagOpen = true
+      },
+      1
+    )
+    const title = sheet.lines.find((line) => line.text === 'BAG')
+    const count = sheet.lines.find((line) => /^\d+\/\d+$/.test(line.text))
+    expect(title).toBeDefined()
+    expect(count).toBeDefined()
+    const left = title!.x
+    const right = count!.x + widthOf(count!.text)
+    expect(Math.abs((left + right) / 2 - theMiddle(1))).toBeLessThanOrEqual(1)
+  })
+})

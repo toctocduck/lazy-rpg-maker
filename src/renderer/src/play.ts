@@ -111,7 +111,7 @@ export class PlayMode {
     this.onExit()
   }
 
-  /** The overlay fills the window: work out how many tiles fit, at what scale. */
+  /** The overlay fills the window: the frame is fixed, only its zoom is worked out. */
   private resize(): void {
     // The backdrop around the screen is one of the plain CSS patterns; the
     // choice lives in localStorage, so it survives a closed window.

@@ -153,7 +153,7 @@ import {
 import { COLOURS_PER_DRAWING, PALETTE } from '../src/shared/palette'
 import { FINISHES, FINISH_SPECS, finishName, finishPixels } from '../src/shared/look'
 import { Controller, DEAD_ZONE, readPad, type PadLike } from '../src/shared/gamepad'
-import { MIN_VIEW_COLS, MIN_VIEW_ROWS, chooseViewport, fitBox } from '../src/shared/render'
+import { FRAME_COLS, FRAME_ROWS, chooseViewport, fitBox } from '../src/shared/render'
 import {
   applySave,
   captureSave,
@@ -1349,25 +1349,41 @@ describe('the controller', () => {
 })
 
 describe('the game window', () => {
+  it('frames every game in the same window, whatever the machine', () => {
+    const shapes = [
+      [800, 600],
+      [1440, 900],
+      [1920, 1080],
+      [2560, 1440],
+      [390, 844]
+    ]
+    for (const [width, height] of shapes) {
+      const one = chooseViewport(width, height)
+      expect(one.cols).toBe(FRAME_COLS)
+      expect(one.rows).toBe(FRAME_ROWS)
+      expect(one.scale).toBeGreaterThanOrEqual(1)
+    }
+    // The shape of a Game Boy screen, ten tiles by nine.
+    expect(FRAME_COLS * 9).toBe(FRAME_ROWS * 10)
+  })
+
   it('picks whole-number zoom, so pixels stay square', () => {
     const small = chooseViewport(800, 600)
     expect(small.scale).toBe(2)
-    expect(small.cols).toBeGreaterThanOrEqual(MIN_VIEW_COLS)
-    expect(small.rows).toBeGreaterThanOrEqual(MIN_VIEW_ROWS)
 
     const big = chooseViewport(1920, 1080)
-    expect(big.scale).toBe(4)
+    expect(big.scale).toBe(3)
     expect(Number.isInteger(big.scale)).toBe(true)
     // The canvas is filled with whole tiles, never a sliver.
     expect(big.cols * 16 * big.scale).toBeLessThanOrEqual(1920)
     expect(big.rows * 16 * big.scale).toBeLessThanOrEqual(1080)
   })
 
-  it('survives a tiny window', () => {
+  it('keeps the frame at one to one when the window cannot hold it', () => {
     const tiny = chooseViewport(200, 150)
     expect(tiny.scale).toBe(1)
-    expect(tiny.cols).toBeGreaterThanOrEqual(8)
-    expect(tiny.rows).toBeGreaterThanOrEqual(6)
+    expect(tiny.cols).toBe(FRAME_COLS)
+    expect(tiny.rows).toBe(FRAME_ROWS)
   })
 })
 

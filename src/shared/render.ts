@@ -105,28 +105,31 @@ export interface Viewport {
   scale: number
 }
 
-/** The smallest window the game is designed for, in tiles. */
-export const MIN_VIEW_COLS = 20
-export const MIN_VIEW_ROWS = 14
+/**
+ * The frame the game is seen through, in tiles: twenty by eighteen, the shape
+ * of a Game Boy screen. It never changes with the window. A map can be any size
+ * and the camera walks through it; what the player looks at is always this
+ * window, so a scene reads the same on a laptop, a phone and a projector.
+ */
+export const FRAME_COLS = 20
+export const FRAME_ROWS = 18
+
+/** The most a world pixel may be blown up: past this a tile is a poster. */
+const MAX_SCALE = 8
 
 /**
- * Works out how much of the world fits in a window.
+ * Works out the zoom of the frame in a window.
  *
- * The scale is the biggest whole number that still leaves a 20×14 window of
- * tiles on screen; whatever room is left over becomes extra tiles, never half
- * pixels. A tile is 16 pixels and half a pixel is a blurry pixel.
+ * Only the zoom follows the machine, and it is the biggest whole number of
+ * device pixels per world pixel that still fits: a tile is 16 pixels and half a
+ * pixel is a blurry pixel. The room the zoom cannot use is backdrop, never more
+ * world.
  */
 export function chooseViewport(width: number, height: number): Viewport {
-  const fitCols = width / (MIN_VIEW_COLS * TILE_SIZE)
-  const fitRows = height / (MIN_VIEW_ROWS * TILE_SIZE)
-  const scale = Math.max(1, Math.min(8, Math.floor(Math.min(fitCols, fitRows))))
-  let cols = Math.max(MIN_VIEW_COLS, Math.floor(width / (TILE_SIZE * scale)))
-  let rows = Math.max(MIN_VIEW_ROWS, Math.floor(height / (TILE_SIZE * scale)))
-  // The picture has the shape of a Game Boy screen, 10 tiles by 9: the window
-  // around it is backdrop, never a stretched world.
-  rows = Math.min(rows, Math.floor((cols * 9) / 10))
-  cols = Math.max(MIN_VIEW_COLS, Math.floor((rows * 10) / 9))
-  return { cols, rows, scale }
+  const zoomCols = Math.floor(width / (FRAME_COLS * TILE_SIZE))
+  const zoomRows = Math.floor(height / (FRAME_ROWS * TILE_SIZE))
+  const scale = Math.max(1, Math.min(MAX_SCALE, Math.min(zoomCols, zoomRows)))
+  return { cols: FRAME_COLS, rows: FRAME_ROWS, scale }
 }
 
 export interface SceneOptions {
@@ -907,16 +910,25 @@ function drawBag(
   paintPanel(ctx, x, y, boxWidth, boxHeight, look, look.fill)
 
   ctx.textBaseline = 'top'
+  // The title and the number of things in the bag are one line, and the title of
+  // a screen sits in the middle of its box.
   useText(ctx, project, 11)
   ctx.fillStyle = look.speaker
-  writeText(ctx, t('Bag').toUpperCase(), x + 10, y + 7)
+  const title = t('Bag').toUpperCase()
+  const titleWidth = textWidth(ctx, title)
+  useText(ctx, project, 10)
+  const count = `${load.used}/${load.total}`
+  const countWidth = textWidth(ctx, count)
+  const lineX = Math.round(x + (boxWidth - titleWidth - 6 - countWidth) / 2)
 
+  useText(ctx, project, 11)
+  ctx.fillStyle = look.speaker
+  writeText(ctx, title, lineX, y + 7)
   // How full it is, right after the title: a number, not a scolding.
   useText(ctx, project, 10)
   ctx.fillStyle = look.body
-  const titleWidth = textWidth(ctx, t('Bag').toUpperCase())
   ctx.globalAlpha = 0.75
-  writeText(ctx, `${load.used}/${load.total}`, x + 16 + titleWidth, y + 8)
+  writeText(ctx, count, lineX + titleWidth + 6, y + 8)
   ctx.globalAlpha = 1
 
   // The money, on the right, only when the world has any.
@@ -1199,7 +1211,9 @@ function drawPause(
     ctx.textAlign = 'left'
     useText(ctx, project, 9)
     ctx.fillStyle = look.speaker
-    writeText(ctx, t('Menu').toUpperCase(), x + 8, y + 6)
+    ctx.textAlign = 'center'
+    writeText(ctx, t('Menu').toUpperCase(), x + boxWidth / 2, y + 6, boxWidth - 16)
+    ctx.textAlign = 'left'
     useText(ctx, project, 10)
     labels.forEach((label, index) => {
       const rowY = y + 22 + index * rowHeight
@@ -1231,7 +1245,9 @@ function drawPause(
   ctx.textAlign = 'left'
   useText(ctx, project, 13)
   ctx.fillStyle = look.speaker
-  writeText(ctx, t('Menu').toUpperCase(), x + 12, y + 10)
+  ctx.textAlign = 'center'
+  writeText(ctx, t('Menu').toUpperCase(), x + boxWidth / 2, y + 10, boxWidth - 24)
+  ctx.textAlign = 'left'
   labels.forEach((label, index) => {
     const rowY = y + 40 + index * 24
     if (index === run.index) {
@@ -1280,7 +1296,15 @@ function drawPick(
   ctx.textAlign = 'left'
   useText(ctx, project, 12)
   ctx.fillStyle = look.speaker
-  writeText(ctx, run.mode === 'save' ? t('SAVE GAME') : t('LOAD A GAME'), x + 10, y + 8)
+  ctx.textAlign = 'center'
+  writeText(
+    ctx,
+    run.mode === 'save' ? t('SAVE GAME') : t('LOAD A GAME'),
+    x + boxWidth / 2,
+    y + 8,
+    boxWidth - 20
+  )
+  ctx.textAlign = 'left'
 
   const rowHeight = 26
   const top = y + 32
@@ -1543,7 +1567,9 @@ function drawCreator(
   ctx.textBaseline = 'top'
   ctx.fillStyle = PALETTE.cream
   useText(ctx, project, 12)
-  writeText(ctx, t('Who walks in this story?'), 10, 8, width - 20)
+  ctx.textAlign = 'center'
+  writeText(ctx, t('Who walks in this story?'), width / 2, 8, width - 20)
+  ctx.textAlign = 'left'
 
   // The preview walks in place, so a choice can be seen from the side too.
   const frame = dollFrame(run.doll, 'down', Math.floor(state.clock * 6) % 3)
@@ -1682,8 +1708,10 @@ export function menuHitTest(
 }
 
 /**
- * Fades and wipes, drawn over everything and in real pixels: a curtain that only
- * covers the world would leave the bars of the letterbox untouched.
+ * Fades and wipes, drawn over everything and in the world's own pixels: a
+ * curtain that only covered the map would leave a bar of daylight around a small
+ * one. The frame is the canvas, so the frame's width and height cover it all,
+ * and the card of a journey lands in the middle of the picture.
  */
 function drawOverlay(
   ctx: CanvasRenderingContext2D,
@@ -1824,7 +1852,9 @@ function drawJournal(
   ctx.textAlign = 'left'
   useText(ctx, project, 11)
   ctx.fillStyle = look.speaker
-  writeText(ctx, t('Journal').toUpperCase(), x + 10, y + 8)
+  ctx.textAlign = 'center'
+  writeText(ctx, t('Journal').toUpperCase(), x + boxWidth / 2, y + 8, boxWidth - 20)
+  ctx.textAlign = 'left'
 
   // The hour, on the right: the journal is also where you look to know whether
   // it is late. Silent when the world has no clock.
@@ -2118,6 +2148,8 @@ export function drawScene(
   const offsetY = ((options.rows - view.rows) * TILE_SIZE) / 2
 
   ctx.setTransform(scale, 0, 0, scale, 0, 0)
+  // One save for the whole world: the camera and the cut of the map both end
+  // with it, or every box of every screen would be drawn in camera coordinates.
   ctx.save()
   // A shake moves the world, never the window.
   ctx.translate(
@@ -2127,7 +2159,6 @@ export function drawScene(
   // Nothing of the world is drawn past the edge of the map: the black beyond
   // the camera's window stays black, even when the window looks past the map.
   const map = here(project).map
-  ctx.save()
   ctx.beginPath()
   ctx.rect(0, 0, map.cols * TILE_SIZE, map.rows * TILE_SIZE)
   ctx.clip()
@@ -2165,7 +2196,10 @@ export function drawScene(
   drawPause(ctx, project, state, worldWidth, worldHeight)
   // The slots are on top of the menu: they are what the menu just opened.
   drawPick(ctx, project, state, worldWidth, worldHeight)
-  drawOverlay(ctx, project, state, canvas.width, canvas.height)
+  // The curtain is asked for in the world's own pixels, like every other
+  // screen: the frame is exactly the canvas, so the black of a map smaller
+  // than the frame is covered too.
+  drawOverlay(ctx, project, state, worldWidth, worldHeight)
 
   if (finished && smallInk) {
     const frame = smallInk.getImageData(0, 0, worldWidth, worldHeight)
