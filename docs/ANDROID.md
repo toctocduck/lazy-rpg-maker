@@ -32,31 +32,56 @@ application menu     ──►  the ☰ button in the top bar
 
 ## Build the APK
 
-The four steps below install everything the build needs on Debian or Ubuntu,
-without Android Studio: Java, the SDK, and the platform the app compiles
-against (35). Budget about 3 GB in your home directory, plus Gradle's own
-downloads on the first build.
+One script does all of it, on a machine with nothing installed for Android and
+without asking for a password:
 
-### 1. Java
+```sh
+./scripts/build-android.sh            # or: npm run android:build
+./scripts/build-android.sh --check    # says what is missing, downloads nothing
+./scripts/build-android.sh --install  # builds, then pushes to a connected phone
+```
+
+It installs Java 21 under `~/.local/opt/jdk21` when the machine has no 21,
+unpacks the SDK command line tools in `~/Android/Sdk`, installs platform 35 and
+build-tools 35, writes `android/local.properties`, builds the renderer, syncs
+it into `android/` and runs Gradle. About 2.5 GB the first time, most of it
+Gradle's own downloads; every later run skips what is already there.
+
+The APK lands in `android/app/build/outputs/apk/debug/app-debug.apk` (about
+4.4 MB): a debug build needs no keystore and no Play Store, it can be copied to
+a phone and installed.
+
+Java has to be 21 and not 17: Gradle and the Android plugin accept 17, but the
+Capacitor plugin modules on this project ask for a Java 21 toolchain, and a
+machine with only 17 stops with `Cannot find a Java installation ... matching
+{languageVersion=21}`.
+
+### Doing it by hand
+
+The steps below are what the script does, for a machine where you prefer to
+install things yourself.
+
+#### 1. Java
 
 ```sh
 sudo apt install -y openjdk-21-jdk-headless
 java -version           # openjdk version "21..."
 ```
 
-Gradle 8.11.1 and the Android plugin 8.7.2 take Java 17 or 21. To keep it out of
-the system packages, Temurin 17 unpacks in the home directory instead:
+The Capacitor plugin modules ask for a Java 21 toolchain, so 21 is the version
+to have. To keep it out of the system packages, Temurin 21 unpacks in the home
+directory instead:
 
 ```sh
-curl -L -o /tmp/jdk17.tar.gz \
-  "https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse"
-mkdir -p ~/.local/opt && tar -xzf /tmp/jdk17.tar.gz -C ~/.local/opt
-mv ~/.local/opt/jdk-17* ~/.local/opt/jdk17
-export JAVA_HOME="$HOME/.local/opt/jdk17"
+curl -L -o /tmp/jdk21.tar.gz \
+  "https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jdk/hotspot/normal/eclipse"
+mkdir -p ~/.local/opt/jdk21 && tar -xzf /tmp/jdk21.tar.gz -C ~/.local/opt/jdk21 \
+  --strip-components=1
+export JAVA_HOME="$HOME/.local/opt/jdk21"
 export PATH="$JAVA_HOME/bin:$PATH"
 ```
 
-### 2. Command line tools
+#### 2. Command line tools
 
 ```sh
 mkdir -p ~/Android/Sdk/cmdline-tools
@@ -69,7 +94,7 @@ mv ~/Android/Sdk/cmdline-tools/cmdline-tools ~/Android/Sdk/cmdline-tools/latest
 A newer build number may be on the download page; any of them works, the
 folder just has to end up as `cmdline-tools/latest`.
 
-### 3. Path, licences, packages
+#### 3. Path, licences, packages
 
 ```sh
 cat >> ~/.bashrc <<'EOF'
@@ -82,7 +107,7 @@ yes | sdkmanager --licenses
 sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 ```
 
-### 4. The app
+#### 4. The app
 
 ```sh
 npm run android:sync           # builds out/renderer and copies it into android/
@@ -94,7 +119,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 `android/app/build/outputs/apk/debug/app-debug.apk` is the file to copy to a
 phone: a debug build needs no keystore and no Play Store.
 
-### A signed release, when it is time to publish
+## A signed release, when it is time to publish
 
 ```sh
 keytool -genkeypair -v -keystore ~/lazy-release.jks -alias lazy \

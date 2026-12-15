@@ -4,6 +4,9 @@ out/
 dist/
 build/icon.png
 
+# Percorsi locali dell'SDK Android: li scrive scripts/build-android.sh
+android/local.properties
+
 # File temporanei del sistema
 .DS_Store
 *.log

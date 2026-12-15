@@ -220,11 +220,12 @@ Everything lands in `dist/`. The AppImage and the portable exe are single
 files you can copy anywhere.
 
 On **Android** the editor runs as an app (Capacitor WebView around the same
-page): see [docs/ANDROID.md](docs/ANDROID.md). Short version:
+page): see [docs/ANDROID.md](docs/ANDROID.md). One script installs Java and the
+SDK if they are missing, then builds the APK:
 
 ```bash
-npm run android:sync       # build the web app into android/
-npm run android:open       # open it in Android Studio, then Build > Generate APK
+npm run android:build      # the APK lands in android/app/build/outputs/
+npm run android:open       # or open it in Android Studio, Build > Generate APK
 ```
 
 And the exported game is universal by itself: one HTML file that runs in any
