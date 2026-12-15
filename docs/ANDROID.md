@@ -32,8 +32,84 @@ application menu     ──►  the ☰ button in the top bar
 
 ## Build the APK
 
-Prerequisites: Node.js, JDK 17, Android Studio with the Android SDK
-(platform 35). Then:
+The four steps below install everything the build needs on Debian or Ubuntu,
+without Android Studio: Java, the SDK, and the platform the app compiles
+against (35). Budget about 3 GB in your home directory, plus Gradle's own
+downloads on the first build.
+
+### 1. Java
+
+```sh
+sudo apt install -y openjdk-21-jdk-headless
+java -version           # openjdk version "21..."
+```
+
+Gradle 8.11.1 and the Android plugin 8.7.2 take Java 17 or 21. To keep it out of
+the system packages, Temurin 17 unpacks in the home directory instead:
+
+```sh
+curl -L -o /tmp/jdk17.tar.gz \
+  "https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse"
+mkdir -p ~/.local/opt && tar -xzf /tmp/jdk17.tar.gz -C ~/.local/opt
+mv ~/.local/opt/jdk-17* ~/.local/opt/jdk17
+export JAVA_HOME="$HOME/.local/opt/jdk17"
+export PATH="$JAVA_HOME/bin:$PATH"
+```
+
+### 2. Command line tools
+
+```sh
+mkdir -p ~/Android/Sdk/cmdline-tools
+curl -L -o /tmp/sdk-tools.zip \
+  "https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip"
+unzip -q /tmp/sdk-tools.zip -d ~/Android/Sdk/cmdline-tools
+mv ~/Android/Sdk/cmdline-tools/cmdline-tools ~/Android/Sdk/cmdline-tools/latest
+```
+
+A newer build number may be on the download page; any of them works, the
+folder just has to end up as `cmdline-tools/latest`.
+
+### 3. Path, licences, packages
+
+```sh
+cat >> ~/.bashrc <<'EOF'
+export ANDROID_HOME="$HOME/Android/Sdk"
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+EOF
+source ~/.bashrc
+
+yes | sdkmanager --licenses
+sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+```
+
+### 4. The app
+
+```sh
+npm run android:sync           # builds out/renderer and copies it into android/
+cd android
+./gradlew assembleDebug        # the first run downloads Gradle 8.11.1
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+`android/app/build/outputs/apk/debug/app-debug.apk` is the file to copy to a
+phone: a debug build needs no keystore and no Play Store.
+
+### A signed release, when it is time to publish
+
+```sh
+keytool -genkeypair -v -keystore ~/lazy-release.jks -alias lazy \
+  -keyalg RSA -keysize 2048 -validity 10000
+cd android && ./gradlew assembleRelease
+"$ANDROID_HOME"/build-tools/35.0.0/zipalign -p -f 4 \
+  app/build/outputs/apk/release/app-release-unsigned.apk /tmp/lazy-aligned.apk
+"$ANDROID_HOME"/build-tools/35.0.0/apksigner sign --ks ~/lazy-release.jks \
+  --out lazy-rpg-maker.apk /tmp/lazy-aligned.apk
+```
+
+Keep `lazy-release.jks` and its password somewhere safe: Play refuses an update
+signed with a different key.
+
+## With Android Studio instead
 
 ```sh
 npm install
