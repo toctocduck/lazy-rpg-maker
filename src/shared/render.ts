@@ -1587,7 +1587,8 @@ function drawMenu(
     writeText(ctx, project.name, width / 2, height * 0.3, width - 60)
   }
   ctx.fillStyle = PALETTE.gold
-  ctx.fillRect(width / 2 - 60, height * 0.3 + Math.round(height * 0.17) + 6, 120, 2)
+  // Right under the name, not floating over the first entry of the menu.
+  ctx.fillRect(width / 2 - 60, Math.round(height * 0.3) + 24, 120, 2)
 
   const entries: MenuChoice[] = menuEntries(state)
   useText(ctx, project, 17)
