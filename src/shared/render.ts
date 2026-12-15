@@ -139,6 +139,19 @@ export interface SceneOptions {
 
 const BACKGROUND = '#0f1116'
 
+/**
+ * Covers the whole window, letterbox bars included: a screen of its own is
+ * black everywhere, not only over the world. The transform is reset for the
+ * fill because the canvas can be wider than the world.
+ */
+function coverScreen(ctx: CanvasRenderingContext2D): void {
+  ctx.save()
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.fillStyle = BACKGROUND
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+  ctx.restore()
+}
+
 const FONTS: Record<FontStyle, string> = {
   system: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
   mono: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
@@ -1413,8 +1426,7 @@ function drawPicture(
   const step = run.flat[run.step]
   if (!step || step.kind !== 'picture') return
 
-  ctx.fillStyle = BACKGROUND
-  ctx.fillRect(0, 0, width, height)
+  coverScreen(ctx)
   const picture = findPicture(project, step.pictureId)
   const image = picture ? pictureImage(picture) : null
   if (!picture || !image) return
@@ -1486,8 +1498,7 @@ function drawCreator(
 ): void {
   const run = state.creator
   if (!run) return
-  ctx.fillStyle = BACKGROUND
-  ctx.fillRect(0, 0, width, height)
+  coverScreen(ctx)
 
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
@@ -1555,8 +1566,7 @@ function drawMenu(
 ): void {
   const run = state.menu
   if (!run) return
-  ctx.fillStyle = BACKGROUND
-  ctx.fillRect(0, 0, width, height)
+  coverScreen(ctx)
 
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
