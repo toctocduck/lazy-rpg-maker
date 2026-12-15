@@ -478,6 +478,16 @@ export class MapEditor {
     return { col: Math.floor(worldX / TILE_SIZE), row: Math.floor(worldY / TILE_SIZE) }
   }
 
+  /** The client point at the middle of a cell: the inverse of cellFromEvent,
+   *  so a test can click a cell it chose in the world instead of a fixed offset. */
+  clientFromCell(col: number, row: number): { x: number; y: number } {
+    const rect = this.canvas.getBoundingClientRect()
+    return {
+      x: rect.left + (col * TILE_SIZE + TILE_SIZE / 2 - this.offsetX) * this.zoom,
+      y: rect.top + (row * TILE_SIZE + TILE_SIZE / 2 - this.offsetY) * this.zoom
+    }
+  }
+
   private onPointerDown = (event: PointerEvent): void => {
     try {
       this.canvas.setPointerCapture(event.pointerId)

@@ -393,6 +393,9 @@ export function createCombatBeastsProject(): Project {
     },
     combat: {
       kind: 'turn-types',
+      // Off by default: the trainer on the route can be given a line of sight
+      // in Rules → Combat, when the game wants one.
+      sight: { on: false, tiles: 4, fullCircle: false, wallsBlock: true },
       // Wild beasts in the tall grass of the route: 12% per step.
       encounters: { chance: 12, foes: ['slime', 'moth', 'bird'] }
     },

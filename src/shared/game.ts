@@ -33,6 +33,7 @@ import {
   type Project,
   type Ride,
   type MovesRule,
+  type Place,
   type Item,
   type Pocket,
   type Quest,
@@ -2009,6 +2010,7 @@ export function advance(
     state.hero.steps += step
     takePortal(state, project)
     maybeEncounter(state, project)
+    maybeSightFight(state, project)
   } else {
     warnAboutGround(state, project, nextX, nextY, walker?.moves ?? 'both')
   }
@@ -2672,6 +2674,84 @@ function startWildFight(state: GameState, project: Project): void {
     turn: 1,
     pressed: { up: false, down: false }
   })
+}
+
+/** Does a solid tile or a solid character sit on this cell? The trainer itself
+ *  and the hero never block a sight line. */
+function sightBlockedAt(scene: Place, col: number, row: number, ignore: string[]): boolean {
+  if (!inMap(scene.map, col, row)) return true
+  const tile = tileAt(scene.map, col, row)
+  if (TILES[tile]?.solid) return true
+  for (const character of scene.characters) {
+    if (ignore.includes(character.id) || character.kind === 'hero') continue
+    if (!CHARACTERS[character.kind]?.solid) continue
+    if (Math.floor(character.x) === col && Math.floor(character.y) === row) return true
+  }
+  return false
+}
+
+/**
+ * Can this trainer see the hero, under the project's sight rule? Pure, so the
+ * tests can walk the hero around: facing direction and reach in tiles, a full
+ * circle when asked, and walls in the way when the rule says so.
+ */
+export function seesHero(
+  project: Project,
+  scene: Place,
+  trainer: Character,
+  heroX: number,
+  heroY: number
+): boolean {
+  const rule = project.combat.sight
+  if (!rule?.on || project.combat.kind !== 'turn-types') return false
+  if (!trainer.battleSceneId) return false
+  const tc = Math.floor(trainer.x)
+  const tr = Math.floor(trainer.y)
+  const hc = Math.floor(heroX)
+  const hy = Math.floor(heroY)
+  const dc = hc - tc
+  const dr = hy - tr
+  let inSight = false
+  if (rule.fullCircle) {
+    inSight = Math.max(Math.abs(dc), Math.abs(dr)) <= rule.tiles
+  } else if (trainer.direction === 'up' && dc === 0 && dr < 0) {
+    inSight = -dr <= rule.tiles
+  } else if (trainer.direction === 'down' && dc === 0 && dr > 0) {
+    inSight = dr <= rule.tiles
+  } else if (trainer.direction === 'left' && dr === 0 && dc < 0) {
+    inSight = -dc <= rule.tiles
+  } else if (trainer.direction === 'right' && dr === 0 && dc > 0) {
+    inSight = dc <= rule.tiles
+  }
+  if (!inSight || (dc === 0 && dr === 0)) return false
+  if (!rule.wallsBlock) return true
+  // Walk the line of cells between the trainer and the hero: a wall on it hides.
+  const steps = Math.max(Math.abs(dc), Math.abs(dr))
+  const ignore = [trainer.id]
+  for (let i = 1; i < steps; i++) {
+    const col = tc + Math.round((dc * i) / steps)
+    const row = tr + Math.round((dr * i) / steps)
+    if (sightBlockedAt(scene, col, row, ignore)) return false
+  }
+  return true
+}
+
+/**
+ * A trainer who sees the hero starts its fight. Optional rule, off by default;
+ * a beaten trainer is gone from the map, so it never triggers again.
+ */
+export function maybeSightFight(state: GameState, project: Project): void {
+  if (state.fight || state.cutscene || state.transition || state.dialogue || state.ask) return
+  const rule = project.combat.sight
+  if (!rule?.on || project.combat.kind !== 'turn-types') return
+  const scene = here(project)
+  for (const character of scene.characters) {
+    if (!character.battleSceneId) continue
+    if (seesHero(project, scene, character, state.hero.x, state.hero.y)) {
+      startFight(state, project, character)
+      return
+    }
+  }
 }
 
 /**

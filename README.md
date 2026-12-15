@@ -1279,8 +1279,8 @@ a paragraph and is the honest thing to do.
 - Read for ideas only, no code taken: **levy-street/pokemon-claude-red** (no
   licence stated — its 320×180 framebuffer idea was already this maker's),
   **blackscythe123/FireRed-RPG** (no licence stated — its tall-grass random
-  encounters are here since 0.61.0; its trainer sightlines are planned as an
-  optional per-project rule (off by default), not yet here),
+  encounters are here since 0.61.0; its trainer sightlines are here since
+  0.72.0 as an optional per-project rule, off by default),
   **jamescastells/pokemonHTML** (no licence stated — warps and ledges were
   already edge portals here; its per-location `music` line is now the song of a
   scene in the World window), **akaiHuang/canvas-8bit-game-engine** (the

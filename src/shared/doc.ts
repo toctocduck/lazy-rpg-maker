@@ -1028,15 +1028,32 @@ export interface EncounterRule {
 /** The creatures of the palette: the ones that can be met in the grass. */
 export const FOE_KINDS: CharacterKind[] = ['slime', 'moth', 'lizard', 'fish', 'bird', 'golem']
 
+/**
+ * Trainers with a line of sight: an optional rule, off by default, because not
+ * every game wants trainers who spot the hero — a game without trainers never
+ * sees it. A character with a battle scene that sees the hero starts its fight.
+ */
+export interface SightRule {
+  on: boolean
+  /** How many tiles the trainer sees, 1 to 10. */
+  tiles: number
+  /** True: the trainer sees all around; false: only where it faces. */
+  fullCircle: boolean
+  /** True: solid tiles and solid characters block the sight. */
+  wallsBlock: boolean
+}
+
 /** The combat a world has. One choice, and everything else follows from it. */
 export interface CombatConfig {
   kind: CombatKind
   encounters: EncounterRule
+  sight: SightRule
 }
 
 export const DEFAULT_COMBAT: CombatConfig = {
   kind: 'none',
-  encounters: { chance: 0, foes: [] }
+  encounters: { chance: 0, foes: [] },
+  sight: { on: false, tiles: 4, fullCircle: false, wallsBlock: true }
 }
 
 export type SceneKind = 'story' | 'battle' | 'title'
@@ -2734,6 +2751,8 @@ export type IssueKey =
   | 'combat-without-hearts'
   | 'encounters-not-playable'
   | 'encounters-no-grass'
+  | 'sight-not-playable'
+  | 'sight-no-trainers'
   | 'battle-without-fighters'
   | 'battle-sprite-missing'
   | 'title-twice'
@@ -2887,6 +2906,18 @@ export function checkProject(project: Project): Issue[] {
     !project.places.some((place) => place.map.ground.includes(TILE_INDEX.tallGrass))
   ) {
     issues.push({ level: 'info', key: 'encounters-no-grass', values: {} })
+  }
+  const sight = project.combat.sight
+  if (sight.on) {
+    if (project.combat.kind !== 'turn-types') {
+      issues.push({ level: 'info', key: 'sight-not-playable', values: {} })
+    }
+    const trainers = project.places
+      .flatMap((place) => place.characters)
+      .filter((character) => character.battleSceneId)
+    if (!trainers.length) {
+      issues.push({ level: 'info', key: 'sight-no-trainers', values: {} })
+    }
   }
   for (const scene of battles) {
     const cast = new Set<string>()
@@ -4249,7 +4280,17 @@ function normalizeCombat(data: unknown): CombatConfig {
       }
     }
   }
-  return { kind, encounters: { chance, foes } }
+  const sight = (raw as { sight?: Partial<SightRule> }).sight ?? {}
+  return {
+    kind,
+    encounters: { chance, foes },
+    sight: {
+      on: sight.on === true,
+      tiles: wholeNumber(sight.tiles, DEFAULT_COMBAT.sight.tiles, 1, 10),
+      fullCircle: sight.fullCircle === true,
+      wallsBlock: sight.wallsBlock !== false
+    }
+  }
 }
 
 function normalizeCoins(data: unknown): Coins {

@@ -195,7 +195,8 @@ class Cdp {
       awaitPromise: true
     })
     if (result.exceptionDetails) {
-      throw new Error(result.exceptionDetails.text ?? 'evaluation failed')
+      const detail = result.exceptionDetails.exception?.description ?? result.exceptionDetails.text ?? 'evaluation failed'
+      throw new Error(detail)
     }
     return result.result?.value
   }
@@ -2725,10 +2726,25 @@ async function run(language, port, expected) {
     await page.evaluate(
       `[...document.querySelectorAll('#characters .character')].find((node) => ['Horse', 'Cavallo'].includes(node.getAttribute('aria-label'))).click()`
     )
-    // Not the middle of the map: somebody is standing there already, and a click
-    // on a cell that is taken selects instead of placing.
-    await mouse('mousePressed', box.x + 96, box.y + 64)
-    await mouse('mouseReleased', box.x + 96, box.y + 64)
+    // Click a cell that is grass and empty in the world right now, at its real
+    // screen point: a fixed offset would land wherever the village has a sign.
+    const draftNow = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    const place0 = draftNow.places[0]
+    const emptyCell = (() => {
+      for (let row = 1; row < place0.map.rows - 1; row++) {
+        for (let col = 1; col < place0.map.cols - 1; col++) {
+          if (place0.map.ground[row * place0.map.cols + col] !== 0) continue
+          const taken = place0.characters.some((c) => Math.floor(c.x) === col && Math.floor(c.y) === row)
+          if (!taken) return { col, row }
+        }
+      }
+      return null
+    })()
+    const horsePoint = await page.evaluate(
+      `window.lazyEditor.clientFromCell(${emptyCell.col}, ${emptyCell.row})`
+    )
+    await mouse('mousePressed', horsePoint.x, horsePoint.y)
+    await mouse('mouseReleased', horsePoint.x, horsePoint.y)
     await sleep(400)
     check(
       `${expected.lang}: the click puts a horse where there was grass`,
@@ -3551,6 +3567,43 @@ async function runBeasts(port) {
       encDraft.combat.encounters.chance === 100 && encDraft.combat.encounters.foes.length === 3,
       JSON.stringify(encDraft.combat.encounters)
     )
+    // Trainer sightlines: an optional rule, off by default, settable from here.
+    check(
+      'beasts: the combat tab offers the trainer sightlines, off by default',
+      (await page.evaluate(
+        'document.querySelector(".view[data-view=rules] input[data-field=\'Trainer sightlines on\']") !== null'
+      )) === true &&
+        (await page.evaluate(
+          'document.querySelector(".view[data-view=rules] input[data-field=\'Trainer sightlines on\']").checked'
+        )) === false
+    )
+    await page.evaluate(`(() => {
+      const on = document.querySelector(".view[data-view=rules] input[data-field='Trainer sightlines on']")
+      on.checked = true
+      on.dispatchEvent(new Event("change"))
+      const tiles = document.querySelector(".view[data-view=rules] input[data-field='Sight length in tiles']")
+      tiles.value = "6"
+      tiles.dispatchEvent(new Event("change"))
+      const mode = document.querySelector(".view[data-view=rules] select[data-field='Sight direction']")
+      mode.value = "circle"
+      mode.dispatchEvent(new Event("change"))
+    })()`)
+    await sleep(500)
+    const sightDraft = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      'beasts: the sightline rule is saved with the world',
+      sightDraft.combat.sight.on === true &&
+        sightDraft.combat.sight.tiles === 6 &&
+        sightDraft.combat.sight.fullCircle === true,
+      JSON.stringify(sightDraft.combat.sight)
+    )
+    // Back off again: the beasts walk below must not be ambushed by the trainer.
+    await page.evaluate(`(() => {
+      const on = document.querySelector(".view[data-view=rules] input[data-field='Trainer sightlines on']")
+      on.checked = false
+      on.dispatchEvent(new Event("change"))
+    })()`)
+    await sleep(300)
     await page.evaluate('document.querySelector(".view[data-view=rules] .view-back").click()')
     await sleep(400)
 

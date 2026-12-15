@@ -93,7 +93,8 @@ import {
   type TitleConfig,
   type TransitionId,
   type UseEffect,
-  type WaterRule
+  type WaterRule,
+  type SightRule
 } from '../../shared/doc'
 import { AI_SITES, DEFAULT_AI } from '../../shared/ai'
 import { combatDemo } from './combat-demo'
@@ -1619,6 +1620,7 @@ export interface RulesHandlers {
   setCombat(kind: CombatKind): void
   makeBattleScene(kind: CombatKind): void
   setEncounters(chance: number, foes: CharacterKind[]): void
+  setSight(patch: Partial<SightRule>): void
   setTitle<K extends keyof TitleConfig>(key: K, value: TitleConfig[K]): void
   makeOpeningScene(): void
   importLogo(): void
@@ -1688,6 +1690,12 @@ export function issueText(issue: Issue): string {
       )
     case 'encounters-no-grass':
       return t('Wild encounters are on, but no scene has tall grass to hide in.')
+    case 'sight-not-playable':
+      return t(
+        'Trainer sightlines are on, but only the turn-based fighting plays them: pick "Turns, types and capture", or turn the sightlines off.'
+      )
+    case 'sight-no-trainers':
+      return t('Trainer sightlines are on, but no character has a battle scene to start.')
     case 'battle-without-fighters':
       return t('The battle scene {name} has no characters in it.', issue.values)
     case 'battle-sprite-missing':
@@ -2043,6 +2051,56 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       'muted small-text',
       t(
         'Stepping onto tall grass can start a fight with one of these. Only the turn-based fighting plays wild encounters.'
+      )
+    )
+  )
+
+  // ---- trainers with a line of sight: an optional rule, off by default
+  panel.append(make('h3', '', t('Trainers with a line of sight')))
+  const sight = project.combat.sight
+  const sightOn = make('input') as HTMLInputElement
+  sightOn.type = 'checkbox'
+  sightOn.checked = sight.on
+  sightOn.dataset.field = 'Trainer sightlines on'
+  const sightOnLabel = make('label', 'check')
+  sightOnLabel.append(sightOn, make('span', '', t('A trainer who sees the hero starts its fight')))
+  sightOn.addEventListener('change', () => handlers.setSight({ on: sightOn.checked }))
+  panel.append(sightOnLabel)
+  const sightTiles = numberInput(sight.tiles, 1, 10)
+  sightTiles.dataset.field = 'Sight length in tiles'
+  sightTiles.addEventListener('change', () =>
+    handlers.setSight({ tiles: Math.max(1, Math.min(10, Number(sightTiles.value) || 4)) })
+  )
+  const sightMode = selectOf(
+    [
+      { value: 'front', label: t('Only where the trainer faces') },
+      { value: 'circle', label: t('All around') }
+    ],
+    sight.fullCircle ? 'circle' : 'front'
+  )
+  sightMode.dataset.field = 'Sight direction'
+  sightMode.addEventListener('change', () =>
+    handlers.setSight({ fullCircle: sightMode.value === 'circle' })
+  )
+  const sightWalls = make('input') as HTMLInputElement
+  sightWalls.type = 'checkbox'
+  sightWalls.checked = sight.wallsBlock
+  sightWalls.dataset.field = 'Walls block the sight'
+  const sightWallsLabel = make('label', 'check')
+  sightWallsLabel.append(sightWalls, make('span', '', t('Walls and solid things block the sight')))
+  sightWalls.addEventListener('change', () => handlers.setSight({ wallsBlock: sightWalls.checked }))
+  const sightRow = make('div', 'pair')
+  sightRow.append(
+    field(t('Sight length, in tiles'), sightTiles, 'Sight length in tiles'),
+    field(t('The trainer sees'), sightMode, 'Sight direction')
+  )
+  panel.append(sightRow, sightWallsLabel)
+  panel.append(
+    make(
+      'p',
+      'muted small-text',
+      t(
+        'Off by default: a game without trainers never sees this. A character with a battle scene counts as a trainer, and a beaten one is gone, so it never spots again.'
       )
     )
   )

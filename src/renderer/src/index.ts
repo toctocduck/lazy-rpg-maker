@@ -1195,6 +1195,15 @@ const rulesHandlers: RulesHandlers = {
     buildRules(state.project, rulesHandlers)
     scheduleSave()
   },
+  setSight(patch) {
+    const sight = state.project.combat.sight
+    if (Object.entries(patch).every(([key, value]) => sight[key as keyof typeof sight] === value)) return
+    state.history.begin(state.project)
+    state.project.combat.sight = { ...sight, ...patch }
+    state.history.commit(state.project)
+    buildRules(state.project, rulesHandlers)
+    scheduleSave()
+  },
   importLogo() {
     wantPicture = (picture) => rulesHandlers.setTitle('logoPictureId', picture.id)
     element<HTMLInputElement>('picture-file').click()
@@ -2374,6 +2383,8 @@ async function boot(): Promise<void> {
       cursorLabel.textContent = inside ? `${col}, ${row}` : ''
     }
   })
+  // The tests click cells by world coordinates, not by screen offsets.
+  ;(window as unknown as { lazyEditor: MapEditor }).lazyEditor = editor
 
   play = new PlayMode(element('play-overlay'), element<HTMLCanvasElement>('play-canvas'), () =>
     canvas.focus()
