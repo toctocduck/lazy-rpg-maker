@@ -212,6 +212,16 @@ export interface TransitionRun {
   placeId: string | null
   /** A line to write on the black while the trip happens, or null. */
   card: string | null
+  /**
+   * A fight that opens while the screen is black, instead of a portal trip.
+   * Null for a trip.
+   */
+  fight: Fight | null
+  /**
+   * The song to start when the screen is black, or undefined to keep the one
+   * that is playing.
+   */
+  song: string | null | undefined
 }
 
 export interface CutsceneRun {
@@ -1261,7 +1271,9 @@ export function startTrip(state: GameState, project: Project, portal: Portal): v
     placeId: portal.placeId,
     // A train and a ferry say where the player is going without a scene: the
     // line is written while the screen is black.
-    card: PORTALS[portal.kind]?.card ? t(PORTALS[portal.kind].card as string) : null
+    card: PORTALS[portal.kind]?.card ? t(PORTALS[portal.kind].card as string) : null,
+    fight: null,
+    song: undefined
   }
 }
 
@@ -1311,7 +1323,14 @@ function advanceTrip(state: GameState, project: Project, dt: number): void {
   run.elapsed += dt
   if (run.elapsed < run.half) return
   if (run.phase === 'out') {
-    land(state, project, run.toCol, run.toRow, run.toDirection, run.placeId)
+    // A fight opens on the black: the world is already under it, so there is
+    // no landing, only the fight and the song of the battle.
+    if (run.fight) {
+      state.fight = run.fight
+      if (project.music.enabled && run.song !== undefined) state.song = run.song
+    } else {
+      land(state, project, run.toCol, run.toRow, run.toDirection, run.placeId)
+    }
     run.phase = 'in'
     run.elapsed = 0
     return
@@ -2101,7 +2120,9 @@ function respawnTo(
     sceneId: null,
     // A respawn never changes the place: it is the same world, a little kinder.
     placeId: state.placeId,
-    card: null
+    card: null,
+    fight: null,
+    song: undefined
   }
 }
 
@@ -2523,6 +2544,30 @@ function takeChoice(state: GameState, project: Project): void {
   if (who) enterNode(state, project, who, found.talk, picked.to)
 }
 
+/**
+ * A fight does not open on a cut: the screen goes out, the battle song starts
+ * on the black, and the fight comes in. The transition of the world is used
+ * when it has one, and a plain fade when it has none.
+ */
+function beginFight(state: GameState, project: Project, fight: Fight): void {
+  const battle = project.scenes.find((scene) => scene.kind === 'battle') ?? null
+  const transition = project.transition === 'none' ? DEFAULT_TRANSITION : project.transition
+  state.transition = {
+    transition,
+    phase: 'out',
+    elapsed: 0,
+    half: 0.35,
+    toCol: Math.floor(state.hero.x),
+    toRow: Math.floor(state.hero.y),
+    toDirection: state.hero.direction,
+    sceneId: null,
+    placeId: null,
+    card: null,
+    fight,
+    song: project.music.enabled ? battle?.song ?? null : undefined
+  }
+}
+
 /** A foe with a battle scene starts a fight when the world fights in turns. */
 function startFight(state: GameState, project: Project, foe: Character): boolean {
   if (project.combat.kind !== 'turn-types') return false
@@ -2530,7 +2575,7 @@ function startFight(state: GameState, project: Project, foe: Character): boolean
   const hearts = project.rules.health === 'hearts'
   const hp = foeHpOf(foe.kind)
   const name = t(CHARACTERS[foe.kind].name)
-  state.fight = {
+  beginFight(state, project, {
     foeId: foe.id,
     sceneId: foe.battleSceneId,
     foeName: name,
@@ -2547,7 +2592,7 @@ function startFight(state: GameState, project: Project, foe: Character): boolean
     log: [t('{name} wants to fight!', { name })],
     turn: 1,
     pressed: { up: false, down: false }
-  }
+  })
   return true
 }
 
@@ -2564,7 +2609,7 @@ function startWildFight(state: GameState, project: Project): void {
   const hp = foeHpOf(kind)
   const name = t(CHARACTERS[kind].name)
   const battle = project.scenes.find((scene) => scene.kind === 'battle') ?? null
-  state.fight = {
+  beginFight(state, project, {
     foeId: 'wild',
     sceneId: battle?.id ?? null,
     foeName: name,
@@ -2581,7 +2626,7 @@ function startWildFight(state: GameState, project: Project): void {
     log: [t('A wild {name} appears!', { name })],
     turn: 1,
     pressed: { up: false, down: false }
-  }
+  })
 }
 
 /**
@@ -2661,6 +2706,11 @@ function endFight(state: GameState, project: Project): void {
   const sceneId = fight.sceneId ?? foe?.battleSceneId ?? null
   const phase = fight.phase
   state.fight = null
+  // The battle song ends with the battle: the place's own tune comes back,
+  // and a place with no tune of its own keeps whatever was playing.
+  if (project.music.enabled && here(project).song !== null) {
+    state.song = songOfPlace(project, state.song)
+  }
   if (phase === 'lost') {
     if (project.rules.health === 'hearts') state.hp = project.rules.hearts
     respawnTo(state, state.start)

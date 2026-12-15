@@ -13,7 +13,7 @@ import {
   placeCharacter,
   type Project
 } from '../src/shared/doc'
-import { createState, fightConfirm, talk, type GameState } from '../src/shared/game'
+import { advance, createState, fightConfirm, talk, type GameState } from '../src/shared/game'
 import {
   HERO_MOVES,
   catchChance,
@@ -78,6 +78,9 @@ function fightAgainst(project: Project): { state: GameState; fight: Fight } {
   here(project).characters[0].direction = 'right'
   const state = createState(project)
   expect(talk(state, project)).toBe(true)
+  // The fight opens on the black of a transition: let the screen come back.
+  const still = { up: false, down: false, left: false, right: false }
+  for (let i = 0; i < 20 && state.transition; i += 1) advance(state, project, still, 0.1)
   const fight = state.fight
   expect(fight).not.toBeNull()
   return { state, fight: fight as Fight }

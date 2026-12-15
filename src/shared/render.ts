@@ -492,7 +492,19 @@ function drawCharacters(
     : null
   const seat = mount ? RIDE_SEAT[mount.kind] : 0
 
-  for (const character of here(project).characters) {
+  const sceneCharacters = here(project).characters
+  // The hero is a person, not a prop of one scene: when the hero walks into a
+  // scene that does not list them, they still walk in.
+  const characters = sceneCharacters.some((entry) => entry.id === state.heroId)
+    ? sceneCharacters
+    : [
+        ...sceneCharacters,
+        ...project.places
+          .flatMap((place) => place.characters)
+          .filter((entry) => entry.id === state.heroId)
+      ]
+
+  for (const character of characters) {
     const isHero = character.id === state.heroId
     const actor = actorViewOf(state, character.id)
     // Two ways of not being there: the scene hid it, or its gate is still shut.
@@ -2047,6 +2059,13 @@ export function drawScene(
     offsetX - view.x * TILE_SIZE + state.screen.shakeX,
     offsetY - view.y * TILE_SIZE + state.screen.shakeY
   )
+  // Nothing of the world is drawn past the edge of the map: the black beyond
+  // the camera's window stays black, even when the window looks past the map.
+  const map = here(project).map
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(0, 0, map.cols * TILE_SIZE, map.rows * TILE_SIZE)
+  ctx.clip()
   drawGround(ctx, project, view, state.clock)
   drawPortals(ctx, project, view, options.now)
   drawCharacters(ctx, project, state, view)

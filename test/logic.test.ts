@@ -1585,7 +1585,9 @@ describe('portals', () => {
       toDirection: 'down',
       placeId: null,
       sceneId: null,
-      card: null
+      card: null,
+      fight: null,
+      song: undefined
     })
     expect(transitionPaint(make('fade-black'))).toEqual({ tone: 'black', cover: 0.5, wipe: null })
     expect(transitionPaint(make('fade-white'))?.tone).toBe('white')
@@ -2708,7 +2710,9 @@ describe('the kind of fight a world has', () => {
     const state = createState(project)
     expect(talk(state, project)).toBe(true)
     // With the turn mechanic the fight is played on its own screen, and the scene
-    // is what plays when the fight is won.
+    // is what plays when the fight is won. The fight opens on the black of a
+    // transition: let the screen come back.
+    for (let i = 0; i < 20 && state.transition; i += 1) advance(state, project, NO_INPUT, 0.1)
     expect(state.fight?.foeId).toBe(here(project).characters[1].id)
     expect(state.fight?.foeHp).toBeGreaterThan(0)
     expect(state.cutscene).toBeNull()

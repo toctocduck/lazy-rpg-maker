@@ -12,7 +12,7 @@ import {
   here,
   type Project
 } from '../src/shared/doc'
-import { createState, maybeEncounter } from '../src/shared/game'
+import { advance, createState, maybeEncounter } from '../src/shared/game'
 import { createProjectOfSize } from '../src/shared/starter-world'
 
 function world(): Project {
@@ -49,6 +49,9 @@ describe('wild encounters in tall grass', () => {
     state.hero.y = 5
     state.lastCell = '4,5'
     maybeEncounter(state, project, 0.4) // 40% < 50%
+    // The fight opens on the black of a transition: let the screen come back.
+    const still = { up: false, down: false, left: false, right: false }
+    for (let i = 0; i < 20 && state.transition; i += 1) advance(state, project, still, 0.1)
     expect(state.fight).not.toBeNull()
     expect(state.fight?.foeId).toBe('wild')
     expect(['slime', 'moth']).toContain(state.fight?.foeKind)
@@ -74,8 +77,12 @@ describe('wild encounters in tall grass', () => {
     state.hero.y = 5
     state.lastCell = null
     maybeEncounter(state, project, 0) // enters the cell: fight
+    // The fight opens on the black of a transition: let the screen come back.
+    const still = { up: false, down: false, left: false, right: false }
+    for (let i = 0; i < 20 && state.transition; i += 1) advance(state, project, still, 0.1)
     expect(state.fight).not.toBeNull()
     state.fight = null
+    state.transition = null
     maybeEncounter(state, project, 0) // same cell again: no roll
     expect(state.fight).toBeNull()
   })

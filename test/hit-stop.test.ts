@@ -78,6 +78,8 @@ function fightState(project: Project) {
   here(project).characters[0].direction = 'right'
   const state = createState(project)
   expect(talk(state, project)).toBe(true)
+  // The fight opens on the black of a transition: let the screen come back.
+  for (let i = 0; i < 20 && state.transition; i += 1) advance(state, project, STILL, 0.1)
   expect(state.fight).not.toBeNull()
   return state
 }
@@ -128,9 +130,10 @@ describe('hit-stop', () => {
 
     const fight = state.fight as Fight
     const index = fight.index
+    const clock0 = state.clock
     advance(state, project, DOWN, 0.05)
     expect(fight.index).toBe(index)
-    expect(state.clock).toBe(0)
+    expect(state.clock).toBe(clock0)
   })
 
   it('stops the world when the hero goes under', () => {
