@@ -17,6 +17,7 @@ import {
   DEFAULT_RULES,
   DEFAULT_TITLE,
   DEFAULT_TIME,
+  DEFAULT_FARM,
   DEFAULT_STYLE,
   DEFAULT_TRANSITION,
   FORMAT,
@@ -268,7 +269,11 @@ export function createStarterProject(): Project {
         pocket: 'bag',
         effect: 'heal',
         lines: [t('You feel better.')],
-        start: 2
+        start: 2,
+        job: 'none',
+        plants: null,
+        days: 1,
+        price: 0
       },
       {
         id: 'i2',
@@ -277,7 +282,11 @@ export function createStarterProject(): Project {
         pocket: 'quest',
         effect: 'message',
         lines: [t('It has to open into something.')],
-        start: 0
+        start: 0,
+        job: 'none',
+        plants: null,
+        days: 1,
+        price: 0
       }
     ],
     bag: { style: 'emerald', capacity: 30 },
@@ -291,6 +300,7 @@ export function createStarterProject(): Project {
     conversations: [],
     // The starter village shows both: a journal to open, and a sun that sets.
     time: { mode: 'off', startHour: 9, daySeconds: 600, tint: true },
+    farm: { ...DEFAULT_FARM },
     journal: { enabled: true },
     menu: { ...DEFAULT_MENU },
     // No music: the example is a place to look at and to hear nothing in. A song
@@ -577,6 +587,7 @@ export function createEmptyProject(): Project {
     combat: { ...DEFAULT_COMBAT },
     title: { ...DEFAULT_TITLE },
     time: { ...DEFAULT_TIME },
+    farm: { ...DEFAULT_FARM },
     journal: { ...DEFAULT_JOURNAL },
     menu: { ...DEFAULT_MENU },
     music: { ...DEFAULT_MUSIC, songs: [] },

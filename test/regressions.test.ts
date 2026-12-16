@@ -60,7 +60,11 @@ describe('a save written in a scene of its own', () => {
       pocket: 'bag',
       effect: 'message',
       lines: ['Glug.'],
-      start: 0
+      start: 0,
+      job: 'none' as const,
+      plants: null,
+      days: 1,
+      price: 0
     })
     project.activePlaceId = 'p2'
     const chest = placeCharacter(project, 'chest', 2, 2)

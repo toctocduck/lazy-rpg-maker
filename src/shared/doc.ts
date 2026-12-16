@@ -59,7 +59,10 @@ export const TILES: TileDefinition[] = [
   { name: 'Roof', solid: true },
   { name: 'Bridge', solid: false },
   { name: 'Bush', solid: true },
-  { name: 'Rock', solid: true }
+  { name: 'Rock', solid: true },
+  // Turned earth: what a field is made of. Last, so the numbers of every map
+  // painted before this ground existed keep their meaning.
+  { name: 'Soil', solid: false }
 ]
 
 /** The default ground: when nothing is chosen, it is always grass. */
@@ -88,6 +91,7 @@ export type CharacterKind =
   | 'cone'
   | 'window'
   | 'table'
+  | 'bed'
   | 'chair'
   | 'cabinet'
   | 'tv'
@@ -251,6 +255,14 @@ export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
   window: { name: 'Window', solid: false, moves: 'still', lines: [], terrain: 'building', animated: false},
   // Furniture: props for the inside of a building, all of them nailed down.
   table: { name: 'Table', solid: true, moves: 'still', lines: [], animated: false},
+  // A bed is how a day ends: the hero sleeps here and the morning comes.
+  bed: {
+    name: 'Bed',
+    solid: true,
+    moves: 'still',
+    lines: ['A bed. Sleep here and the morning comes.'],
+    animated: false
+  },
   chair: { name: 'Chair', solid: true, moves: 'still', lines: [], animated: false},
   cabinet: { name: 'Cabinet', solid: true, moves: 'still', lines: [], animated: false},
   tv: { name: 'TV', solid: true, moves: 'still', lines: [], animated: false},
@@ -374,6 +386,7 @@ export const KIND_CATEGORY: Record<CharacterKind, AssetCategory> = {
   gem: 'prop',
   crop: 'prop',
   table: 'prop',
+  bed: 'prop',
   chair: 'prop',
   cabinet: 'prop',
   tv: 'prop',
@@ -432,6 +445,7 @@ export const RIDE_SEAT: Record<CharacterKind, number> = {
   cone: 0,
   window: 0,
   table: 0,
+  bed: 0,
   chair: 0,
   cabinet: 0,
   tv: 0,
@@ -601,7 +615,16 @@ export const DEFAULT_STYLE: Style = {
 // a list of kinds with a count, not the warehouse of a commerce simulator.
 
 /** The pictures an item can have: drawn by the app, four colours at a time. */
-export const ITEM_ICONS = ['potion', 'key', 'letter', 'gem', 'leaf', 'ring'] as const
+export const ITEM_ICONS = [
+  'potion',
+  'key',
+  'letter',
+  'gem',
+  'leaf',
+  'ring',
+  'can',
+  'hoe'
+] as const
 
 export type ItemIcon = (typeof ITEM_ICONS)[number]
 
@@ -615,6 +638,22 @@ export type UseEffect = 'nothing' | 'message' | 'heal'
 
 export const USE_EFFECTS: UseEffect[] = ['nothing', 'message', 'heal']
 
+/**
+ * What an item does in a field, when the farm is on. A seed is planted, a can
+ * waters, a hoe turns grass into soil; everything else is carried and used from
+ * the bag, the way it always was.
+ */
+export type ItemJob = 'none' | 'seed' | 'can' | 'hoe'
+
+export const ITEM_JOBS: ItemJob[] = ['none', 'seed', 'can', 'hoe']
+
+export const ITEM_JOB_NAMES: Record<ItemJob, string> = {
+  none: 'Nothing to do with a field',
+  seed: 'A seed: plant it in tilled soil',
+  can: 'A watering can: it waters a crop',
+  hoe: 'A hoe: it turns grass into soil'
+}
+
 export interface Item {
   id: string
   name: string
@@ -625,6 +664,14 @@ export interface Item {
   lines: string[]
   /** How many you are carrying when the game begins. */
   start: number
+  /** What it does in a field. Nothing, for most things. */
+  job: ItemJob
+  /** A seed: the item it grows into, ready in `days` days. */
+  plants: string | null
+  /** A seed: how many days it takes to ripen, at least one. */
+  days: number
+  /** What the market pays for one of these. Zero means nobody buys it. */
+  price: number
 }
 
 /** How many kinds of item a world can define. */
@@ -733,6 +780,92 @@ export const DEFAULT_TIME: TimeConfig = {
 export type MenuStyle = 'sidebar' | 'full'
 
 export const MENU_STYLES: MenuStyle[] = ['sidebar', 'full']
+
+// --------------------------------- The farm -----------------------------------
+// A field, a can and a bed. The rules below are the whole machinery: what grows
+// and when, how long a season lasts, and whether working costs anything.
+//
+// It is off in every new project. A world with the farm off has no soil to till,
+// no seasons, and no energy to spend: the sun stands still, which is what every
+// world written before this existed expects.
+
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
+
+export const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter']
+
+export const SEASON_NAMES: Record<Season, string> = {
+  spring: 'Spring',
+  summer: 'Summer',
+  autumn: 'Autumn',
+  winter: 'Winter'
+}
+
+export interface FarmConfig {
+  enabled: boolean
+  /** How many days one season lasts. */
+  seasonDays: number
+  /** The season of the first day of a new game. */
+  startSeason: Season
+  /**
+   * True when a crop has to be watered once a day to grow. Off makes a field
+   * grow on its own, which is the gentler rule.
+   */
+  water: boolean
+  /** What a full day of energy is. Zero turns energy off: work costs nothing. */
+  energy: number
+  /** What tilling, watering and harvesting take out of the hero. */
+  hoeCost: number
+  waterCost: number
+  harvestCost: number
+}
+
+export const DEFAULT_FARM: FarmConfig = {
+  enabled: false,
+  seasonDays: 10,
+  startSeason: 'spring',
+  water: true,
+  energy: 30,
+  hoeCost: 2,
+  waterCost: 1,
+  harvestCost: 1
+}
+
+export const MIN_SEASON_DAYS = 1
+
+export const MAX_SEASON_DAYS = 28
+
+/** The most energy a day can give: a hundred is already a long day. */
+export const MAX_ENERGY = 100
+
+/**
+ * The farm rules of a project. A project written by hand, or read by a test that
+ * never filled the field in, gets the defaults: the farm is off, the sun stands
+ * still, and nothing reads a missing object.
+ */
+export function farmOf(project: Project): FarmConfig {
+  return project.farm ?? DEFAULT_FARM
+}
+
+/** The season a day of the world falls in. No farm means an endless spring. */
+export function seasonOf(project: Project, day: number): Season {
+  if (!farmOf(project).enabled) return 'spring'
+  const length = Math.max(
+    MIN_SEASON_DAYS,
+    Math.min(MAX_SEASON_DAYS, Math.round(farmOf(project).seasonDays))
+  )
+  const start = Math.max(0, SEASONS.indexOf(farmOf(project).startSeason))
+  const passed = Math.floor((Math.max(1, Math.round(day)) - 1) / length)
+  return SEASONS[(start + passed) % SEASONS.length]
+}
+
+/** Which day of its season a day of the world is: one at the start of it. */
+export function dayOfSeason(project: Project, day: number): number {
+  const length = Math.max(
+    MIN_SEASON_DAYS,
+    Math.min(MAX_SEASON_DAYS, Math.round(farmOf(project).seasonDays))
+  )
+  return ((Math.max(1, Math.round(day)) - 1) % length) + 1
+}
 
 export interface MenuConfig {
   style: MenuStyle
@@ -1798,6 +1931,8 @@ export interface Project {
   quests: Quest[]
   /** How the day goes by, and whether the light changes with it. */
   time: TimeConfig
+  /** The field, the seasons and the energy of the hero. */
+  farm: FarmConfig
   /** Whether the player can open a page with the errands in it. */
   journal: JournalConfig
   /** How the menu of the game looks. */
@@ -1869,7 +2004,7 @@ export function nextPlaceId(project: Project): string {
   return `p${index}`
 }
 
-export const FORMAT_VERSION = 13
+export const FORMAT_VERSION = 14
 
 /** An empty world: all grass, hero in the middle. */
 export function createMap(cols = DEFAULT_COLS, rows = DEFAULT_ROWS): GameMap {
@@ -2249,7 +2384,8 @@ export const TILE_INDEX = {
   water: 4,
   stone: 5,
   wall: 6,
-  roof: 9
+  roof: 9,
+  soil: 13
 } as const
 
 /**
@@ -2592,6 +2728,7 @@ export function cloneProject(project: Project): Project {
     combat: { ...project.combat },
     title: { ...project.title },
     time: { ...project.time },
+    farm: { ...project.farm },
     journal: { ...project.journal },
     menu: { ...project.menu },
     music: {
@@ -2807,6 +2944,9 @@ export type IssueKey =
   | 'vehicle-sinks'
   | 'npc-ridden'
   | 'decoration-wrong-ground'
+  | 'farm-seed-empty'
+  | 'farm-no-tools'
+  | 'farm-no-bed'
 
 export interface Issue {
   level: 'error' | 'info'
@@ -3003,14 +3143,18 @@ export function checkProject(project: Project): Issue[] {
       }
     }
     if (quest.itemId && (quest.kind === 'fetch' || quest.kind === 'find')) {
-      // Where could it come from? A container, the starting bag, or a reward.
+      // Where could it come from? A container, a field, the starting bag, or a
+      // reward. A seed counts: what it grows into is how the hero gets it.
       const item = project.items.find((one) => one.id === quest.itemId)
       const fromContainer = everybody.some((c) => c.gives?.itemId === quest.itemId)
+      const fromField = project.items.some(
+        (one) => one.job === 'seed' && one.plants === quest.itemId
+      )
       const fromStart = (item?.start ?? 0) >= quest.count
       const fromReward = project.quests.some(
         (other) => other.id !== quest.id && other.reward?.itemId === quest.itemId
       )
-      if (!fromContainer && !fromStart && !fromReward) {
+      if (!fromContainer && !fromField && !fromStart && !fromReward) {
         issues.push({
           level: 'info',
           key: 'quest-nowhere',
@@ -3252,6 +3396,24 @@ export function checkProject(project: Project): Issue[] {
         key: 'node-unreachable',
         values: { name: ownerName, node: node.id }
       })
+    }
+  }
+
+  // The farm, when it is on: a seed that grows into nothing, a bag with no tool
+  // in it, and no bed to sleep in. Three things a player would find out by
+  // standing in a field and pressing the action key.
+  if (project.farm.enabled) {
+    for (const item of project.items) {
+      if (item.job !== 'seed') continue
+      if (!item.plants || !project.items.some((one) => one.id === item.plants)) {
+        issues.push({ level: 'error', key: 'farm-seed-empty', values: { name: item.name } })
+      }
+    }
+    if (!project.items.some((item) => item.job !== 'none')) {
+      issues.push({ level: 'info', key: 'farm-no-tools', values: {} })
+    }
+    if (!project.places.some((place) => place.characters.some((one) => one.kind === 'bed'))) {
+      issues.push({ level: 'info', key: 'farm-no-bed', values: {} })
     }
   }
 
@@ -4163,6 +4325,23 @@ function normalizeTime(data: unknown): TimeConfig {
   }
 }
 
+function normalizeFarm(data: unknown): FarmConfig {
+  const raw = (data ?? {}) as Partial<FarmConfig>
+  return {
+    enabled: raw.enabled === true,
+    seasonDays: wholeNumber(raw.seasonDays, DEFAULT_FARM.seasonDays, MIN_SEASON_DAYS, MAX_SEASON_DAYS),
+    startSeason:
+      typeof raw.startSeason === 'string' && (SEASONS as string[]).includes(raw.startSeason)
+        ? (raw.startSeason as Season)
+        : DEFAULT_FARM.startSeason,
+    water: raw.water !== false,
+    energy: wholeNumber(raw.energy, DEFAULT_FARM.energy, 0, MAX_ENERGY),
+    hoeCost: wholeNumber(raw.hoeCost, DEFAULT_FARM.hoeCost, 0, 10),
+    waterCost: wholeNumber(raw.waterCost, DEFAULT_FARM.waterCost, 0, 10),
+    harvestCost: wholeNumber(raw.harvestCost, DEFAULT_FARM.harvestCost, 0, 10)
+  }
+}
+
 function normalizeJournal(data: unknown): JournalConfig {
   const raw = (data ?? {}) as Partial<JournalConfig>
   return { enabled: raw.enabled === true }
@@ -4272,7 +4451,11 @@ function normalizeItems(data: unknown): Item[] {
           ? (raw.effect as UseEffect)
           : 'nothing',
       lines: normalizeLines(raw.lines),
-      start: wholeNumber(raw.start, 0, 0, 99)
+      start: wholeNumber(raw.start, 0, 0, 99),
+      job: (ITEM_JOBS as string[]).includes(raw.job as string) ? (raw.job as ItemJob) : 'none',
+      plants: typeof raw.plants === 'string' && raw.plants ? raw.plants : null,
+      days: wholeNumber(raw.days, 1, 1, MAX_SEASON_DAYS),
+      price: wholeNumber(raw.price, 0, 0, 9999)
     })
     if (items.length >= MAX_ITEMS) break
   }
@@ -4506,6 +4689,7 @@ export function normalizeProject(data: unknown): Project {
     conversations,
     chains,
     time: normalizeTime(raw.time),
+    farm: normalizeFarm(raw.farm),
     journal: normalizeJournal(raw.journal),
     menu: normalizeMenu(raw.menu),
     music

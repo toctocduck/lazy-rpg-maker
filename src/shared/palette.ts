@@ -76,3 +76,51 @@ export type ColourName = keyof typeof PALETTE
 
 /** How many colours one drawing may use. The rule of the whole look. */
 export const COLOURS_PER_DRAWING = 4
+
+/**
+ * The greens of a season. The palette never changes: what changes is which five
+ * of its inks the living things are drawn with, so a summer lawn and an autumn
+ * one are the same drawing in two sets of greens.
+ */
+export interface SeasonGreens {
+  grass: string
+  grassDark: string
+  grassLit: string
+  leaf: string
+  leafDark: string
+}
+
+export const SEASON_GREENS: Record<string, SeasonGreens> = {
+  spring: {
+    grass: PALETTE.grass,
+    grassDark: PALETTE.grassDark,
+    grassLit: PALETTE.grassLit,
+    leaf: PALETTE.leaf,
+    leafDark: PALETTE.leafDark
+  },
+  // Summer: the same greens, deeper, with the light on them.
+  summer: {
+    grass: '#57a03f',
+    grassDark: '#3a7430',
+    grassLit: '#8ac95a',
+    leaf: '#469038',
+    leafDark: '#2a6329'
+  },
+  // Autumn: a lawn going over and leaves turned.
+  autumn: {
+    grass: '#a5a04c',
+    grassDark: '#7b7836',
+    grassLit: '#c6bd6c',
+    leaf: '#c07a35',
+    leafDark: '#8a5322'
+  },
+  // Winter: colour drained out of everything, and no snow: a cold month, not a
+  // snowstorm.
+  winter: {
+    grass: '#8e9c94',
+    grassDark: '#6a776f',
+    grassLit: '#aab7ad',
+    leaf: '#5f7f74',
+    leafDark: '#3f5a54'
+  }
+}

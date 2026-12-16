@@ -7,9 +7,10 @@ import {
   TILE_SIZE,
   type CharacterKind,
   type ItemIcon,
-  type PortalKind
+  type PortalKind,
+  type Season
 } from './doc'
-import { PALETTE as P } from './palette'
+import { PALETTE as P, SEASON_GREENS } from './palette'
 import { BUSH_BLOB, CHARACTER_FEET, ROCK_BLOB, TREE_CANOPY, TREE_TRUNK } from './collision'
 import type { Direction } from './game'
 
@@ -264,8 +265,64 @@ const TILE_DRAWINGS: Array<(ctx: Ctx, seed: number, frame?: number) => void> = [
   drawRoof,
   drawBridge,
   drawBush,
-  drawRock
+  drawRock,
+  drawSoil
 ]
+
+// ------------------------------- The seasons ---------------------------------
+// The palette stays what it is; what changes is which greens the living things
+// are drawn with. Five inks move with the season, and a drawing is recoloured
+// once, when it is made, and then cached, so a summer map costs nothing at run
+// time. The colours themselves live in palette.ts, with all the others.
+
+const SEASON_NAMES_IN_PALETTE = ['grass', 'grassDark', 'grassLit', 'leaf', 'leafDark'] as const
+
+/** The colour of the lawn in a season, for the lines the renderer draws itself. */
+export function seasonColour(
+  season: Season,
+  name: (typeof SEASON_NAMES_IN_PALETTE)[number]
+): string {
+  return SEASON_GREENS[season][name]
+}
+
+/**
+ * Paints a finished drawing with the colours of another season. Only the five
+ * inks above move: the browns, the stones, the water and the people are what
+ * they were, so a summer village is a summer lawn and not a colour filter.
+ */
+function recolour(canvas: HTMLCanvasElement, season: Season): void {
+  if (season === 'spring') return
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  const data = image.data
+  const swap = SEASON_GREENS[season]
+  // The five colours by their bytes, so the loop is a lookup and not a compare.
+  const table = new Map<number, [number, number, number]>()
+  for (const name of SEASON_NAMES_IN_PALETTE) {
+    const from = P[name]
+    const to = swap[name]
+    table.set(
+      (Number.parseInt(from.slice(1, 3), 16) << 16) |
+        (Number.parseInt(from.slice(3, 5), 16) << 8) |
+        Number.parseInt(from.slice(5, 7), 16),
+      [
+        Number.parseInt(to.slice(1, 3), 16),
+        Number.parseInt(to.slice(3, 5), 16),
+        Number.parseInt(to.slice(5, 7), 16)
+      ]
+    )
+  }
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0) continue
+    const hit = table.get((data[i] << 16) | (data[i + 1] << 8) | data[i + 2])
+    if (!hit) continue
+    data[i] = hit[0]
+    data[i + 1] = hit[1]
+    data[i + 2] = hit[2]
+  }
+  ctx.putImageData(image, 0, 0)
+}
 
 /** How many different drawings each ground has. */
 export const TILE_VARIANTS = 3
@@ -276,13 +333,19 @@ const tileCache = new Map<string, HTMLCanvasElement>()
  * The drawing of a ground. `variant` picks one of a few versions of the same
  * ground: without it a lawn of forty tiles is the same tile forty times.
  */
-export function tileImage(value: number, variant = 0, frame = 0): HTMLCanvasElement {
-  const key = `${value}:${variant}:${frame}`
+export function tileImage(
+  value: number,
+  variant = 0,
+  frame = 0,
+  season: Season = 'spring'
+): HTMLCanvasElement {
+  const key = `${value}:${variant}:${frame}:${season}`
   const cached = tileCache.get(key)
   if (cached) return cached
   const draw = TILE_DRAWINGS[value] ?? drawGrass
   const { canvas, ctx } = canvasOf(ART_TILE, ART_TILE)
   draw(ctx, value * 31 + variant * 7 + 1, frame)
+  recolour(canvas, season)
   tileCache.set(key, canvas)
   return canvas
 }
@@ -608,12 +671,50 @@ function drawDecoWindow(ctx: Ctx): void {
 
 // --------------------------------- furniture ---------------------------------
 
+/**
+ * Turned earth: a brown field with furrows across it, in the two browns of the
+ * palette. It reads as a field from a distance and as soil up close, which is
+ * what a farm needs.
+ */
+function drawSoil(ctx: Ctx, seed: number): void {
+  // Turned earth: a dark brown floor with clods of a lighter brown and short
+  // furrows across it. Short strokes, never a band across the whole tile, or a
+  // field reads as a floor of planks.
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.woodDark)
+  const random = seeded(seed)
+  for (let row = 0; row < 4; row++) {
+    const y = row * 4 + 2
+    const start = Math.floor(random() * 8)
+    rect(ctx, start, y, 3 + Math.floor(random() * 3), 1, P.wood)
+    rect(ctx, (start + 9) % 14, y + 1, 2 + Math.floor(random() * 2), 1, P.wood)
+  }
+  // Clods: single pixels of the lighter earth, so the tile is never flat.
+  for (let i = 0; i < 6; i++) {
+    px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.wood)
+  }
+  for (let i = 0; i < 3; i++) {
+    px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.woodLit)
+  }
+}
+
 function drawFurnTable(ctx: Ctx): void {
   rect(ctx, 1, 21, 14, 1, P.ink)
   rect(ctx, 1, 12, 14, 3, P.wood)
   rect(ctx, 1, 12, 14, 1, P.woodLit)
   rect(ctx, 3, 15, 2, 6, P.woodDark)
   rect(ctx, 11, 15, 2, 6, P.woodDark)
+}
+
+function drawFurnBed(ctx: Ctx): void {
+  // A frame, a mattress to lie on, one pillow at the head and the blanket over
+  // the feet, in four colours: the dark of the wood, the cream of the sheets,
+  // the white of the pillow and the blue of the blanket.
+  rect(ctx, 1, 6, 14, 16, P.woodDark)
+  rect(ctx, 2, 7, 12, 14, P.cream)
+  rect(ctx, 3, 8, 10, 3, P.white)
+  // The blanket from the middle down, with the fold of the sheet over its edge.
+  rect(ctx, 2, 13, 12, 8, P.tunic)
+  rect(ctx, 2, 13, 12, 1, P.cream)
 }
 
 function drawFurnChair(ctx: Ctx): void {
@@ -993,6 +1094,46 @@ function drawEbike(ctx: Ctx, direction: Direction, step: number): void {
   disc(ctx, 11 - (roll < 0 ? 1 : 0), 20, 2, P.ink)
 }
 
+/**
+ * A crop that somebody planted, at the three sizes the game shows: a sprout, a
+ * plant, and the ripe thing. It is one picture for every seed, because what a
+ * plant gives is the author's business and not the drawing's.
+ *
+ * The ripe one is a root with a white shoulder, the way a turnip looks, and the
+ * two greens of the palette keep it readable on the brown of the soil.
+ */
+export function plantImage(stage: 0 | 1 | 2): HTMLCanvasElement {
+  const key = `plant-${stage}`
+  const cached = plantCache.get(key)
+  if (cached) return cached
+  const { canvas, ctx } = canvasOf(ART_TILE, ART_TILE)
+  if (stage === 0) {
+    // A sprout: two leaves just out of the ground.
+    rect(ctx, 7, 12, 2, 3, P.leafDark)
+    rect(ctx, 5, 11, 2, 2, P.leaf)
+    rect(ctx, 9, 11, 2, 2, P.leaf)
+  } else if (stage === 1) {
+    // Growing: three leaves, nothing to pick yet.
+    rect(ctx, 7, 7, 2, 8, P.leafDark)
+    rect(ctx, 4, 9, 3, 6, P.leaf)
+    rect(ctx, 10, 9, 3, 6, P.leaf)
+    rect(ctx, 8, 11, 1, 4, P.leafDark)
+  } else {
+    // Ripe: the leaves open and the root shows its shoulder.
+    rect(ctx, 6, 12, 4, 4, P.white)
+    rect(ctx, 6, 15, 4, 1, P.woodDark)
+    rect(ctx, 4, 8, 3, 5, P.leaf)
+    rect(ctx, 10, 8, 3, 5, P.leaf)
+    rect(ctx, 7, 5, 2, 8, P.leafDark)
+    rect(ctx, 5, 10, 1, 3, P.leafDark)
+    rect(ctx, 11, 10, 1, 3, P.leafDark)
+  }
+  plantCache.set(key, canvas)
+  return canvas
+}
+
+const plantCache = new Map<string, HTMLCanvasElement>()
+
 type CharacterDrawing = (ctx: Ctx, direction: Direction, step: number) => void
 
 const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
@@ -1018,6 +1159,7 @@ const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
   cone: (ctx) => drawDecoCone(ctx),
   window: (ctx) => drawDecoWindow(ctx),
   table: (ctx) => drawFurnTable(ctx),
+  bed: (ctx) => drawFurnBed(ctx),
   chair: (ctx) => drawFurnChair(ctx),
   cabinet: (ctx) => drawFurnCabinet(ctx),
   tv: (ctx) => drawFurnTv(ctx),
@@ -1057,9 +1199,10 @@ const characterCache = new Map<string, HTMLCanvasElement>()
 export function characterImage(
   kind: CharacterKind,
   direction: Direction = 'down',
-  step = 0
+  step = 0,
+  season: Season = 'spring'
 ): HTMLCanvasElement {
-  const key = `${kind}-${direction}-${step}`
+  const key = `${kind}-${direction}-${step}-${season}`
   const cached = characterCache.get(key)
   if (cached) return cached
 
@@ -1073,6 +1216,7 @@ export function characterImage(
   } else {
     draw(ctx, direction, step)
   }
+  recolour(canvas, season)
   characterCache.set(key, canvas)
   return canvas
 }
@@ -1391,13 +1535,42 @@ function drawRingIcon(ctx: Ctx): void {
   px(ctx, 6, 13, P.white)
 }
 
+/**
+ * A watering can: a body, a spout going up and out, and a handle. Three shapes,
+ * because sixteen pixels forgive nothing.
+ */
+function drawCanIcon(ctx: Ctx): void {
+  rect(ctx, 3, 7, 8, 8, P.stoneLit)
+  rect(ctx, 3, 7, 8, 1, P.stone)
+  rect(ctx, 3, 13, 8, 2, P.stone)
+  // The spout, rising to the right and opening at the top.
+  rect(ctx, 11, 6, 2, 2, P.stone)
+  rect(ctx, 12, 8, 2, 2, P.stone)
+  rect(ctx, 13, 9, 2, 2, P.stoneDark)
+  rect(ctx, 4, 5, 1, 3, P.stoneDark)
+  rect(ctx, 5, 4, 4, 1, P.stoneDark)
+  rect(ctx, 9, 5, 1, 3, P.stoneDark)
+}
+
+/** A hoe: a long handle and a blade turned at the bottom. */
+function drawHoeIcon(ctx: Ctx): void {
+  // The handle runs corner to corner, and the blade sits at the foot of it.
+  for (let i = 0; i < 10; i++) px(ctx, 3 + i, 12 - i, P.wood)
+  rect(ctx, 2, 2, 3, 2, P.woodLit)
+  rect(ctx, 9, 4, 5, 2, P.stone)
+  rect(ctx, 10, 6, 4, 2, P.stoneDark)
+  rect(ctx, 13, 4, 1, 4, P.stone)
+}
+
 const ITEM_DRAWINGS: Record<ItemIcon, (ctx: Ctx) => void> = {
   potion: drawPotionIcon,
   key: drawKeyIcon,
   letter: drawLetterIcon,
   gem: drawGemIcon,
   leaf: drawLeafIcon,
-  ring: drawRingIcon
+  ring: drawRingIcon,
+  can: drawCanIcon,
+  hoe: drawHoeIcon
 }
 
 const itemCache = new Map<string, HTMLCanvasElement>()

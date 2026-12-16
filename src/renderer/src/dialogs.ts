@@ -94,7 +94,17 @@ import {
   type TransitionId,
   type UseEffect,
   type WaterRule,
-  type SightRule
+  type SightRule,
+  type FarmConfig,
+  type ItemJob,
+  ITEM_JOBS,
+  ITEM_JOB_NAMES,
+  type Season,
+  MAX_ENERGY,
+  MAX_SEASON_DAYS,
+  MIN_SEASON_DAYS,
+  SEASONS,
+  SEASON_NAMES
 } from '../../shared/doc'
 import { AI_SITES, DEFAULT_AI } from '../../shared/ai'
 import { combatDemo } from './combat-demo'
@@ -1625,6 +1635,7 @@ export interface RulesHandlers {
   makeOpeningScene(): void
   importLogo(): void
   setTime<K extends keyof TimeConfig>(key: K, value: TimeConfig[K]): void
+  setFarm<K extends keyof FarmConfig>(key: K, value: FarmConfig[K]): void
   setJournal(enabled: boolean): void
   setMenu(style: MenuStyle): void
   setMusic(enabled: boolean): void
@@ -1765,6 +1776,15 @@ export function issueText(issue: Issue): string {
       return t('{name} has a node nobody jumps to: {node}.', issue.values)
     case 'quest-nowhere':
       return t('Nothing gives {item}, so the quest {name} cannot be finished.', issue.values)
+    case 'farm-seed-empty':
+      return t(
+        'The seed {name} does not say what it grows into, or what it names is not in the bag list.',
+        issue.values
+      )
+    case 'farm-no-tools':
+      return t('Farming is on, and no item has a job: nothing can till, plant, water or pick.')
+    case 'farm-no-bed':
+      return t('Farming is on and there is no bed: the hero has nowhere to sleep the night off.')
     default:
       return ''
   }
@@ -1792,6 +1812,7 @@ export type RulesTab =
   | 'combat'
   | 'opening'
   | 'time'
+  | 'farm'
   | 'menu'
   | 'words'
   | 'music'
@@ -1810,6 +1831,7 @@ function rulesTabs(body: HTMLElement): Record<RulesTab, HTMLElement> {
     { id: 'combat', label: t('Combat') },
     { id: 'opening', label: t('Opening') },
     { id: 'time', label: t('Time') },
+    { id: 'farm', label: t('Farm') },
     { id: 'menu', label: t('Menu') },
     { id: 'words', label: t('Text') },
     { id: 'music', label: t('Music') },
@@ -2218,6 +2240,97 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     tint.addEventListener('change', () => handlers.setTime('tint', tint.value === 'on'))
     panel.append(field(t('Change the light with the hour'), tint))
   }
+  // -------------------------------- the farm --------------------------------
+  panel = panels.farm
+  panel.append(make('h3', '', t('A field to work')))
+  const onFarm = selectOf(
+    [
+      { value: 'off', label: t('No: the sun stands still') },
+      { value: 'on', label: t('Yes: days, seasons and a field') }
+    ],
+    project.farm.enabled ? 'on' : 'off'
+  )
+  onFarm.addEventListener('change', () => handlers.setFarm('enabled', onFarm.value === 'on'))
+  panel.append(field(t('Farming'), onFarm))
+  panel.append(
+    make(
+      'p',
+      'muted',
+      t('Seeds, watering cans and hoes are items with a job, set in the Bag window. Soil is a ground you paint; a hoe turns grass into it while playing.')
+    )
+  )
+  if (project.farm.enabled) {
+    const seasonDays = numberInput(project.farm.seasonDays, MIN_SEASON_DAYS, MAX_SEASON_DAYS)
+    seasonDays.addEventListener('change', () =>
+      handlers.setFarm(
+        'seasonDays',
+        Math.min(MAX_SEASON_DAYS, Math.max(MIN_SEASON_DAYS, Math.round(Number(seasonDays.value) || 10)))
+      )
+    )
+    const startSeason = selectOf(
+      SEASONS.map((season) => ({ value: season, label: t(SEASON_NAMES[season]) })),
+      project.farm.startSeason
+    )
+    startSeason.addEventListener('change', () =>
+      handlers.setFarm('startSeason', startSeason.value as Season)
+    )
+    panel.append(field(t('Days in a season'), seasonDays))
+    panel.append(field(t('The season a new game starts in'), startSeason))
+    panel.append(
+      make(
+        'p',
+        'muted',
+        t('The lawn and the leaves change colour with the season. Rocks, water, buildings and people keep theirs.')
+      )
+    )
+
+    const water = selectOf(
+      [
+        { value: 'on', label: t('Yes: water it every day or it stops') },
+        { value: 'off', label: t('No: it grows on its own') }
+      ],
+      project.farm.water ? 'on' : 'off'
+    )
+    water.addEventListener('change', () => handlers.setFarm('water', water.value === 'on'))
+    panel.append(make('h3', '', t('Water')))
+    panel.append(field(t('A crop needs water to grow'), water))
+
+    panel.append(make('h3', '', t('Energy and nights')))
+    const energy = numberInput(project.farm.energy, 0, MAX_ENERGY)
+    energy.addEventListener('change', () =>
+      handlers.setFarm('energy', Math.min(MAX_ENERGY, Math.max(0, Math.round(Number(energy.value) || 0))))
+    )
+    panel.append(field(t('Energy of a full day'), energy))
+    panel.append(
+      make(
+        'p',
+        'muted',
+        t('Zero turns energy off: work costs nothing. When the energy runs out the hero wakes up at home, the next morning.')
+      )
+    )
+    if (project.farm.energy > 0) {
+      const costs: Array<[keyof FarmConfig, string]> = [
+        ['hoeCost', t('Turning the soil')],
+        ['waterCost', t('Watering')],
+        ['harvestCost', t('Picking')]
+      ]
+      for (const [key, label] of costs) {
+        const cost = numberInput(project.farm[key] as number, 0, 10)
+        cost.addEventListener('change', () =>
+          handlers.setFarm(key, Math.min(10, Math.max(0, Math.round(Number(cost.value) || 0))) as never)
+        )
+        panel.append(field(label, cost))
+      }
+    }
+    panel.append(
+      make(
+        'p',
+        'muted',
+        t('A bed ends the day: the hero sleeps and wakes up there with a full day of energy. With the clock on, midnight ends it too, and gives back half.')
+      )
+    )
+  }
+
   const journal = selectOf(
     [
       { value: 'on', label: t('Yes: a page with the quests') },
@@ -2644,6 +2757,53 @@ export function buildBag(project: Project, handlers: BagHandlers): void {
       field(t('How many at the start'), start),
       field(t('What it says'), lines)
     )
+
+    // A job in a field, for a world that has one. Every item can carry these:
+    // a seed is the only one that also says what it grows into.
+    const job = selectOf(
+      ITEM_JOBS.map((entry) => ({ value: entry, label: t(ITEM_JOB_NAMES[entry]) })),
+      item.job
+    )
+    job.addEventListener('change', () =>
+      handlers.changeItem(item.id, { job: job.value as ItemJob })
+    )
+    const fieldRow = make('div', 'triple')
+    fieldRow.append(field(t('In a field'), job))
+    if (item.job === 'seed') {
+      const plants = selectOf(
+        [
+          { value: '', label: t('Nothing yet') },
+          ...project.items
+            .filter((other) => other.id !== item.id)
+            .map((other) => ({ value: other.id, label: other.name }))
+        ],
+        item.plants ?? ''
+      )
+      plants.addEventListener('change', () =>
+        handlers.changeItem(item.id, { plants: plants.value || null })
+      )
+      const days = numberInput(item.days, 1, MAX_SEASON_DAYS)
+      days.addEventListener('change', () =>
+        handlers.changeItem(item.id, {
+          days: Math.min(MAX_SEASON_DAYS, Math.max(1, Math.round(Number(days.value) || 1)))
+        })
+      )
+      fieldRow.append(field(t('It grows into'), plants), field(t('Days to ripen'), days))
+      if (!item.plants) {
+        card.append(
+          make('p', 'muted', t('A seed with nothing to grow into is planted and lost.'))
+        )
+      }
+    } else if (item.job === 'none') {
+      const price = numberInput(item.price, 0, 9999)
+      price.addEventListener('change', () =>
+        handlers.changeItem(item.id, {
+          price: Math.min(9999, Math.max(0, Math.round(Number(price.value) || 0)))
+        })
+      )
+      fieldRow.append(field(t('What the market pays'), price))
+    }
+    card.append(fieldRow)
     body.append(card)
   }
 

@@ -365,7 +365,11 @@ const bagHandlers: BagHandlers = {
       pocket: 'bag',
       effect: 'message',
       lines: [t('It is what it is.')],
-      start: 0
+      start: 0,
+      job: 'none',
+      plants: null,
+      days: 1,
+      price: 0
     })
     state.history.commit(state.project)
     buildBag(project, bagHandlers)
@@ -1230,6 +1234,13 @@ const rulesHandlers: RulesHandlers = {
   setTime(key, value) {
     state.history.begin(state.project)
     state.project.time[key] = value
+    state.history.commit(state.project)
+    buildRules(state.project, rulesHandlers)
+    scheduleSave()
+  },
+  setFarm(key, value) {
+    state.history.begin(state.project)
+    state.project.farm[key] = value
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
     scheduleSave()

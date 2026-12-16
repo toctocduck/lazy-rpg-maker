@@ -25,6 +25,10 @@ import {
   openingScene,
   portalAt,
   TILE_INDEX,
+  GRASS,
+  MAX_SEASON_DAYS,
+  farmOf,
+  type ItemJob,
   tileAt,
   type ActorEffect,
   type Character,
@@ -224,6 +228,11 @@ export interface TransitionRun {
    * that is playing.
    */
   song: string | null | undefined
+  /**
+   * True when the black is a night going by: the crops grow, the energy comes
+   * back and the hero wakes up at home, instead of landing in another scene.
+   */
+  sleep?: boolean
 }
 
 export interface CutsceneRun {
@@ -324,6 +333,29 @@ export interface GameState {
   quests: Record<string, QuestState>
   /** Minutes since midnight: the hour of the world, kept in the save. */
   minutes: number
+  /** Which day of the world it is: the first morning is day one. */
+  day: number
+  /**
+   * What is left of the energy of the day: tilling, watering and harvesting
+   * spend it, a night gives it back. Zero when the project has no energy rule.
+   */
+  energy: number
+  /**
+   * What is planted, by cell, across every place: `placeId:col,row`. A crop
+   * that somebody planted lives here and not in the project, because the world
+   * is the same world in every save and the field is not.
+   */
+  crops: Record<string, Crop>
+  /**
+   * The cells a hoe has turned into soil, by the same key. The ground of the
+   * world is the author's; what a day of work did to it is the player's.
+   */
+  tilled: string[]
+  /**
+   * The floor the hero wakes up on after a night or a faint: the cell beside the
+   * bed they last slept in, or null when they never slept anywhere.
+   */
+  home: { placeId: string; x: number; y: number } | null
   /** The journal screen: whether it is open, and which errand is lit. */
   journalOpen: boolean
   journalIndex: number
@@ -468,6 +500,11 @@ export function createState(
     hasSave: store ? store.read() !== null : false,
     quests: {},
     minutes: project.time.startHour * 60,
+    day: 1,
+    energy: farmOf(project).energy,
+    crops: {},
+    tilled: [],
+    home: null,
     journalOpen: false,
     journalIndex: 0,
     fight: null,
@@ -1222,6 +1259,208 @@ export function resumeFrom(state: GameState, project: Project, data: SaveData | 
   return true
 }
 
+// --------------------------------- The farm ----------------------------------
+// A crop that somebody planted. The seed decides what it becomes and how long it
+// takes; the day decides how far along it is. Nothing here is in the project:
+// a field is a fact about this game, not about the world.
+
+export interface Crop {
+  /** The seed that was planted, by item id: it names the days and the picture. */
+  seedId: string
+  /** What it gives when it is ripe. */
+  itemId: string
+  /** Days it has grown. It stops at the days the seed asks for. */
+  grown: number
+  /** The day it was last watered: the morning after, it grows. */
+  watered: number
+}
+
+/** The key of one planted cell: a field is per place, and a place has a floor. */
+export function cropKey(placeId: string, col: number, row: number): string {
+  return `${placeId}:${col},${row}`
+}
+
+/**
+ * What the ground of a cell is right now: the tile the author painted, or soil
+ * when a hoe has been over it. The map itself is never changed by playing.
+ */
+export function groundAt(project: Project, state: GameState, col: number, row: number): number {
+  if (state.tilled.includes(cropKey(state.placeId, col, row))) return TILE_INDEX.soil
+  return tileAt(here(project).map, col, row)
+}
+
+/** How many days a crop takes: the seed says, and one is the floor. */
+export function cropDays(project: Project, crop: Crop): number {
+  const seed = itemById(project, crop.seedId)
+  return Math.max(1, Math.min(MAX_SEASON_DAYS, seed?.days ?? 1))
+}
+
+/** What a planted thing looks like: a sprout, a plant, or something to pick. */
+export function cropStage(project: Project, crop: Crop): 0 | 1 | 2 {
+  const days = cropDays(project, crop)
+  const grown = Math.max(0, Math.min(days, crop.grown))
+  if (grown <= 0) return 0
+  return grown >= days ? 2 : 1
+}
+
+/** True when a crop is ready: the day it was planted plus its days have come. */
+export function cropRipe(project: Project, crop: Crop): boolean {
+  return cropStage(project, crop) === 2
+}
+
+/** The first thing in the bag that does a job: the seeds, the can, the hoe. */
+export function firstJob(project: Project, state: GameState, job: ItemJob): Item | null {
+  for (const entry of state.bag) {
+    const item = itemById(project, entry.id)
+    if (item && item.job === job && entry.count > 0) return item
+  }
+  return null
+}
+
+/**
+ * Takes the cost of a job out of the day, and puts the hero to bed when the last
+ * of it is gone. The job happens either way: the last swing of a hoe is still a
+ * swing, and Harvest Moon was never cruel about it.
+ */
+function spendEnergy(state: GameState, project: Project, cost: number): void {
+  if (!farmOf(project).enabled || farmOf(project).energy <= 0) return
+  state.energy = Math.max(0, state.energy - Math.max(0, cost))
+  if (state.energy <= 0) beginSleep(state, project, true)
+}
+
+/**
+ * The night: the crops grow a step, the energy comes back, and the day number
+ * turns over. `slept` is true for a bed (a full night, the hero wakes at home)
+ * and false for midnight (the hero stayed up, and gets half of it back).
+ */
+export function nextDay(state: GameState, project: Project, slept: boolean): void {
+  const previous = state.day
+  state.day = previous + 1
+  const needsWater = farmOf(project).enabled && farmOf(project).water
+  for (const crop of Object.values(state.crops)) {
+    // A crop grows on a morning it was watered the day before. With the water
+    // rule off, every morning feeds it.
+    if (!needsWater || crop.watered === previous) crop.grown += 1
+    crop.watered = 0
+  }
+  const full = farmOf(project).energy
+  state.energy = full > 0 ? (slept ? full : Math.max(1, Math.round(full / 2))) : 0
+  state.minutes = slept ? 6 * 60 : 0
+  const home = state.home
+  if (slept && home) land(state, project, home.x, home.y, 'down', home.placeId)
+  saveNow(state)
+}
+
+/**
+ * The screen goes black and the hero wakes up in the morning: in bed when they
+ * slept, at home when they were worn out. One transition for both, because the
+ * two are the same thing to a player: the day is over.
+ */
+function beginSleep(state: GameState, project: Project, faint: boolean): void {
+  if (!farmOf(project).enabled) return
+  if (state.transition) return
+  state.transition = {
+    transition: 'fade-black',
+    phase: 'out',
+    elapsed: 0,
+    half: faint ? 0.55 : 0.45,
+    toCol: Math.floor(state.hero.x),
+    toRow: Math.floor(state.hero.y),
+    toDirection: 'down',
+    sceneId: null,
+    placeId: null,
+    card: faint ? t('You are worn out.') : null,
+    fight: null,
+    song: null,
+    sleep: true
+  }
+}
+
+/** Sleeping in a bed: the floor beside it becomes home for the next mornings. */
+export function sleepInBed(state: GameState, project: Project): boolean {
+  if (!farmOf(project).enabled) return false
+  if (state.transition || state.dialogue || state.cutscene) return false
+  beginSleep(state, project, false)
+  state.home = { placeId: state.placeId, x: Math.floor(state.hero.x), y: Math.floor(state.hero.y) }
+  return true
+}
+
+/**
+ * The action key on a field: whatever the cell in front of the hero asks for.
+ * Returns false when there is nothing to do there, so the rest of the action key
+ * (talking, opening a chest, the water rule) still happens.
+ */
+export function farmAction(state: GameState, project: Project): boolean {
+  if (!farmOf(project).enabled) return false
+  if (state.transition || state.dialogue) return false
+  const [col, row] = cellInFront(state.hero)
+  const map = here(project).map
+  if (!inMap(map, col, row)) return false
+  const key = cropKey(state.placeId, col, row)
+  const crop = state.crops[key]
+  const ground = groundAt(project, state, col, row)
+
+  if (crop) {
+    if (cropRipe(project, crop)) {
+      const item = itemById(project, crop.itemId)
+      if (!item) return false
+      const result = addItem(state, project, item.id, 1)
+      if (result === 'full') {
+        tell(state, 'Your bag is full.')
+        return true
+      }
+      if (result === 'unknown') return false
+      delete state.crops[key]
+      spendEnergy(state, project, farmOf(project).harvestCost)
+      tell(state, t('You picked {name}.', { name: item.name }))
+      return true
+    }
+    if (!farmOf(project).water) {
+      tell(state, t('It is still growing.'))
+      return true
+    }
+    const can = firstJob(project, state, 'can')
+    if (crop.watered === state.day) {
+      tell(state, t('It has been watered today.'))
+      return true
+    }
+    if (!can) {
+      tell(state, t('It needs water, and you have no can.'))
+      return true
+    }
+    crop.watered = state.day
+    spendEnergy(state, project, farmOf(project).waterCost)
+    tell(state, t('You water it.'))
+    return true
+  }
+
+  if (ground === TILE_INDEX.soil) {
+    const seed = firstJob(project, state, 'seed')
+    if (!seed || !seed.plants) {
+      tell(state, t('Tilled soil. Plant a seed here.'))
+      return true
+    }
+    const grows = itemById(project, seed.plants)
+    if (!grows) return false
+    removeOne(state, seed.id)
+    state.crops[key] = { seedId: seed.id, itemId: grows.id, grown: 0, watered: 0 }
+    tell(state, t('You plant {name}.', { name: seed.name }))
+    return true
+  }
+
+  if (ground === GRASS) {
+    const hoe = firstJob(project, state, 'hoe')
+    if (!hoe) return false
+    if (state.tilled.includes(key)) return false
+    state.tilled.push(key)
+    spendEnergy(state, project, farmOf(project).hoeCost)
+    tell(state, t('You turn the soil.'))
+    return true
+  }
+
+  return false
+}
+
 // --------------------------- The clock and the journal -----------------------
 
 /**
@@ -1241,7 +1480,11 @@ export function advanceClock(
   if (time.mode === 'off') return
   if (time.mode === 'game') {
     const step = (seconds * 1440) / Math.max(30, time.daySeconds)
-    state.minutes = (state.minutes + step) % 1440
+    const next = state.minutes + step
+    state.minutes = next % 1440
+    // Midnight turns the day over: the crops grow and the morning finds the
+    // hero awake, with half the energy a night would have given.
+    if (next >= 1440 && farmOf(project).enabled) nextDay(state, project, false)
     return
   }
   const now = wall ?? new Date()
@@ -1402,9 +1645,12 @@ function advanceTrip(state: GameState, project: Project, dt: number): void {
   run.elapsed += dt
   if (run.elapsed < run.half) return
   if (run.phase === 'out') {
-    // A fight opens on the black: the world is already under it, so there is
-    // no landing, only the fight and the song of the battle.
-    if (run.fight) {
+    // A night goes by on the black: the morning comes, and the hero is at home
+    // when the light returns.
+    if (run.sleep) {
+      nextDay(state, project, true)
+      run.sleep = false
+    } else if (run.fight) {
       state.fight = run.fight
       if (project.music.enabled && run.song !== undefined) state.song = run.song
     } else {
@@ -2935,6 +3181,12 @@ export function talk(state: GameState, project: Project): boolean {
   // During a scene the hero does not chat with the neighbours.
   if (state.cutscene || state.transition) return false
   const who = inFrontOf(project, state.hero, state)
+  // A bed ends the day, and it answers before anything else: the hero who walks
+  // up to it and presses the key means to sleep, not to chat.
+  if (who && who.kind === 'bed' && sleepInBed(state, project)) return true
+  // With nobody in front, the action key works the field: tilling, planting,
+  // watering and picking all happen on the cell the hero faces.
+  if (!who && farmAction(state, project)) return true
   // A thing you can ride answers the action key before anything else: that is
   // how you get on it.
   if (who && who.ride && !state.riding) return askToMount(state, who)

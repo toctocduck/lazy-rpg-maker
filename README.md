@@ -15,7 +15,7 @@ A game is a list of **scenes**: the village, the meadow, the cave, the deck of a
 ship. Each scene has its own map, its own people, its own doors and its own named
 areas, and the editor paints one at a time, the way GB Studio keeps its scenes.
 
-On a map you paint one of thirteen grounds, place characters, vehicles, props and
+On a map you paint one of fourteen grounds, place characters, vehicles, props and
 decorations, and connect scenes with **portals** — doors, stairs, caves, tunnels,
 elevators, teleport circles, the edge of the map, trains, ferries, buses, taxis and
 ships with their own deck. A portal asks for the scene and the cell it comes out in,
@@ -25,8 +25,8 @@ A character has lines, or a whole **conversation** with answers, gates and
 consequences. The world can hold **flags**, **quests** with their three speeches
 and a reward, an **inventory** with items and coins, **cutscenes** built step by
 step, an **opening** with cards of words and pictures, a **menu** with three save
-slots, a clock with day and night, a journal, and one of six **combat** mechanics
-taken from games of the era.
+slots, a clock with day and night, a journal, a **farm** with seasons, crops and
+energy, and one of six **combat** mechanics taken from games of the era.
 
 Every drawing is made by the program, four colours at a time, so a project needs no
 assets to start. Your own sprite sheets and pictures can be imported, in two sizes

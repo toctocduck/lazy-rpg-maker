@@ -10,6 +10,7 @@ import {
   findHero,
   normalizeProject,
   placeCode,
+  TILES,
   type Project
 } from '../src/shared/doc'
 import { createCozyFarmProject } from '../src/shared/template-cozy-farm'
@@ -51,9 +52,12 @@ describe('Cozy Farm template', () => {
     expect(back.places).toHaveLength(2)
   })
 
-  it('fences the field with one gate, and the crops stand in tilled soil', () => {
+  it('fences the field with one gate, on a field of turned earth', () => {
     const project = world()
     const farm = project.places[0]
+    const soil = TILES.findIndex((tile) => tile.name === 'Soil')
+    const inside = farm.map.ground[6 * farm.map.cols + 24]
+    expect(inside).toBe(soil)
     const fences = farm.characters.filter((one) => one.kind === 'fence')
     // The ring is complete except for the gate cell.
     const gateTaken = fences.some((one) => one.x === 27 && one.y === 14)
@@ -64,8 +68,22 @@ describe('Cozy Farm template', () => {
       const tile = farm.map.ground[fence.y * farm.map.cols + fence.x]
       expect(tile).toBe(0) // Grass
     }
-    const crops = farm.characters.filter((one) => one.id.startsWith('c-crop'))
-    expect(crops.length).toBe(12)
+    // Nothing is planted in the project: the field is work, not scenery.
+    expect(farm.characters.filter((one) => one.id.startsWith('c-crop')).length).toBe(0)
+  })
+
+  it('gives the hero a hoe, a can and seeds, and puts a bed in the house', () => {
+    const project = world()
+    const jobs = project.items.map((item) => [item.job, item.plants, item.days] as const)
+    expect(jobs).toContainEqual(['hoe', null, 1])
+    expect(jobs).toContainEqual(['can', null, 1])
+    expect(jobs).toContainEqual(['seed', 'i1', 2])
+    expect(project.items.find((item) => item.id === 'i1')?.price).toBe(8)
+    const house = project.places[1]
+    expect(house.characters.some((one) => one.kind === 'bed')).toBe(true)
+    expect(project.farm.enabled).toBe(true)
+    expect(project.farm.water).toBe(true)
+    expect(project.farm.energy).toBe(30)
   })
 
   it('has two errands from two different givers, both finishable', () => {
@@ -76,15 +94,11 @@ describe('Cozy Farm template', () => {
     const fetch = project.quests.find((quest) => quest.kind === 'fetch')
     expect(fetch?.itemId).toBe('i1')
     expect(fetch?.count).toBe(3)
-    // The turnips are pulled out of the ground, one plant at a time, and the
-    // plants come back.
-    const plants = project.places[0].characters.filter((one) => one.kind === 'crop')
-    expect(plants.length).toBe(12)
-    for (const plant of plants) {
-      expect(plant.gives?.itemId).toBe('i1')
-      expect(plant.gives?.count).toBe(1)
-      expect(plant.regrow).toBe(6)
-    }
+    // The turnips are grown: a seed in the bag is what makes the errand
+    // finishable, and the checks know that.
+    const seed = project.items.find((item) => item.job === 'seed' && item.plants === 'i1')
+    expect(seed).toBeDefined()
+    expect(seed?.start).toBeGreaterThanOrEqual(3)
     const visit = project.quests.find((quest) => quest.kind === 'visit')
     expect(visit?.col).toBe(9)
     expect(visit?.row).toBe(17)

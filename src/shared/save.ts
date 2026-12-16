@@ -11,11 +11,13 @@ import {
   portalAt,
   type Direction,
   type Project,
-  type QuestState
+  type QuestState,
+  MAX_ENERGY,
+  farmOf
 } from './doc'
 import { normalizeDoll, type Doll } from './doll'
 import type { FlagValue } from './doc'
-import { startingFlags, type BagEntry, type GameState } from './game'
+import { startingFlags, type BagEntry, type Crop, type GameState } from './game'
 
 /** Bumped when the shape of a save changes: an older one is read, not trusted. */
 export const SAVE_VERSION = 2
@@ -49,6 +51,16 @@ export interface SaveData {
   quests: Record<string, QuestState>
   /** The hour of the world, in minutes since midnight. */
   minutes: number
+  /** Which day of the world it is: the first morning is day one. */
+  day?: number
+  /** What is left of the energy of the day. */
+  energy?: number
+  /** What is planted, by cell: `placeId:col,row`. */
+  crops?: Record<string, { seedId: string; itemId: string; grown: number; watered: number }>
+  /** The cells a hoe has turned to soil, by the same key. */
+  tilled?: string[]
+  /** Where the hero wakes up after a night, or null when they never slept. */
+  home?: { placeId: string; x: number; y: number } | null
   /** The hero the player made at the top of the game, or null for the world's. */
   heroDoll?: Doll | null
   /** What the hero was riding when the game was put down, or null. */
@@ -334,6 +346,30 @@ export function readSave(data: unknown): SaveData | null {
     }
   }
 
+  const crops: Record<string, { seedId: string; itemId: string; grown: number; watered: number }> = {}
+  if (raw.crops && typeof raw.crops === 'object') {
+    for (const [key, value] of Object.entries(raw.crops)) {
+      const crop = value as { seedId?: unknown; itemId?: unknown; grown?: unknown; watered?: unknown }
+      if (typeof crop?.seedId !== 'string' || typeof crop?.itemId !== 'string') continue
+      crops[key] = {
+        seedId: crop.seedId,
+        itemId: crop.itemId,
+        grown: wholeNumber(crop.grown, 0, 999) ?? 0,
+        watered: wholeNumber(crop.watered, 0, 999999) ?? 0
+      }
+    }
+  }
+
+  const tilled: string[] = []
+  if (Array.isArray(raw.tilled)) {
+    for (const key of raw.tilled) {
+      if (typeof key === 'string' && key) tilled.push(key)
+      if (tilled.length >= 4000) break
+    }
+  }
+
+  const home = raw.home && typeof raw.home === 'object' ? raw.home : null
+
   const flags: Record<string, FlagValue> = {}
   if (raw.flags && typeof raw.flags === 'object') {
     for (const [id, value] of Object.entries(raw.flags)) {
@@ -365,6 +401,14 @@ export function readSave(data: unknown): SaveData | null {
     picked,
     quests,
     minutes: wholeNumber(raw.minutes, 0, 1439) ?? 0,
+    day: wholeNumber(raw.day, 1, 999999) ?? 1,
+    energy: wholeNumber(raw.energy, 0, MAX_ENERGY) ?? 0,
+    crops,
+    tilled,
+    home:
+      home && typeof home.placeId === 'string' && Number.isFinite(home.x) && Number.isFinite(home.y)
+        ? { placeId: home.placeId, x: wholeNumber(home.x, 0, 999) ?? 0, y: wholeNumber(home.y, 0, 999) ?? 0 }
+        : null,
     placeId: typeof raw.placeId === 'string' && raw.placeId ? raw.placeId : null,
     heroDoll: raw.heroDoll ? normalizeDoll(raw.heroDoll) : null
   }
@@ -389,6 +433,11 @@ export function captureSave(state: GameState): SaveData {
     picked: { ...state.picked },
     quests: { ...state.quests },
     minutes: state.minutes,
+    day: state.day,
+    energy: state.energy,
+    crops: { ...state.crops },
+    tilled: [...state.tilled],
+    home: state.home ? { ...state.home } : null,
     heroDoll: state.heroDoll ? { ...state.heroDoll } : null,
     riding: state.riding,
     flags: { ...state.flags },
@@ -480,6 +529,24 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
     )
   )
   state.opened = data.opened.filter((id) => givers.has(id))
+
+  // The field: only what still makes sense in this world. A crop whose item is
+  // gone, or a cell in a place that no longer exists, is dropped instead of
+  // kept as a thing nobody can pick.
+  const crops: Record<string, Crop> = {}
+  for (const [key, crop] of Object.entries(data.crops ?? {})) {
+    const placeId = key.slice(0, key.indexOf(':'))
+    if (!project.places.some((one) => one.id === placeId)) continue
+    if (!project.items.some((one) => one.id === crop.itemId)) continue
+    crops[key] = { ...crop }
+  }
+  state.crops = crops
+  state.tilled = (data.tilled ?? []).filter((key) =>
+    project.places.some((one) => one.id === key.slice(0, key.indexOf(':')))
+  )
+  state.day = data.day ?? 1
+  state.energy = data.energy ?? farmOf(project).energy
+  state.home = data.home ?? null
 
   // A field that was picked stays picked for as long as it said it would, and
   // a plant that is gone from the world takes its hour with it.

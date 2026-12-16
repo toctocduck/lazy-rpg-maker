@@ -15,6 +15,7 @@ import {
   DEFAULT_STYLE,
   DEFAULT_TITLE,
   DEFAULT_TIME,
+  DEFAULT_FARM,
   DEFAULT_TRANSITION,
   FORMAT,
   FORMAT_VERSION,
@@ -36,6 +37,7 @@ function indexOf(name: string): number {
 const GRASS = indexOf('Grass')
 const PATH = indexOf('Path')
 const SAND = indexOf('Sand')
+const SOIL = indexOf('Soil')
 const WATER = indexOf('Water')
 const STONE = indexOf('Stone')
 const WALL = indexOf('Wall')
@@ -121,9 +123,9 @@ function createFarmMapFull(): GameMap {
   scatter(map, 51, 20, FLOWERS)
   scatter(map, 52, 10, BUSH)
 
-  // The field of tilled soil. The fence around it is made of fence characters,
+  // The field of turned earth. The fence around it is made of fence characters,
   // placed in the project below, so the cells under it stay plain grass.
-  fill(map, FIELD.col, FIELD.row, FIELD.col + FIELD.cols - 1, FIELD.row + FIELD.rows - 1, PATH)
+  fill(map, FIELD.col, FIELD.row, FIELD.col + FIELD.cols - 1, FIELD.row + FIELD.rows - 1, SOIL)
   // Keep the fence ring clear of scattered flowers and bushes.
   for (let col = FIELD.col - 1; col <= FIELD.col + FIELD.cols; col++) {
     put(map, col, FIELD.row - 1, GRASS)
@@ -268,7 +270,11 @@ export function createCozyFarmProject(): Project {
         pocket: 'bag',
         effect: 'message',
         lines: [t('Fresh from the field.')],
-        start: 0
+        start: 0,
+        job: 'none',
+        plants: null,
+        days: 1,
+        price: 8
       },
       {
         id: 'i2',
@@ -277,7 +283,50 @@ export function createCozyFarmProject(): Project {
         pocket: 'bag',
         effect: 'heal',
         lines: [t('You feel better.')],
-        start: 1
+        start: 1,
+        job: 'none',
+        plants: null,
+        days: 1,
+        price: 0
+      },
+      {
+        id: 'i3',
+        name: t('Turnip seeds'),
+        icon: 'leaf',
+        pocket: 'bag',
+        effect: 'message',
+        lines: [t('Plant them in the field: press the action key facing bare soil.')],
+        start: 6,
+        job: 'seed',
+        plants: 'i1',
+        days: 2,
+        price: 0
+      },
+      {
+        id: 'i4',
+        name: t('Watering can'),
+        icon: 'can',
+        pocket: 'bag',
+        effect: 'message',
+        lines: [t('One press a day on a young plant is all it asks.')],
+        start: 1,
+        job: 'can',
+        plants: null,
+        days: 1,
+        price: 0
+      },
+      {
+        id: 'i5',
+        name: t('Hoe'),
+        icon: 'hoe',
+        pocket: 'bag',
+        effect: 'message',
+        lines: [t('Turns grass into soil, one cell at a time.')],
+        start: 1,
+        job: 'hoe',
+        plants: null,
+        days: 1,
+        price: 0
       }
     ],
     bag: { ...DEFAULT_BAG, capacity: 20 },
@@ -300,6 +349,19 @@ export function createCozyFarmProject(): Project {
     // The clock is the game's own: a day lasts five minutes, and the light
     // follows the hour. That is the quiet loop of a farming game.
     time: { ...DEFAULT_TIME, mode: 'game', startHour: 8, daySeconds: 300, tint: true },
+    // A farm of ten day seasons, water every morning, and a day of energy that
+    // tilling, watering and picking spend.
+    farm: {
+      ...DEFAULT_FARM,
+      enabled: true,
+      seasonDays: 10,
+      startSeason: 'spring',
+      water: true,
+      energy: 30,
+      hoeCost: 2,
+      waterCost: 1,
+      harvestCost: 1
+    },
     journal: { ...DEFAULT_JOURNAL, enabled: true },
     menu: { ...DEFAULT_MENU },
     music: { enabled: true, songs: [farmSong()], defaultSongId: 'song-farm' },
@@ -345,33 +407,8 @@ export function createCozyFarmProject(): Project {
   if (sign) {
     sign.lines = [t('The field is east, behind the fence. The house is west.')]
   }
-  // Crop rows: turnips growing in the tilled soil. Each plant gives one turnip
-  // and grows another in six hours of the world, so the field is a field and
-  // not a chest with leaves on it.
-  const crops: Array<[number, number]> = [
-    [FIELD.col + 3, FIELD.row + 2],
-    [FIELD.col + 6, FIELD.row + 2],
-    [FIELD.col + 9, FIELD.row + 2],
-    [FIELD.col + 12, FIELD.row + 2],
-    [FIELD.col + 3, FIELD.row + 5],
-    [FIELD.col + 6, FIELD.row + 5],
-    [FIELD.col + 9, FIELD.row + 5],
-    [FIELD.col + 12, FIELD.row + 5],
-    [FIELD.col + 3, FIELD.row + 8],
-    [FIELD.col + 6, FIELD.row + 8],
-    [FIELD.col + 9, FIELD.row + 8],
-    [FIELD.col + 12, FIELD.row + 8]
-  ]
-  let cropN = 0
-  for (const [col, row] of crops) {
-    const plant = place('p1', `c-crop${cropN}`, 'crop', col, row)
-    if (plant) {
-      plant.gives = { itemId: 'i1', currencyId: null, count: 1 }
-      plant.regrow = 6
-      plant.lines = [t('A turnip is growing here. Give it a few hours.')]
-    }
-    cropN += 1
-  }
+  // The field is bare soil at the start of a game: what grows there is what the
+  // player plants, waters and waits for. Nothing to place here but the fence.
   // The fence around the field: fence characters on the grass ring, with one
   // gap as the gate. They are solid, so the field is entered through the gate.
   let fenceN = 0
@@ -392,6 +429,8 @@ export function createCozyFarmProject(): Project {
 
   // The farmhouse: furniture, two windows, and the way out.
   place('p2', 'c-table', 'table', 4, 4)
+  // A bed: the only way to the next morning, and the only reason to go home.
+  place('p2', 'c-bed', 'bed', 7, 1)
   place('p2', 'c-chair1', 'chair', 5, 4)
   place('p2', 'c-chair2', 'chair', 4, 5)
   place('p2', 'c-cabinet', 'cabinet', 2, 1)
@@ -400,10 +439,10 @@ export function createCozyFarmProject(): Project {
   placeExact('p2', 'c-hwin2', 'window', 9, 0)
   project.activePlaceId = 'p1'
 
-  // Two errands from the farmer: bring three turnips from the field, and see
-  // the pond for the seller. The field is where the turnips come from, so the
-  // checks can see the errand is finishable.
-  if (farmer && crops.length) {
+  // Two errands from the farmer: bring three turnips out of the field, and see
+  // the pond for the seller. The turnips come from the seeds in the bag, which
+  // is a source the checks know about.
+  if (farmer) {
     project.quests.push({
       id: 'q1',
       name: t('The harvest'),
@@ -414,8 +453,11 @@ export function createCozyFarmProject(): Project {
       count: 3,
       col: 0,
       row: 0,
-      offer: [t('The turnips in the field are ripe.'), t('Pull three and I will pay you.')],
-      remind: [t('Three turnips, from the field behind the fence.')],
+      offer: [
+        t('The field is turned and the seeds are in your bag.'),
+        t('Sow them, water them every day, and sleep. Bring me three turnips.')
+      ],
+      remind: [t('Three turnips. Sow, water, sleep: the field does the rest.')],
       done: [t('Good harvest. Here are your coins.')],
       reward: { itemId: null, currencyId: 'c1', count: 20 },
       chainId: 'k1'

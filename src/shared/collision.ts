@@ -84,6 +84,8 @@ export const CHARACTER_FEET: Record<CharacterKind, Box> = {
   cone: { x: 4, y: 21, w: 8, h: 2 },
   window: { x: 0, y: 0, w: 1, h: 1 },
   table: { x: 1, y: 20, w: 14, h: 3 },
+  // A bed is the thing you cannot walk through in a small room.
+  bed: { x: 1, y: 6, w: 14, h: 16 },
   chair: { x: 3, y: 19, w: 9, h: 4 },
   cabinet: { x: 2, y: 20, w: 12, h: 3 },
   tv: { x: 2, y: 20, w: 12, h: 3 },

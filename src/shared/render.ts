@@ -25,7 +25,12 @@ import {
   type Project,
   inMap,
   TILE_INDEX,
-  TILES
+  TILES,
+  dayOfSeason,
+  farmOf,
+  seasonOf,
+  SEASON_NAMES,
+  type Season
 } from './doc'
 
 
@@ -43,6 +48,8 @@ import {
   menuEntries,
   pauseEntries,
   pickRows,
+  cropKey,
+  cropStage,
   transitionPaint,
   walkFrame,
   type BagEntry,
@@ -69,8 +76,10 @@ import {
   characterImage,
   hintImage,
   itemImage,
+  plantImage,
   portalFrame,
   portalImage,
+  seasonColour,
   tileImage,
   tileVariantAt
 } from './art'
@@ -404,6 +413,8 @@ export interface Placement {
   offsetY?: number
   /** False for somebody standing on a mount or in the water: no ground to shade. */
   shadow?: boolean
+  /** The greens of the season, for the things that are drawn with leaves. */
+  season?: Season
 }
 
 /**
@@ -444,27 +455,42 @@ export function drawCharacterSprite(
     const frame = dollFrame(character.doll, place.direction, place.step)
     ctx.drawImage(frame, -ART_TILE / 2, -CHARACTER_HEIGHT)
   } else {
-    const sprite = characterImage(character.kind, place.direction, place.step)
+    const sprite = characterImage(character.kind, place.direction, place.step, place.season)
     ctx.drawImage(sprite, -ART_TILE / 2, -CHARACTER_HEIGHT)
   }
   ctx.restore()
 }
 
-function drawGround(ctx: CanvasRenderingContext2D, project: Project, view: View, clock: number): void {
+function drawGround(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  view: View
+): void {
   const firstCol = Math.max(0, Math.floor(view.x))
   const firstRow = Math.max(0, Math.floor(view.y))
   const lastCol = Math.min(here(project).map.cols - 1, Math.ceil(view.x + view.cols))
   const lastRow = Math.min(here(project).map.rows - 1, Math.ceil(view.y + view.rows))
+  const season = seasonOf(project, state.day)
+  const farm = farmOf(project).enabled
+  const tilled = farm ? new Set(state.tilled) : null
+  const map = here(project).map
 
   for (let row = firstRow; row <= lastRow; row++) {
     for (let col = firstCol; col <= lastCol; col++) {
-      const tileFrame = Math.floor(clock / IDLE_FRAME_SECONDS) % 2
-      const value = tileAt(here(project).map, col, row)
-      const image = tileImage(value, tileVariantAt(col, row), tileFrame)
+      const tileFrame = Math.floor(state.clock / IDLE_FRAME_SECONDS) % 2
+      const key = cropKey(state.placeId, col, row)
+      const turned = tilled?.has(key) === true
+      const value = turned ? TILE_INDEX.soil : tileAt(map, col, row)
+      const image = tileImage(value, tileVariantAt(col, row), tileFrame, season)
       const x = col * TILE_SIZE
       const y = row * TILE_SIZE
       ctx.drawImage(image, x, y)
-      drawShore(ctx, project, col, row, value, x, y)
+      drawShore(ctx, project, col, row, value, x, y, season)
+      // What is growing stands on the ground and under the people: a field is
+      // something the hero walks past, not a thing in the way.
+      const planted = farm ? state.crops[key] : undefined
+      if (planted) ctx.drawImage(plantImage(cropStage(project, planted)), x, y)
     }
   }
 }
@@ -482,7 +508,8 @@ function drawShore(
   row: number,
   value: number,
   x: number,
-  y: number
+  y: number,
+  season: Season = 'spring'
 ): void {
   const map = here(project).map
   const at = (c: number, r: number): number => (inMap(map, c, r) ? tileAt(map, c, r) : value)
@@ -505,7 +532,7 @@ function drawShore(
   // Grass that runs along water or sand, and the road that runs along the lawn:
   // a darker edge on the side where the two grounds meet.
   const edge = (other: number): boolean => other === water || other === sand
-  ctx.fillStyle = value === TILE_INDEX.path ? PALETTE.sandDark : PALETTE.grassDark
+  ctx.fillStyle = value === TILE_INDEX.path ? PALETTE.sandDark : seasonColour(season, 'grassDark')
   if (value === TILE_INDEX.path) {
     const lawn = (other: number): boolean => other === TILE_INDEX.grass
     if (lawn(up)) ctx.fillRect(x, y, TILE_SIZE, 1)
@@ -556,6 +583,8 @@ interface Standing {
   offsetX: number
   offsetY: number
   sortY: number
+  /** The greens of the moment, for whatever is drawn with leaves. */
+  season?: Season
 }
 
 function drawCharacters(
@@ -572,6 +601,7 @@ function drawCharacters(
     : null
   const seat = mount ? RIDE_SEAT[mount.kind] : 0
 
+  const season = seasonOf(project, state.day)
   const sceneCharacters = here(project).characters
   // The hero is a person, not a prop of one scene: when the hero walks into a
   // scene that does not list them, they still walk in.
@@ -614,7 +644,8 @@ function drawCharacters(
       scale: isHero ? 1 : actor.scale,
       offsetX: isHero ? 0 : actor.offsetX,
       offsetY: isHero ? -seat : actor.offsetY,
-      sortY: baseY * TILE_SIZE + (isHero ? 0 : actor.offsetY)
+      sortY: baseY * TILE_SIZE + (isHero ? 0 : actor.offsetY),
+      season
     }
     standing.push(entry)
   }
@@ -635,7 +666,8 @@ function drawCharacters(
       scale: 1,
       offsetX: 0,
       offsetY: 0,
-      sortY: state.hero.y * TILE_SIZE + (facing ? 1 : -4)
+      sortY: state.hero.y * TILE_SIZE + (facing ? 1 : -4),
+      season
     })
   }
 
@@ -1234,7 +1266,7 @@ function pauseLabel(choice: PauseChoice): string {
   if (choice === 'journal') return t('Journal')
   if (choice === 'save') return t('Save game')
   if (choice === 'load') return t('Load a game')
-  return t('Back to the game')
+  return t('Resume')
 }
 
 /** The hour and the day a save was written, in the fewest characters. */
@@ -1250,6 +1282,22 @@ function writtenAt(at: number): string {
  * The menu of the game: a panel on the side or the whole screen, as the world
  * chose. It is a list and a cursor, and nothing else.
  */
+/**
+ * The calendar and the energy of the day, as two short lines that fit a narrow
+ * menu: "Spring 3" and "Energy 24/30". Nothing when the farm is off, because a
+ * world without a farm has no days worth counting.
+ */
+export function farmLines(project: Project, state: GameState): string[] {
+  const farm = farmOf(project)
+  if (!farm.enabled) return []
+  const season = seasonOf(project, state.day)
+  const day = dayOfSeason(project, state.day)
+  const name = t(SEASON_NAMES[season])
+  const lines = [`${name} ${day}`]
+  if (farm.energy > 0) lines.push(`${t('Energy')} ${state.energy}/${farm.energy}`)
+  return lines
+}
+
 function drawPause(
   ctx: CanvasRenderingContext2D,
   project: Project,
@@ -1264,10 +1312,11 @@ function drawPause(
   const sidebar = project.menu.style === 'sidebar'
   const rowHeight = 20
   const pad = 8
+  const lines = farmLines(project, state)
 
   if (sidebar) {
     const boxWidth = Math.min(width - pad * 2, 128)
-    const boxHeight = 30 + labels.length * rowHeight + 12
+    const boxHeight = 30 + labels.length * rowHeight + 12 + lines.length * 10
     const x = pad
     const y = pad
     paintPanel(ctx, x, y, boxWidth, boxHeight, look, look.fill)
@@ -1278,9 +1327,20 @@ function drawPause(
     ctx.textAlign = 'center'
     writeText(ctx, t('Menu').toUpperCase(), x + boxWidth / 2, y + 6, boxWidth - 16)
     ctx.textAlign = 'left'
+    if (lines.length > 0) {
+      useText(ctx, project, 8)
+      ctx.globalAlpha = 0.8
+      ctx.fillStyle = look.body
+      ctx.textAlign = 'center'
+      lines.forEach((text, index) => {
+        writeText(ctx, text, x + boxWidth / 2, y + 18 + index * 10, boxWidth - 16)
+      })
+      ctx.textAlign = 'left'
+      ctx.globalAlpha = 1
+    }
     useText(ctx, project, 10)
     labels.forEach((label, index) => {
-      const rowY = y + 22 + index * rowHeight
+      const rowY = y + 22 + lines.length * 10 + index * rowHeight
       if (index === run.index) {
         ctx.globalAlpha = 0.2
         ctx.fillStyle = look.speaker
@@ -1312,8 +1372,22 @@ function drawPause(
   ctx.textAlign = 'center'
   writeText(ctx, t('Menu').toUpperCase(), x + boxWidth / 2, y + 10, boxWidth - 24)
   ctx.textAlign = 'left'
+  if (lines.length > 0) {
+    useText(ctx, project, 9)
+    ctx.globalAlpha = 0.8
+    ctx.fillStyle = look.body
+    ctx.textAlign = 'center'
+    lines.forEach((text, index) => {
+      writeText(ctx, text, x + boxWidth / 2, y + 26 + index * 12, boxWidth - 24)
+    })
+    ctx.textAlign = 'left'
+    ctx.globalAlpha = 1
+  }
+  const header = 40 + Math.max(0, lines.length - 1) * 12
+  const room = boxHeight - header - lineBox(ctx) - 16
+  const step = Math.max(13, Math.min(24, labels.length > 0 ? room / labels.length : 24))
   labels.forEach((label, index) => {
-    const rowY = y + 40 + index * 24
+    const rowY = y + header + index * step
     if (index === run.index) {
       ctx.globalAlpha = 0.18
       ctx.fillStyle = look.speaker
@@ -2226,7 +2300,7 @@ export function drawScene(
   ctx.beginPath()
   ctx.rect(0, 0, map.cols * TILE_SIZE, map.rows * TILE_SIZE)
   ctx.clip()
-  drawGround(ctx, project, view, state.clock)
+  drawGround(ctx, project, state, view)
   drawPortals(ctx, project, view, options.now)
   drawCharacters(ctx, project, state, view)
   drawEdgeHints(ctx, project, state, options.now)

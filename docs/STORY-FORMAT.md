@@ -332,6 +332,26 @@ that no longer exists is forgotten, and a flag added in a later version starts
 where the world says it starts. `usedChoices` is capped at five hundred entries,
 which is more answers than a game of this size has.
 
+A world with the farm on writes five more fields, all optional, because a game
+without a farm never fills them:
+
+```json
+{
+  "day": 13,
+  "energy": 22,
+  "crops": { "p1:4,6": { "seedId": "i3", "itemId": "i1", "grown": 1, "watered": 13 } },
+  "tilled": ["p1:4,6", "p1:5,6"],
+  "home": { "placeId": "p2", "x": 7, "y": 1 }
+}
+```
+
+`day` counts the mornings from the first one; `crops` holds what stands in the
+ground, how many days it has grown and the day it was last watered; `tilled` is
+every cell a hoe has turned; `home` is the floor beside the bed the hero last
+slept in, and the place a faint wakes them up. A crop whose scene or item no
+longer exists is dropped on load, so a saved field never asks for something the
+world has forgotten.
+
 ## The map of the story
 
 Nothing in the file describes the story map: it is derived, every time, from what

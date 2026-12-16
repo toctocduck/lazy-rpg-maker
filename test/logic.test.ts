@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 import { AI_SITES, DEFAULT_AI, findAi } from '../src/shared/ai'
+import { SEASON_GREENS } from '../src/shared/palette'
 import {
   here,
   CHARACTER_HEIGHT,
@@ -65,7 +66,9 @@ import {
   type PortalKind,
   type Project,
   type Scene,
-  type SceneStep
+  type SceneStep,
+  seasonOf,
+  dayOfSeason
 } from '../src/shared/doc'
 import {
   DROWN_SECONDS,
@@ -94,6 +97,11 @@ import {
   openMenu,
   startOpening,
   advanceClock,
+  farmAction,
+  nextDay,
+  cropKey,
+  cropStage,
+  groundAt,
   camera,
   hasSlotSave,
   loadFromSlot,
@@ -812,7 +820,11 @@ describe('what the hero rides', () => {
       pocket: 'bag',
       effect: 'heal',
       lines: [],
-      start: 0
+      start: 0,
+      job: 'none' as const,
+      plants: null,
+      days: 1,
+      price: 0
     })
     horse.gives = { itemId: 'apple', currencyId: null, count: 1 }
     const issue = checkProject(project).find((entry) => entry.key === 'ride-gives')
@@ -1924,7 +1936,7 @@ describe('old projects and new fields', () => {
       ]
     }
     const project = normalizeProject(old)
-    expect(project.version).toBe(13)
+    expect(project.version).toBe(14)
     expect(project.assets).toEqual([])
     expect(here(project).portals).toEqual([])
     expect(project.scenes).toEqual([])
@@ -3447,6 +3459,279 @@ describe('the opening, the menu and the saves', () => {
     expect(again.bag).toEqual([{ id: 'i1', count: 1 }])
   })
 
+  it('turns the grass, plants a seed, waters it and picks the turnip', () => {
+    const project = normalizeProject({
+      name: 'Farm',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      time: { mode: 'game', startHour: 8, daySeconds: 300, tint: false },
+      farm: { enabled: true, seasonDays: 10, startSeason: 'spring', water: true, energy: 10 },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      items: [
+        { id: 'i1', name: 'Turnip', icon: 'leaf', pocket: 'bag', effect: 'message', lines: [], start: 0, job: 'none', plants: null, days: 1, price: 8 },
+        { id: 'i2', name: 'Turnip seeds', icon: 'leaf', pocket: 'bag', effect: 'message', lines: [], start: 5, job: 'seed', plants: 'i1', days: 2, price: 0 },
+        { id: 'i3', name: 'Watering can', icon: 'can', pocket: 'bag', effect: 'message', lines: [], start: 1, job: 'can', plants: null, days: 1, price: 0 },
+        { id: 'i4', name: 'Hoe', icon: 'hoe', pocket: 'bag', effect: 'message', lines: [], start: 1, job: 'hoe', plants: null, days: 1, price: 0 }
+      ]
+    })
+    const state = createState(project)
+    // The hero faces down, at the cell below.
+    const col = 2
+    const row = 3
+    const key = cropKey('p1', col, row)
+    expect(groundAt(project, state, col, row)).toBe(0) // grass
+
+    expect(farmAction(state, project)).toBe(true)
+    expect(groundAt(project, state, col, row)).toBe(TILE_INDEX.soil)
+    expect(state.energy).toBe(8)
+
+    expect(farmAction(state, project)).toBe(true)
+    expect(state.crops[key]).toBeDefined()
+    expect(state.crops[key].grown).toBe(0)
+    expect(cropStage(project, state.crops[key])).toBe(0)
+    expect(state.bag.find((entry) => entry.id === 'i2')?.count).toBe(4)
+
+    // Watering the first day, then a night.
+    expect(farmAction(state, project)).toBe(true)
+    expect(state.crops[key].watered).toBe(1)
+    nextDay(state, project, true)
+    expect(state.day).toBe(2)
+    expect(state.crops[key].grown).toBe(1)
+    expect(cropStage(project, state.crops[key])).toBe(1)
+    expect(state.energy).toBe(10)
+
+    // The second day, and the second night: two days is what the seed asks.
+    expect(farmAction(state, project)).toBe(true)
+    nextDay(state, project, true)
+    expect(state.crops[key].grown).toBe(2)
+    expect(cropStage(project, state.crops[key])).toBe(2)
+
+    expect(farmAction(state, project)).toBe(true)
+    expect(state.crops[key]).toBeUndefined()
+    expect(state.bag.find((entry) => entry.id === 'i1')?.count).toBe(1)
+    expect(state.energy).toBe(9)
+  })
+
+  it('leaves a crop where it is when nobody waters it', () => {
+    const project = normalizeProject({
+      name: 'Dry',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      time: { mode: 'game', startHour: 8, daySeconds: 300, tint: false },
+      farm: { enabled: true, seasonDays: 10, startSeason: 'spring', water: true, energy: 0 },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      items: [
+        { id: 'i1', name: 'Turnip', icon: 'leaf', pocket: 'bag', effect: 'message', lines: [], start: 0, job: 'none', plants: null, days: 1, price: 0 },
+        { id: 'i2', name: 'Turnip seeds', icon: 'leaf', pocket: 'bag', effect: 'message', lines: [], start: 1, job: 'seed', plants: 'i1', days: 1, price: 0 }
+      ]
+    })
+    const state = createState(project)
+    const key = cropKey('p1', 2, 3)
+    // No hoe, so the hero plants on the grass? No: the cell must be soil, and a
+    // cell painted as soil is soil from the start.
+    here(project).map.ground[3 * 10 + 2] = TILE_INDEX.soil
+    expect(farmAction(state, project)).toBe(true)
+    expect(state.crops[key]).toBeDefined()
+    nextDay(state, project, true)
+    expect(state.crops[key].grown).toBe(0)
+    // Water it and it grows.
+    here(project).map.ground[3 * 10 + 2] = TILE_INDEX.soil
+    const withCan = normalizeProject({
+      ...JSON.parse(JSON.stringify(project)),
+      items: [
+        ...project.items,
+        { id: 'i3', name: 'Watering can', icon: 'can', pocket: 'bag', effect: 'message', lines: [], start: 1, job: 'can', plants: null, days: 1, price: 0 }
+      ]
+    })
+    const wet = createState(withCan)
+    wet.crops[key] = { seedId: 'i2', itemId: 'i1', grown: 0, watered: 0 }
+    expect(farmAction(wet, withCan)).toBe(true)
+    expect(wet.crops[key].watered).toBe(wet.day)
+    nextDay(wet, withCan, true)
+    expect(wet.crops[key].grown).toBe(1)
+    expect(cropStage(withCan, wet.crops[key])).toBe(2)
+  })
+
+  it('turns the day over at midnight, with half the energy', () => {
+    const project = normalizeProject({
+      name: 'Late',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      time: { mode: 'game', startHour: 8, daySeconds: 60, tint: false },
+      farm: { enabled: true, seasonDays: 10, startSeason: 'spring', water: false, energy: 20 },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      items: []
+    })
+    const state = createState(project)
+    state.minutes = 1439
+    advanceClock(state, project, 1)
+    expect(state.day).toBe(2)
+    expect(state.minutes).toBe(0)
+    expect(state.energy).toBe(10)
+  })
+
+  it('puts the hero to bed when the energy runs out, and wakes them at home', () => {
+    const project = normalizeProject({
+      name: 'Tired',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      time: { mode: 'game', startHour: 8, daySeconds: 300, tint: false },
+      farm: { enabled: true, seasonDays: 10, startSeason: 'spring', water: false, energy: 2 },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] },
+        { id: 'bed', kind: 'bed', x: 6, y: 6, lines: [] }
+      ],
+      items: [
+        { id: 'i1', name: 'Hoe', icon: 'hoe', pocket: 'bag', effect: 'message', lines: [], start: 1, job: 'hoe', plants: null, days: 1, price: 0 }
+      ]
+    })
+    const store = memoryStore()
+    const state = createState(project, store)
+    state.home = { placeId: 'p1', x: 5, y: 5 }
+    // One turn of the soil is the whole day: the hero is worn out on the spot.
+    expect(farmAction(state, project)).toBe(true)
+    expect(state.energy).toBe(0)
+    expect(state.transition?.sleep).toBe(true)
+    // The black half goes by, and the morning comes with the hero at home.
+    for (let i = 0; i < 12; i++) {
+      advance(state, project, { up: false, down: false, left: false, right: false }, 0.1)
+    }
+    expect(state.day).toBe(2)
+    expect(state.energy).toBe(2)
+    expect(Math.floor(state.hero.x)).toBe(5)
+    expect(Math.floor(state.hero.y)).toBe(5)
+  })
+
+  it('sleeps in a bed and remembers where home is', () => {
+    const project = normalizeProject({
+      name: 'Home',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      time: { mode: 'off', startHour: 8, daySeconds: 300, tint: false },
+      farm: { enabled: true, seasonDays: 10, startSeason: 'spring', water: false, energy: 5 },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 3, y: 3, lines: [] },
+        { id: 'bed', kind: 'bed', x: 3, y: 4, lines: [] }
+      ],
+      items: []
+    })
+    const state = createState(project)
+    // Facing the bed, the action key sleeps.
+    expect(talk(state, project)).toBe(true)
+    expect(state.home).toEqual({ placeId: 'p1', x: 3, y: 3 })
+    expect(state.transition?.sleep).toBe(true)
+    for (let i = 0; i < 12; i++) {
+      advance(state, project, { up: false, down: false, left: false, right: false }, 0.1)
+    }
+    expect(state.day).toBe(2)
+    expect(state.energy).toBe(5)
+    expect(state.minutes).toBe(6 * 60)
+  })
+
+  it('gives each season its own days and its own greens', () => {
+    const project = normalizeProject({
+      name: 'Seasons',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      farm: { enabled: true, seasonDays: 5, startSeason: 'spring' },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      items: []
+    })
+    // Five day seasons: spring opens the world, and the four take turns.
+    expect(seasonOf(project, 1)).toBe('spring')
+    expect(seasonOf(project, 5)).toBe('spring')
+    expect(seasonOf(project, 6)).toBe('summer')
+    expect(seasonOf(project, 11)).toBe('autumn')
+    expect(seasonOf(project, 16)).toBe('winter')
+    expect(seasonOf(project, 21)).toBe('spring')
+    expect(dayOfSeason(project, 6)).toBe(1)
+    expect(dayOfSeason(project, 7)).toBe(2)
+    // A world without a farm is an endless spring whatever the day says.
+    const plain = normalizeProject({ name: 'Plain', map: { cols: 5, rows: 5, ground: new Array(25).fill(0) } })
+    expect(seasonOf(plain, 400)).toBe('spring')
+    // The greens move: autumn is not the spring palette.
+    expect(SEASON_GREENS.autumn.grass).not.toBe(SEASON_GREENS.spring.grass)
+  })
+
+  it('says when a farm cannot work: a seed into nothing, no tools, no bed', () => {
+    const bare = normalizeProject({
+      name: 'Bare farm',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      farm: { enabled: true },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      items: [
+        {
+          id: 'i1',
+          name: 'Turnip seeds',
+          icon: 'leaf',
+          pocket: 'bag',
+          effect: 'message',
+          lines: [],
+          start: 1,
+          job: 'seed',
+          plants: null
+        }
+      ]
+    })
+    const bareKeys = checkProject(bare).map((issue) => issue.key)
+    expect(bareKeys).toContain('farm-seed-empty')
+    expect(bareKeys).toContain('farm-no-bed')
+
+    // A seed that names an item nobody wrote is just as empty.
+    const lost = normalizeProject({
+      name: 'Lost seed',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      farm: { enabled: true },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      items: [
+        {
+          id: 'i1',
+          name: 'Seeds of a lost plant',
+          icon: 'leaf',
+          pocket: 'bag',
+          effect: 'message',
+          lines: [],
+          start: 1,
+          job: 'seed',
+          plants: 'i99'
+        }
+      ]
+    })
+    expect(checkProject(lost).some((issue) => issue.key === 'farm-seed-empty')).toBe(true)
+
+    // A hoe in the bag and a bed on the map: nothing left to complain about.
+    const whole = normalizeProject({
+      name: 'Whole farm',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      farm: { enabled: true },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] },
+        { id: 'bed', kind: 'bed', x: 4, y: 4, lines: [] }
+      ],
+      items: [
+        {
+          id: 'i1',
+          name: 'Hoe',
+          icon: 'hoe',
+          pocket: 'bag',
+          effect: 'message',
+          lines: [],
+          start: 1,
+          job: 'hoe'
+        }
+      ]
+    })
+    const wholeKeys = checkProject(whole).map((issue) => issue.key)
+    expect(wholeKeys).not.toContain('farm-seed-empty')
+    expect(wholeKeys).not.toContain('farm-no-tools')
+    expect(wholeKeys).not.toContain('farm-no-bed')
+
+    // The farm off: no harvest, no complaints.
+    const off = normalizeProject({
+      name: 'No farm',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      items: []
+    })
+    const offKeys = checkProject(off).map((issue) => issue.key)
+    expect(offKeys).not.toContain('farm-no-tools')
+    expect(offKeys).not.toContain('farm-no-bed')
+  })
+
   it('picks a plant, waits for it, and picks it again', () => {
     // A turnip in the ground: it gives once, then again after six hours of the
     // world, which is a fifth of the day the project asked for.
@@ -3699,7 +3984,11 @@ describe('the bag and the money', () => {
           pocket: 'bag',
           effect: 'heal',
           lines: ['You feel better.'],
-          start: 1
+          start: 1,
+          job: 'none' as const,
+          plants: null,
+          days: 1,
+          price: 0
         },
         {
           id: 'key',
@@ -3708,7 +3997,11 @@ describe('the bag and the money', () => {
           pocket: 'quest',
           effect: 'message',
           lines: ['It opens the door.'],
-          start: 0
+          start: 0,
+          job: 'none' as const,
+          plants: null,
+          days: 1,
+          price: 0
         }
       ],
       bag: { style: 'emerald', capacity: 4 },
@@ -3767,7 +4060,11 @@ describe('the bag and the money', () => {
       pocket: 'bag',
       effect: 'nothing',
       lines: [],
-      start: 0
+      start: 0,
+      job: 'none' as const,
+      plants: null,
+      days: 1,
+      price: 0
     })
     project.bag.capacity = 1
     const state = createState(project)
@@ -3806,7 +4103,11 @@ describe('the bag and the money', () => {
         pocket: 'quest',
         effect: 'nothing',
         lines: [],
-        start: 0
+        start: 0,
+        job: 'none' as const,
+        plants: null,
+        days: 1,
+        price: 0
       })
       expect(addItem(state, project, `q${i}`, 1)).toBe('ok')
     }
@@ -4093,7 +4394,11 @@ describe('the journal', () => {
           pocket: 'quest',
           effect: 'none',
           lines: ['A herb.'],
-          start: 0
+          start: 0,
+          job: 'none' as const,
+          plants: null,
+          days: 1,
+          price: 0
         }
       ],
       quests: [

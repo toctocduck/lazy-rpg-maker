@@ -26,7 +26,8 @@ import {
   type CharacterKind,
   type GameMap,
   type Project,
-  type SceneStep
+  type SceneStep,
+  DEFAULT_FARM
 } from './doc'
 
 function indexOf(name: string): number {
@@ -423,7 +424,11 @@ export function createCardtellerProject(): Project {
         pocket: 'quest',
         effect: 'message',
         lines: [t('It has to open into something.')],
-        start: 0
+        start: 0,
+        job: 'none',
+        plants: null,
+        days: 1,
+        price: 0
       },
       {
         id: 'i2',
@@ -432,7 +437,11 @@ export function createCardtellerProject(): Project {
         pocket: 'bag',
         effect: 'heal',
         lines: [t('You feel better.')],
-        start: 2
+        start: 2,
+        job: 'none',
+        plants: null,
+        days: 1,
+        price: 0
       }
     ],
     bag: { ...DEFAULT_BAG, capacity: 20 },
@@ -453,6 +462,7 @@ export function createCardtellerProject(): Project {
     ],
     conversations: [],
     time: { mode: 'off', startHour: 10, daySeconds: 600, tint: false },
+    farm: { ...DEFAULT_FARM },
     journal: { ...DEFAULT_JOURNAL, enabled: true },
     menu: { ...DEFAULT_MENU },
     music: {

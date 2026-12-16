@@ -23,20 +23,21 @@ formats, shortcuts — are the ones you come back to.
 11. [Flags and the story map](#11-flags-and-the-story-map)
 12. [The opening, the menu and saves](#12-the-opening-the-menu-and-saves)
 13. [Time, light and the journal](#13-time-light-and-the-journal)
-14. [Combat](#14-combat)
-15. [The bag, items and coins](#15-the-bag-items-and-coins)
-16. [Text: box, font, size](#16-text-box-font-size)
-17. [The finish of the picture](#17-the-finish-of-the-picture)
-18. [Music](#18-music)
-19. [The Rules window and the checks](#19-the-rules-window-and-the-checks)
-20. [Preferences](#20-preferences)
-21. [Dolls: the hero the player makes](#21-dolls-the-hero-the-player-makes)
-22. [Your own sprites and pictures](#22-your-own-sprites-and-pictures)
-23. [Files and formats](#23-files-and-formats)
-24. [Keyboard, controller and touch](#24-keyboard-controller-and-touch)
-25. [Problems and their answers](#25-problems-and-their-answers)
-26. [How it is built, and how it is tested](#26-how-it-is-built-and-how-it-is-tested)
-27. [Licence and credits](#27-licence-and-credits)
+14. [The farm](#14-the-farm)
+15. [Combat](#15-combat)
+16. [The bag, items and coins](#16-the-bag-items-and-coins)
+17. [Text: box, font, size](#17-text-box-font-size)
+18. [The finish of the picture](#18-the-finish-of-the-picture)
+19. [Music](#19-music)
+20. [The Rules window and the checks](#20-the-rules-window-and-the-checks)
+21. [Preferences](#21-preferences)
+22. [Dolls: the hero the player makes](#22-dolls-the-hero-the-player-makes)
+23. [Your own sprites and pictures](#23-your-own-sprites-and-pictures)
+24. [Files and formats](#24-files-and-formats)
+25. [Keyboard, controller and touch](#25-keyboard-controller-and-touch)
+26. [Problems and their answers](#26-problems-and-their-answers)
+27. [How it is built, and how it is tested](#27-how-it-is-built-and-how-it-is-tested)
+28. [Licence and credits](#28-licence-and-credits)
 
 ## 1. What this program is
 
@@ -221,9 +222,9 @@ The canvas is the map. What you can put on it comes from the palette on the left
 
 ### 6.1 Grounds
 
-Thirteen grounds: grass, tall grass, path, sand, water, stone, wall, tree, flowers,
-roof, bridge, bush, rock. Water, wall, tree, roof, bush and rock block the way; the
-rest can be walked on. The brush paints the ground under the pointer, the bucket
+Fourteen grounds: grass, tall grass, path, sand, water, stone, wall, tree, flowers,
+roof, bridge, bush, rock, and soil for a field. Water, wall, tree, roof, bush and
+rock block the way; the rest can be walked on. The brush paints the ground under the pointer, the bucket
 fills a connected area of the same ground, the eraser puts back grass.
 
 Grounds with the **animated** flag — grass, tall grass, flowers, water — switch
@@ -231,12 +232,12 @@ between two frames; stone and buildings stand still.
 
 ### 6.2 Assets
 
-Thirty-four assets, grouped by what they are:
+Thirty-six assets, grouped by what they are:
 
 | Group | Examples | What it does |
 | --- | --- | --- |
 | **Characters** | hero, farmer, mage, cat, trainer, nurse, doctor, seller, slime, moth, lizard, fish, bird, golem | they walk and they talk |
-| **Props** | sign, chest, crate, gem, crop, table, chair, cabinet, TV | they stand still and give what they hold |
+| **Props** | sign, chest, crate, gem, crop, table, bed, chair, cabinet, TV | they stand still and give what they hold |
 | **Vehicles** | horse, boat, electric scooter, courier e-bike | the action key climbs on |
 | **Decorations** | tree, bush, rock, reef, lighthouse, fence, cone, window | scenery, with a place they belong to |
 
@@ -626,6 +627,11 @@ when a slot has something in it.
 The automatic save is never touched by the slots, so *Continue* keeps working
 whatever the player does with them.
 
+A save keeps the place, the position, the bag, the coins, the flags, the errands
+taken on and the chests already emptied. With farming on it also keeps the day,
+the energy, the crops in the ground with how far along they are, the cells turned
+to soil, and the bed the hero calls home.
+
 ### 12.4 Save files
 
 A save can leave the browser: *Write a save file…* downloads a JSON named after
@@ -662,7 +668,86 @@ business. It is a list of what you promised, with no compass and no markers.
 The hour travels in the save when the game keeps it itself; with the clock of the
 machine a save means *now*.
 
-## 14. Combat
+## 14. The farm
+
+*Rules → Farm*. Farming is off in every new project: a world without it has no
+calendar, no seasons and no energy, and the sun stands still. Turning it on gives
+the game four things at once: a calendar, a field, a set of tools and a bed.
+
+### 14.1 The calendar
+
+- **Days in a season**: from 1 to 28, ten by default. Four seasons in turn —
+  spring, summer, autumn, winter — and then the year starts again.
+- **The season a new game starts in**.
+
+The lawn, the leaves and the fences take the colours of the season: summer is a
+deeper green, autumn turns yellow, winter is grey. Water, rock, roofs and people
+keep their own colours. There is no snow and no second map: it is the same scene
+in another month.
+
+While farming is on, the menu of the game shows the date above the list, in two
+short lines: `Autumn 3` and `Energy 24/30`.
+
+### 14.2 The field
+
+Soil is one of the grounds of the palette, so a field is painted like any other
+part of the map. While playing, a hoe turns one cell of grass into soil at a
+time, in the cell the hero is facing.
+
+A crop has three states: a sprout, a grown plant, and the fruit on it. The seed
+says what it grows into and how many days that takes. A crop advances on the
+morning after a day it was watered; a day without water is a day lost, not a dead
+plant.
+
+Picking puts one item in the bag and leaves the soil bare, ready for the next
+seed. When the bag is full the crop waits where it is.
+
+### 14.3 The tools are items
+
+A tool is an ordinary item with a job, set in the *Bag* window:
+
+| Job | What it does |
+| --- | --- |
+| **Nothing to do with a field** | an ordinary item |
+| **A seed: plant it in tilled soil** | plants what it grows into, in the days you set |
+| **A watering can: it waters a crop** | waters the crop in front of the hero |
+| **A hoe: it turns grass into soil** | tills the cell in front of the hero |
+
+The action key does the right thing with what the bag holds, wherever the item
+sits in the pockets: on grass a hoe tills, on soil a seed plants, on a crop a can
+waters, and a ripe crop is picked. There is no tool to select and no key to
+remember.
+
+A seed also names **what it grows into** and how many days that takes. The item
+that grows out of it carries **what the market pays**, in coins, so a shop can buy
+the turnips the player picked. A seed with nothing to grow into is planted and
+lost, and the checks say so.
+
+### 14.4 Energy and the night
+
+- **Energy of a full day**: 30 by default, up to 100. Zero turns energy off and
+  work costs nothing.
+- **The cost of turning the soil, watering and picking**: 0 to 10 each. Walking
+  and reading are free.
+- At zero energy the hero faints: the screen fades, the day ends, and the hero
+  wakes at home the next morning with a full day in front of them.
+
+A night ends in two ways:
+
+- **A bed** — a character of kind *bed* placed on the map. The hero sleeps and the
+  floor beside the bed becomes home for the following mornings.
+- **Midnight**, when the clock is on: the day turns where the hero stands, and
+  half of the energy comes back.
+
+Both write the save, and both carry every crop one morning forward.
+
+### 14.5 What the checks say
+
+The checks catch the farms that cannot work: a seed that grows into nothing, a
+bag where no item has a job, and a farm with no bed anywhere. They are listed in
+*Rules → Checks*, with everything else.
+
+## 15. Combat
 
 *Rules → Combat* chooses how a world fights, or that it does not fight at all.
 Six mechanics, each one shipped by a Game Boy or Game Boy Color game, named with
@@ -683,7 +768,7 @@ playable, so nobody builds a game around a fight that does nothing. A project
 written with a mechanic that is no longer offered opens on the nearest one that
 is, and nothing else moves.
 
-### 14.1 What the window does when you choose one
+### 15.1 What the window does when you choose one
 
 The tab names the game, draws the mechanic in a small screen that moves while you
 watch it, lists the loop in the order it happens, what it needs from you and which
@@ -691,7 +776,7 @@ art it wants. For the mechanics played in a scene it also offers *Make the battl
 scene*: a real scene of kind **Battle**, whose steps already fit that family of
 mechanic, to be edited step by step like any other.
 
-### 14.2 Wild encounters
+### 15.2 Wild encounters
 
 With the turn-based mechanic also on: a chance per step, in percent, and the beasts
 that can appear. Stepping onto a tall grass cell rolls the dice, and a wild beast
@@ -699,7 +784,7 @@ that is not on the map fights you. Winning removes nothing from the world, and t
 battle scene plays afterwards. The checks warn when encounters are set but no
 scene has tall grass, or the chosen mechanic cannot play them.
 
-### 14.3 A foe is a conversation that starts a fight
+### 15.3 A foe is a conversation that starts a fight
 
 In the card of a walker there is a *Fight scene* field. Pick a battle scene there
 and talking to that character starts the scene instead of opening the dialogue;
@@ -713,25 +798,27 @@ The checks say when the parts do not add up: a mechanic played in a scene with n
 battle scene, a battle scene in a world with no fighting, a fight in a world
 without hearts, a battle scene with nobody in it, a fighter with no combat sprite.
 
-## 15. The bag, items and coins
+## 16. The bag, items and coins
 
 *Bag* is where the world decides its economy.
 
-### 15.1 Items
+### 16.1 Items
 
 An item is a name, one of six little drawings, a pocket, what happens when you use
 it — nothing yet, a line, or a heart back — and how many you begin with. Nothing
-has a weight and nothing has a price: the number that matters is how many *kinds*
-fit in the bag, which is a setting, because "thirty places" is a design decision
-and not a simulation.
+has a weight: the number that matters is how many *kinds* fit in the bag, which is
+a setting, because "thirty places" is a design decision and not a simulation.
 
-### 15.2 Two pockets
+With farming on, an item also has a **job in a field** — nothing, a seed, a can or
+a hoe — and a seed names what it grows into. Section 14.3 has the details.
+
+### 16.2 Two pockets
 
 Ordinary things take a place and can be dropped. Quest things never take a place,
 cannot be dropped, and answer *you cannot use it now* when there is nothing to use
 them on: the game never silently swallows an action.
 
-### 15.3 Three bags
+### 16.3 Three bags
 
 | Style | Look |
 | --- | --- |
@@ -742,18 +829,18 @@ them on: the game never silently swallows an action.
 The style changes the look of the bag screen; the data is the same, so a game can
 change its mind without losing anything.
 
-### 15.4 Coins
+### 16.4 Coins
 
 Coins are optional and can be as many as you like — money and arcade tokens in one
 purse. A chest or a crate can hold twenty of them instead of an item, and the bag
 screen shows the purse along the top.
 
-### 15.5 In play
+### 16.5 In play
 
 **I** (or Y on a controller) opens the bag: arrows move, Enter uses, X throws away,
 I or Escape closes. Escape closes the bag before it closes the game.
 
-## 16. Text: box, font, size
+## 17. Text: box, font, size
 
 The look of the words is a project setting, in *Rules → Text*, not a per-line
 chore.
@@ -785,7 +872,7 @@ faces are drawn at whole scales, so a square stays a square.
 `fonts/unscii-8.hex` is the original file, and `node scripts/crea-font.mjs` turns
 the code points the maker needs into `src/shared/font-unscii.ts`.
 
-### 16.1 Nothing is cut off
+### 17.1 Nothing is cut off
 
 A dialogue box is not a fixed window with text falling out of the bottom: it
 measures the words first and grows to hold them. If a line is taller than the game
@@ -803,7 +890,7 @@ from the height of the letters that were actually drawn. The strip of keys at th
 bottom of the play window has a line of its own, and the picture is measured on
 what is left, so the bar cannot cover the last line of a box.
 
-### 16.2 Ask an AI for help
+### 17.2 Ask an AI for help
 
 When a line does not come, the dialogue card has an **Ask an AI** link. It opens a
 short list — Duck.ai first, because it is free and keeps no profile of you, then
@@ -812,7 +899,7 @@ bottom of the window. It is somebody else's page: it gets no bridge, no Node, no
 files, and only `https`. If the page cannot be shown, it opens in your browser
 instead. Nothing is sent anywhere by the maker itself.
 
-## 17. The finish of the picture
+## 18. The finish of the picture
 
 *Rules → Text* also holds the select that changes every frame of the game: the
 finish of the screen. What you drew is what you get, unless you ask otherwise.
@@ -845,9 +932,9 @@ television, a vignette, the curved corners of a tube (they cover half the pixels
 the meadow becomes a moiré and the dialogue box becomes unreadable), and anything
 that needs a real shader program — it would not work in the single exported file.
 
-## 18. Music
+## 19. Music
 
-### 18.1 The window
+### 19.1 The window
 
 The tracker and the piano roll are the same picture: **time runs left to right,
 pitch bottom to top**, one lane per track, the lanes stacked so a bar reads down
@@ -857,7 +944,7 @@ A song holds **2 to 8 tracks** — the buttons next to the channel name add and
 remove them — and a new song starts with the 4 of a Game Boy; the ceiling is the 8
 of an SNES.
 
-### 18.2 Tracks, metres, patterns
+### 19.2 Tracks, metres, patterns
 
 A track says what it plays: **a melody, drums, or nothing**.
 
@@ -887,7 +974,7 @@ octave. What travels is the rows, not the bars — a bar is a different length i
 every metre, so a three-four figure pasted into four-four keeps its rhythm and
 gains a bar.
 
-### 18.3 Scales and writing notes
+### 19.3 Scales and writing notes
 
 The scales are the twelve a person uses: major, minor, the modes, the two
 pentatonics, the blues, and all twelve notes for anybody who wants no help. The
@@ -901,13 +988,13 @@ change track, and the head of the lane says which note and which row you are on.
 buttons move it by twelve. When notes are left above or below the visible octave
 the lane says so (`↑2`).
 
-### 18.4 Effects
+### 19.4 Effects
 
 Three on a track — **tone** (a filter), **movement** (vibrato, tremolo, chorus)
 and **echo** — and two on the whole song: **colour** (warm, drive, crush) and
 **medium** (tape, radio, vinyl). Five knobs and no more.
 
-### 18.5 Instruments
+### 19.5 Instruments
 
 A melody track wears the voice of a **set**. The one that ships with the maker is
 the N64 palette: an ocarina, strings, a harp, timpani, brass, a choir, a flute, a
@@ -918,7 +1005,7 @@ an instrument nobody downloaded falls back on the oscillator under it instead of
 going silent. A voice is written in the project by its name, so a song keeps its
 instrument when the window is closed and opened again.
 
-### 18.6 Listening and rendering
+### 19.6 Listening and rendering
 
 **Play** starts the song on the spot and a playhead walks every lane on its own
 metre. The same window renders the song to a **stereo wave file**: it is done off
@@ -927,7 +1014,7 @@ on any machine. Each channel sits where the mix puts it — a **pan** per track,
 automatic by default (the melodies fan out, the drums stay in the middle),
 editable with a slider — and the wave file keeps the same placement.
 
-### 18.7 MIDI
+### 19.7 MIDI
 
 **Export MIDI** writes the song as a standard MIDI file: format 1, one track per
 lane, drums on channel 10, 96 PPQ. **Import MIDI** reads one back: files with more
@@ -936,7 +1023,7 @@ everything is quantised to the row grid, with a note of what changed. There is n
 sound effect editor. The shape of a song inside the project file is in
 [MUSIC-FORMAT.md](MUSIC-FORMAT.md).
 
-### 18.8 Which song plays
+### 19.8 Which song plays
 
 In the game the songs belong to the world. *Rules → Music* turns music on or off
 and chooses the tune a new game starts with, from a list that plays each song
@@ -952,7 +1039,7 @@ Songs travel inside the project file and inside the exported file: they are
 numbers, not recordings.
 
 
-## 19. The Rules window and the checks
+## 20. The Rules window and the checks
 
 *Rules* holds what belongs to the **project**: how the world behaves, once, instead
 of in every corner of the map. It is nine tabs, so no single scroll is longer than
@@ -970,7 +1057,7 @@ a screen.
 | **Story** | the flags of the world, and their kinds |
 | **Checks** | everything that does not add up, listed |
 
-### 19.1 Water
+### 20.1 Water
 
 Five answers, and they are the oldest question of the genre:
 
@@ -980,14 +1067,14 @@ Five answers, and they are the oldest question of the genre:
 - a **wall with a message**, when the hero pushes against it;
 - **drown**, which fades out and puts you back on dry land.
 
-### 19.2 Hearts and respawn
+### 20.2 Hearts and respawn
 
 Hearts are optional. With no hearts the game is pure exploration: nothing can hurt
 you and nothing pretends to. With hearts, the only danger the engine knows is deep
 water, and a death is not a game over: you come back where the game began, or on
 the last dry ground, with the hearts full again.
 
-### 19.3 The checks
+### 20.3 The checks
 
 The last tab lists the combinations that would produce a broken or pointless game,
 before they bite: a portal that comes out inside a wall, two portals on one cell,
@@ -998,7 +1085,7 @@ walked, a scene no portal can reach.
 Nothing is blocked: you are told, and you decide. The Rules button grows a red dot
 when there is an error.
 
-## 20. Preferences
+## 21. Preferences
 
 The gear in the corner opens the **preferences**, which belong to you and not to
 the game. The first line of each window says which is which: a rule speaks about
@@ -1008,9 +1095,9 @@ The **themes** are the palettes people already know: Midnight, Monokai, Tokyo
 Night, Everforest, Gruvbox, Nord, Solarized light. They change the editor only:
 none of them ever reaches the game you are making.
 
-## 21. Dolls: the hero the player makes
+## 22. Dolls: the hero the player makes
 
-### 21.1 A character shaped instead of drawn
+### 22.1 A character shaped instead of drawn
 
 The hero, the farmer and the mage can be **shaped**: pick a character on the map,
 and under its sprite there is *How this one looks*. Turn it from *the drawing that
@@ -1039,7 +1126,7 @@ came with the app. An imported sprite, when there is one, wins over the doll, an
 the note says so. A doll blocks the way with its feet, exactly like the hero, and
 walks with its own legs.
 
-### 21.2 The player chooses who walks in
+### 22.2 The player chooses who walks in
 
 A world can hand the hero to the person playing it. *Rules → Opening → Who makes
 the hero*: the hero the world drew, or the player chooses.
@@ -1055,9 +1142,9 @@ come back. A save written before this existed simply brings the world's hero bac
 The recipe wins over everything else: a sprite sheet or a doll the world gave the
 hero steps aside for the person the player asked to be.
 
-## 22. Your own sprites and pictures
+## 23. Your own sprites and pictures
 
-### 22.1 Sprite sheets
+### 23.1 Sprite sheets
 
 Two shapes, one rule, no metadata:
 
@@ -1078,16 +1165,16 @@ retouch one version and keep the other — and **remove** it. Characters wearing
 removed sheet fall back to the built-in drawing, and the card says how many were
 using it.
 
-### 22.2 The title as a logo
+### 23.2 The title as a logo
 
 *Rules → Opening → The title of the menu*: pick a picture, or import one on the
 spot. With no logo the name is drawn in the pixel face of the world; with one, the
 menu shows your logo. A logo that goes missing brings the name back, and the Checks
 tab says what happened.
 
-## 23. Files and formats
+## 24. Files and formats
 
-### 23.1 What the editor keeps
+### 24.1 What the editor keeps
 
 | File | Where | What it is |
 | --- | --- | --- |
@@ -1099,7 +1186,7 @@ tab says what happened.
 There is no Save button because there is nothing to decide: the work is written to
 disk as you go, and restored on launch. **Undo** and **redo** cover the editing.
 
-### 23.2 What an exported game is
+### 24.2 What an exported game is
 
 | Export | File | For |
 | --- | --- | --- |
@@ -1111,7 +1198,7 @@ A handheld cannot snapshot a running JavaScript engine, so a cartridge has no sa
 states: the game saves in its own menu. Details are in
 [RETROARCH.md](RETROARCH.md).
 
-### 23.3 The formats, written down
+### 24.3 The formats, written down
 
 | Document | What it describes |
 | --- | --- |
@@ -1121,7 +1208,7 @@ states: the game saves in its own menu. Details are in
 | [RETROARCH.md](RETROARCH.md) | the cartridge and the cores that run it |
 | [ANDROID.md](ANDROID.md) | the editor on a tablet, and the games exported from it |
 
-## 24. Keyboard, controller and touch
+## 25. Keyboard, controller and touch
 
 The map is usable with a mouse, a keyboard, or a controller in play.
 
@@ -1155,7 +1242,7 @@ The pad on the glass appears in a game running on a phone or a tablet, and in th
 exported page for a phone. A gamepad plugged into the same device works at the
 same time.
 
-## 25. Problems and their answers
+## 26. Problems and their answers
 
 **A window looks wrong, or a panel is empty.** The layout follows the size of the
 window: make it larger, or use a view at a time. Nothing is cut off at any size,
@@ -1193,7 +1280,7 @@ does, and the checks say what was changed.
 installs them when they are missing. The full sequence, including the environment
 variables, is in [ANDROID.md](ANDROID.md).
 
-## 26. How it is built, and how it is tested
+## 27. How it is built, and how it is tested
 
 ```
 src/shared/     the whole brain, no windows anywhere
@@ -1240,7 +1327,7 @@ in `collision.ts` and `art.ts` draws from those very numbers, so a tree cannot l
 like one thing and block like another. The hero collides with its feet, which is
 what lets you stand with your head over the tile in front of you.
 
-### 26.1 The tests
+### 27.1 The tests
 
 ```bash
 npm run typecheck    # strict TypeScript, no errors allowed
@@ -1278,7 +1365,7 @@ portal through the wizard, makes a quest, sets a clock and a journal, walks into
 door in Play mode, writes a song, exports a game file and plays that file — so the
 promise "one file that works" is checked, not assumed.
 
-## 27. Licence and credits
+## 28. Licence and credits
 
 MIT: do what you like with it.
 

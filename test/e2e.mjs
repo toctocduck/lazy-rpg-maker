@@ -390,13 +390,13 @@ async function run(language, port, expected) {
         expected.paint
     )
     check(
-      `${expected.lang}: 13 grounds in the palette`,
-      (await page.evaluate('document.querySelectorAll("#tiles .tile").length')) === 13
+      `${expected.lang}: 14 grounds in the palette`,
+      (await page.evaluate('document.querySelectorAll("#tiles .tile").length')) === 14
     )
     check(
-      `${expected.lang}: 35 assets to place, in four shelves`,
+      `${expected.lang}: 36 assets to place, in four shelves`,
       (await page.evaluate('document.querySelectorAll("#characters .character[data-kind]").length')) ===
-        35
+        36
     )
     check(
       `${expected.lang}: characters, props, vehicles, decorations, then the building presets`,
@@ -468,8 +468,8 @@ async function run(language, port, expected) {
     await page.evaluate('document.getElementById("rules").click()')
     await sleep(250)
     check(
-      `${expected.lang}: the rules window has nine tabs`,
-      (await page.evaluate('document.querySelectorAll(".rules-tabs .tab").length')) === 9
+      `${expected.lang}: the rules window has ten tabs`,
+      (await page.evaluate('document.querySelectorAll(".rules-tabs .tab").length')) === 10
     )
     check(
       `${expected.lang}: one tab is open and the rest are out of the way`,
