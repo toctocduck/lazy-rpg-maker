@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_DOLL } from '../src/shared/doll'
-import type { Project } from '../src/shared/doc'
+import { FONT_STYLES, TEXT_SIZES, type Project } from '../src/shared/doc'
 import { HERO_MOVES, type Fight } from '../src/shared/fight'
 import { createState, type GameState } from '../src/shared/game'
 import {
@@ -437,5 +437,84 @@ describe('the titles of the screens', () => {
     const left = title!.x
     const right = count!.x + widthOf(count!.text)
     expect(Math.abs((left + right) / 2 - theMiddle(1))).toBeLessThanOrEqual(1)
+  })
+})
+
+/**
+ * The faces this program draws itself are painted one rectangle at a time, so
+ * they leave no recorded line to read; what they leave is their ink, a rectangle
+ * a few pixels tall. That is enough to tell where a word sits.
+ */
+function ink(context: Sheet): Box[] {
+  return context.boxes.filter((box) => box.h <= 3 && box.w <= 24)
+}
+
+/** Every face, at every size: the hour must not land on a title. */
+describe('the hour in the menus', () => {
+  const CASES = FONT_STYLES.flatMap((font) => TEXT_SIZES.map((size) => ({ font, size })))
+  const PIXEL = new Set(['pocket', 'pocket-bold', 'pocket-round', 'unscii'])
+
+  it('is written on a line of its own in the journal, in every face and size', () => {
+    for (const { font, size } of CASES) {
+      const sheet = paint(
+        (state, project) => {
+          project.style = { ...project.style, font, size }
+          project.time = { ...project.time, mode: 'game' }
+          state.journalOpen = true
+        },
+        1
+      )
+      const where = `${font} ${size}`
+      const title = sheet.lines.find((line) => line.text === 'JOURNAL')
+      const hour = sheet.lines.find((line) => /^\d\d:\d\d/.test(line.text))
+      if (title && hour) {
+        // One whole line of the face below the title: the two cannot share a row.
+        expect(hour.y - title.y, where).toBeGreaterThanOrEqual(8)
+        continue
+      }
+      // A face drawn a pixel at a time leaves no line to read, only ink. Rows of
+      // ink with a gap between them are words apart; a title and an hour that
+      // share a row are one block of rows, and one block is what this looks for.
+      const rows = [...new Set(ink(sheet).filter((box) => box.y < 72).map((box) => box.y))].sort(
+        (a, b) => a - b
+      )
+      expect(rows.length, where).toBeGreaterThan(4)
+      let blocks = 0
+      let previous: number | undefined
+      for (const row of rows) {
+        if (previous === undefined || row - previous > 1) blocks += 1
+        previous = row
+      }
+      expect(blocks, where).toBeGreaterThanOrEqual(2)
+    }
+  })
+
+  it('sits under the title of the menu, in both styles', () => {
+    // The faces of the system are lines this test can read; the pixel ones are
+    // ink, and the journal above is where that is followed.
+    for (const font of FONT_STYLES.filter((face) => !PIXEL.has(face))) {
+      for (const size of TEXT_SIZES) {
+        for (const style of ['sidebar', 'full'] as const) {
+          const sheet = paint(
+            (state, project) => {
+              project.style = { ...project.style, font, size }
+              project.menu = { ...project.menu, style }
+              project.farm = { ...project.farm, enabled: true }
+              state.pause = { index: 0 }
+            },
+            1
+          )
+          const where = `${font} ${size} ${style}`
+          const title = sheet.lines.find((line) => line.text === 'MENU')
+          const day = sheet.lines.find((line) => line.text.startsWith('Energy '))
+          const first = sheet.lines.find((line) => line.text === 'Bag')
+          expect(title, where).toBeDefined()
+          expect(day, where).toBeDefined()
+          expect(first, where).toBeDefined()
+          expect(day!.y - title!.y, where).toBeGreaterThanOrEqual(8)
+          expect(first!.y - day!.y, where).toBeGreaterThanOrEqual(8)
+        }
+      }
+    }
   })
 })

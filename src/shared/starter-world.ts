@@ -531,7 +531,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'cozy-farm',
     name: 'Cozy Farm',
-    blurb: 'A farm to clear, crops to water, a town that wakes up with you.',
+    blurb: 'A farm to clear, crops to water, hay for the cow and the hen, a town that wakes up with you.',
     soon: false,
     make: createCozyFarmProject
   },

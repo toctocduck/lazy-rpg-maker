@@ -519,6 +519,111 @@ function drawCat(ctx: Ctx, _direction: Direction, step: number): void {
 }
 
 /**
+ * A cow: a dark hairline over a white body, two black ears at the sides of the
+ * head, a pink snout and four black hooves. Facing away it is a rump and a tail,
+ * which is what tells it from the sheep it is not.
+ *
+ * Three colours, so the spots are ink like the ears and the hooves: a cow read
+ * at sixteen pixels needs its ears, its snout and its spots, not shading.
+ */
+function drawCow(ctx: Ctx, direction: Direction, step: number): void {
+  // The whole animal rises and falls by a pixel; the hooves stay where they are,
+  // because a cow that hops is a rabbit.
+  const bob = step === 0 ? 0 : 1
+  if (direction === 'up') {
+    // The rump from behind: the back, one spot, the tail over it, the ears over
+    // the top and the hind hooves under it.
+    rect(ctx, 3, 13 + bob, 10, 9, P.white)
+    rect(ctx, 3, 13 + bob, 10, 1, P.ink)
+    rect(ctx, 4, 15 + bob, 4, 3, P.ink)
+    rect(ctx, 8, 18 + bob, 1, 4, P.ink)
+    rect(ctx, 4, 12 + bob, 2, 1, P.ink)
+    rect(ctx, 10, 12 + bob, 2, 1, P.ink)
+    rect(ctx, 4, 22, 2, 2, P.ink)
+    rect(ctx, 10, 22, 2, 2, P.ink)
+    return
+  }
+  if (direction === 'left' || direction === 'right') {
+    const mirror = direction === 'left'
+    const at = (x: number, w: number): number => (mirror ? 16 - x - w : x)
+    // The barrel with its spot, the tail behind, three legs under it and the
+    // head in front, lower than the back.
+    rect(ctx, at(1, 11), 12 + bob, 11, 10, P.white)
+    rect(ctx, at(1, 11), 12 + bob, 11, 1, P.ink)
+    rect(ctx, at(2, 5), 15 + bob, 5, 3, P.ink)
+    rect(ctx, at(0, 1), 13 + bob, 1, 4, P.ink)
+    rect(ctx, at(2, 2), 22, 2, 2, P.ink)
+    rect(ctx, at(5, 2), 22, 2, 2, P.ink)
+    rect(ctx, at(8, 2), 22, 2, 2, P.ink)
+    rect(ctx, at(11, 4), 9 + bob, 4, 7, P.white)
+    rect(ctx, at(11, 4), 9 + bob, 4, 1, P.ink)
+    rect(ctx, at(11, 1), 8 + bob, 1, 1, P.ink)
+    px(ctx, at(12, 1), 11 + bob, P.ink)
+    rect(ctx, at(13, 2), 13 + bob, 2, 2, P.petalPink)
+    px(ctx, at(14, 1), 13 + bob, P.ink)
+    return
+  }
+  // Facing us: the head with its two ears, then the barrel with the spots.
+  rect(ctx, 4, 8 + bob, 8, 6, P.white)
+  rect(ctx, 4, 8 + bob, 8, 1, P.ink)
+  rect(ctx, 2, 9 + bob, 2, 2, P.ink)
+  rect(ctx, 12, 9 + bob, 2, 2, P.ink)
+  px(ctx, 5, 10 + bob, P.ink)
+  px(ctx, 10, 10 + bob, P.ink)
+  rect(ctx, 5, 12 + bob, 6, 2, P.petalPink)
+  px(ctx, 6, 12 + bob, P.ink)
+  px(ctx, 9, 12 + bob, P.ink)
+  rect(ctx, 3, 14 + bob, 10, 8, P.white)
+  rect(ctx, 4, 15 + bob, 3, 2, P.ink)
+  rect(ctx, 9, 17 + bob, 3, 2, P.ink)
+  rect(ctx, 4, 22, 2, 2, P.ink)
+  rect(ctx, 10, 22, 2, 2, P.ink)
+}
+
+/**
+ * A hen: a white body, a comb of two bumps, an orange beak and orange legs.
+ * Short on purpose — half the height of a person is what tells a hen from a
+ * person at a glance.
+ */
+function drawChicken(ctx: Ctx, direction: Direction, step: number): void {
+  const bob = step === 0 ? 0 : 1
+  if (direction === 'up') {
+    // From behind: the back, the comb over the top of the head, the legs.
+    rect(ctx, 4, 14 + bob, 8, 8, P.white)
+    rect(ctx, 6, 12 + bob, 2, 2, P.petalPink)
+    px(ctx, 9, 12 + bob, P.petalPink)
+    rect(ctx, 5, 22, 1, 2, P.orange)
+    rect(ctx, 10, 22, 1, 2, P.orange)
+    return
+  }
+  if (direction === 'left' || direction === 'right') {
+    const mirror = direction === 'left'
+    const at = (x: number, w: number): number => (mirror ? 16 - x - w : x)
+    // The body, the head in front of it, the comb over the head, the beak
+    // pointing the way it walks and the tail behind.
+    rect(ctx, at(2, 9), 15 + bob, 9, 7, P.white)
+    rect(ctx, at(1, 1), 15 + bob, 1, 2, P.ink)
+    rect(ctx, at(10, 4), 12 + bob, 4, 5, P.white)
+    rect(ctx, at(11, 2), 10 + bob, 2, 2, P.petalPink)
+    rect(ctx, at(13, 2), 13 + bob, 2, 1, P.orange)
+    px(ctx, at(12, 1), 13 + bob, P.ink)
+    rect(ctx, at(3, 1), 21, 1, 3, P.orange)
+    rect(ctx, at(8, 1), 21, 1, 3, P.orange)
+    return
+  }
+  // Facing us: the comb, two eyes over the beak, and the body below.
+  rect(ctx, 6, 9 + bob, 2, 2, P.petalPink)
+  px(ctx, 9, 9 + bob, P.petalPink)
+  rect(ctx, 4, 11 + bob, 8, 5, P.white)
+  px(ctx, 6, 13 + bob, P.ink)
+  px(ctx, 9, 13 + bob, P.ink)
+  rect(ctx, 7, 14 + bob, 2, 1, P.orange)
+  rect(ctx, 3, 16 + bob, 10, 6, P.white)
+  rect(ctx, 5, 22, 1, 2, P.orange)
+  rect(ctx, 10, 22, 1, 2, P.orange)
+}
+
+/**
  * A signpost, standing inside its own cell: the board and the post together take
  * the last sixteen rows, so the thing you see is the thing the hero can reach.
  * Drawn taller, the board sat in the cell above and the action key did nothing
@@ -1141,6 +1246,8 @@ const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
   farmer: drawFarmer,
   mage: drawMage,
   cat: drawCat,
+  cow: drawCow,
+  chicken: drawChicken,
   sign: (ctx) => drawSign(ctx),
   chest: (ctx) => drawChest(ctx),
   crate: (ctx) => drawCrate(ctx),

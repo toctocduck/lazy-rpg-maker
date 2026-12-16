@@ -47,6 +47,12 @@ export interface SaveData {
    * emptied comes back on its own after the hours it was given.
    */
   picked?: Record<string, number>
+  /** The day each animal was fed, and the day it gave its own thing. */
+  fed?: Record<string, number>
+  gathered?: Record<string, number>
+  /** The mornings spent with each person, and the day of the last one. */
+  bonds?: Record<string, number>
+  bondDay?: Record<string, number>
   /** How far each errand had got. */
   quests: Record<string, QuestState>
   /** The hour of the world, in minutes since midnight. */
@@ -339,6 +345,18 @@ export function readSave(data: unknown): SaveData | null {
     }
   }
 
+  const counted = (source: unknown): Record<string, number> => {
+    const seen: Record<string, number> = {}
+    if (!source || typeof source !== 'object') return seen
+    for (const [id, value] of Object.entries(source as Record<string, unknown>)) {
+      if (typeof value === 'number' && Number.isFinite(value) && value >= 0) seen[id] = value
+    }
+    return seen
+  }
+  const fed = counted(raw.fed)
+  const gathered = counted(raw.gathered)
+  const bonds = counted(raw.bonds)
+  const bondDay = counted(raw.bondDay)
   const picked: Record<string, number> = {}
   if (raw.picked && typeof raw.picked === 'object') {
     for (const [id, value] of Object.entries(raw.picked)) {
@@ -399,6 +417,10 @@ export function readSave(data: unknown): SaveData | null {
     purse,
     opened,
     picked,
+    fed,
+    gathered,
+    bonds,
+    bondDay,
     quests,
     minutes: wholeNumber(raw.minutes, 0, 1439) ?? 0,
     day: wholeNumber(raw.day, 1, 999999) ?? 1,
@@ -431,6 +453,10 @@ export function captureSave(state: GameState): SaveData {
     purse: { ...state.purse },
     opened: [...state.opened],
     picked: { ...state.picked },
+    fed: { ...state.fed },
+    gathered: { ...state.gathered },
+    bonds: { ...state.bonds },
+    bondDay: { ...state.bondDay },
     quests: { ...state.quests },
     minutes: state.minutes,
     day: state.day,
@@ -550,6 +576,10 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
 
   // A field that was picked stays picked for as long as it said it would, and
   // a plant that is gone from the world takes its hour with it.
+  state.fed = { ...(data.fed ?? {}) }
+  state.gathered = { ...(data.gathered ?? {}) }
+  state.bonds = { ...(data.bonds ?? {}) }
+  state.bondDay = { ...(data.bondDay ?? {}) }
   const picked: Record<string, number> = {}
   for (const [id, when] of Object.entries(data.picked ?? {})) {
     if (givers.has(id)) picked[id] = when

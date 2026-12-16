@@ -327,6 +327,45 @@ export function createCozyFarmProject(): Project {
         plants: null,
         days: 1,
         price: 0
+      },
+      {
+        id: 'i6',
+        name: t('Hay'),
+        icon: 'leaf',
+        pocket: 'bag',
+        effect: 'message',
+        lines: [t('One armful a day keeps the barn quiet.')],
+        start: 8,
+        job: 'feed',
+        plants: null,
+        days: 1,
+        price: 0
+      },
+      {
+        id: 'i7',
+        name: t('Milk'),
+        icon: 'potion',
+        pocket: 'bag',
+        effect: 'heal',
+        lines: [t('Still warm from the morning.')],
+        start: 0,
+        job: 'none',
+        plants: null,
+        days: 1,
+        price: 6
+      },
+      {
+        id: 'i8',
+        name: t('Egg'),
+        icon: 'gem',
+        pocket: 'bag',
+        effect: 'message',
+        lines: [t('Laid where you were not looking.')],
+        start: 0,
+        job: 'none',
+        plants: null,
+        days: 1,
+        price: 4
       }
     ],
     bag: { ...DEFAULT_BAG, capacity: 20 },
@@ -406,6 +445,12 @@ export function createCozyFarmProject(): Project {
   const seller = place('p1', 'c-seller', 'seller', 14, 12)
   place('p1', 'c-cat', 'cat', 7, 11)
   place('p1', 'c-horse', 'horse', 10, 10)
+  // The two of the barn: a cow and a chicken. Fed in the morning, they give
+  // milk and eggs once a day, which is the loop the quiet games are made of.
+  const cow = place('p1', 'c-cow', 'cow', 15, 11)
+  if (cow) cow.gives = { itemId: 'i7', currencyId: null, count: 1 }
+  const chicken = place('p1', 'c-chicken', 'chicken', 16, 12)
+  if (chicken) chicken.gives = { itemId: 'i8', currencyId: null, count: 1 }
   const sign = place('p1', 'c-sign', 'sign', 13, 13)
   if (sign) {
     sign.lines = [t('The field is east, behind the fence. The house is west.')]

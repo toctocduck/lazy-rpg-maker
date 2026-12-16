@@ -57,6 +57,8 @@ export const CHARACTER_FEET: Record<CharacterKind, Box> = {
   farmer: { x: 5, y: 18, w: 6, h: 6 },
   mage: { x: 4, y: 17, w: 8, h: 7 },
   cat: { x: 4, y: 18, w: 8, h: 6 },
+  cow: { x: 2, y: 21, w: 12, h: 3 },
+  chicken: { x: 4, y: 21, w: 8, h: 3 },
   sign: { x: 7, y: 13, w: 2, h: 11 },
   chest: { x: 2, y: 12, w: 12, h: 12 },
   crate: { x: 3, y: 13, w: 10, h: 11 },

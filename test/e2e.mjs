@@ -394,9 +394,9 @@ async function run(language, port, expected) {
       (await page.evaluate('document.querySelectorAll("#tiles .tile").length')) === 14
     )
     check(
-      `${expected.lang}: 36 assets to place, in four shelves`,
+      `${expected.lang}: 38 assets to place, in four shelves`,
       (await page.evaluate('document.querySelectorAll("#characters .character[data-kind]").length')) ===
-        36
+        38
     )
     check(
       `${expected.lang}: characters, props, vehicles, decorations, then the building presets`,

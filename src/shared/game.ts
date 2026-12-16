@@ -32,6 +32,7 @@ import {
   tileAt,
   type ActorEffect,
   type Character,
+  type CharacterKind,
   type DayPhase,
   type Direction,
   type Portal,
@@ -360,6 +361,12 @@ export interface GameState {
   purse: Record<string, number>
   /** The props whose gift has already been taken: a chest gives once. */
   opened: string[]
+  /** The day each animal was last fed, and the day it last gave its own thing. */
+  fed: Record<string, number>
+  gathered: Record<string, number>
+  /** How many mornings each person has been spoken to, up to ten, and the day. */
+  bonds: Record<string, number>
+  bondDay: Record<string, number>
   /**
    * When each growing thing was picked, in seconds of play, by character id.
    * A crop is back on its own after the hours it was given.
@@ -537,6 +544,10 @@ export function createState(
     bag: startingBag(project),
     purse: startingPurse(project),
     opened: [],
+    fed: {},
+    gathered: {},
+    bonds: {},
+    bondDay: {},
     picked: {},
     bagOpen: false,
     bagIndex: 0,
@@ -943,7 +954,10 @@ export function hoursLeft(state: GameState, project: Project, character: Charact
  */
 export function takeGift(state: GameState, project: Project, character: Character): boolean {
   const gift = character.gives
-  if (!gift || !isRipe(state, project, character)) return false
+  // An animal gives the morning after a meal, and only then: the field of a gift
+  // on a cow is what it has to give, not something to take at once.
+  if (!gift || CHARACTERS[character.kind].animal === true) return false
+  if (!isRipe(state, project, character)) return false
 
   if (gift.itemId) {
     const item = itemById(project, gift.itemId)
@@ -2518,6 +2532,88 @@ function respawnTo(
   }
 }
 
+// ------------------------------ animals and friends --------------------------
+
+/** How many mornings it takes for a neighbour to be a friend, and the most. */
+export const BOND_FRIEND = 5
+export const BOND_MAX = 10
+
+/** The kinds a friendship can be made with: people, not props and not animals. */
+const PEOPLE = new Set<CharacterKind>([
+  'hero',
+  'farmer',
+  'mage',
+  'trainer',
+  'nurse',
+  'doctor',
+  'seller'
+])
+
+/**
+ * The action key on an animal: it eats the feed the hero carries, and the
+ * morning after a meal it gives the thing the world gave it, once a day.
+ *
+ * False when the press is not about the animal, so the key goes on to its lines.
+ */
+function animalAction(state: GameState, project: Project, who: Character): boolean {
+  if (!CHARACTERS[who.kind].animal) return false
+  const fed = state.fed[who.id]
+  // What it gives comes first, as in the barns of the quiet games: the pail in
+  // the morning, the hay after.
+  const give = who.gives
+  if (
+    give &&
+    give.itemId &&
+    fed !== undefined &&
+    fed < state.day &&
+    state.gathered[who.id] !== state.day
+  ) {
+    if (addItem(state, project, give.itemId, give.count) === 'full') {
+      tell(state, t('The bag is full.'))
+      return true
+    }
+    state.gathered[who.id] = state.day
+    const item = itemById(project, give.itemId)
+    tell(state, t('You get {item}.', { item: item ? t(item.name) : give.itemId }))
+    return true
+  }
+  const name = t(CHARACTERS[who.kind].name)
+  if (fed !== state.day) {
+    const feed = firstJob(project, state, 'feed')
+    if (feed) {
+      removeOne(state, feed.id)
+      state.fed[who.id] = state.day
+      tell(state, t('{name} eats it.', { name }))
+      return true
+    }
+    // Nothing in the bag: it says so, instead of a key that looks broken.
+    tell(state, t('{name} has nothing to eat.', { name }))
+    return true
+  }
+  tell(state, t('{name} has nothing more today.', { name }))
+  return true
+}
+
+/**
+ * Talking to a person once a day is what makes a friend, as in the quiet games
+ * of the fields: no menu, no gifts to buy, one word a morning.
+ */
+function bumpBond(state: GameState, who: Character): void {
+  if (!PEOPLE.has(who.kind)) return
+  if (state.bondDay[who.id] === state.day) return
+  state.bondDay[who.id] = state.day
+  const before = state.bonds[who.id] ?? 0
+  const after = Math.min(BOND_MAX, before + 1)
+  state.bonds[who.id] = after
+  if (after === BOND_FRIEND) tell(state, t('You are friends now.'))
+  else if (after === BOND_MAX) tell(state, t('They will not forget you.'))
+}
+
+/** How many people are friends: five mornings or more. */
+export function friendsCount(state: GameState): number {
+  return Object.values(state.bonds).filter((bond) => bond >= BOND_FRIEND).length
+}
+
 // ----------------------------- the fight in the open -------------------------
 
 /** True when the world fights on the map, instead of on a screen of its own. */
@@ -3408,6 +3504,10 @@ export function talk(state: GameState, project: Project): boolean {
   // how you get on it.
   if (who && who.ride && !state.riding) return askToMount(state, who)
   if (who) {
+    // An animal of the farm eats, and the morning after it gives.
+    if (animalAction(state, project, who)) return true
+    // A morning word with a neighbour is worth a little more than the last one.
+    bumpBond(state, who)
     // A chest, a crate, a gem: whatever is inside comes out once.
     if (takeGift(state, project, who)) return true
     // Somebody with an errand to give has three things to say.

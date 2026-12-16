@@ -1793,6 +1793,14 @@ export function issueText(issue: Issue): string {
       return t(
         'This style fights on the map, and no character is set to fight in the open: the world has no fight at all.'
       )
+    case 'animal-no-feed':
+      return t(
+        'There is an animal and nothing to feed it with: give an item the Feed job in the Bag window.'
+      )
+    case 'feed-no-animal':
+      return t(
+        '"{name}" is feed, and no animal eats it: place a cow or a chicken, or set the item back to Nothing.'
+      )
     case 'calm-no-farm':
       return t(
         'This style is played by the farm, and Farming is off: there is no clock, no stamina and no field. Turn it on in the Farm tab, or pick another style.'
@@ -2848,7 +2856,7 @@ export function buildBag(project: Project, handlers: BagHandlers): void {
       handlers.changeItem(item.id, { job: job.value as ItemJob })
     )
     const fieldRow = make('div', 'triple')
-    fieldRow.append(field(t('In a field'), job))
+    fieldRow.append(field(t('What it does on the farm'), job))
     if (item.job === 'seed') {
       const plants = selectOf(
         [

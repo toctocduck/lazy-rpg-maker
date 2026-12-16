@@ -132,7 +132,7 @@ project: change anything in it.
 | --- | --- |
 | **The lazy village** | the demo world: a mage with a conversation, an errand, a chest, a pond, a storeroom behind the front door |
 | **Combat Beasts** | the first hour of a monster-taming game: a town with a lab, a route of tall grass with five wild beasts, turn fights with types and capture, an errand from the professor, its own beast sprite sheet |
-| **Cozy Farm** | a fenced field with crops, a pond, a barn, a cat and a horse, a clock of the game's own, two errands, and the style where the days are the challenge |
+| **Cozy Farm** | a fenced field with crops, a pond, a barn, a cow and a hen with hay to feed them, a cat and a horse, a clock of the game's own, two errands, and the style where the days are the challenge |
 | **Cardteller of the Year** | the same village in two ages, joined by glowing stones, a chest that exists only in the past, a golem to beat there, a song per age |
 
 ## 4. The views
@@ -729,6 +729,7 @@ A tool is an ordinary item with a job, set in the *Bag* window:
 | **A seed: plant it in tilled soil** | plants what it grows into, in the days you set |
 | **A watering can: it waters a crop** | waters the crop in front of the hero |
 | **A hoe: it turns grass into soil** | tills the cell in front of the hero |
+| **Feed: an animal eats it and gives its own thing the next day** | one armful for a cow or a chicken |
 
 The action key does the right thing with what the bag holds, wherever the item
 sits in the pockets: on grass a hoe tills, on soil a seed plants, on a crop a can
@@ -740,7 +741,31 @@ that grows out of it carries **what the market pays**, in coins, so a shop can b
 the turnips the player picked. A seed with nothing to grow into is planted and
 lost, and the checks say so.
 
-### 14.4 Energy and the night
+### 14.4 The animals
+
+A cow and a hen are two characters of the palette. The action key works in this
+order:
+
+- **It gives what the animal has to give**, if the animal ate the day before and
+  has not given today: milk from the cow, an egg from the hen. What it gives is
+  the *What it holds* field of its card, the same field a chest uses.
+- **It feeds the animal**, if the bag holds an item with the **Feed** job: one
+  item is taken and the animal has eaten for the day.
+- **Fed today, it has nothing to give**: it says so, and the day goes on. An
+  animal with no feed in the bag says that instead.
+
+Feed every morning and the animal gives every morning; a day without feed is a
+day without milk or eggs. Two checks look after this: an animal with nothing to
+eat anywhere, and feed with no animal to eat it.
+
+### 14.5 Friends
+
+Every person of the palette can become a friend. A conversation a day raises the
+bond by one, up to ten; at five the hero is told that they are friends, and the
+menu shows how many there are. There are no gifts to buy and no birthdays to
+remember: one word a day.
+
+### 14.6 Energy and the night
 
 - **Energy of a full day**: 30 by default, up to 100. Zero turns energy off and
   work costs nothing; the three costs are hidden while it is zero.
@@ -758,10 +783,11 @@ A night ends in two ways:
 
 Both write the save, and both carry every crop one morning forward.
 
-### 14.5 What the checks say
+### 14.7 What the checks say
 
 The checks catch the farms that cannot work: a seed that grows into nothing, a
-bag where no item has a job, and a farm with no bed anywhere. They are listed in
+bag where no item has a job, a farm with no bed anywhere, an animal with nothing
+to eat, and feed that no animal eats. They are listed in
 *Rules → Checks*, with everything else.
 
 ## 15. Combat
@@ -843,8 +869,9 @@ instead of to a game over.
 The style is played by the farm rules, so the window offers **Turn the farm
 rules on** when they are off, and one click is all it takes. The ordinary farm
 fields — the seasons, the water, the energy costs, the bed — stay in the Farm tab.
-Two pieces of the original game are not here: animals to raise and people to
-befriend. The field, the clock and the stamina are.
+The whole of the original game is here: the field, the clock, the stamina, cows
+and chickens to feed, and the people of the village to befriend one word a day.
+Sections 14.4 and 14.5 have the two.
 
 With the farm rules off, the style has no clock, no stamina and no field, so the
 checks say so plainly and the world plays like a world with no fighting at all.
@@ -892,8 +919,8 @@ it — nothing yet, a line, or a heart back — and how many you begin with. Not
 has a weight: the number that matters is how many *kinds* fit in the bag, which is
 a setting, because "thirty places" is a design decision and not a simulation.
 
-With farming on, an item also has a **job in a field** — nothing, a seed, a can or
-a hoe — and a seed names what it grows into. Section 14.3 has the details.
+With farming on, an item also has a **job on the farm** — nothing, a seed, a can,
+a hoe or feed — and a seed names what it grows into. Section 14.3 has the details.
 
 ### 16.2 Two pockets
 
@@ -941,6 +968,11 @@ stops at its border, because a meadow read through a line of text is a line of
 text somebody has to guess at.
 
 The default of every project is **Pocket** at normal size, in a rounded box.
+
+A project made with an older version of this program opens with a different face,
+the first default it ever had, and is brought up to Pocket the first time it is
+opened. Nothing is lost by the change: the old face is still in the list, and a
+project of the current version that chose it on purpose keeps it.
 
 The four pixel faces carry their own bits: three are drawn by this program, one
 pixel at a time — Pocket thin, Pocket bold, Pocket round, the last one aiming at

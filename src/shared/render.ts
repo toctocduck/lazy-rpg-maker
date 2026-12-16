@@ -51,6 +51,7 @@ import {
   cropKey,
   cropStage,
   cellInFront,
+  friendsCount,
   fightsInTheOpen,
   SHOVE_SECONDS,
   SPARK_SECONDS,
@@ -1453,6 +1454,12 @@ export function farmLines(project: Project, state: GameState): string[] {
   return lines
 }
 
+/** The friends the hero has made, when there are any: one line of the menu. */
+export function friendsLines(state: GameState): string[] {
+  const count = friendsCount(state)
+  return count > 0 ? [`${t('Friends')} ${count}`] : []
+}
+
 function drawPause(
   ctx: CanvasRenderingContext2D,
   project: Project,
@@ -1467,16 +1474,25 @@ function drawPause(
   const sidebar = project.menu.style === 'sidebar'
   const rowHeight = 20
   const pad = 8
-  const lines = farmLines(project, state)
+  const lines = [...farmLines(project, state), ...friendsLines(state)]
 
   if (sidebar) {
+    // The height of every band comes from the font, not from a number picked by
+    // eye: a taller face, a bigger size or a longer clock used to put the lines
+    // of the day on top of the title.
+    ctx.textBaseline = 'top'
+    ctx.textAlign = 'left'
+    useText(ctx, project, 9)
+    const titleLine = lineBox(ctx)
+    useText(ctx, project, 8)
+    const dayStep = lineBox(ctx) + 2
+    const dayBlock = lines.length ? lines.length * dayStep + 4 : 0
+    const header = 6 + titleLine + 6 + dayBlock
     const boxWidth = Math.min(width - pad * 2, 128)
-    const boxHeight = 30 + labels.length * rowHeight + 12 + lines.length * 10
+    const boxHeight = header + labels.length * rowHeight + 8
     const x = pad
     const y = pad
     paintPanel(ctx, x, y, boxWidth, boxHeight, look, look.fill)
-    ctx.textBaseline = 'top'
-    ctx.textAlign = 'left'
     useText(ctx, project, 9)
     ctx.fillStyle = look.speaker
     ctx.textAlign = 'center'
@@ -1488,14 +1504,14 @@ function drawPause(
       ctx.fillStyle = look.body
       ctx.textAlign = 'center'
       lines.forEach((text, index) => {
-        writeText(ctx, text, x + boxWidth / 2, y + 18 + index * 10, boxWidth - 16)
+        writeText(ctx, text, x + boxWidth / 2, y + 6 + titleLine + 6 + index * dayStep, boxWidth - 16)
       })
       ctx.textAlign = 'left'
       ctx.globalAlpha = 1
     }
     useText(ctx, project, 10)
     labels.forEach((label, index) => {
-      const rowY = y + 22 + lines.length * 10 + index * rowHeight
+      const rowY = y + header + index * rowHeight
       if (index === run.index) {
         ctx.globalAlpha = 0.2
         ctx.fillStyle = look.speaker
@@ -1523,22 +1539,25 @@ function drawPause(
   ctx.textBaseline = 'top'
   ctx.textAlign = 'left'
   useText(ctx, project, 13)
+  const titleLine = lineBox(ctx)
   ctx.fillStyle = look.speaker
   ctx.textAlign = 'center'
   writeText(ctx, t('Menu').toUpperCase(), x + boxWidth / 2, y + 10, boxWidth - 24)
   ctx.textAlign = 'left'
+  useText(ctx, project, 9)
+  const dayStep = lineBox(ctx) + 3
+  const dayTop = y + 10 + titleLine + 6
   if (lines.length > 0) {
-    useText(ctx, project, 9)
     ctx.globalAlpha = 0.8
     ctx.fillStyle = look.body
     ctx.textAlign = 'center'
     lines.forEach((text, index) => {
-      writeText(ctx, text, x + boxWidth / 2, y + 26 + index * 12, boxWidth - 24)
+      writeText(ctx, text, x + boxWidth / 2, dayTop + index * dayStep, boxWidth - 24)
     })
     ctx.textAlign = 'left'
     ctx.globalAlpha = 1
   }
-  const header = 40 + Math.max(0, lines.length - 1) * 12
+  const header = dayTop - y + lines.length * dayStep + 6
   const room = boxHeight - header - lineBox(ctx) - 16
   const step = Math.max(13, Math.min(24, labels.length > 0 ? room / labels.length : 24))
   labels.forEach((label, index) => {
@@ -2143,29 +2162,28 @@ function drawJournal(
 
   ctx.textBaseline = 'top'
   ctx.textAlign = 'left'
+  // The hour, on its own line under the title: the journal is also where you look
+  // to know whether it is late, and a clock written beside the title sat on the
+  // title as soon as the face or the size was not the one it was tested with.
+  const hour = project.time.mode !== 'off'
+    ? `${clockText(state.minutes)}  ${t(PHASE_NAMES[currentPhase(state)])}`
+    : ''
   useText(ctx, project, 11)
   ctx.fillStyle = look.speaker
   ctx.textAlign = 'center'
-  writeText(ctx, t('Journal').toUpperCase(), x + boxWidth / 2, y + 8, boxWidth - 20)
-  ctx.textAlign = 'left'
-
-  // The hour, on the right: the journal is also where you look to know whether
-  // it is late. Silent when the world has no clock.
-  if (project.time.mode !== 'off') {
+  writeText(ctx, t('Journal').toUpperCase(), x + boxWidth / 2, y + 8, boxWidth - 24)
+  const titleHeight = lineBox(ctx)
+  if (hour) {
     useText(ctx, project, 10)
     ctx.fillStyle = look.body
     ctx.textAlign = 'right'
-    writeText(ctx, 
-      `${clockText(state.minutes)}  ${t(PHASE_NAMES[currentPhase(state)])}`,
-      x + boxWidth - 10,
-      y + 9
-    )
+    writeText(ctx, hour, x + boxWidth - 10, y + 8 + titleHeight + 2)
     ctx.textAlign = 'left'
   }
 
   useText(ctx, project, 9)
   const rowHeight = 26
-  const top = y + 30
+  const top = y + 30 + (hour ? titleHeight + 4 : 0)
   const bottom = y + boxHeight - lineBox(ctx) - 14
   const visible = Math.max(2, Math.floor((bottom - top) / rowHeight))
 

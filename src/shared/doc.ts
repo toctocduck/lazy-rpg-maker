@@ -73,6 +73,8 @@ export type CharacterKind =
   | 'farmer'
   | 'mage'
   | 'cat'
+  | 'cow'
+  | 'chicken'
   | 'sign'
   | 'chest'
   | 'crate'
@@ -164,6 +166,11 @@ export interface CharacterDefinition {
   /** Where this kind may be placed; 'any' when nothing says otherwise. */
   terrain?: TerrainRule
   /**
+   * True for the animals of a farm: the action key feeds them, and the morning
+   * after a meal they give the thing the world gave them.
+   */
+  animal?: boolean
+  /**
    * The ANIMATED flag: when true, the drawing has two idle frames, shown half a
    * second apart while the thing stands still. Stone and nailed-down furniture
    * stay still; living things, vehicles and loose bits move.
@@ -187,6 +194,24 @@ export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
   },
   mage: { name: 'Mage', solid: true, moves: 'both', lines: ['Were you looking for something?'], animated: true},
   cat: { name: 'Cat', solid: true, moves: 'both', lines: ['Meow.'], animated: true},
+  // The two of the barn. They stay on dry land, they eat what a feed item is,
+  // and the morning after a meal they give their own thing once.
+  cow: {
+    name: 'Cow',
+    solid: true,
+    moves: 'land',
+    lines: ['Moo.'],
+    animated: true,
+    animal: true
+  },
+  chicken: {
+    name: 'Chicken',
+    solid: true,
+    moves: 'land',
+    lines: ['Cluck.'],
+    animated: true,
+    animal: true
+  },
   // Signs, chests, crates and gems are part of the furniture: they are put
   // somewhere and they stay there, and a scene that walks one about is a mistake.
   sign: { name: 'Sign', solid: true, moves: 'still', lines: ['You can write a notice here.'], animated: false},
@@ -380,6 +405,8 @@ export const KIND_CATEGORY: Record<CharacterKind, AssetCategory> = {
   farmer: 'character',
   mage: 'character',
   cat: 'character',
+  cow: 'character',
+  chicken: 'character',
   sign: 'prop',
   chest: 'prop',
   crate: 'prop',
@@ -425,6 +452,8 @@ export const RIDE_SEAT: Record<CharacterKind, number> = {
   farmer: 0,
   mage: 0,
   cat: 0,
+  cow: 0,
+  chicken: 0,
   sign: 0,
   chest: 0,
   crate: 0,
@@ -643,15 +672,16 @@ export const USE_EFFECTS: UseEffect[] = ['nothing', 'message', 'heal']
  * waters, a hoe turns grass into soil; everything else is carried and used from
  * the bag, the way it always was.
  */
-export type ItemJob = 'none' | 'seed' | 'can' | 'hoe'
+export type ItemJob = 'none' | 'seed' | 'can' | 'hoe' | 'feed'
 
-export const ITEM_JOBS: ItemJob[] = ['none', 'seed', 'can', 'hoe']
+export const ITEM_JOBS: ItemJob[] = ['none', 'seed', 'can', 'hoe', 'feed']
 
 export const ITEM_JOB_NAMES: Record<ItemJob, string> = {
   none: 'Nothing to do with a field',
   seed: 'A seed: plant it in tilled soil',
   can: 'A watering can: it waters a crop',
-  hoe: 'A hoe: it turns grass into soil'
+  hoe: 'A hoe: it turns grass into soil',
+  feed: 'Feed: an animal eats it and gives its own thing the next day'
 }
 
 export interface Item {
@@ -2975,6 +3005,8 @@ export type IssueKey =
   | 'farm-no-tools'
   | 'farm-no-bed'
   | 'calm-no-farm'
+  | 'animal-no-feed'
+  | 'feed-no-animal'
   | 'fighter-not-played'
   | 'open-without-fighters'
 
@@ -3092,6 +3124,15 @@ export function checkProject(project: Project): Issue[] {
     // A fight that cannot hurt anybody is a scene, not a fight. The calm style
     // has no fight at all, so it says nothing about hearts.
     issues.push({ level: 'info', key: 'combat-without-hearts', values: { name: system.name } })
+  }
+  const animals = everybody.filter((who) => CHARACTERS[who.kind].animal === true)
+  const feeds = project.items.filter((item) => item.job === 'feed')
+  if (animals.length && !feeds.length) {
+    // An animal with nothing to eat is a drawing of an animal.
+    issues.push({ level: 'info', key: 'animal-no-feed', values: {} })
+  }
+  if (feeds.length && !animals.length) {
+    issues.push({ level: 'info', key: 'feed-no-animal', values: { name: feeds[0].name } })
   }
   const fighters = project.places
     .flatMap((place) => place.characters)
@@ -4451,6 +4492,20 @@ function normalizeRules(data: unknown): Rules {
   }
 }
 
+/**
+ * The style of a project, with one exception that is not a rule: a world written
+ * before 0.44 keeps the old face in its file, because the default of that day was
+ * Mono. Opening it is the only chance to align it, and the field in Rules → Text
+ * puts the old face back in one click. A project of this version is never
+ * touched: whoever chose Mono here meant it.
+ */
+function liftedStyle(data: unknown, version: unknown): Style {
+  const style = normalizeStyle(data)
+  const written = typeof version === 'number' ? version : FORMAT_VERSION
+  if (written < FORMAT_VERSION && style.font === 'mono') style.font = DEFAULT_STYLE.font
+  return style
+}
+
 function normalizeStyle(data: unknown): Style {
   const raw = (data ?? {}) as Partial<Style>
   return {
@@ -4727,7 +4782,7 @@ export function normalizeProject(data: unknown): Project {
     activePlaceId,
     transition: isTransition(raw.transition) ? raw.transition : DEFAULT_TRANSITION,
     rules: normalizeRules(raw.rules),
-    style: normalizeStyle(raw.style),
+    style: liftedStyle(raw.style, raw.version),
     assets,
     pictures,
     scenes,
