@@ -815,7 +815,7 @@ function stepEditor(
     box.append(field(t('Which song'), song))
     if (!project.music.songs.length) {
       box.append(
-        make('p', 'muted', t('There are no songs yet: the music window makes the first one.'))
+        make('p', 'muted', t('No songs yet. The Music window makes the first one.'))
       )
     }
     return box
@@ -1343,7 +1343,7 @@ function drawPortalWizard(
       make(
         'p',
         'muted',
-        t('A means of transport: the player boards, the trip plays, the player arrives.')
+        t('Transport: the player boards, the trip plays, the player arrives.')
       )
     )
   }
@@ -1356,7 +1356,7 @@ function drawPortalWizard(
         make(
           'p',
           'muted',
-          t('A path leaves the picture at the edge of the scene. This cell is inside it.')
+          t('A path leaves from the edge of the scene. This cell is not on the edge.')
         )
       )
     }
@@ -1420,7 +1420,7 @@ function drawPortalWizard(
     })
     body.append(
       make('h3', '', t('Where it comes out')),
-      make('p', 'muted', t('Click on the map, or type the numbers below.')),
+      make('p', 'muted', t('Click the map, or type the numbers below.')),
       preview
     )
 
@@ -1461,7 +1461,7 @@ function drawPortalWizard(
         make(
           'p',
           'warning',
-          t('A ship has an inside of its own. This way in opens onto the scene it stands in.')
+          t('A ship has an inside of its own. This way in opens onto the scene the ship stands in.')
         )
       )
       if (handlers.buildInside) {
@@ -1932,7 +1932,6 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   const panels = rulesTabs(body)
   let panel = panels.water
 
-  panel.append(make('h3', '', t('Water')))
   const water = selectOf(
     WATER_RULES.map((rule) => ({ value: rule, label: waterName(rule) })),
     project.rules.water
@@ -1941,7 +1940,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   panel.append(field(t('When the hero walks into water'), water))
 
   panel = panels.water
-  panel.append(make('h3', '', t('Life and coming back')))
+  panel.append(make('h3', '', t('Health and coming back')))
   const health = selectOf(
     [
       { value: 'none', label: t('No hearts: pure exploration') },
@@ -1986,7 +1985,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       make(
         'p',
         'warning',
-        t('This one is described, not playable yet: the game plays the scene, not the fight.')
+        t('Not playable yet: the game plays its battle scene, without a fight.')
       )
     )
   }
@@ -2003,7 +2002,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     panel.append(how)
   }
   if (system.parts.length) {
-    panel.append(make('p', 'muted', t('What it needs from you:')))
+    panel.append(make('p', 'muted', t('What it needs:')))
     const parts = make('ul', 'parts')
     for (const part of system.parts) parts.append(make('li', '', t(part)))
     panel.append(parts)
@@ -2072,7 +2071,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       'p',
       'muted small-text',
       t(
-        'Stepping onto tall grass can start a fight with one of these. Only the turn-based fighting plays wild encounters.'
+        'A step onto tall grass can start a fight with one of these. Only the turn-based style plays wild encounters.'
       )
     )
   )
@@ -2122,7 +2121,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       'p',
       'muted small-text',
       t(
-        'Off by default: a game without trainers never sees this. A character with a battle scene counts as a trainer, and a beaten one is gone, so it never spots again.'
+        'Off by default. A character with a battle scene counts as a trainer. A beaten trainer is gone, and does not spot the hero again.'
       )
     )
   )
@@ -2148,24 +2147,6 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   )
   intro.addEventListener('change', () => handlers.setTitle('introSceneId', intro.value || null))
 
-  const maker = selectOf(
-    [
-      { value: 'off', label: t('The hero the world drew') },
-      { value: 'on', label: t('The player chooses who walks in') }
-    ],
-    project.rules.playerDoll
-  )
-  maker.dataset.field = 'Hero builder'
-  maker.addEventListener('change', () =>
-    handlers.setRule('playerDoll', maker.value as PlayerDollRule)
-  )
-  panel.append(field(t('Hero builder'), maker))
-  if (project.rules.playerDoll === 'on') {
-    panel.append(
-      make('p', 'muted', t('A new game starts with the hero builder. The recipe is kept in the save.'))
-    )
-  }
-
   const logo = selectOf(
     [
       { value: '', label: t('The name, typed') },
@@ -2181,7 +2162,6 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   logoRow.append(logo, importLogo)
   panel.append(field(t('At the start'), menu, 'The scene the game opens on'))
   panel.append(field(t('After a new game'), intro))
-  panel.append(field(t('The title of the menu'), logoRow))
 
   const opening = openingScene(project)
   if (opening) {
@@ -2202,8 +2182,27 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     panel.append(makeOpening)
   }
 
+  const maker = selectOf(
+    [
+      { value: 'off', label: t('The hero the world drew') },
+      { value: 'on', label: t('The player chooses who walks in') }
+    ],
+    project.rules.playerDoll
+  )
+  maker.dataset.field = 'Hero builder'
+  maker.addEventListener('change', () =>
+    handlers.setRule('playerDoll', maker.value as PlayerDollRule)
+  )
+  panel.append(field(t('The title of the menu'), logoRow))
+  panel.append(field(t('Hero builder'), maker))
+  if (project.rules.playerDoll === 'on') {
+    panel.append(
+      make('p', 'muted', t('A new game opens with the hero builder. The hero is kept in the save.'))
+    )
+  }
+
   panel = panels.time
-  panel.append(make('h3', '', t('The hour, and the journal')))
+  panel.append(make('h3', '', t('The clock')))
   const time = selectOf(
     TIME_MODES.map((mode) => ({ value: mode, label: timeName(mode) })),
     project.time.mode
@@ -2240,12 +2239,25 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     tint.addEventListener('change', () => handlers.setTime('tint', tint.value === 'on'))
     panel.append(field(t('Change the light with the hour'), tint))
   }
+  panel.append(make('h3', '', t('The journal')))
+  const journal = selectOf(
+    [
+      { value: 'on', label: t('Yes: a page with the quests') },
+      { value: 'off', label: t('No journal') }
+    ],
+    project.journal.enabled ? 'on' : 'off'
+  )
+  journal.addEventListener('change', () => handlers.setJournal(journal.value === 'on'))
+  panel.append(field(t('The journal'), journal))
+  if (project.journal.enabled) {
+    panel.append(make('p', 'muted', t('Opened with J. Each errand shows what is still to be done.')))
+  }
+
   // -------------------------------- the farm --------------------------------
   panel = panels.farm
-  panel.append(make('h3', '', t('A field to work')))
   const onFarm = selectOf(
     [
-      { value: 'off', label: t('No: the sun stands still') },
+      { value: 'off', label: t('No: no days, no field') },
       { value: 'on', label: t('Yes: days, seasons and a field') }
     ],
     project.farm.enabled ? 'on' : 'off'
@@ -2256,7 +2268,9 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     make(
       'p',
       'muted',
-      t('Seeds, watering cans and hoes are items with a job, set in the Bag window. Soil is a ground you paint; a hoe turns grass into it while playing.')
+      t(
+        'A seed, a watering can and a hoe are items with a job, set in the Bag window. Soil is a ground of the palette; while playing, a hoe turns grass into it.'
+      )
     )
   )
   if (project.farm.enabled) {
@@ -2300,7 +2314,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
         make(
           'p',
           'muted',
-          t('The lawn and the leaves change colour with the season. Rocks, water, buildings and people keep theirs.')
+          t('Lawn and leaves follow the season. Water, rocks, buildings and people keep their colours.')
         )
       )
     }
@@ -2326,7 +2340,9 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       make(
         'p',
         'muted',
-        t('Zero turns energy off: work costs nothing. When the energy runs out the hero wakes up at home, the next morning.')
+        t(
+          'Zero turns energy off: work costs nothing. At zero energy the hero faints, and wakes at home in the morning.'
+        )
       )
     )
     if (project.farm.energy > 0) {
@@ -2368,23 +2384,11 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       make(
         'p',
         'muted',
-        t('Midnight needs the clock: with the time off, only a bed ends a day.')
+        t('Midnight needs the clock. With no clock, only a bed ends a day.')
       )
     )
   }
 
-  const journal = selectOf(
-    [
-      { value: 'on', label: t('Yes: a page with the quests') },
-      { value: 'off', label: t('No journal') }
-    ],
-    project.journal.enabled ? 'on' : 'off'
-  )
-  journal.addEventListener('change', () => handlers.setJournal(journal.value === 'on'))
-  panel.append(field(t('The journal'), journal))
-  if (project.journal.enabled) {
-    panel.append(make('p', 'muted', t('The player opens it with J: done, waiting, behind.')))
-  }
 
   panel = panels.menu
   panel.append(make('h3', '', t('The menu of the game')))
@@ -2394,7 +2398,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   )
   menuStyle.addEventListener('change', () => handlers.setMenu(menuStyle.value as MenuStyle))
   panel.append(field(t('How the menu opens'), menuStyle))
-  panel.append(make('p', 'muted', t('M or Start: bag, journal, save, load.')))
+  panel.append(make('p', 'muted', t('Opened with M or Start: bag, journal, save, load.')))
 
   panel.append(make('h3', '', t('Zones')))
   const zoneCard = selectOf(
@@ -2473,7 +2477,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       'p',
       'muted',
       t(
-        'Three of the pixel faces are drawn by the maker; the fourth, Unscii, is public domain. No file to download, and the credit is in the README.'
+        'Three pixel faces are drawn by the maker; Unscii is public domain. No font file is needed. The credits are in the README.'
       )
     )
   )
@@ -2490,13 +2494,12 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       'p',
       'muted',
       t(
-        'The finish is applied to every frame the game draws. Eight colours keep the hues and dither the shades between them; four greens turn the picture into a Game Boy screen, sixteen into a SNES one, the whole palette into a GBA one. Clean draws the picture as it is.'
+        'The finish is applied to every frame the game draws: eight colours keep the hues and dither the shades between them, four greens give a Game Boy screen, sixteen a SNES screen, the whole palette a GBA screen. Clean draws the picture as it is.'
       )
     )
   )
 
   panel = panels.music
-  panel.append(make('h3', '', t('Music')))
   const music = selectOf(
     [
       { value: 'off', label: t('Silent: no music') },
@@ -2530,25 +2533,24 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       'p',
       'muted',
       t(
-        'A song is four channels, as many as a handheld had: two pulse, one triangle, one noise. Write it in the music window, then let the world play it, or a scene with a step.'
+        'A song has four channels: two pulse, one triangle, one noise. Write it in the Music window, then set it as the song of the world, or as a step of a scene.'
       )
     )
   )
   if (!project.music.songs.length) {
     panel.append(
-      make('p', 'warning', t('This world has no songs yet. The music window makes the first one.'))
+      make('p', 'warning', t('This world has no songs yet. The Music window makes the first one.'))
     )
   }
 
   const issues = checkProject(project)
   panel = panels.story
-  panel.append(make('h3', '', t('Story')))
   panel.append(
     make(
       'p',
       'muted',
       t(
-        'A flag is one thing the game remembers: a door that was opened, a purse that was filled, a name that was learned. Write the questions in the conversation of whoever asks them.'
+        'A flag is one value the game remembers: yes or no, a number, or a word. The questions that read it are written in the conversations.'
       )
     )
   )
@@ -2565,12 +2567,11 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   }
   if (!project.flags.length) {
     panel.append(
-      make('p', 'muted small-text', t('No flags yet. A world without flags remembers nothing.'))
+      make('p', 'muted small-text', t('No flags yet.'))
     )
   }
 
   panel = panels.checks
-  panel.append(make('h3', '', t('Checks')))
   if (!issues.length) {
     panel.append(make('p', 'muted', t('No problems found.')))
   } else {
@@ -2616,7 +2617,7 @@ export function buildPrefs(prefs: AppPrefs, handlers: PrefsHandlers): void {
   body.append(
     field(t('Theme'), theme),
     swatch,
-    make('p', 'muted', t('The well-known palettes: colours only.'))
+    make('p', 'muted', t('A theme changes colours, not the layout.'))
   )
 }
 
@@ -3276,14 +3277,14 @@ function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
       return field(title, box)
     }
     body.append(
-      make('p', 'muted', t('Three lines, one per stage. Empty is allowed.')),
-      area(t('When they ask'), currentDraft.offer, (text) => {
+      make('p', 'muted', t('One line for each stage. A stage can stay empty.')),
+      area(t('When it is offered'), currentDraft.offer, (text) => {
         if (questDraft) questDraft.offer = text
       }),
-      area(t('While you are at it'), currentDraft.remind, (text) => {
+      area(t('While it is open'), currentDraft.remind, (text) => {
         if (questDraft) questDraft.remind = text
       }),
-      area(t('When you bring it back'), currentDraft.done, (text) => {
+      area(t('When it is done'), currentDraft.done, (text) => {
         if (questDraft) questDraft.done = text
       })
     )

@@ -21,7 +21,7 @@ function stepTitle(index: number): string {
   if (index === 0) return t('Who is here')
   if (index === 1) return t('The look')
   if (index === 2) return t('What they say')
-  return t('The cell')
+  return t('Where they stand')
 }
 
 let step = 0

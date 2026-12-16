@@ -671,10 +671,10 @@ machine a save means *now*.
 ## 14. The farm
 
 *Rules → Farm*. Farming is off in every new project: a world without it has no
-calendar, no seasons and no energy, and the sun stands still. Turning it on gives
-the game four things at once: a calendar, a field, a set of tools and a bed. Each
-of them has its own switch, so a world can take the calendar and leave the
-energy, or keep the field and turn the seasons off.
+days, no seasons and no energy. Turning it on gives the game four things at once:
+a calendar, a field, a set of tools and a bed. Each of them has its own switch, so
+a world can take the calendar and leave the energy, or keep the field and turn the
+seasons off.
 
 The switches are:
 
@@ -788,8 +788,8 @@ is, and nothing else moves.
 ### 15.1 What the window does when you choose one
 
 The tab names the game, draws the mechanic in a small screen that moves while you
-watch it, lists the loop in the order it happens, what it needs from you and which
-art it wants. For the mechanics played in a scene it also offers *Make the battle
+watch it, lists the loop in the order it happens, what it needs and which art it
+wants. For the mechanics played in a scene it also offers *Make the battle
 scene*: a real scene of kind **Battle**, whose steps already fit that family of
 mechanic, to be edited step by step like any other.
 

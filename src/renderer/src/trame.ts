@@ -427,7 +427,7 @@ function drawSide(): void {
   side.append(make('h4', '', t('What it changes')))
   if (!touched.writes.length && node.kind === 'quest') {
     side.append(
-      make('p', 'muted small-text', t('The errand itself: its reward and its three speeches are on the ground, not here.'))
+      make('p', 'muted small-text', t('The errand itself is edited in the Quests window.'))
     )
   } else if (node.changes) {
     // A gift is a field of a character, not an effect: it writes no flag and
@@ -610,7 +610,7 @@ function chainPanel(): HTMLElement {
     make(
       'p',
       'muted small-text',
-      t('A thread is a plot line: a name and a colour. Cards take the colour of their thread; a card without one is grey.')
+      t('A thread is a plot line: a name and a colour. Cards take the colour of their thread.')
     )
   )
   if (!project) return box

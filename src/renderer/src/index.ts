@@ -722,7 +722,7 @@ const handlers: PanelHandlers = {
     const copy = duplicateSheet(state.project, sheetId)
     state.history.commit(state.project)
     if (!copy) {
-      showToast(t('The world already carries {n} sprite sheets.', { n: String(MAX_ASSETS) }))
+      showToast(t('This project already has {n} sprite sheets.', { n: String(MAX_ASSETS) }))
       return
     }
     state.sheet = copy.id
@@ -1557,7 +1557,7 @@ function addPlace(): void {
   state.selectedPortalId = null
   projectReplaced()
   element<HTMLSelectElement>('places').focus()
-  showToast(t('{name} is a new scene: paint it, then a door to reach it.', { name: place.name }))
+  showToast(t('{name} is a new scene. Paint it, then add a door.', { name: place.name }))
 }
 
 function syncPanels(): void {
@@ -1993,7 +1993,7 @@ function firstRunHandlers(): WelcomeHandlers {
   return {
     create(project) {
       replaceProject(project)
-      showToast(t('{name}: a world to fill.', { name: project.name }))
+      showToast(t('{name} is a new project.', { name: project.name }))
     },
     template(templateId, name) {
       const template = TEMPLATES.find((one) => one.id === templateId)
