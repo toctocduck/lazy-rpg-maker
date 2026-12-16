@@ -62,6 +62,10 @@ const browser = await chromium.launch()
 const editor = await browser.newPage({ viewport: { width: 1280, height: 800 } })
 await editor.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' })
 await editor.waitForTimeout(700)
+// The splash of the web build is the first thing on screen, and any click closes
+// it: the start window only appears afterwards.
+await editor.click('#splash-overlay')
+await editor.waitForTimeout(500)
 await editor.evaluate(() => { for (const id of ['start-overlay', 'welcome-overlay']) document.getElementById(id)?.classList.add('hidden') })
 await editor.click('#web-menu')
 await editor.waitForTimeout(200)

@@ -73,6 +73,7 @@ import { THEMES, findTheme, normalizePrefs, type AppPrefs } from '../../shared/p
 import { createEmptyProject, createStarterProject, TEMPLATES } from '../../shared/starter-world'
 import { openWelcome, openTemplatePicker, type WelcomeHandlers } from './welcome'
 import { openStart } from './start'
+import { showSplash } from './splash'
 import type { RecentProject } from '../../shared/recent'
 import { cachedDrawings } from '../../shared/art'
 import type { GameTarget, MenuAction } from '../../shared/api'
@@ -2291,8 +2292,12 @@ async function boot(): Promise<void> {
   }
 
   await loadStarterOrDraft()
-  // The program opens on a way to begin, never on whatever was open last time:
-  // that work is one of the rows, a click away.
+  // In a browser the program opens on the cartridge screen first: it is the only
+  // place a player can be told that a page is about to become a maker, and the
+  // click that closes it is the gesture an audio context asks for anyway.
+  if (!isElectron) await showSplash()
+  // Then a way to begin, never whatever was open last time: that work is one of
+  // the rows, a click away.
   await openStartWindow()
 
   const canvas = element<HTMLCanvasElement>('map')

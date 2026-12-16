@@ -33,6 +33,44 @@ page.on('console', (msg) => {
 await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' })
 await page.waitForTimeout(1500)
 
+// The splash comes first: it is up, it is not blank, and its line breathes.
+const splash = await page.evaluate(() => {
+  const overlay = document.getElementById('splash-overlay')
+  const canvas = document.getElementById('splash')
+  return {
+    shown: !!overlay && !overlay.classList.contains('hidden'),
+    bytes: canvas ? canvas.toDataURL().length : 0,
+    startHidden: document.getElementById('start-overlay')?.classList.contains('hidden')
+  }
+})
+const brightness = async () =>
+  Number(
+    await page.evaluate(() => {
+      const canvas = document.getElementById('splash')
+      const ctx = canvas.getContext('2d')
+      // The whole frame: the title never moves, so any difference is the line
+      // under it breathing.
+      const frame = ctx.getImageData(0, 0, canvas.width, canvas.height)
+      let sum = 0
+      for (let index = 0; index < frame.data.length; index += 4) sum += frame.data[index]
+      return sum
+    })
+  )
+const firstFrame = await brightness()
+await page.waitForTimeout(1100)
+const secondFrame = await brightness()
+console.log('splash:', JSON.stringify({ ...splash, firstFrame, secondFrame }, null, 2))
+const splashOk = splash.shown && splash.startHidden && splash.bytes > 2000 && firstFrame !== secondFrame
+
+// A click closes it, and the start window takes its place.
+await page.click('#splash-overlay')
+await page.waitForTimeout(700)
+const afterSplash = await page.evaluate(() => ({
+  splashHidden: document.getElementById('splash-overlay')?.classList.contains('hidden'),
+  startShown: !document.getElementById('start-overlay')?.classList.contains('hidden')
+}))
+console.log('afterSplash:', JSON.stringify(afterSplash))
+
 const report = await page.evaluate(() => ({
   hasLazy: typeof window.lazy !== 'undefined',
   hasMenu: typeof window.lazyMenu !== 'undefined',
@@ -70,4 +108,15 @@ await page.screenshot({ path: '/tmp/web-editor.png' })
 console.log('errors:', errors.length ? errors : 'none')
 await browser.close()
 server.close()
-process.exit(errors.length === 0 && report.hasLazy && report.webMenuVisible && panelVisible && musicVisible ? 0 : 1)
+process.exit(
+  errors.length === 0 &&
+    splashOk &&
+    afterSplash.splashHidden &&
+    afterSplash.startShown &&
+    report.hasLazy &&
+    report.webMenuVisible &&
+    panelVisible &&
+    musicVisible
+    ? 0
+    : 1
+)

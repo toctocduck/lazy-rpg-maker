@@ -61,6 +61,10 @@ for (const size of SIZES) {
   })
   await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' })
   await page.waitForTimeout(700)
+  // The splash of the web build is the first thing on screen, and any click
+  // closes it: the start window only appears afterwards.
+  await page.click('#splash-overlay')
+  await page.waitForTimeout(500)
   await page.evaluate(() => { for (const id of ['start-overlay', 'welcome-overlay']) document.getElementById(id)?.classList.add('hidden') })
   await page.click('#web-menu')
   await page.waitForTimeout(200)
