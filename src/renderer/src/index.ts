@@ -36,6 +36,7 @@ import {
   duplicateSheet,
   removeSheet,
   normalizeProject,
+  settleRules,
   removeCharacter,
   removePortal,
   removeScene,
@@ -1206,6 +1207,7 @@ const rulesHandlers: RulesHandlers = {
     if (state.project.combat.kind === kind) return
     state.history.begin(state.project)
     state.project.combat.kind = kind
+    settleRules(state.project)
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
     renderCardNow()
@@ -1243,6 +1245,9 @@ const rulesHandlers: RulesHandlers = {
   setTime(key, value) {
     state.history.begin(state.project)
     state.project.time[key] = value
+    // Two rules that cancel each other out are put back on their feet before the
+    // change is written: see settleRules.
+    settleRules(state.project)
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
     scheduleSave()
@@ -1250,6 +1255,7 @@ const rulesHandlers: RulesHandlers = {
   setFarm(key, value) {
     state.history.begin(state.project)
     state.project.farm[key] = value
+    settleRules(state.project)
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
     scheduleSave()

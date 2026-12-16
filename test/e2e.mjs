@@ -475,6 +475,25 @@ async function run(language, port, expected) {
       `${expected.lang}: one tab is open and the rest are out of the way`,
       (await page.evaluate('document.querySelectorAll(".rules-panel:not([hidden])").length')) === 1
     )
+    // The switches of the quiet games are held off while the farm is off, and
+    // the line under each one says which rule is holding it.
+    check(
+      `${expected.lang}: an animal and a friendship wait for the farm`,
+      (await page.evaluate(`(() => {
+        const pick = (field) => [...document.querySelectorAll('.rules-panel select')]
+          .find((one) => one.dataset.field === field)
+        const animals = pick('Animals')
+        const friends = pick('Friends')
+        if (!animals || !friends) return 'missing'
+        return [animals.disabled, animals.value, friends.disabled, friends.value].join(':')
+      })()`)) === 'true:off:true:off'
+    )
+    check(
+      `${expected.lang}: and the window says why`,
+      (await page.evaluate(
+        'document.querySelector(".rules-panel[data-tab=farm]").innerText'
+      )).includes('An animal eats and gives by the farm day, and Farming is off')
+    )
     // The story tab: a flag is a thing the game remembers, and it is written
     // here for the whole project.
     await page.evaluate('document.querySelector(".rules-tabs .tab-story").click()')
@@ -3946,6 +3965,45 @@ async function runCozyFarm(port) {
         (await page.evaluate('document.querySelector(".view[data-view=rules] .rules-panel[data-tab=checks] .muted")?.textContent.trim()')) ===
           'No problems found.'
     )
+    // The rules that hold another rule up. The farm has a clock and a bed, so
+    // both are free; turning the bed off leaves midnight as the only end, and
+    // midnight needs a clock that runs.
+    await page.evaluate('document.querySelector(".view[data-view=rules] .rules-tabs [data-tab=farm]").click()')
+    await sleep(300)
+    await page.evaluate(`(() => {
+      const node = [...document.querySelectorAll('.view[data-view=rules] select')]
+        .find((one) => one.dataset.field === 'A bed ends the day')
+      node.value = 'off'
+      node.dispatchEvent(new Event('change'))
+    })()`)
+    await sleep(500)
+    const heldNight = await page.evaluate(`(() => {
+      const pick = (field) => [...document.querySelectorAll('.view[data-view=rules] select')]
+        .find((one) => one.dataset.field === field)
+      const midnight = pick('Midnight ends the day')
+      const clock = pick('How the day goes by')
+      const off = clock ? [...clock.options].find((one) => one.value === 'off') : null
+      return [midnight.value, midnight.disabled, off ? off.disabled : 'none'].join(':')
+    })()`)
+    check(
+      'farm: with no bed, midnight is held on and the clock cannot stop',
+      heldNight === 'on:true:true',
+      heldNight
+    )
+    check(
+      'farm: and the window says which rule holds it',
+      (await page.evaluate(
+        'document.querySelector(".view[data-view=rules] .rules-panel[data-tab=farm]").innerText'
+      )).includes('The bed is off, so midnight is the only thing that ends a day.')
+    )
+    // The bed goes back on, and the world is the one the template came with.
+    await page.evaluate(`(() => {
+      const node = [...document.querySelectorAll('.view[data-view=rules] select')]
+        .find((one) => one.dataset.field === 'A bed ends the day')
+      node.value = 'on'
+      node.dispatchEvent(new Event('change'))
+    })()`)
+    await sleep(400)
     await page.evaluate('document.querySelector(".view[data-view=rules] .view-back").click()')
     await sleep(400)
 

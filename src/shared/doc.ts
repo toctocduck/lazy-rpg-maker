@@ -857,6 +857,16 @@ export interface FarmConfig {
    * moving, which is the rule of a world with a clock and no sleep.
    */
   midnight: boolean
+  /**
+   * True when the animals of the palette eat and give. They need the farm: the
+   * day and the Feed job are its own.
+   */
+  animals: boolean
+  /**
+   * True when a conversation a day makes a friend of a person. It needs days to
+   * turn over, so it needs the farm or a running clock.
+   */
+  friends: boolean
   /** What a full day of energy is. Zero turns energy off: work costs nothing. */
   energy: number
   /** What tilling, watering and harvesting take out of the hero. */
@@ -873,6 +883,8 @@ export const DEFAULT_FARM: FarmConfig = {
   water: true,
   bed: true,
   midnight: true,
+  animals: true,
+  friends: true,
   energy: 30,
   hoeCost: 2,
   waterCost: 1,
@@ -893,6 +905,92 @@ export const MAX_ENERGY = 100
  */
 export function farmOf(project: Project): FarmConfig {
   return project.farm ?? DEFAULT_FARM
+}
+
+// --------------------------- What cannot be turned off -----------------------
+// Some settings only work together. A day that never ends is a field that never
+// grows, a food that never fills and a friendship that never begins; a farm with
+// no bed and no clock is exactly that. Rather than let a world be built and then
+// complain about it, the settings that have nothing left to keep them alive are
+// held where they are, and the window says why.
+
+/** The settings a world may not move, because another one depends on them. */
+export type LockField =
+  | 'farm.enabled'
+  | 'farm.animals'
+  | 'farm.friends'
+  | 'farm.bed'
+  | 'farm.midnight'
+  | 'time.mode'
+
+export interface RuleLock {
+  field: LockField
+  /** The value the control is held at. */
+  value: 'on' | 'off'
+}
+
+/** True when the clock moves on its own: the only hour a world can count without one. */
+export function clockRuns(project: Project): boolean {
+  return (project.time?.mode ?? 'off') !== 'off'
+}
+
+/** True when a day of the calendar can turn over at all. */
+export function daysTurn(project: Project): boolean {
+  const farm = farmOf(project)
+  if (farm.enabled) return farm.bed || (farm.midnight && clockRuns(project))
+  return clockRuns(project)
+}
+
+/**
+ * The settings the window keeps still, with the reason read from the one that
+ * holds them. Empty in most worlds: these are the corners where two rules cancel
+ * each other out.
+ */
+export function ruleLocks(project: Project): RuleLock[] {
+  const farm = farmOf(project)
+  const locks: RuleLock[] = []
+  // The calm style is played by the farm: with the farm off there is no clock,
+  // no stamina and no field, and the style is only a name. Off is left alone,
+  // because a world that has not turned it on yet has to be able to.
+  if (farm.enabled && project.combat?.kind === 'time-energy') {
+    locks.push({ field: 'farm.enabled', value: 'on' })
+  }
+  // An animal eats the food the farm's day counts, so an animal with no farm has
+  // no morning to give anything.
+  if (!farm.enabled) locks.push({ field: 'farm.animals', value: 'off' })
+  // A friendship counts mornings. With no farm the clock is the only thing that
+  // turns a day over, and with no clock either there is nothing to count.
+  if (!farm.enabled && !clockRuns(project)) locks.push({ field: 'farm.friends', value: 'off' })
+  if (farm.enabled) {
+    // One of the two always has to end the day, or nothing on the farm grows.
+    if (!clockRuns(project)) locks.push({ field: 'farm.bed', value: 'on' })
+    else if (!farm.bed) locks.push({ field: 'farm.midnight', value: 'on' })
+    // With no bed, midnight is the only end there is, and midnight needs a clock.
+    if (!farm.bed) locks.push({ field: 'time.mode', value: 'on' })
+  }
+  return locks
+}
+
+/** The same answer as a question about one field, for the code that writes. */
+export function lockedValue(project: Project, field: LockField): 'on' | 'off' | null {
+  const lock = ruleLocks(project).find((one) => one.field === field)
+  return lock ? lock.value : null
+}
+
+/**
+ * Puts a world back on its feet after a rule has changed: a farm whose clock has
+ * stopped keeps its bed, and a farm without a bed keeps midnight. Two lines, run
+ * on every change and on every project that comes back from a file, so a world
+ * written by hand cannot end up with days that never turn.
+ */
+export function settleRules(project: Project): void {
+  const farm = project.farm
+  if (!farm || !farm.enabled) return
+  if (!clockRuns(project)) {
+    farm.bed = true
+    return
+  }
+  if (!farm.bed) farm.midnight = true
 }
 
 /**
@@ -3125,13 +3223,18 @@ export function checkProject(project: Project): Issue[] {
     // has no fight at all, so it says nothing about hearts.
     issues.push({ level: 'info', key: 'combat-without-hearts', values: { name: system.name } })
   }
-  const animals = everybody.filter((who) => CHARACTERS[who.kind].animal === true)
+  // Only a world that feeds its animals is asked about the food: with the switch
+  // off a cow is scenery, and a bag of hay is a bag of hay.
+  const animalsWork = farmOf(project).enabled && farmOf(project).animals
+  const animals = animalsWork
+    ? everybody.filter((who) => CHARACTERS[who.kind].animal === true)
+    : []
   const feeds = project.items.filter((item) => item.job === 'feed')
   if (animals.length && !feeds.length) {
     // An animal with nothing to eat is a drawing of an animal.
     issues.push({ level: 'info', key: 'animal-no-feed', values: {} })
   }
-  if (feeds.length && !animals.length) {
+  if (animalsWork && feeds.length && !animals.length) {
     issues.push({ level: 'info', key: 'feed-no-animal', values: { name: feeds[0].name } })
   }
   const fighters = project.places
@@ -4427,6 +4530,8 @@ function normalizeFarm(data: unknown): FarmConfig {
     seasons: raw.seasons !== false,
     bed: raw.bed !== false,
     midnight: raw.midnight !== false,
+    animals: raw.animals !== false,
+    friends: raw.friends !== false,
     energy: wholeNumber(raw.energy, DEFAULT_FARM.energy, 0, MAX_ENERGY),
     hoeCost: wholeNumber(raw.hoeCost, DEFAULT_FARM.hoeCost, 0, 10),
     waterCost: wholeNumber(raw.waterCost, DEFAULT_FARM.waterCost, 0, 10),
@@ -4804,5 +4909,8 @@ export function normalizeProject(data: unknown): Project {
   // The whole world is in hand now: a gate that names something that is not
   // here is dropped, rather than kept as a promise nobody can keep.
   pruneGates(project)
+  // A file written by an older version, or by hand, may carry a farm with no way
+  // for a day to end: the day is put back before anything reads it.
+  settleRules(project)
   return project
 }

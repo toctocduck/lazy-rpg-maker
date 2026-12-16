@@ -28,6 +28,7 @@ import {
   GRASS,
   MAX_SEASON_DAYS,
   farmOf,
+  daysTurn,
   type ItemJob,
   tileAt,
   type ActorEffect,
@@ -1409,7 +1410,8 @@ export function nextDay(state: GameState, project: Project, slept: boolean): voi
     if (!needsWater || crop.watered === previous) crop.grown += 1
     crop.watered = 0
   }
-  const full = farmOf(project).energy
+  const farm = farmOf(project)
+  const full = farm.enabled ? farm.energy : 0
   state.energy = full > 0 ? (slept ? full : Math.max(1, Math.round(full / 2))) : 0
   state.minutes = slept ? 6 * 60 : 0
   const home = state.home
@@ -1555,7 +1557,11 @@ export function advanceClock(
     // Midnight turns the day over: the crops grow and the morning finds the
     // hero awake, with half the energy a night would have given. A world that
     // turned the rule off keeps counting the hours instead.
-    if (next >= 1440 && farmOf(project).enabled && farmOf(project).midnight) {
+    // A world of the fields turns the day at midnight when its rules say so. A
+    // world with no farm still counts its days, so that a friendship and the
+    // journal have a morning to talk about: midnight is its only end.
+    const turnsAtMidnight = farmOf(project).enabled ? farmOf(project).midnight : true
+    if (next >= 1440 && turnsAtMidnight) {
       nextDay(state, project, false)
     }
     return
@@ -2557,6 +2563,9 @@ const PEOPLE = new Set<CharacterKind>([
  */
 function animalAction(state: GameState, project: Project, who: Character): boolean {
   if (!CHARACTERS[who.kind].animal) return false
+  // The animals eat the day the farm counts: switch it off and they are part of
+  // the scenery, which is what a world with no farm asks for.
+  if (!farmOf(project).enabled || !farmOf(project).animals) return false
   const fed = state.fed[who.id]
   // What it gives comes first, as in the barns of the quiet games: the pail in
   // the morning, the hay after.
@@ -2595,11 +2604,22 @@ function animalAction(state: GameState, project: Project, who: Character): boole
 }
 
 /**
+ * True when this world counts friendships: the switch is on, and there is a day
+ * to count them in — either the farm's calendar or a clock of its own.
+ */
+export function friendshipRuns(project: Project): boolean {
+  const farm = farmOf(project)
+  if (!farm.friends) return false
+  return daysTurn(project)
+}
+
+/**
  * Talking to a person once a day is what makes a friend, as in the quiet games
  * of the fields: no menu, no gifts to buy, one word a morning.
  */
-function bumpBond(state: GameState, who: Character): void {
+function bumpBond(state: GameState, project: Project, who: Character): void {
   if (!PEOPLE.has(who.kind)) return
+  if (!friendshipRuns(project)) return
   if (state.bondDay[who.id] === state.day) return
   state.bondDay[who.id] = state.day
   const before = state.bonds[who.id] ?? 0
@@ -3507,7 +3527,7 @@ export function talk(state: GameState, project: Project): boolean {
     // An animal of the farm eats, and the morning after it gives.
     if (animalAction(state, project, who)) return true
     // A morning word with a neighbour is worth a little more than the last one.
-    bumpBond(state, who)
+    bumpBond(state, project, who)
     // A chest, a crate, a gem: whatever is inside comes out once.
     if (takeGift(state, project, who)) return true
     // Somebody with an errand to give has three things to say.

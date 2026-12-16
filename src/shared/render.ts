@@ -52,6 +52,7 @@ import {
   cropStage,
   cellInFront,
   friendsCount,
+  friendshipRuns,
   fightsInTheOpen,
   SHOVE_SECONDS,
   SPARK_SECONDS,
@@ -1454,8 +1455,9 @@ export function farmLines(project: Project, state: GameState): string[] {
   return lines
 }
 
-/** The friends the hero has made, when there are any: one line of the menu. */
-export function friendsLines(state: GameState): string[] {
+/** The friends the hero has made, when the world counts them: one line of the menu. */
+export function friendsLines(project: Project, state: GameState): string[] {
+  if (!friendshipRuns(project)) return []
   const count = friendsCount(state)
   return count > 0 ? [`${t('Friends')} ${count}`] : []
 }
@@ -1474,7 +1476,7 @@ function drawPause(
   const sidebar = project.menu.style === 'sidebar'
   const rowHeight = 20
   const pad = 8
-  const lines = [...farmLines(project, state), ...friendsLines(state)]
+  const lines = [...farmLines(project, state), ...friendsLines(project, state)]
 
   if (sidebar) {
     // The height of every band comes from the font, not from a number picked by

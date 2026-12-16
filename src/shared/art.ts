@@ -765,13 +765,16 @@ function drawDecoCone(ctx: Ctx): void {
 }
 
 function drawDecoWindow(ctx: Ctx): void {
-  // Hung on a wall cell: frame, glass, crossbar, sill.
-  rect(ctx, 3, 4, 10, 13, P.woodDark)
-  rect(ctx, 4, 5, 8, 11, P.waterLit)
-  rect(ctx, 7, 5, 2, 11, P.woodDark)
-  rect(ctx, 4, 9, 8, 2, P.woodDark)
-  rect(ctx, 5, 6, 3, 2, P.white)
-  rect(ctx, 2, 17, 12, 2, P.plaster)
+  // Hung on a wall cell: frame, glass, crossbar, sill. A character is drawn with
+  // its feet on the last row of the cell, so the window has to fill the bottom
+  // sixteen rows and no more: drawn higher, it hangs over the row above, and on
+  // a house that row is the roof.
+  rect(ctx, 3, 9, 10, 13, P.woodDark)
+  rect(ctx, 4, 10, 8, 11, P.waterLit)
+  rect(ctx, 7, 10, 2, 11, P.woodDark)
+  rect(ctx, 4, 14, 8, 2, P.woodDark)
+  rect(ctx, 5, 11, 3, 2, P.white)
+  rect(ctx, 2, 22, 12, 2, P.plaster)
 }
 
 // --------------------------------- furniture ---------------------------------

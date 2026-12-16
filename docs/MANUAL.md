@@ -743,8 +743,11 @@ lost, and the checks say so.
 
 ### 14.4 The animals
 
-A cow and a hen are two characters of the palette. The action key works in this
-order:
+A cow and a hen are two characters of the palette, and **Animals** in *Rules →
+Farm* decides whether they are part of the world or part of the scenery. It is
+held off while Farming is off: an animal eats and gives by the farm day.
+
+The action key works in this order:
 
 - **It gives what the animal has to give**, if the animal ate the day before and
   has not given today: milk from the cow, an egg from the hen. What it gives is
@@ -760,10 +763,13 @@ eat anywhere, and feed with no animal to eat it.
 
 ### 14.5 Friends
 
-Every person of the palette can become a friend. A conversation a day raises the
-bond by one, up to ten; at five the hero is told that they are friends, and the
-menu shows how many there are. There are no gifts to buy and no birthdays to
-remember: one word a day.
+Every person of the palette can become a friend, while **Friends** in *Rules →
+Farm* is on. A conversation a day raises the bond by one, up to ten; at five the
+hero is told that they are friends, and the menu shows how many there are. There
+are no gifts to buy and no birthdays to remember: one word a day.
+
+A friendship is counted in mornings, so it needs a day that turns over: the farm,
+or a clock of its own. With neither, the switch is held off.
 
 ### 14.6 Energy and the night
 
@@ -780,6 +786,11 @@ A night ends in two ways:
   floor beside the bed becomes home for the following mornings.
 - **Midnight**, when the clock is on: the day turns where the hero stands, and
   half of the energy comes back.
+
+One of the two is always left standing, because a day that never ends is a field
+that never grows. With the clock off the bed is held on; with the bed off,
+midnight is held on and the clock cannot be turned off. Section 20.4 has the
+whole list.
 
 Both write the save, and both carry every crop one morning forward.
 
@@ -1157,7 +1168,7 @@ numbers, not recordings.
 ## 20. The Rules window and the checks
 
 *Rules* holds what belongs to the **project**: how the world behaves, once, instead
-of in every corner of the map. It is nine tabs, so no single scroll is longer than
+of in every corner of the map. It is ten tabs, so no single scroll is longer than
 a screen.
 
 | Tab | What is in it |
@@ -1166,6 +1177,7 @@ a screen.
 | **Combat** | the mechanic of the world, wild encounters, the battle scenes |
 | **Opening** | the menu, the introduction scene, the logo of the title, who makes the hero |
 | **Time** | the clock, the hour a new game starts at, the light, the journal |
+| **Farm** | farming on or off, the animals and the friendships, the calendar, water, energy, the night |
 | **Menu** | the look of the menu of the game: side panel or whole screen |
 | **Text** | box, font, size and colour; the finish of the picture; the zone card and its length |
 | **Music** | music on or off, the tune a new game starts with, the instruments |
@@ -1197,8 +1209,27 @@ an edge portal that is not on an edge, hearts in a world where nothing can cause
 them, drowning that sends you back to the start of the map however far you had
 walked, a scene no portal can reach.
 
-Nothing is blocked: you are told, and you decide. The Rules button grows a red dot
-when there is an error.
+A check never stops you: it tells you, and you decide. The Rules button grows a
+red dot when there is an error.
+
+### 20.4 What cannot be turned off
+
+A few rules hold another one up. Where one setting would leave another with
+nothing to work with, the window keeps it still: the control is greyed, and the
+line under it says which rule is holding it.
+
+| Held | While | Because |
+| --- | --- | --- |
+| **Farming** | the style is *Days, stamina and no enemies* | that style is played by the farm |
+| **Animals** | Farming is off | an animal eats and gives by the farm day |
+| **Friends** | Farming is off and the clock is off | nothing turns the day over, and a friendship counts mornings |
+| **A bed ends the day** | the clock is off | sleeping is the only way a day ends |
+| **Midnight ends the day** | the bed is off, and a clock runs | midnight is the only way a day ends |
+| **The clock** (its answer *off*) | the farm has no bed | the clock has to run for midnight to come |
+
+A world that arrives without them — saved by an older version, or written by hand
+— is put back on its feet when it is opened: a farm with no clock keeps its bed,
+and a farm with no bed keeps midnight.
 
 ## 21. Preferences
 

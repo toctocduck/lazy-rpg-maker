@@ -3731,10 +3731,12 @@ describe('the opening, the menu and the saves', () => {
     expect(farmLines(seasonal, endlessState)).toEqual(['Autumn 1', 'Energy 30/30'])
 
     // Beds off: a bed is furniture, so the action key does not end the day and
-    // no bed becomes home.
+    // no bed becomes home. The world keeps a clock, because a farm with no bed
+    // and no clock would have no way for a day to end (see test/locks.test.ts).
     const noBeds = normalizeProject({
       name: 'No beds',
       map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      time: { mode: 'game', startHour: 9, daySeconds: 300, tint: false },
       farm: { enabled: true, bed: false },
       characters: [
         { id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] },

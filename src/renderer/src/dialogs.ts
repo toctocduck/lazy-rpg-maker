@@ -104,7 +104,10 @@ import {
   MAX_SEASON_DAYS,
   MIN_SEASON_DAYS,
   SEASONS,
-  SEASON_NAMES
+  SEASON_NAMES,
+  ruleLocks,
+  type LockField,
+  type RuleLock
 } from '../../shared/doc'
 import { AI_SITES, DEFAULT_AI } from '../../shared/ai'
 import { combatDemo } from './combat-demo'
@@ -1952,6 +1955,22 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   const panels = rulesTabs(body)
   let panel = panels.water
 
+  // The rules that hold another rule up. A control that cannot move is disabled
+  // and says why underneath, so nobody is left guessing at a dead switch.
+  const locks = ruleLocks(project)
+  const heldBy = (field: LockField): RuleLock | null =>
+    locks.find((one) => one.field === field) ?? null
+  const hold = (control: HTMLSelectElement | HTMLInputElement, field: LockField): void => {
+    const lock = heldBy(field)
+    if (!lock) return
+    control.disabled = true
+    control.title = lockText(lock)
+  }
+  const holdNote = (target: HTMLElement, field: LockField): void => {
+    const lock = heldBy(field)
+    if (lock) target.append(make('p', 'muted', lockText(lock)))
+  }
+
   const water = selectOf(
     WATER_RULES.map((rule) => ({ value: rule, label: waterName(rule) })),
     project.rules.water
@@ -2253,7 +2272,12 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     project.time.mode
   )
   time.addEventListener('change', () => handlers.setTime('mode', time.value as TimeMode))
+  if (heldBy('time.mode')) {
+    const never = [...time.options].find((option) => option.value === 'off')
+    if (never) never.disabled = true
+  }
   panel.append(field(t('How the day goes by'), time))
+  holdNote(panel, 'time.mode')
   if (project.time.mode !== 'off') {
     panel.append(
       make('p', 'muted', t('Morning 4:00 to 9:59, day 10:00 to 17:59, night 18:00 to 3:59.'))
@@ -2308,7 +2332,9 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     project.farm.enabled ? 'on' : 'off'
   )
   onFarm.addEventListener('change', () => handlers.setFarm('enabled', onFarm.value === 'on'))
+  hold(onFarm, 'farm.enabled')
   panel.append(field(t('Farming'), onFarm))
+  holdNote(panel, 'farm.enabled')
   panel.append(
     make(
       'p',
@@ -2318,6 +2344,42 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       )
     )
   )
+
+  // The two halves of the quiet games that hang on the day: an animal eats and
+  // gives by it, and a friendship counts the mornings. Both are shown even when
+  // the farm is off, so the mechanic is visible where a person would look.
+  const animalsHeld = heldBy('farm.animals')
+  const animals = selectOf(
+    [
+      { value: 'on', label: t('Yes: they eat the feed, and give the morning after') },
+      { value: 'off', label: t('No: a cow and a hen are scenery') }
+    ],
+    project.farm.animals && !animalsHeld ? 'on' : 'off'
+  )
+  animals.addEventListener('change', () => handlers.setFarm('animals', animals.value === 'on'))
+  hold(animals, 'farm.animals')
+  panel.append(field(t('Animals'), animals))
+  holdNote(panel, 'farm.animals')
+  panel.append(
+    make(
+      'p',
+      'muted',
+      t('An animal gives what its card says it holds. Feed is a job of an item, set in the Bag window.')
+    )
+  )
+  const friendsHeld = heldBy('farm.friends')
+  const friends = selectOf(
+    [
+      { value: 'on', label: t('Yes: one conversation a day, and five makes a friend') },
+      { value: 'off', label: t('No: a conversation is only a conversation') }
+    ],
+    project.farm.friends && !friendsHeld ? 'on' : 'off'
+  )
+  friends.addEventListener('change', () => handlers.setFarm('friends', friends.value === 'on'))
+  hold(friends, 'farm.friends')
+  panel.append(field(t('Friends'), friends))
+  holdNote(panel, 'farm.friends')
+
   if (project.farm.enabled) {
     panel.append(make('h3', '', t('The calendar')))
     const seasons = selectOf(
@@ -2413,7 +2475,9 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       project.farm.bed ? 'on' : 'off'
     )
     bed.addEventListener('change', () => handlers.setFarm('bed', bed.value === 'on'))
+    hold(bed, 'farm.bed')
     panel.append(field(t('A bed ends the day'), bed))
+    holdNote(panel, 'farm.bed')
     const midnight = selectOf(
       [
         { value: 'on', label: t('Yes: the day turns, with half the energy back') },
@@ -2424,7 +2488,9 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     midnight.addEventListener('change', () =>
       handlers.setFarm('midnight', midnight.value === 'on')
     )
+    hold(midnight, 'farm.midnight')
     panel.append(field(t('Midnight ends the day'), midnight))
+    holdNote(panel, 'farm.midnight')
     panel.append(
       make(
         'p',
@@ -2626,6 +2692,28 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       list.append(item)
     }
     panel.append(list)
+  }
+}
+
+/**
+ * Why a control is held still: one sentence, read by the person who just tried to
+ * move it. The reasons live here with the rest of the window's words, not in the
+ * data.
+ */
+export function lockText(lock: RuleLock): string {
+  switch (lock.field) {
+    case 'farm.enabled':
+      return t('This style is played by the farm: while it is chosen, the farm rules stay on.')
+    case 'farm.animals':
+      return t('An animal eats and gives by the farm day, and Farming is off: turn it on to use this.')
+    case 'farm.friends':
+      return t('A friendship counts the mornings, and nothing turns the day over: turn Farming on, or give the world a clock.')
+    case 'farm.bed':
+      return t('The clock is off, so a bed is the only thing that ends a day.')
+    case 'farm.midnight':
+      return t('The bed is off, so midnight is the only thing that ends a day.')
+    case 'time.mode':
+      return t('The farm has no bed, so the clock has to run: midnight is the only thing that ends a day.')
   }
 }
 

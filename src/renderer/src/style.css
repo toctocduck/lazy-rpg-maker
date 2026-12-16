@@ -75,6 +75,13 @@ select:focus {
   border-color: var(--mint);
 }
 
+/* A control the rules hold still: the note under it says which rule holds it. */
+select:disabled,
+input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 input::placeholder,
 textarea::placeholder {
   color: var(--muted);
