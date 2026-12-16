@@ -83,6 +83,13 @@ export function foeHpOf(kind: CharacterKind): number {
 
 export type FightPhase = 'menu' | 'won' | 'lost' | 'caught' | 'ran'
 
+/**
+ * How the fight is played. `turns` is the menu of four moves, one against one;
+ * `cursor` is the first-person bar: the player presses once, and where the mark
+ * is decides the damage.
+ */
+export type FightMode = 'turns' | 'cursor'
+
 export interface Fight {
   /** The character being fought, by id. "wild" for a wild encounter. */
   foeId: string
@@ -108,6 +115,12 @@ export interface Fight {
   turn: number
   /** The keys as they were last read, so a held key moves the cursor once. */
   pressed: { up: boolean; down: boolean }
+  /** How this one is played. A fight written by hand without it is in turns. */
+  mode?: FightMode
+  /** Where the mark of a cursor fight is, from 0 to 1 of the bar. */
+  cursor?: number
+  /** Which way the mark is going. */
+  cursorWay?: 1 | -1
 }
 
 /** The menu under a fight: the four moves, a ball, and running away. */
@@ -135,6 +148,7 @@ export function catchChance(fight: Fight): number {
 }
 
 export type FightEvent =
+  | { kind: 'marker'; grade: CursorGrade }
   | { kind: 'hero'; move: FightMove; hurt: number; note: string | null }
   | { kind: 'foe'; move: FightMove; hurt: number }
   | { kind: 'caught' }
@@ -193,6 +207,97 @@ export function playTurn(fight: Fight, roll: number): FightEvent[] {
   if (fight.heroHp <= 0) {
     fight.phase = 'lost'
     events.push({ kind: 'lost' })
+  } else {
+    fight.turn += 1
+  }
+  return events
+}
+
+// ------------------------------ The cursor fight -----------------------------
+// One press, and where the mark was. The window sits on the middle of the bar
+// and the mark crosses it faster with every turn, so a fight that drags on asks
+// for a steadier hand. A hit costs the foe two points, a hit on the middle
+// three, and a miss lets the foe answer.
+
+/** The middle of the bar: the best place to press. */
+export const CURSOR_MIDDLE = 0.5
+/** Half the width of the window, as a share of the bar. */
+export const CURSOR_ZONE = 0.16
+/** How fast the mark crosses the bar, in bars per second, on the first turn. */
+export const CURSOR_SPEED = 0.9
+/** How much faster it goes on each turn after the first, and the most it goes. */
+const CURSOR_STEP = 0.12
+const CURSOR_TOP = 1.6
+
+export function cursorSpeedOf(fight: Fight): number {
+  return Math.min(CURSOR_TOP, CURSOR_SPEED + CURSOR_STEP * Math.max(0, fight.turn - 1))
+}
+
+/** Where the mark is: the middle of the bar until the fight moves it. */
+export function cursorAt(fight: Fight): number {
+  return fight.cursor ?? CURSOR_MIDDLE
+}
+
+/** Moves the mark for the time that passed, bouncing off the two ends. */
+export function advanceCursor(fight: Fight, seconds: number): void {
+  if (fight.mode !== 'cursor' || fight.phase) return
+  const way = fight.cursorWay ?? 1
+  let at = cursorAt(fight) + way * cursorSpeedOf(fight) * seconds
+  let next: 1 | -1 = way
+  if (at > 1) {
+    at = 2 - at
+    next = -1
+  } else if (at < 0) {
+    at = -at
+    next = 1
+  }
+  fight.cursor = Math.min(1, Math.max(0, at))
+  fight.cursorWay = next
+}
+
+export type CursorGrade = 'perfect' | 'hit' | 'miss'
+
+/** How good the press was, from how far the mark was from the middle. */
+export function cursorGrade(fight: Fight): CursorGrade {
+  const away = Math.abs(cursorAt(fight) - CURSOR_MIDDLE)
+  // The middle half of the window is the clean hit: a press aimed there has a
+  // third of a second even when the mark is at its fastest.
+  if (away <= CURSOR_ZONE * 0.5) return 'perfect'
+  if (away <= CURSOR_ZONE) return 'hit'
+  return 'miss'
+}
+
+/**
+ * Plays the one press of a cursor fight and says what happened. The caller turns
+ * the events into words, exactly as it does for a turn.
+ */
+export function playCursorTurn(fight: Fight, roll: number): FightEvent[] {
+  const grade = cursorGrade(fight)
+  const events: FightEvent[] = [{ kind: 'marker', grade }]
+  if (grade === 'miss') {
+    const answer = foeMoveOf(fight.foeType)
+    const hurt = fight.heroHeart ? 1 : damageOf(answer, 'normal', roll)
+    fight.heroHp = Math.max(0, fight.heroHp - hurt)
+    events.push({ kind: 'foe', move: answer, hurt })
+    if (fight.heroHp <= 0) {
+      fight.phase = 'lost'
+      events.push({ kind: 'lost' })
+    } else {
+      fight.turn += 1
+    }
+    return events
+  }
+  const hurt = grade === 'perfect' ? 3 : 2
+  fight.foeHp = Math.max(0, fight.foeHp - hurt)
+  events.push({
+    kind: 'hero',
+    move: { name: grade === 'perfect' ? 'Clean hit' : 'Hit', type: 'normal', power: hurt },
+    hurt,
+    note: null
+  })
+  if (fight.foeHp <= 0) {
+    fight.phase = 'won'
+    events.push({ kind: 'won' })
   } else {
     fight.turn += 1
   }

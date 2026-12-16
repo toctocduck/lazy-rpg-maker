@@ -2063,6 +2063,36 @@ async function run(language, port, expected) {
       `${expected.lang}: the loop is written in the order it happens`,
       (await page.evaluate('document.querySelectorAll("#rules-body .how li").length')) >= 2
     )
+    // The fight of the sliding mark is played with one press: the window has no
+    // note under it, and the loop is the three steps of that press.
+    const cursorShown = await page.evaluate(`(() => {
+      const select = [...document.querySelectorAll('#rules-body select')].find((one) => one.dataset.field === 'Fighting style')
+      if (!select) return false
+      select.value = 'cursor-timing'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+      return true
+    })()`)
+    await sleep(700)
+    // The warning of the window may also hold a check of the world: what counts
+    // here is that this mechanic carries no "not playable" note.
+    const cursorWarnings = await page.evaluate(
+      '[...document.querySelectorAll("#rules-body .warning")].map((one) => one.textContent).join(" | ")'
+    )
+    check(
+      `${expected.lang}: the fight of the sliding mark is played, not only described`,
+      cursorShown === true &&
+        !/Not playable/.test(cursorWarnings) &&
+        (await page.evaluate('document.querySelectorAll("#rules-body .how li").length')) === 3,
+      `warnings ${cursorWarnings}`
+    )
+    await page.evaluate(`(() => {
+      const select = [...document.querySelectorAll('#rules-body select')].find((one) => one.dataset.field === 'Fighting style')
+      if (select) {
+        select.value = 'turn-types'
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+      }
+    })()`)
+    await sleep(700)
     check(
       `${expected.lang}: it makes the battle scene for you`,
       await page.evaluate(`(() => {
@@ -2237,6 +2267,10 @@ async function run(language, port, expected) {
       })()`)
 
     // --- Play mode
+    // The only moment this run raises its own window: a covered window stops its
+    // animation frames, and the game would look frozen while it is only asleep.
+    // Every check below reads the picture, so the picture has to be painted.
+    await page.front()
     await page.evaluate('window.dispatchEvent(new KeyboardEvent("keydown", { key: "F5" }))')
     await sleep(500)
     check(

@@ -2812,10 +2812,19 @@ describe('the kind of fight a world has', () => {
     expect(state.cutscene).toBeNull()
     expect(state.dialogue).toBeNull()
 
-    // A world whose mechanic is not the one wired to the keys still plays the
-    // scene straight away.
+    // A world with the sliding mark plays its own fight, on the same screen.
+    const marked = fightProject({ combat: { kind: 'cursor-timing' } })
+    here(marked).characters[1].battleSceneId = 's1'
+    here(marked).characters[0].direction = 'right'
+    const marking = createState(marked)
+    expect(talk(marking, marked)).toBe(true)
+    for (let i = 0; i < 20 && marking.transition; i += 1) advance(marking, marked, NO_INPUT, 0.1)
+    expect(marking.fight?.mode).toBe('cursor')
+
+    // A world whose mechanic is not wired to the keys still plays the scene
+    // straight away.
     const plain = fightProject({
-      combat: { kind: 'cursor-timing' },
+      combat: { kind: 'grid-3x3' },
       scenes: [
         {
           id: 's1',

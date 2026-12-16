@@ -97,7 +97,7 @@ import {
   type Doll
 } from './doll'
 import { directionRow, frameBox, shapeFor } from './assets'
-import { fightChoices, type Fight } from './fight'
+import { CURSOR_MIDDLE, CURSOR_ZONE, cursorAt, fightChoices, type Fight } from './fight'
 import { pictureImage, sheetImage } from './sheets'
 import { finishPixels } from './look'
 import { PALETTE } from './palette'
@@ -2282,17 +2282,80 @@ function drawFight(
   // on the right, like the games of that era.
   const bottom = Math.round(height * 0.66)
   const boxH = height - bottom - 8
-  paintPanel(ctx, 8, bottom, Math.round(width * 0.5) - 12, boxH, look, look.fill)
+  const logW = Math.round(width * 0.5) - 12
+  paintPanel(ctx, 8, bottom, logW, boxH, look, look.fill)
   useText(ctx, project, 10)
   ctx.fillStyle = look.body
   const rowH = lineBox(ctx)
-  const lines = fight.log.slice(-Math.max(1, Math.floor((boxH - 12) / rowH)))
-  lines.forEach((line, index) => writeText(ctx, line, 16, bottom + 8 + index * rowH))
+  // A long line folds: a hit and its note are two sentences, and neither runs
+  // under the edge of the box. A folded line keeps a little air under the line
+  // above it, or the two read as one.
+  const logStep = rowH + 2
+  const logRows = Math.max(1, Math.floor((boxH - 12) / logStep))
+  const lines = fight.log
+    .flatMap((line) => wrapLines(ctx, line, logW - 16))
+    .slice(-logRows)
+  lines.forEach((line, index) => writeText(ctx, line, 16, bottom + 8 + index * logStep))
 
   paintPanel(ctx, Math.round(width * 0.5), bottom, Math.round(width * 0.5) - 8, boxH, look, look.fill)
   useText(ctx, project, 10)
   ctx.fillStyle = look.speaker
-  writeText(ctx, fight.phase ? t('…') : t('What will you do?'), Math.round(width * 0.5) + 8, bottom + 7)
+  writeText(
+    ctx,
+    fight.phase ? t('…') : fight.mode === 'cursor' ? t('Press on the mark.') : t('What will you do?'),
+    Math.round(width * 0.5) + 8,
+    bottom + 7
+  )
+  if (fight.mode === 'cursor') {
+    // The first person bar: the window sits in the middle, the mark crosses it,
+    // and one press is the whole turn.
+    const barX = Math.round(width * 0.5) + 8
+    const barW = Math.round(width * 0.5) - 24
+    const barY = bottom + 26
+    ctx.fillStyle = look.border
+    ctx.fillRect(barX, barY, barW, 12)
+    ctx.fillStyle = look.fill
+    ctx.fillRect(barX + 2, barY + 2, barW - 4, 8)
+    // The window: where a press lands, gold against the dark of the bar.
+    const windowX = barX + Math.round(barW * (CURSOR_MIDDLE - CURSOR_ZONE))
+    const windowW = Math.max(2, Math.round(barW * CURSOR_ZONE * 2))
+    ctx.fillStyle = PALETTE.gold
+    ctx.fillRect(windowX, barY + 2, windowW, 8)
+    // The middle of the window, a thin line: the clean hit.
+    ctx.fillStyle = PALETTE.woodDark
+    ctx.fillRect(windowX + Math.round(windowW / 2), barY + 2, 1, 8)
+    // The mark itself, a white needle with a dark edge, so it reads on the gold
+    // and on the dark alike.
+    if (!fight.phase) {
+      const markX = barX + Math.round(barW * cursorAt(fight))
+      ctx.fillStyle = PALETTE.ink
+      ctx.fillRect(markX - 2, barY - 4, 4, 20)
+      ctx.fillStyle = PALETTE.white
+      ctx.fillRect(markX - 1, barY - 3, 2, 18)
+    }
+    useText(ctx, project, 8)
+    ctx.fillStyle = look.body
+    ctx.globalAlpha = 0.85
+    if (!fight.phase) {
+      writeText(
+        ctx,
+        t('Aim for the middle.'),
+        Math.round(width * 0.5) + 8,
+        barY + 20,
+        Math.round(width * 0.5) - 20
+      )
+    } else {
+      writeText(
+        ctx,
+        t('Press a key to go on.'),
+        Math.round(width * 0.5) + 8,
+        barY + 20,
+        Math.round(width * 0.5) - 20
+      )
+    }
+    ctx.globalAlpha = 1
+    return
+  }
   if (!fight.phase) {
     const choices = fightChoices(fight)
     useText(ctx, project, 10)

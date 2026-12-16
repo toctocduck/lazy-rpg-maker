@@ -1149,13 +1149,13 @@ export const COMBAT_SYSTEMS: Record<CombatKind, CombatSystem> = {
       'A first person bar slides across the foe: one press at the right moment, and how close to the middle decides the damage.',
     game: 'Resident Evil Gaiden — Game Boy Color, 2001',
     how: [
-      'Touching a foe on the map opens a first person view.',
-      'A cursor crosses the foe: press when it is on the target.',
-      'The closer to the middle the harder the hit; pressing at the wrong time costs the turn.'
+      'Touching a foe on the map opens the bar.',
+      'The mark crosses the bar, and faster on every turn.',
+      'Two points of damage on the window, three on the middle, and a miss lets the foe answer.'
     ],
-    parts: ['A first person view', 'A sliding cursor', 'Distance as reward'],
+    parts: ['A foe with a battle scene', 'A steady hand'],
     sprite: 'creature',
-    playable: false,
+    playable: true,
     scene: true
   }
 }

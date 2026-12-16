@@ -101,7 +101,10 @@ function createWindow(): void {
       nodeIntegration: false,
       // The AI page that writes dialogue with you is a page in a panel, not a
       // window of its own: it is a webview, and it needs to be allowed.
-      webviewTag: true
+      webviewTag: true,
+      // A game played in a window that sits behind another one keeps its clock:
+      // without this the picture stops while the window is covered.
+      backgroundThrottling: false
     }
   })
   mainWindow = win

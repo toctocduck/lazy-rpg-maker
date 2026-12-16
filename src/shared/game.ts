@@ -83,10 +83,13 @@ import {
   HERO_MOVES,
   foeHpOf,
   foeTypeOf,
+  advanceCursor,
   fightMoveCursor,
+  playCursorTurn,
   playTurn,
   type Fight,
-  type FightEvent
+  type FightEvent,
+  type FightMode
 } from './fight'
 
 export type { Direction }
@@ -2267,6 +2270,9 @@ export function advance(
   if (state.fight) {
     // A fight is a screen of its own: the world waits, the cursor moves on edges.
     const fight = state.fight
+    // The mark of a cursor fight follows the clock of the world, so a hit-stop
+    // freezes it too.
+    if (fight.mode === 'cursor') advanceCursor(fight, dt)
     if (input.up && !fight.pressed.up) fightMoveCursor(fight, -1)
     if (input.down && !fight.pressed.down) fightMoveCursor(fight, 1)
     fight.pressed.up = input.up
@@ -2930,10 +2936,16 @@ function beginFight(state: GameState, project: Project, fight: Fight): void {
   }
 }
 
-/** A foe with a battle scene starts a fight when the world fights in turns. */
+/** The two styles that are played today; the rest only explain themselves. */
+export function playableFight(kind: string): boolean {
+  return kind === 'turn-types' || kind === 'cursor-timing'
+}
+
+/** A foe with a battle scene starts a fight in a style the game can play. */
 function startFight(state: GameState, project: Project, foe: Character): boolean {
-  if (project.combat.kind !== 'turn-types') return false
+  if (!playableFight(project.combat.kind)) return false
   if (!foe.battleSceneId) return false
+  const mode: FightMode = project.combat.kind === 'cursor-timing' ? 'cursor' : 'turns'
   const hearts = project.rules.health === 'hearts'
   const hp = foeHpOf(foe.kind)
   const name = t(CHARACTERS[foe.kind].name)
@@ -2953,7 +2965,10 @@ function startFight(state: GameState, project: Project, foe: Character): boolean
     phase: null,
     log: [t('{name} wants to fight!', { name })],
     turn: 1,
-    pressed: { up: false, down: false }
+    pressed: { up: false, down: false },
+    mode,
+    cursor: 0.5,
+    cursorWay: 1
   })
   return true
 }
@@ -3096,7 +3111,8 @@ export function fightConfirm(state: GameState, project: Project): void {
     endFight(state, project)
     return
   }
-  const events = playTurn(fight, Math.random())
+  const events =
+    fight.mode === 'cursor' ? playCursorTurn(fight, Math.random()) : playTurn(fight, Math.random())
   for (const event of events) logFightEvent(fight, event)
   fight.log = fight.log.slice(-3)
   // A hit that lands stops the world for a breath, like on the handhelds.
@@ -3111,6 +3127,15 @@ export function fightConfirm(state: GameState, project: Project): void {
 
 function logFightEvent(fight: Fight, event: FightEvent): void {
   switch (event.kind) {
+    case 'marker':
+      fight.log.push(
+        event.grade === 'perfect'
+          ? t('A clean hit on the middle!')
+          : event.grade === 'hit'
+            ? t('The hit lands.')
+            : t('The mark goes past.')
+      )
+      break
     case 'hero':
       fight.log.push(t('The hero uses {move}.', { move: event.move.name }))
       if (event.note) fight.log.push(event.note)

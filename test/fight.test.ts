@@ -15,20 +15,28 @@ import {
 } from '../src/shared/doc'
 import { advance, createState, fightConfirm, talk, type GameState } from '../src/shared/game'
 import {
+  CURSOR_ZONE,
   HERO_MOVES,
+  advanceCursor,
   catchChance,
   damageOf,
   effectiveness,
   foeHpOf,
   foeMoveOf,
   foeTypeOf,
+  cursorAt,
+  cursorGrade,
+  cursorSpeedOf,
   fightChoices,
   fightMoveCursor,
+  playCursorTurn,
   playTurn,
   type Fight
 } from '../src/shared/fight'
 
-function fightProject(kind: 'turn-types' | 'cursor-timing' = 'turn-types'): Project {
+function fightProject(
+  kind: 'turn-types' | 'cursor-timing' | 'grid-3x3' = 'turn-types'
+): Project {
   const project = {
     format: 'lazy-rpg-maker',
     version: 13,
@@ -242,8 +250,8 @@ describe('a fight played through the keys', () => {
     vi.restoreAllMocks()
   })
 
-  it('a world without the turn mechanic plays the scene instead of fighting', () => {
-    const project = fightProject('cursor-timing')
+  it('a world with a mechanic that is not played plays the scene instead', () => {
+    const project = fightProject('grid-3x3')
     here(project).characters[0].direction = 'right'
     const state = createState(project)
     expect(talk(state, project)).toBe(true)
@@ -253,12 +261,113 @@ describe('a fight played through the keys', () => {
 })
 
 describe('which mechanics are playable', () => {
-  it('exactly one is wired to the keys, and the window says so for the others', () => {
+  it('two are wired to the keys, and the window says so for the others', () => {
     const playable = COMBAT_KINDS.filter((kind) => COMBAT_SYSTEMS[kind].playable)
-    expect(playable).toEqual(['turn-types'])
+    expect(playable).toEqual(['turn-types', 'cursor-timing'])
     for (const kind of COMBAT_KINDS) {
-      if (kind === 'turn-types') continue
+      if (playable.includes(kind)) continue
       expect(COMBAT_SYSTEMS[kind].playable).toBe(false)
     }
+  })
+})
+
+describe('the fight of the sliding mark', () => {
+  function cursorFight(): Fight {
+    return {
+      foeId: 'f1',
+      sceneId: null,
+      foeName: 'Mage',
+      foeKind: 'mage',
+      foeType: 'fire',
+      foeHp: 6,
+      foeMax: 6,
+      heroHp: 9,
+      heroMax: 9,
+      heroHeart: true,
+      moves: HERO_MOVES,
+      index: 0,
+      phase: null,
+      log: [],
+      turn: 1,
+      pressed: { up: false, down: false },
+      mode: 'cursor',
+      cursor: 0.5,
+      cursorWay: 1
+    }
+  }
+
+  it('moves the mark with the clock, and bounces off the two ends', () => {
+    const fight = cursorFight()
+    advanceCursor(fight, 0.1)
+    expect(cursorAt(fight)).toBeCloseTo(0.59, 2)
+    // Long enough to reach the end and come back: never past it.
+    advanceCursor(fight, 5)
+    expect(cursorAt(fight)).toBeGreaterThanOrEqual(0)
+    expect(cursorAt(fight)).toBeLessThanOrEqual(1)
+    // A fight that is over does not move any more.
+    fight.phase = 'won'
+    const stopped = cursorAt(fight)
+    advanceCursor(fight, 1)
+    expect(cursorAt(fight)).toBe(stopped)
+  })
+
+  it('gets faster on every turn, up to a limit', () => {
+    const fight = cursorFight()
+    const first = cursorSpeedOf(fight)
+    fight.turn = 3
+    expect(cursorSpeedOf(fight)).toBeGreaterThan(first)
+    fight.turn = 40
+    expect(cursorSpeedOf(fight)).toBeLessThanOrEqual(1.6)
+  })
+
+  it('reads the press: the middle is a clean hit, the window a hit, the rest a miss', () => {
+    const fight = cursorFight()
+    fight.cursor = 0.5
+    expect(cursorGrade(fight)).toBe('perfect')
+    fight.cursor = 0.5 + CURSOR_ZONE * 0.6
+    expect(cursorGrade(fight)).toBe('hit')
+    fight.cursor = 0.9
+    expect(cursorGrade(fight)).toBe('miss')
+  })
+
+  it('hurts the foe on a hit and never the hero, and kills it in two clean hits', () => {
+    const fight = cursorFight()
+    fight.cursor = 0.5
+    const first = playCursorTurn(fight, 0.5)
+    expect(first[0]).toEqual({ kind: 'marker', grade: 'perfect' })
+    expect(fight.foeHp).toBe(3)
+    expect(fight.heroHp).toBe(9)
+    expect(fight.turn).toBe(2)
+    playCursorTurn(fight, 0.5)
+    expect(fight.foeHp).toBe(0)
+    expect(fight.phase).toBe('won')
+  })
+
+  it('lets the foe answer a miss, and loses the fight when the hearts run out', () => {
+    const fight = cursorFight()
+    fight.heroHp = 1
+    fight.cursor = 1
+    const events = playCursorTurn(fight, 0.5)
+    expect(events.map((event) => event.kind)).toEqual(['marker', 'foe', 'lost'])
+    expect(fight.heroHp).toBe(0)
+    expect(fight.phase).toBe('lost')
+  })
+
+  it('is started by a foe in a world that chose it, and played with the action key', () => {
+    const project = fightProject('cursor-timing')
+    const { state } = fightAgainst(project)
+    const fight = state.fight as Fight
+    expect(fight.mode).toBe('cursor')
+    expect(cursorAt(fight)).toBe(0.5)
+    // A press on the middle lands: the foe loses three of its six points.
+    fightConfirm(state, project)
+    expect(fight.foeHp).toBe(3)
+    expect(fight.log.join(' ')).toContain('A clean hit on the middle!')
+    // The mark wanders as the clock of the world moves, once the hit-stop of
+    // the press is over.
+    const before = cursorAt(fight)
+    const still = { up: false, down: false, left: false, right: false }
+    for (let i = 0; i < 6; i += 1) advance(state, project, still, 0.05)
+    expect(cursorAt(fight)).not.toBe(before)
   })
 })

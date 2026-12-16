@@ -778,7 +778,7 @@ the game and the year so you can play it before choosing.
 | **Days, stamina and no enemies** | Harvest Moon GBC 2 (GBC, 1999) | the clock and the fatigue are the challenge | described |
 | **Nine slots on a grid** | Lufia: The Legend Returns (GBC, 2001) | nine fighters, the row decides who strikes, elements combine | described |
 | **One shared time bar** | Grandia: Parallel Trippers (GBC, 2000) | everyone walks one bar, a timed hit cancels a move | described |
-| **A cursor, one press** | Resident Evil Gaiden (GBC, 2001) | a bar slides over the foe, and the middle of it hits hardest | described |
+| **A cursor, one press** | Resident Evil Gaiden (GBC, 2001) | a bar slides over the foe, and the middle of it hits hardest | yes |
 
 The mechanics marked *described* are explained in the window and marked as not
 playable, so nobody builds a game around a fight that does nothing. A project
@@ -814,6 +814,22 @@ nobody fights does not show the field at all.
 The checks say when the parts do not add up: a mechanic played in a scene with no
 battle scene, a battle scene in a world with no fighting, a fight in a world
 without hearts, a battle scene with nobody in it, a fighter with no combat sprite.
+
+### 15.4 The fight of the sliding mark
+
+Choose *A cursor, one press* and a battle scene is played with one key. The lower
+right corner holds a bar with a gold window in its middle and a white mark that
+crosses it from one end to the other.
+
+- **One press ends the turn.** Press when the mark is in the gold window: the
+  middle half of the window takes 3 of the foe's hit points, the rest of the
+  window takes 2.
+- **A press outside the window** does nothing to the foe, and the foe answers.
+- **The mark quickens by a little at every turn**, and stops quickening at 1.6
+  bars per second.
+
+There is no menu, no bag and no running away: this fight is a hand and a single
+key. It needs a foe with a battle scene, as section 15.3 says.
 
 ## 16. The bag, items and coins
 
