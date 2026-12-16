@@ -16,41 +16,31 @@ has to be configured for it.
 
 ## How it is published
 
-Pages serves a site either **from a branch** or **from a workflow**. This
-repository uses the branch, because a file in `.github/workflows/` can only be
-pushed by a token with the `workflow` scope, and the tooling of the machine that
-cuts these releases does not have it.
+Pages builds and serves the site **from a workflow**:
+`.github/workflows/pages.yml` runs on every push to `master` and by hand from the
+Actions tab. It installs the dependencies, runs `npm run web`, and uploads
+`out/renderer` as the Pages artifact.
+
+The repository setting, once:
+
+**Settings → Pages → Build and deployment → Source: GitHub Actions**
+
+### Publishing without a push
 
 ```sh
 npm run pages            # build the web editor and push it to gh-pages
 npm run pages -- --dry   # build the commit, print it, push nothing
 ```
 
-`scripts/publish-pages.mjs` runs `npm run web`, copies `out/renderer` into a
-temporary folder with an empty `.nojekyll` beside it, writes the whole folder as
-one commit on `gh-pages` in an index of its own, and pushes that branch. The
-branch is a build output, so it is replaced rather than merged: a file that no
-longer exists has to disappear from the site. Publishing leaves the working tree
-and the history of `master` untouched.
-
-In the repository, set once:
-
-**Settings → Pages → Build and deployment → Source: Deploy from a branch →
-Branch: `gh-pages` / `(root)`**
-
-### The workflow, when the token allows it
-
-`docs/ci/pages-workflow.yml` is the same publish as a GitHub Actions workflow: on
-every push to `master` it installs, builds, and deploys the folder as a Pages
-artifact. To switch to it:
-
-1. move it to `.github/workflows/pages.yml`;
-2. `gh auth refresh -s workflow` (or push that file from an account that has the
-   scope);
-3. set **Settings → Pages → Source** to **GitHub Actions**.
-
-The branch can then be deleted. Nothing else changes: the same folder is served
-either way.
+`scripts/publish-pages.mjs` is the manual road, kept for the times Actions is not
+available (an offline copy of the repository, a fork whose Pages is served from a
+branch). It runs `npm run web`, copies `out/renderer` into a temporary folder with
+an empty `.nojekyll` beside it, writes the whole folder as one commit on
+`gh-pages` in an index of its own, and pushes that branch. Publishing that way
+leaves the working tree and the history of `master` untouched, and needs the
+branch setting in Pages instead of the workflow one. A file in
+`.github/workflows/` can only be pushed by a token with the `workflow` scope,
+which is why this road exists at all.
 
 ## What the host allows
 

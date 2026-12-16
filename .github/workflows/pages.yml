@@ -1,16 +1,11 @@
-# Builds the web editor and publishes it on GitHub Pages, as a GitHub Actions
-# workflow.
-#
-# It lives here, and not in .github/workflows/, because a file in that folder can
-# only be pushed by a token with the `workflow` scope, which the tooling of this
-# machine does not have. The site is published from the gh-pages branch instead
-# (`npm run pages`), and this file is the automation for whenever the token has
-# the scope: move it to .github/workflows/pages.yml, set Settings > Pages >
-# Build and deployment > Source to "GitHub Actions", and push it.
+# Builds the web editor and publishes it on GitHub Pages.
 #
 # The site is the same page the desktop app shows: no Electron, no server, no
 # native menu. `npm run web` writes it into out/renderer, and Pages serves that
 # folder as a project site at https://<owner>.github.io/<repo>/.
+#
+# The repository setting this needs, once: Settings > Pages > Build and
+# deployment > Source: GitHub Actions.
 
 name: Pages
 
