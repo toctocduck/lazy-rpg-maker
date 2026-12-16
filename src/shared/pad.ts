@@ -89,7 +89,7 @@ const STYLE = `
   bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   display: grid;
   gap: 8px;
-  --pad-button: clamp(46px, 9.5vmin, 64px);
+  --pad-button: clamp(44px, 8.5vmin, 58px);
 }
 #lazy-pad .lazy-pad-dpad {
   left: calc(14px + env(safe-area-inset-left, 0px));

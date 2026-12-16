@@ -7,7 +7,7 @@
 // `npm run build` and it is pasted into every game you export.
 
 import { normalizeProject, type Project } from '../shared/doc'
-import { chooseViewport } from '../shared/render'
+import { fitStage } from '../shared/render'
 import { createOnScreenPad, touchOnly } from '../shared/pad'
 import { GameLoop } from './game-loop'
 
@@ -53,9 +53,21 @@ function start(): void {
   const loop = new GameLoop(loaded, canvas)
 
   function resize(): void {
-    const room = pad.reserve()
-    const viewport = chooseViewport(window.innerWidth, Math.max(160, window.innerHeight - room))
-    loop.setViewport(viewport.cols, viewport.rows, viewport.scale)
+    // A wide page keeps its pads beside the picture, in the dark: a portrait
+    // one gives them a strip at the bottom.
+    const wide = window.innerWidth > window.innerHeight * 1.15
+    const room = wide ? 0 : pad.reserve()
+    if (wanted) {
+      document.body.style.paddingBottom = wide ? '0px' : `${pad.reserve()}px`
+    }
+    // The picture is fitted to the screen: on a phone a whole zoom would leave
+    // it in a box, and a box is not a game.
+    const stage = fitStage(
+      window.innerWidth,
+      Math.max(160, window.innerHeight - room),
+      window.devicePixelRatio || 1
+    )
+    loop.setViewport(stage)
   }
 
   window.addEventListener('resize', resize)

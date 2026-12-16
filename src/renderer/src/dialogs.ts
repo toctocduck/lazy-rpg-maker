@@ -2260,29 +2260,50 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     )
   )
   if (project.farm.enabled) {
-    const seasonDays = numberInput(project.farm.seasonDays, MIN_SEASON_DAYS, MAX_SEASON_DAYS)
-    seasonDays.addEventListener('change', () =>
-      handlers.setFarm(
-        'seasonDays',
-        Math.min(MAX_SEASON_DAYS, Math.max(MIN_SEASON_DAYS, Math.round(Number(seasonDays.value) || 10)))
+    panel.append(make('h3', '', t('The calendar')))
+    const seasons = selectOf(
+      [
+        { value: 'on', label: t('Yes: four seasons, each with its own colours') },
+        { value: 'off', label: t('No: one endless spring, and plain days') }
+      ],
+      project.farm.seasons ? 'on' : 'off'
+    )
+    seasons.addEventListener('change', () => handlers.setFarm('seasons', seasons.value === 'on'))
+    panel.append(field(t('The year has seasons'), seasons))
+    if (!project.farm.seasons) {
+      panel.append(
+        make(
+          'p',
+          'muted',
+          t('The calendar still counts days, and the menu shows them as "Day 12".')
+        )
       )
-    )
-    const startSeason = selectOf(
-      SEASONS.map((season) => ({ value: season, label: t(SEASON_NAMES[season]) })),
-      project.farm.startSeason
-    )
-    startSeason.addEventListener('change', () =>
-      handlers.setFarm('startSeason', startSeason.value as Season)
-    )
-    panel.append(field(t('Days in a season'), seasonDays))
-    panel.append(field(t('The season a new game starts in'), startSeason))
-    panel.append(
-      make(
-        'p',
-        'muted',
-        t('The lawn and the leaves change colour with the season. Rocks, water, buildings and people keep theirs.')
+    }
+    if (project.farm.seasons) {
+      const seasonDays = numberInput(project.farm.seasonDays, MIN_SEASON_DAYS, MAX_SEASON_DAYS)
+      seasonDays.addEventListener('change', () =>
+        handlers.setFarm(
+          'seasonDays',
+          Math.min(MAX_SEASON_DAYS, Math.max(MIN_SEASON_DAYS, Math.round(Number(seasonDays.value) || 10)))
+        )
       )
-    )
+      const startSeason = selectOf(
+        SEASONS.map((season) => ({ value: season, label: t(SEASON_NAMES[season]) })),
+        project.farm.startSeason
+      )
+      startSeason.addEventListener('change', () =>
+        handlers.setFarm('startSeason', startSeason.value as Season)
+      )
+      panel.append(field(t('Days in a season'), seasonDays))
+      panel.append(field(t('The season a new game starts in'), startSeason))
+      panel.append(
+        make(
+          'p',
+          'muted',
+          t('The lawn and the leaves change colour with the season. Rocks, water, buildings and people keep theirs.')
+        )
+      )
+    }
 
     const water = selectOf(
       [
@@ -2322,11 +2343,32 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
         panel.append(field(label, cost))
       }
     }
+    panel.append(make('h3', '', t('The night')))
+    const bed = selectOf(
+      [
+        { value: 'on', label: t('Yes: a bed ends the day and becomes home') },
+        { value: 'off', label: t('No: a bed is furniture like the rest') }
+      ],
+      project.farm.bed ? 'on' : 'off'
+    )
+    bed.addEventListener('change', () => handlers.setFarm('bed', bed.value === 'on'))
+    panel.append(field(t('A bed ends the day'), bed))
+    const midnight = selectOf(
+      [
+        { value: 'on', label: t('Yes: the day turns, with half the energy back') },
+        { value: 'off', label: t('No: the hours pass and the day stays') }
+      ],
+      project.farm.midnight ? 'on' : 'off'
+    )
+    midnight.addEventListener('change', () =>
+      handlers.setFarm('midnight', midnight.value === 'on')
+    )
+    panel.append(field(t('Midnight ends the day'), midnight))
     panel.append(
       make(
         'p',
         'muted',
-        t('A bed ends the day: the hero sleeps and wakes up there with a full day of energy. With the clock on, midnight ends it too, and gives back half.')
+        t('Midnight needs the clock: with the time off, only a bed ends a day.')
       )
     )
   }

@@ -354,9 +354,12 @@ export function createCozyFarmProject(): Project {
     farm: {
       ...DEFAULT_FARM,
       enabled: true,
+      seasons: true,
       seasonDays: 10,
       startSeason: 'spring',
       water: true,
+      bed: true,
+      midnight: true,
       energy: 30,
       hoeCost: 2,
       waterCost: 1,

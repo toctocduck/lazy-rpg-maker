@@ -1106,6 +1106,38 @@ button.wide {
   background: #0f1116;
 }
 
+/* A small window gets the picture fitted to it: the frame, the shadow and the
+   space around the canvas are what the screen cannot spare. The keys the bar
+   lists belong to a keyboard nobody has there, so only the way out stays. */
+#play-overlay.fitted {
+  gap: 6px;
+}
+
+#play-overlay.fitted #play-canvas {
+  box-shadow: none;
+  border-radius: 0;
+}
+
+#play-overlay.fitted .play-hint {
+  padding: 0 12px;
+  border: 0;
+  background: none;
+}
+
+#play-overlay.fitted .play-hint > span,
+#play-overlay.fitted .play-hint .dot {
+  display: none;
+}
+
+/* The same on a narrow window even before Play mode says so: a phone would
+   otherwise get a framed picture with the bar of keys under it. */
+@media (max-width: 700px) {
+  .play-hint > span,
+  .play-hint .dot {
+    display: none;
+  }
+}
+
 .play-hint {
   position: static;
   display: flex;

@@ -1376,9 +1376,13 @@ function beginSleep(state: GameState, project: Project, faint: boolean): void {
   }
 }
 
-/** Sleeping in a bed: the floor beside it becomes home for the next mornings. */
+/**
+ * Sleeping in a bed: the floor beside it becomes home for the next mornings.
+ * A world that turned beds off has furniture, not a place to sleep.
+ */
 export function sleepInBed(state: GameState, project: Project): boolean {
-  if (!farmOf(project).enabled) return false
+  const farm = farmOf(project)
+  if (!farm.enabled || !farm.bed) return false
   if (state.transition || state.dialogue || state.cutscene) return false
   beginSleep(state, project, false)
   state.home = { placeId: state.placeId, x: Math.floor(state.hero.x), y: Math.floor(state.hero.y) }
@@ -1483,8 +1487,11 @@ export function advanceClock(
     const next = state.minutes + step
     state.minutes = next % 1440
     // Midnight turns the day over: the crops grow and the morning finds the
-    // hero awake, with half the energy a night would have given.
-    if (next >= 1440 && farmOf(project).enabled) nextDay(state, project, false)
+    // hero awake, with half the energy a night would have given. A world that
+    // turned the rule off keeps counting the hours instead.
+    if (next >= 1440 && farmOf(project).enabled && farmOf(project).midnight) {
+      nextDay(state, project, false)
+    }
     return
   }
   const now = wall ?? new Date()

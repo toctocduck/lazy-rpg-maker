@@ -807,10 +807,26 @@ export interface FarmConfig {
   /** The season of the first day of a new game. */
   startSeason: Season
   /**
+   * True when the year has seasons: four names and four sets of greens. Off
+   * keeps a single endless spring and the calendar counts plain days.
+   */
+  seasons: boolean
+  /**
    * True when a crop has to be watered once a day to grow. Off makes a field
    * grow on its own, which is the gentler rule.
    */
   water: boolean
+  /**
+   * True when a bed ends the day and becomes home. Off makes a bed a piece of
+   * furniture like any other, and the day ends only at midnight.
+   */
+  bed: boolean
+  /**
+   * True when midnight ends the day on its own, with half the energy given
+   * back. Off lets the night run into the next morning without the calendar
+   * moving, which is the rule of a world with a clock and no sleep.
+   */
+  midnight: boolean
   /** What a full day of energy is. Zero turns energy off: work costs nothing. */
   energy: number
   /** What tilling, watering and harvesting take out of the hero. */
@@ -823,7 +839,10 @@ export const DEFAULT_FARM: FarmConfig = {
   enabled: false,
   seasonDays: 10,
   startSeason: 'spring',
+  seasons: true,
   water: true,
+  bed: true,
+  midnight: true,
   energy: 30,
   hoeCost: 2,
   waterCost: 1,
@@ -846,24 +865,24 @@ export function farmOf(project: Project): FarmConfig {
   return project.farm ?? DEFAULT_FARM
 }
 
-/** The season a day of the world falls in. No farm means an endless spring. */
+/**
+ * The season a day of the world falls in. No farm, or a farm without seasons,
+ * means an endless spring.
+ */
 export function seasonOf(project: Project, day: number): Season {
-  if (!farmOf(project).enabled) return 'spring'
-  const length = Math.max(
-    MIN_SEASON_DAYS,
-    Math.min(MAX_SEASON_DAYS, Math.round(farmOf(project).seasonDays))
-  )
-  const start = Math.max(0, SEASONS.indexOf(farmOf(project).startSeason))
+  const farm = farmOf(project)
+  if (!farm.enabled || !farm.seasons) return 'spring'
+  const length = Math.max(MIN_SEASON_DAYS, Math.min(MAX_SEASON_DAYS, Math.round(farm.seasonDays)))
+  const start = Math.max(0, SEASONS.indexOf(farm.startSeason))
   const passed = Math.floor((Math.max(1, Math.round(day)) - 1) / length)
   return SEASONS[(start + passed) % SEASONS.length]
 }
 
 /** Which day of its season a day of the world is: one at the start of it. */
 export function dayOfSeason(project: Project, day: number): number {
-  const length = Math.max(
-    MIN_SEASON_DAYS,
-    Math.min(MAX_SEASON_DAYS, Math.round(farmOf(project).seasonDays))
-  )
+  const farm = farmOf(project)
+  if (!farm.enabled || !farm.seasons) return Math.max(1, Math.round(day))
+  const length = Math.max(MIN_SEASON_DAYS, Math.min(MAX_SEASON_DAYS, Math.round(farm.seasonDays)))
   return ((Math.max(1, Math.round(day)) - 1) % length) + 1
 }
 
@@ -4335,6 +4354,9 @@ function normalizeFarm(data: unknown): FarmConfig {
         ? (raw.startSeason as Season)
         : DEFAULT_FARM.startSeason,
     water: raw.water !== false,
+    seasons: raw.seasons !== false,
+    bed: raw.bed !== false,
+    midnight: raw.midnight !== false,
     energy: wholeNumber(raw.energy, DEFAULT_FARM.energy, 0, MAX_ENERGY),
     hoeCost: wholeNumber(raw.hoeCost, DEFAULT_FARM.hoeCost, 0, 10),
     waterCost: wholeNumber(raw.waterCost, DEFAULT_FARM.waterCost, 0, 10),

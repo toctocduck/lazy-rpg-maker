@@ -672,7 +672,23 @@ machine a save means *now*.
 
 *Rules → Farm*. Farming is off in every new project: a world without it has no
 calendar, no seasons and no energy, and the sun stands still. Turning it on gives
-the game four things at once: a calendar, a field, a set of tools and a bed.
+the game four things at once: a calendar, a field, a set of tools and a bed. Each
+of them has its own switch, so a world can take the calendar and leave the
+energy, or keep the field and turn the seasons off.
+
+The switches are:
+
+| Rule | On | Off |
+| --- | --- | --- |
+| **Farming** | soil, crops, tools, days | nothing of the farm exists |
+| **The year has seasons** | spring, summer, autumn, winter, each with its own greens | one endless spring, and the calendar counts plain days |
+| **A crop needs water to grow** | one watering a day, or the crop waits | every morning feeds it |
+| **Energy of a full day** | work costs energy, and zero faints | zero, and work costs nothing |
+| **A bed ends the day** | sleeping ends the day, and the bed becomes home | a bed is furniture like the rest |
+| **Midnight ends the day** | a new day at 00:00, with half the energy | the hours pass and the calendar stays |
+
+A template that needs the farm — Cozy Farm — arrives with all of them on. Nothing
+else in the program turns them on by itself.
 
 ### 14.1 The calendar
 
@@ -686,7 +702,8 @@ keep their own colours. There is no snow and no second map: it is the same scene
 in another month.
 
 While farming is on, the menu of the game shows the date above the list, in two
-short lines: `Autumn 3` and `Energy 24/30`.
+short lines: `Autumn 3` and `Energy 24/30`. With the seasons off it says
+`Day 12` instead, because there is no month to name.
 
 ### 14.2 The field
 
@@ -726,7 +743,7 @@ lost, and the checks say so.
 ### 14.4 Energy and the night
 
 - **Energy of a full day**: 30 by default, up to 100. Zero turns energy off and
-  work costs nothing.
+  work costs nothing; the three costs are hidden while it is zero.
 - **The cost of turning the soil, watering and picking**: 0 to 10 each. Walking
   and reading are free.
 - At zero energy the hero faints: the screen fades, the day ends, and the hero
@@ -1242,6 +1259,24 @@ The pad on the glass appears in a game running on a phone or a tablet, and in th
 exported page for a phone. A gamepad plugged into the same device works at the
 same time.
 
+### 25.1 How big the picture is
+
+The game is always seen through the same window of twenty by eighteen tiles, so a
+scene looks the same on every machine. What changes is how big that window is
+drawn, and the rule is the one a phone needs:
+
+- When a **whole zoom** fills the screen — the room it leaves over is a tenth or
+  less — that zoom is used, and two world pixels are exactly two pixels.
+- Otherwise the picture is **fitted**: as big as the screen allows, in both
+  directions, and drawn at a zoom high enough that the browser only ever shrinks
+  it. Nothing is cropped and nothing is stretched: the picture keeps its shape,
+  fills the height when the window is wider than it is tall, and fills the width
+  when it is not. What is left around it is plain dark.
+- When the picture is fitted, the shadow and the border around it are gone, and
+  the bar of keys leaves the picture alone: on a phone only the way out stays.
+  The pad of the game keeps to the dark bands beside the picture when the window
+  is wide enough, and takes a strip at the bottom when it is not.
+
 ## 26. Problems and their answers
 
 **A window looks wrong, or a panel is empty.** The layout follows the size of the
@@ -1333,6 +1368,10 @@ what lets you stand with your head over the tile in front of you.
 npm run typecheck    # strict TypeScript, no errors allowed
 npm test             # the unit tests
 npm run test:e2e     # drives the real app
+npm run test:web     # the editor as a page, and a game exported from it
+npm run test:responsive  # the layout at the size of a phone and of a tablet
+npm run test:cartridge   # a cartridge played with nothing but a canvas
+npm run test:phone       # the exported page for a phone, on a phone
 ```
 
 The unit tests cover the things that break quietly: the sprite sheet sizes and

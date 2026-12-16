@@ -39,7 +39,7 @@ import {
 import { askForSaveFile, downloadSave } from '../shared/save-file'
 import { Controller } from '../shared/gamepad'
 import { musicTick, stopMusic } from '../shared/sound'
-import { drawScene, menuHitTest, sceneHeight, sceneWidth } from '../shared/render'
+import { drawScene, menuHitTest, sceneHeight, sceneWidth, type Viewport } from '../shared/render'
 
 const TALK_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyE'])
 const BAG_KEYS = new Set(['KeyI'])
@@ -93,7 +93,14 @@ export class GameLoop {
     return this.state
   }
 
-  setViewport(cols: number, rows: number, scale: number): void {
+  /**
+   * The window the world is seen through. The stage says how many tiles fit,
+   * how big a world pixel is drawn, and how big the picture is on the screen:
+   * the last two differ on a phone, where the frame is fitted to the glass
+   * instead of sitting in it at a whole zoom.
+   */
+  setViewport(stage: Viewport & { cssWidth?: number; cssHeight?: number }): void {
+    const { cols, rows, scale } = stage
     this.cols = cols
     this.rows = rows
     this.scale = scale
@@ -101,8 +108,8 @@ export class GameLoop {
     this.canvas.width = sceneWidth(options)
     this.canvas.height = sceneHeight(options)
     if (this.canvas.style) {
-      this.canvas.style.width = `${this.canvas.width}px`
-      this.canvas.style.height = `${this.canvas.height}px`
+      this.canvas.style.width = `${stage.cssWidth ?? this.canvas.width}px`
+      this.canvas.style.height = `${stage.cssHeight ?? this.canvas.height}px`
     }
   }
 

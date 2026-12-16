@@ -102,6 +102,7 @@ import {
   cropKey,
   cropStage,
   groundAt,
+  sleepInBed,
   camera,
   hasSlotSave,
   loadFromSlot,
@@ -162,7 +163,7 @@ import {
 import { COLOURS_PER_DRAWING, PALETTE } from '../src/shared/palette'
 import { FINISHES, FINISH_SPECS, finishName, finishPixels } from '../src/shared/look'
 import { Controller, DEAD_ZONE, readPad, type PadLike } from '../src/shared/gamepad'
-import { FRAME_COLS, FRAME_ROWS, chooseViewport, fitBox } from '../src/shared/render'
+import { FRAME_COLS, FRAME_ROWS, chooseViewport, fitBox, fitStage, farmLines } from '../src/shared/render'
 import {
   applySave,
   captureSave,
@@ -1414,6 +1415,43 @@ describe('the game window', () => {
     expect(tiny.scale).toBe(1)
     expect(tiny.cols).toBe(FRAME_COLS)
     expect(tiny.rows).toBe(FRAME_ROWS)
+  })
+
+  it('fits the picture to a tablet or a phone, and frames the rest', () => {
+    // A big screen holds five whole zooms: pixels stay square, and the picture
+    // sits in a frame of its own size.
+    const desktop = fitStage(2560, 1440, 1)
+    expect(desktop.scale).toBe(5)
+    expect(desktop.edgeToEdge).toBe(false)
+    expect(desktop.cssWidth).toBe(FRAME_COLS * 16 * 5)
+
+    // A tablet in landscape: two whole zooms would leave half the glass empty,
+    // so the picture is fitted — taller than a whole zoom, and drawn at enough
+    // detail that the browser only shrinks it.
+    const tablet = fitStage(1280, 800, 2)
+    expect(tablet.edgeToEdge).toBe(true)
+    expect(tablet.cssWidth).toBe(888)
+    expect(tablet.cssHeight).toBe(800)
+    expect(tablet.scale).toBeGreaterThanOrEqual(3)
+
+    // A phone in portrait: the width is the limit, and the picture takes all
+    // of it, at a zoom the glass can show without inventing a pixel.
+    const phone = fitStage(390, 844, 3)
+    expect(phone.edgeToEdge).toBe(true)
+    expect(phone.cssWidth).toBe(390)
+    expect(phone.cssHeight).toBe(351)
+    expect(phone.scale).toBeLessThanOrEqual(4)
+
+    // A landscape phone fills the height and leaves the sides dark.
+    const sideways = fitStage(844, 390, 3)
+    expect(sideways.cssHeight).toBe(390)
+    expect(sideways.cssWidth).toBeLessThan(844)
+
+    // Nothing collapses in a tiny window, and nothing is drawn above four.
+    const tiny = fitStage(200, 150, 3)
+    expect(tiny.scale).toBeGreaterThanOrEqual(1)
+    expect(tiny.cssWidth).toBeLessThanOrEqual(200)
+    expect(fitStage(4000, 3000, 3).scale).toBeLessThanOrEqual(4)
   })
 })
 
@@ -3645,6 +3683,89 @@ describe('the opening, the menu and the saves', () => {
     expect(seasonOf(plain, 400)).toBe('spring')
     // The greens move: autumn is not the spring palette.
     expect(SEASON_GREENS.autumn.grass).not.toBe(SEASON_GREENS.spring.grass)
+  })
+
+  it('turns the seasons, the bed and midnight off one at a time', () => {
+    // Seasons off: one endless spring, and the calendar counts plain days.
+    const endless = normalizeProject({
+      name: 'Endless spring',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      farm: { enabled: true, seasons: false, seasonDays: 5 },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      items: []
+    })
+    expect(seasonOf(endless, 11)).toBe('spring')
+    expect(dayOfSeason(endless, 11)).toBe(11)
+    const endlessState = createState(endless)
+    endlessState.day = 11
+    expect(farmLines(endless, endlessState)).toEqual(['Day 11', 'Energy 30/30'])
+
+    // The same project with seasons on says autumn, and the menu follows.
+    const seasonal = normalizeProject({
+      name: 'Seasons',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      farm: { enabled: true, seasons: true, seasonDays: 5 },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      items: []
+    })
+    expect(seasonOf(seasonal, 11)).toBe('autumn')
+    expect(farmLines(seasonal, endlessState)).toEqual(['Autumn 1', 'Energy 30/30'])
+
+    // Beds off: a bed is furniture, so the action key does not end the day and
+    // no bed becomes home.
+    const noBeds = normalizeProject({
+      name: 'No beds',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      farm: { enabled: true, bed: false },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] },
+        { id: 'bed', kind: 'bed', x: 3, y: 2, lines: [] }
+      ],
+      items: []
+    })
+    const noBedsState = createState(noBeds)
+    expect(sleepInBed(noBedsState, noBeds)).toBe(false)
+    expect(noBedsState.home).toBeNull()
+    // With the rule on, the same bed ends the day.
+    const withBeds = normalizeProject({
+      name: 'Beds',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      farm: { enabled: true, bed: true },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] },
+        { id: 'bed', kind: 'bed', x: 3, y: 2, lines: [] }
+      ],
+      items: []
+    })
+    const withBedsState = createState(withBeds)
+    expect(sleepInBed(withBedsState, withBeds)).toBe(true)
+    expect(withBedsState.home).toEqual({ placeId: 'p1', x: 2, y: 2 })
+
+    // Midnight off: the hour wraps to the morning and the day stays put.
+    const noMidnight = normalizeProject({
+      name: 'No midnight',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      time: { mode: 'game', startHour: 23, daySeconds: 60, tint: false },
+      farm: { enabled: true, midnight: false },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      items: []
+    })
+    const night = createState(noMidnight)
+    advanceClock(night, noMidnight, 120)
+    expect(night.day).toBe(1)
+    // With the rule on, midnight is a new day with half the energy.
+    const withMidnight = normalizeProject({
+      name: 'Midnight',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      time: { mode: 'game', startHour: 23, daySeconds: 60, tint: false },
+      farm: { enabled: true, midnight: true, energy: 30 },
+      characters: [{ id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] }],
+      items: []
+    })
+    const turning = createState(withMidnight)
+    advanceClock(turning, withMidnight, 120)
+    expect(turning.day).toBe(2)
+    expect(turning.energy).toBe(15)
   })
 
   it('says when a farm cannot work: a seed into nothing, no tools, no bed', () => {

@@ -39,7 +39,7 @@ import {
 import { askForSaveFile, downloadSave } from '../../shared/save-file'
 import { Controller } from '../../shared/gamepad'
 import { createOnScreenPad, touchOnly, type OnScreenPad } from '../../shared/pad'
-import { chooseViewport, drawScene, sceneHeight, sceneWidth } from '../../shared/render'
+import { drawScene, fitStage, sceneHeight, sceneWidth } from '../../shared/render'
 import { forgetMusic, musicTick } from '../../shared/sound'
 
 const TALK_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyE'])
@@ -131,23 +131,35 @@ export class PlayMode {
     // The bar of keys takes its room from the picture, not from the picture's
     // bottom edge: the canvas is measured on what is left.
     const bar = this.overlay.querySelector<HTMLElement>('.play-hint')
-    const thumbed = this.pad.reserve()
-    // With the pad on screen the bar of keys leaves the flow and becomes one
-    // button in a corner, so it takes no room from the picture.
-    const taken = thumbed > 0 || !bar ? 0 : bar.offsetHeight + 24
-    const viewport = chooseViewport(
+    // With a finger the bar of keys leaves the flow and becomes one button in a
+    // corner, so it takes no room from the picture; what the pad asks for is
+    // nothing when the window is wide enough to keep it beside the game.
+    const floating = this.overlay.classList.contains('thumbed')
+    // A window wider than it is tall has dark bands beside the picture, and the
+    // pads stand there: the game keeps the whole height of the screen. A
+    // portrait window has no such bands, so the pads take a strip at the bottom
+    // and the picture is fitted above them.
+    const wide = window.innerWidth > window.innerHeight * 1.15
+    const padRoom = wide ? 0 : this.pad.reserve()
+    const taken = floating || !bar ? 0 : bar.offsetHeight + 24
+    // A tablet or a phone gets the picture fitted to the window, and the frame
+    // around it disappears: on a small screen a border is the biggest thing in
+    // the picture.
+    const stage = fitStage(
       window.innerWidth,
-      Math.max(160, window.innerHeight - taken - thumbed)
+      Math.max(160, window.innerHeight - taken - padRoom),
+      window.devicePixelRatio || 1
     )
-    this.scale = viewport.scale
-    this.cols = viewport.cols
-    this.rows = viewport.rows
+    this.scale = stage.scale
+    this.cols = stage.cols
+    this.rows = stage.rows
+    this.overlay.classList.toggle('fitted', stage.edgeToEdge)
 
     const options = { cols: this.cols, rows: this.rows, scale: this.scale, now: 0 }
     this.canvas.width = sceneWidth(options)
     this.canvas.height = sceneHeight(options)
-    this.canvas.style.width = `${this.canvas.width}px`
-    this.canvas.style.height = `${this.canvas.height}px`
+    this.canvas.style.width = `${stage.cssWidth}px`
+    this.canvas.style.height = `${stage.cssHeight}px`
   }
 
   private frame = (now: number): void => {

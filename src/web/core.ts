@@ -37,8 +37,8 @@ async function start(): Promise<void> {
   }
 
   const loop = new GameLoop(project, canvas, { files: false })
-  const viewport = chooseViewport(CORE_WIDTH, CORE_HEIGHT)
-  loop.setViewport(viewport.cols, viewport.rows, viewport.scale)
+  // The cartridge core draws at a fixed size: the frontend scales the frame.
+  loop.setViewport(chooseViewport(CORE_WIDTH, CORE_HEIGHT))
   window.addEventListener('keydown', loop.onKeyDown)
   window.addEventListener('keyup', loop.onKeyUp)
   loop.start()

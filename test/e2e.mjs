@@ -3811,6 +3811,19 @@ async function runCozyFarm(port) {
       '([ ...document.querySelectorAll(".view[data-view=rules] select")].find((s) => [...s.options].some((o) => o.value === "none")) ?? { value: "" }).value'
     )
     check('farm: the world has no fighting', combatValue === 'none', `value ${combatValue}`)
+    // The farm is a set of switches, and the template has all of them on.
+    await page.evaluate('document.querySelector(".view[data-view=rules] .rules-tabs [data-tab=farm]").click()')
+    await sleep(400)
+    const farmText = await page.evaluate(
+      'document.querySelector(".view[data-view=rules] .rules-panel[data-tab=farm]").innerText'
+    )
+    check(
+      'farm: the template arrives with seasons, beds and midnight on',
+      farmText.includes('The year has seasons') &&
+        farmText.includes('A bed ends the day') &&
+        farmText.includes('Midnight ends the day') &&
+        farmText.includes('Days in a season')
+    )
     await page.evaluate('document.querySelector(".view[data-view=rules] .rules-tabs [data-tab=checks]").click()')
     await sleep(400)
     check(
