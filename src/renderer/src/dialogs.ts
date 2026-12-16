@@ -1785,6 +1785,10 @@ export function issueText(issue: Issue): string {
       return t('Farming is on, and no item has a job: nothing can till, plant, water or pick.')
     case 'farm-no-bed':
       return t('Farming is on and there is no bed: the hero has nowhere to sleep the night off.')
+    case 'calm-no-farm':
+      return t(
+        'This style is played by the farm, and Farming is off: there is no clock, no stamina and no field. Turn it on in the Farm tab, or pick another style.'
+      )
     default:
       return ''
   }
@@ -2028,6 +2032,31 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       const makeScene = button('ghost small', t('Make the battle scene'))
       makeScene.addEventListener('click', () => handlers.makeBattleScene(project.combat.kind))
       hint.append(makeScene)
+    }
+    panel.append(hint)
+  } else if (system.family === 'calm') {
+    // The calm style is played by the farm, so the window offers the switch
+    // instead of a scene: without the farm rules there is no loop at all.
+    const hint = make('div', 'note')
+    if (project.farm.enabled) {
+      hint.append(
+        make(
+          'p',
+          'muted',
+          t('The loop is the farm: the clock, the stamina and the field, set in the Farm tab.')
+        )
+      )
+    } else {
+      hint.append(
+        make(
+          'p',
+          'muted',
+          t('The farm rules are off, so there is no clock, no stamina and no field to work.')
+        )
+      )
+      const turnFarmOn = button('ghost small', t('Turn the farm rules on'))
+      turnFarmOn.addEventListener('click', () => handlers.setFarm('enabled', true))
+      hint.append(turnFarmOn)
     }
     panel.append(hint)
   } else if (system.family !== 'none') {

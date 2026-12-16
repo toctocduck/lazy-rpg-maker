@@ -31,7 +31,7 @@ describe('Cozy Farm template', () => {
   it('builds a calm world: no fighting, a game clock, two places', () => {
     const project = world()
     expect(project.name).toBe('Cozy Farm')
-    expect(project.combat.kind).toBe('none')
+    expect(project.combat.kind).toBe('time-energy')
     expect(project.rules.health).toBe('none')
     expect(project.time.mode).toBe('game')
     expect(project.time.tint).toBe(true)

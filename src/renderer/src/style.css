@@ -1869,7 +1869,9 @@ button.start-row:focus-visible {
   pointer-events: none;
 }
 
-.note {
+/* A block of the tracker, not the hints of the windows: the class is shared, so
+   the position is asked for by the channel it sits in. */
+.lane .note {
   position: absolute;
   background: var(--mint);
   border-radius: 2px;

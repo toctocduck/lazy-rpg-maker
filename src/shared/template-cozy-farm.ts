@@ -1,7 +1,7 @@
 // The "Cozy Farm" template: a farm in the style of the quiet farming games —
 // a house, a fenced field, a pond, a barn, a cat and a horse, a clock of the
 // game's own with day and night, and errands about the harvest. No fighting:
-// the world's combat is "none", and the Rules window says so in plain words.
+// the style is the one where the days and the stamina are the challenge.
 
 import { t } from './i18n'
 import { emptySong, emptyTrack, type Song } from './music'
@@ -334,7 +334,7 @@ export function createCozyFarmProject(): Project {
       enabled: true,
       currencies: [{ id: 'c1', name: t('Coin'), symbol: 'C', start: 20 }]
     },
-    combat: { ...DEFAULT_COMBAT },
+    combat: { ...DEFAULT_COMBAT, kind: 'time-energy' },
     title: { ...DEFAULT_TITLE, menu: true },
     flags: [
       {

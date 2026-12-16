@@ -2093,6 +2093,56 @@ async function run(language, port, expected) {
       }
     })()`)
     await sleep(700)
+    // The calm style has no battle screen: the window offers the farm rules
+    // instead, and one click turns them on.
+    await page.evaluate(`(() => {
+      const select = [...document.querySelectorAll('#rules-body select')].find((one) => one.dataset.field === 'Fighting style')
+      if (select) {
+        select.value = 'time-energy'
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+      }
+    })()`)
+    await sleep(700)
+    const calmOffer = await page.evaluate(
+      '[...document.querySelectorAll("#rules-body .note button")].map((one) => one.textContent).join(" | ")'
+    )
+    check(
+      `${expected.lang}: the calm style offers the farm rules, not a scene`,
+      /farm rules/i.test(calmOffer),
+      `buttons ${calmOffer}`
+    )
+    await page.evaluate(`(() => {
+      const node = [...document.querySelectorAll('#rules-body .note button')].find((one) => /farm rules/i.test(one.textContent))
+      if (node) node.click()
+    })()`)
+    await sleep(700)
+    const withFarm = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    check(
+      `${expected.lang}: one click turns the farm rules on`,
+      withFarm.farm && withFarm.farm.enabled === true,
+      `farm ${withFarm.farm && withFarm.farm.enabled}`
+    )
+    // Back to the world the rest of the run was built on: no farm, the fight of
+    // turns and types.
+    await page.evaluate(`document.querySelector('.rules-tabs [data-tab=farm]').click()`)
+    await sleep(200)
+    await page.evaluate(`(() => {
+      const select = [...document.querySelectorAll('#rules-body .rules-panel[data-tab=farm] select')].find((one) => one.dataset.field === 'Farming')
+      if (select) {
+        select.value = 'off'
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+      }
+    })()`)
+    await sleep(600)
+    await page.evaluate(`(() => {
+      document.querySelector('.rules-tabs [data-tab=combat]').click()
+      const select = [...document.querySelectorAll('#rules-body select')].find((one) => one.dataset.field === 'Fighting style')
+      if (select) {
+        select.value = 'turn-types'
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+      }
+    })()`)
+    await sleep(700)
     check(
       `${expected.lang}: it makes the battle scene for you`,
       await page.evaluate(`(() => {
@@ -3842,9 +3892,13 @@ async function runCozyFarm(port) {
     await page.evaluate('document.getElementById("rules").click()')
     await sleep(500)
     const combatValue = await page.evaluate(
-      '([ ...document.querySelectorAll(".view[data-view=rules] select")].find((s) => [...s.options].some((o) => o.value === "none")) ?? { value: "" }).value'
+      '([ ...document.querySelectorAll(".view[data-view=rules] select")].find((s) => s.dataset.field === "Fighting style") ?? { value: "" }).value'
     )
-    check('farm: the world has no fighting', combatValue === 'none', `value ${combatValue}`)
+    check(
+      'farm: the world has no foes, and its days are the challenge',
+      combatValue === 'time-energy',
+      `value ${combatValue}`
+    )
     // The farm is a set of switches, and the template has all of them on.
     await page.evaluate('document.querySelector(".view[data-view=rules] .rules-tabs [data-tab=farm]").click()')
     await sleep(400)
@@ -3873,7 +3927,7 @@ async function runCozyFarm(port) {
     const draft = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
       'farm: the autosave carries the game clock and the errands',
-      draft.combat.kind === 'none' &&
+      draft.combat.kind === 'time-energy' &&
         draft.time.mode === 'game' &&
         draft.places.length === 2 &&
         draft.quests.length === 2 &&

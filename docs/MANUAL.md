@@ -132,7 +132,7 @@ project: change anything in it.
 | --- | --- |
 | **The lazy village** | the demo world: a mage with a conversation, an errand, a chest, a pond, a storeroom behind the front door |
 | **Combat Beasts** | the first hour of a monster-taming game: a town with a lab, a route of tall grass with five wild beasts, turn fights with types and capture, an errand from the professor, its own beast sprite sheet |
-| **Cozy Farm** | a fenced field with crops, a pond, a barn, a cat and a horse, a clock of the game's own, two errands, no fighting at all |
+| **Cozy Farm** | a fenced field with crops, a pond, a barn, a cat and a horse, a clock of the game's own, two errands, and the style where the days are the challenge |
 | **Cardteller of the Year** | the same village in two ages, joined by glowing stones, a chest that exists only in the past, a golem to beat there, a song per age |
 
 ## 4. The views
@@ -775,7 +775,7 @@ the game and the year so you can play it before choosing.
 | **No fighting at all** | — | walking, reading, looking around | yes |
 | **Turns, types and capture** | Pokémon Oro / Argento / Cristallo (GBC, 1999) | one against one, four moves, a type that hits harder, a weakened foe to catch | yes |
 | **Action on the map, two items on two keys** | The Legend of Zelda: Link's Awakening (GB, 1993) | position, a shield, two items on two keys | described |
-| **Days, stamina and no enemies** | Harvest Moon GBC 2 (GBC, 1999) | the clock and the fatigue are the challenge | described |
+| **Days, stamina and no enemies** | Harvest Moon GBC 2 (GBC, 1999) | the clock, the fatigue and the field are the challenge | yes |
 | **Nine slots on a grid** | Lufia: The Legend Returns (GBC, 2001) | nine fighters, the row decides who strikes, elements combine | described |
 | **One shared time bar** | Grandia: Parallel Trippers (GBC, 2000) | everyone walks one bar, a timed hit cancels a move | described |
 | **A cursor, one press** | Resident Evil Gaiden (GBC, 2001) | a bar slides over the foe, and the middle of it hits hardest | yes |
@@ -830,6 +830,24 @@ crosses it from one end to the other.
 
 There is no menu, no bag and no running away: this fight is a hand and a single
 key. It needs a foe with a battle scene, as section 15.3 says.
+
+### 15.5 The days are the fight
+
+Choose *Days, stamina and no enemies* and there is no battle screen, no battle
+scene and nothing to strike. The game is the farm: a clock that moves, stamina
+that work spends, seasons that change the colours, and crops that grow one
+morning for each day they are watered. A night in a bed gives the whole stamina
+back, midnight gives half, and spending the last of it sends the hero to bed
+instead of to a game over.
+
+The style is played by the farm rules, so the window offers **Turn the farm
+rules on** when they are off, and one click is all it takes. The ordinary farm
+fields — the seasons, the water, the energy costs, the bed — stay in the Farm tab.
+Two pieces of the original game are not here: animals to raise and people to
+befriend. The field, the clock and the stamina are.
+
+With the farm rules off, the style has no clock, no stamina and no field, so the
+checks say so plainly and the world plays like a world with no fighting at all.
 
 ## 16. The bag, items and coins
 

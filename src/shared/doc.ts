@@ -1098,16 +1098,17 @@ export const COMBAT_SYSTEMS: Record<CombatKind, CombatSystem> = {
     name: 'Days, stamina and no enemies',
     family: 'calm',
     pitch:
-      'There is no enemy: the clock and the fatigue are the challenge, and the day ends when the hero is spent.',
+      'There is no enemy: the clock, the fatigue and the field are the challenge, and the day ends when the hero is spent.',
     game: 'Harvest Moon GBC 2 — Game Boy Color, 1999',
     how: [
       'Every job costs stamina, and a night of sleep gives it back.',
       'The day has hours, the week has days, the year has seasons.',
-      'Working past the last of the stamina sends the hero to bed, not to a game over.'
+      'Working past the last of the stamina sends the hero to bed, not to a game over.',
+      'A seed in a tilled cell grows one morning for each day it is watered.'
     ],
-    parts: ['Stamina', 'Days and seasons', 'Crops and animals'],
+    parts: ['Stamina', 'Days and seasons', 'Crops in a field'],
     sprite: 'none',
-    playable: false,
+    playable: true,
     scene: false
   },
   'grid-3x3': {
@@ -2966,6 +2967,7 @@ export type IssueKey =
   | 'farm-seed-empty'
   | 'farm-no-tools'
   | 'farm-no-bed'
+  | 'calm-no-farm'
 
 export interface Issue {
   level: 'error' | 'info'
@@ -3077,9 +3079,15 @@ export function checkProject(project: Project): Issue[] {
       values: { name: battles[0].name }
     })
   }
-  if (system.family !== 'none' && project.rules.health === 'none') {
-    // A fight that cannot hurt anybody is a scene, not a fight.
+  if (system.family !== 'none' && system.family !== 'calm' && project.rules.health === 'none') {
+    // A fight that cannot hurt anybody is a scene, not a fight. The calm style
+    // has no fight at all, so it says nothing about hearts.
     issues.push({ level: 'info', key: 'combat-without-hearts', values: { name: system.name } })
+  }
+  if (system.family === 'calm' && !project.farm.enabled) {
+    // The calm style is played by the farm: without its rules there is no clock,
+    // no stamina and no field, and the style is only a name.
+    issues.push({ level: 'error', key: 'calm-no-farm', values: { name: system.name } })
   }
   const enc = project.combat.encounters
   if (enc.foes.length && project.combat.kind !== 'turn-types') {
