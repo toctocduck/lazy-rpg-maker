@@ -652,7 +652,7 @@ Nothing is uploaded and nothing is shared.
 - **No clock**: always day, nothing changes. The default.
 - **The clock of the machine**: the world follows the computer it runs on.
 - **The game's own clock**: a whole day lasts the seconds you say (ten minutes by
-  default), day and night in one sitting.
+  default, under *More numbers*), day and night in one sitting.
 
 The hours are the ones the old cartridges used: **morning from 4 to 10, day until
 18, night for the rest**. The same tab chooses the hour a new game starts at and
@@ -692,8 +692,9 @@ else in the program turns them on by itself.
 
 ### 14.1 The calendar
 
-- **Days in a season**: from 1 to 28, ten by default. Four seasons in turn —
-  spring, summer, autumn, winter — and then the year starts again.
+- **Days in a season**: from 1 to 28, ten by default, under *More numbers*. Four
+  seasons in turn — spring, summer, autumn, winter — and then the year starts
+  again.
 - **The season a new game starts in**.
 
 The lawn, the leaves and the fences take the colours of the season: summer is a
@@ -1184,6 +1185,11 @@ than a screen.
 | **Music** | music on or off, the tune a new game starts with, the instruments |
 | **Story** | the flags of the world, and their kinds |
 | **Checks** | everything that does not add up, listed |
+
+The fine numbers of a tab — the days of a season, the cost of a swing, the seconds
+of a whole day — are folded under **More numbers**, at the bottom of the tab that
+owns them, closed until somebody asks. The window keeps the fold as it is while
+the program runs, so a value can be typed without the numbers jumping away.
 
 ### 20.1 The starting points
 

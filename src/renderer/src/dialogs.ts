@@ -1847,6 +1847,14 @@ export type RulesTab =
 
 let activeTab: RulesTab = 'base'
 
+/**
+ * The fine numbers of a tab - the days of a season, the cost of a swing, the
+ * seconds of a day - are folded away until somebody asks for them. A world is
+ * built out of answers, not out of arithmetic, and a person who never opens this
+ * never has to read a number they did not want.
+ */
+let moreNumbers = false
+
 export function showRulesTab(tab: RulesTab): void {
   activeTab = tab
 }
@@ -2025,6 +2033,16 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   const holdNote = (target: HTMLElement, field: LockField): void => {
     const lock = heldBy(field)
     if (lock) target.append(make('p', 'muted', lockText(lock)))
+  }
+  /** The button that unfolds the numbers of this tab, and folds them again. */
+  const numbersButton = (target: HTMLElement): void => {
+    const toggle = button('ghost small numbers-toggle', moreNumbers ? t('Fewer numbers') : t('More numbers'))
+    toggle.dataset.act = 'numbers'
+    toggle.addEventListener('click', () => {
+      moreNumbers = !moreNumbers
+      buildRules(project, handlers)
+    })
+    target.append(toggle)
   }
 
   const water = selectOf(
@@ -2347,7 +2365,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     )
     hour.addEventListener('change', () => handlers.setTime('startHour', Number(hour.value)))
     panel.append(field(t('The hour a new game starts at'), hour))
-    if (project.time.mode === 'game') {
+    if (project.time.mode === 'game' && moreNumbers) {
       const day = numberInput(project.time.daySeconds, 30, 3600)
       day.addEventListener('change', () =>
         handlers.setTime('daySeconds', Math.min(3600, Math.max(30, Number(day.value) || 300)))
@@ -2363,6 +2381,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     )
     tint.addEventListener('change', () => handlers.setTime('tint', tint.value === 'on'))
     panel.append(field(t('Change the light with the hour'), tint))
+    if (project.time.mode === 'game') numbersButton(panel)
   }
   panel.append(make('h3', '', t('The journal')))
   const journal = selectOf(
@@ -2457,13 +2476,6 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       )
     }
     if (project.farm.seasons) {
-      const seasonDays = numberInput(project.farm.seasonDays, MIN_SEASON_DAYS, MAX_SEASON_DAYS)
-      seasonDays.addEventListener('change', () =>
-        handlers.setFarm(
-          'seasonDays',
-          Math.min(MAX_SEASON_DAYS, Math.max(MIN_SEASON_DAYS, Math.round(Number(seasonDays.value) || 10)))
-        )
-      )
       const startSeason = selectOf(
         SEASONS.map((season) => ({ value: season, label: t(SEASON_NAMES[season]) })),
         project.farm.startSeason
@@ -2471,8 +2483,17 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       startSeason.addEventListener('change', () =>
         handlers.setFarm('startSeason', startSeason.value as Season)
       )
-      panel.append(field(t('Days in a season'), seasonDays))
       panel.append(field(t('The season a new game starts in'), startSeason))
+      if (moreNumbers) {
+        const seasonDays = numberInput(project.farm.seasonDays, MIN_SEASON_DAYS, MAX_SEASON_DAYS)
+        seasonDays.addEventListener('change', () =>
+          handlers.setFarm(
+            'seasonDays',
+            Math.min(MAX_SEASON_DAYS, Math.max(MIN_SEASON_DAYS, Math.round(Number(seasonDays.value) || 10)))
+          )
+        )
+        panel.append(field(t('Days in a season'), seasonDays))
+      }
       panel.append(
         make(
           'p',
@@ -2494,33 +2515,43 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     panel.append(field(t('A crop needs water to grow'), water))
 
     panel.append(make('h3', '', t('Energy and nights')))
-    const energy = numberInput(project.farm.energy, 0, MAX_ENERGY)
-    energy.addEventListener('change', () =>
-      handlers.setFarm('energy', Math.min(MAX_ENERGY, Math.max(0, Math.round(Number(energy.value) || 0))))
-    )
-    panel.append(field(t('Energy of a full day'), energy))
-    panel.append(
-      make(
-        'p',
-        'muted',
-        t(
-          'Zero turns energy off: work costs nothing. At zero energy the hero faints, and wakes at home in the morning.'
+    if (moreNumbers) {
+      const energy = numberInput(project.farm.energy, 0, MAX_ENERGY)
+      energy.addEventListener('change', () =>
+        handlers.setFarm('energy', Math.min(MAX_ENERGY, Math.max(0, Math.round(Number(energy.value) || 0))))
+      )
+      panel.append(field(t('Energy of a full day'), energy))
+      panel.append(
+        make(
+          'p',
+          'muted',
+          t(
+            'Zero turns energy off: work costs nothing. At zero energy the hero faints, and wakes at home in the morning.'
+          )
         )
       )
-    )
-    if (project.farm.energy > 0) {
-      const costs: Array<[keyof FarmConfig, string]> = [
-        ['hoeCost', t('Turning the soil')],
-        ['waterCost', t('Watering')],
-        ['harvestCost', t('Picking')]
-      ]
-      for (const [key, label] of costs) {
-        const cost = numberInput(project.farm[key] as number, 0, 10)
-        cost.addEventListener('change', () =>
-          handlers.setFarm(key, Math.min(10, Math.max(0, Math.round(Number(cost.value) || 0))) as never)
-        )
-        panel.append(field(label, cost))
+      if (project.farm.energy > 0) {
+        const costs: Array<[keyof FarmConfig, string]> = [
+          ['hoeCost', t('Turning the soil')],
+          ['waterCost', t('Watering')],
+          ['harvestCost', t('Picking')]
+        ]
+        for (const [key, label] of costs) {
+          const cost = numberInput(project.farm[key] as number, 0, 10)
+          cost.addEventListener('change', () =>
+            handlers.setFarm(key, Math.min(10, Math.max(0, Math.round(Number(cost.value) || 0))) as never)
+          )
+          panel.append(field(label, cost))
+        }
       }
+    } else {
+      panel.append(
+        make(
+          'p',
+          'muted',
+          t('How long a season is and what a day of work costs are numbers: they are under More numbers.')
+        )
+      )
     }
     panel.append(make('h3', '', t('The night')))
     const bed = selectOf(
@@ -2554,6 +2585,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
         t('Midnight needs the clock. With no clock, only a bed ends a day.')
       )
     )
+    numbersButton(panel)
   }
 
 

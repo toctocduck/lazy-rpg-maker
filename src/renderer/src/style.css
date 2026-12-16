@@ -3064,6 +3064,11 @@ button.start-row:focus-visible {
   font-size: 12px;
 }
 
+/* The button that unfolds the numbers of a tab. */
+.numbers-toggle {
+  margin-top: 10px;
+}
+
 /* What the world answers right now, in the same tab: two columns of words. */
 .rules-summary {
   display: grid;

@@ -3985,8 +3985,30 @@ async function runCozyFarm(port) {
       farmText.includes('The year has seasons') &&
         farmText.includes('A bed ends the day') &&
         farmText.includes('Midnight ends the day') &&
-        farmText.includes('Days in a season')
+        farmText.includes('More numbers')
     )
+    // The numbers of the field are folded away until somebody asks for them.
+    check(
+      'farm: the fine numbers are folded away by default',
+      farmText.includes('Days in a season') === false && farmText.includes('Energy of a full day') === false
+    )
+    await page.evaluate(
+      'document.querySelector(".view[data-view=rules] .rules-panel[data-tab=farm] .numbers-toggle").click()'
+    )
+    await sleep(400)
+    const numbersText = await page.evaluate(
+      'document.querySelector(".view[data-view=rules] .rules-panel[data-tab=farm]").innerText'
+    )
+    check(
+      'farm: and one press unfolds the days of a season and the cost of a day',
+      numbersText.includes('Days in a season') &&
+        numbersText.includes('Energy of a full day') &&
+        numbersText.includes('Fewer numbers')
+    )
+    await page.evaluate(
+      'document.querySelector(".view[data-view=rules] .rules-panel[data-tab=farm] .numbers-toggle").click()'
+    )
+    await sleep(300)
     await page.evaluate('document.querySelector(".view[data-view=rules] .rules-tabs [data-tab=checks]").click()')
     await sleep(400)
     check(
