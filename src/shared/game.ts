@@ -8,6 +8,7 @@ import {
   CHARACTERS,
   TILES,
   DEFAULT_TRANSITION,
+  DEFAULT_TIME,
   FEET_IN_CELL,
   PORTALS,
   QUEST_KINDS,
@@ -311,6 +312,11 @@ export interface GameState {
   purse: Record<string, number>
   /** The props whose gift has already been taken: a chest gives once. */
   opened: string[]
+  /**
+   * When each growing thing was picked, in seconds of play, by character id.
+   * A crop is back on its own after the hours it was given.
+   */
+  picked: Record<string, number>
   /** The bag screen: whether it is open, and which row the cursor is on. */
   bagOpen: boolean
   bagIndex: number
@@ -454,6 +460,7 @@ export function createState(
     bag: startingBag(project),
     purse: startingPurse(project),
     opened: [],
+    picked: {},
     bagOpen: false,
     bagIndex: 0,
     menu: null,
@@ -796,12 +803,58 @@ function closeQuest(state: GameState, project: Project, quest: Quest): boolean {
 }
 
 /**
- * Pressing the action key in front of a chest, a crate or a gem. Returns false
- * when there is nothing to take, so the caller can fall back to talking.
+ * How long a growing thing takes to give again, in seconds of play.
+ *
+ * The hours are hours of the world, so the answer follows the clock the project
+ * asked for: a day of `daySeconds` when the game keeps its own time, a real
+ * hour for each hour when it follows the clock of the machine, and a day of ten
+ * minutes when there is no clock at all, which is what a world with no clock
+ * still feels like.
+ */
+/** How long an hour of the world lasts, in seconds of play. */
+export function secondsPerWorldHour(project: Project): number {
+  const time = project.time
+  if (time.mode === 'game') return Math.max(30, time.daySeconds) / 24
+  if (time.mode === 'real') return 3600
+  return DEFAULT_TIME.daySeconds / 24
+}
+
+export function regrowSeconds(project: Project, hours: number): number {
+  if (!(hours > 0)) return 0
+  return hours * secondsPerWorldHour(project)
+}
+
+/** True when a growing thing has something to give right now. */
+export function isRipe(state: GameState, project: Project, character: Character): boolean {
+  if (!character.gives) return false
+  const wait = regrowSeconds(project, character.regrow)
+  if (wait <= 0) return !state.opened.includes(character.id)
+  const picked = state.picked[character.id]
+  return picked === undefined || state.clock - picked >= wait
+}
+
+/**
+ * The hours left before a picked thing is ready again, rounded up. Zero when
+ * there is nothing to wait for: something never picked, or something that only
+ * gives once.
+ */
+export function hoursLeft(state: GameState, project: Project, character: Character): number {
+  const wait = regrowSeconds(project, character.regrow)
+  const picked = state.picked[character.id]
+  if (wait <= 0 || picked === undefined) return 0
+  const left = wait - (state.clock - picked)
+  if (left <= 0) return 0
+  return Math.max(1, Math.ceil(left / secondsPerWorldHour(project)))
+}
+
+/**
+ * Pressing the action key in front of a chest, a crate, a crop or a gem.
+ * Returns false when there is nothing to take, so the caller can fall back to
+ * talking, which is how a field that is still growing says so in its own words.
  */
 export function takeGift(state: GameState, project: Project, character: Character): boolean {
   const gift = character.gives
-  if (!gift || state.opened.includes(character.id)) return false
+  if (!gift || !isRipe(state, project, character)) return false
 
   if (gift.itemId) {
     const item = itemById(project, gift.itemId)
@@ -812,7 +865,7 @@ export function takeGift(state: GameState, project: Project, character: Characte
       return true
     }
     if (result === 'unknown') return false
-    state.opened.push(character.id)
+    rememberPick(state, character)
     tell(
       state,
       gift.count > 1
@@ -826,12 +879,21 @@ export function takeGift(state: GameState, project: Project, character: Characte
     const currency = project.coins.currencies.find((one) => one.id === gift.currencyId)
     if (!currency) return false
     state.purse[currency.id] = (state.purse[currency.id] ?? 0) + gift.count
-    state.opened.push(character.id)
+    rememberPick(state, character)
     tell(state, t('You found {count} {name}.', { count: gift.count, name: currency.name }))
     return true
   }
 
   return false
+}
+
+/**
+ * Writes down that a gift was taken: for good for a chest, with the hour for
+ * something that grows back.
+ */
+function rememberPick(state: GameState, character: Character): void {
+  if (character.regrow > 0) state.picked[character.id] = state.clock
+  else state.opened.push(character.id)
 }
 
 export function openBag(state: GameState): void {

@@ -62,6 +62,9 @@ export const CHARACTER_FEET: Record<CharacterKind, Box> = {
   crate: { x: 3, y: 13, w: 10, h: 11 },
   // The gem sits on the ground: it is picked up, never bumped into.
   gem: { x: 0, y: 0, w: 1, h: 1 },
+  // A plant: the mound of soil is what the hero bumps into, the leaves are a
+  // picture that leans over the cell behind it.
+  crop: { x: 4, y: 17, w: 8, h: 7 },
   // Four legs under one long body: you bump into the hooves, and the head that
   // leans over the cell in front of you is only a picture.
   horse: { x: 3, y: 20, w: 10, h: 4 },

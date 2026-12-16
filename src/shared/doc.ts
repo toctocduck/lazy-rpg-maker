@@ -74,6 +74,7 @@ export type CharacterKind =
   | 'chest'
   | 'crate'
   | 'gem'
+  | 'crop'
   | 'horse'
   | 'boat'
   | 'scooter'
@@ -189,6 +190,17 @@ export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
   crate: { name: 'Crate', solid: true, moves: 'still', lines: ['A wooden crate, nailed shut.'], animated: false},
   // A thing worth taking, not a neighbour: it does not block the way.
   gem: { name: 'Gem', solid: false, moves: 'still', lines: ['A gem, humming faintly.'], animated: true},
+  // Something growing: it gives its item, and gives it again once the hours
+  // asked for have gone by. It blocks the way the way a row of turnips does,
+  // so the hero picks it standing beside it.
+  crop: {
+    name: 'Crop',
+    solid: true,
+    moves: 'still',
+    lines: ['Nothing is ready here yet.'],
+    terrain: 'land',
+    animated: false
+  },
   // The vehicles that carry you. They block the way too: a horse is not a
   // puddle. And they do not talk: the action key mounts them, so a line would
   // never come out. Only the ones that live in the water float.
@@ -360,6 +372,7 @@ export const KIND_CATEGORY: Record<CharacterKind, AssetCategory> = {
   chest: 'prop',
   crate: 'prop',
   gem: 'prop',
+  crop: 'prop',
   table: 'prop',
   chair: 'prop',
   cabinet: 'prop',
@@ -403,6 +416,7 @@ export const RIDE_SEAT: Record<CharacterKind, number> = {
   chest: 0,
   crate: 0,
   gem: 0,
+  crop: 0,
   horse: 10,
   boat: 2,
   // Standing on the deck of a scooter, sitting on the saddle of a bike.
@@ -1096,6 +1110,12 @@ export interface Gift {
   count: number
 }
 
+/**
+ * The longest a thing can take to give again, in hours of the world: a week is
+ * already longer than any field the hero will come back to.
+ */
+export const MAX_REGROW = 168
+
 /** How big a world can be, in tiles. Bigger than this helps nobody. */
 const MIN_SIDE = 5
 const MAX_SIDE = 120
@@ -1318,6 +1338,12 @@ export interface Character {
    * chest with a potion, a gem lying in the grass. null for a plain neighbour.
    */
   gives: Gift | null
+  /**
+   * Hours before `gives` is there again, for the things that grow: a crop, a
+   * berry bush, a mine that refills. At 0 the gift is taken once and the thing
+   * becomes furniture, which is what a chest is.
+   */
+  regrow: number
   /** A scene this one starts when the hero talks to it: the fight scene. */
   battleSceneId: string | null
   /** The sheet used in a fight, when the combat system asks for one. */
@@ -2039,6 +2065,7 @@ export function placeCharacter(
     doll: null,
     voice: null,
     gives: null,
+    regrow: 0,
     battleSceneId: null,
     combatSheetId: null,
     ride: defaultRide(kind)
@@ -3363,6 +3390,7 @@ function normalizeCharacters(
       direction: isDirection(raw.direction) ? raw.direction : 'down',
       sheetId,
       gives: normalizeGift(raw.gives),
+      regrow: wholeNumber(decimalNumber(raw.regrow, 0), 0, 0, MAX_REGROW),
       battleSceneId:
         typeof raw.battleSceneId === 'string' && sceneIds.has(raw.battleSceneId)
           ? raw.battleSceneId
@@ -4423,6 +4451,7 @@ export function normalizeProject(data: unknown): Project {
       doll: null,
       voice: null,
       gives: null,
+      regrow: 0,
       battleSceneId: null,
       combatSheetId: null,
       ride: null,

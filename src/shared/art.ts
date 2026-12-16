@@ -533,6 +533,25 @@ function drawDecoBush(ctx: Ctx, _direction: Direction, step: number): void {
   rect(ctx, 3, 16, 3, 2, P.leafDark)
 }
 
+/**
+ * Something growing: a root just showing over a mound of turned soil, with
+ * three leaves over it. One drawing for every crop, because what a plant gives
+ * is the author's business and not the picture's.
+ */
+function drawDecoCrop(ctx: Ctx): void {
+  // The mound of turned soil it grows out of.
+  rect(ctx, 4, 19, 8, 4, P.woodDark)
+  // The shoulder of the root, standing clear between the leaves and the soil:
+  // four pixels of white, which is what tells a turnip from a bush.
+  rect(ctx, 6, 15, 4, 5, P.white)
+  // The leaves: two on the sides and the tall one in the middle.
+  rect(ctx, 4, 10, 3, 6, P.leaf)
+  rect(ctx, 10, 10, 3, 6, P.leaf)
+  rect(ctx, 7, 7, 2, 9, P.leafDark)
+  rect(ctx, 5, 12, 1, 3, P.leafDark)
+  rect(ctx, 11, 12, 1, 3, P.leafDark)
+}
+
 function drawDecoRock(ctx: Ctx): void {
   rect(ctx, 2, 22, 12, 1, P.ink)
   rect(ctx, 3, 13, 10, 9, P.stone)
@@ -991,6 +1010,7 @@ const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
   ebike: (ctx, direction, step) => drawEbike(ctx, direction, step),
   tree: (ctx, direction, step) => drawDecoTree(ctx, direction, step),
   bush: (ctx, direction, step) => drawDecoBush(ctx, direction, step),
+  crop: (ctx) => drawDecoCrop(ctx),
   rock: (ctx) => drawDecoRock(ctx),
   reef: (ctx) => drawDecoReef(ctx),
   lighthouse: (ctx) => drawDecoLighthouse(ctx),

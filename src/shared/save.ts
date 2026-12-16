@@ -40,6 +40,11 @@ export interface SaveData {
   purse: Record<string, number>
   /** The props whose gift was already taken: a chest gives once, even later. */
   opened: string[]
+  /**
+   * When each growing thing was picked, in seconds of play. A field that was
+   * emptied comes back on its own after the hours it was given.
+   */
+  picked?: Record<string, number>
   /** How far each errand had got. */
   quests: Record<string, QuestState>
   /** The hour of the world, in minutes since midnight. */
@@ -322,6 +327,13 @@ export function readSave(data: unknown): SaveData | null {
     }
   }
 
+  const picked: Record<string, number> = {}
+  if (raw.picked && typeof raw.picked === 'object') {
+    for (const [id, value] of Object.entries(raw.picked)) {
+      if (typeof value === 'number' && Number.isFinite(value) && value >= 0) picked[id] = value
+    }
+  }
+
   const flags: Record<string, FlagValue> = {}
   if (raw.flags && typeof raw.flags === 'object') {
     for (const [id, value] of Object.entries(raw.flags)) {
@@ -350,6 +362,7 @@ export function readSave(data: unknown): SaveData | null {
     bag,
     purse,
     opened,
+    picked,
     quests,
     minutes: wholeNumber(raw.minutes, 0, 1439) ?? 0,
     placeId: typeof raw.placeId === 'string' && raw.placeId ? raw.placeId : null,
@@ -373,6 +386,7 @@ export function captureSave(state: GameState): SaveData {
     bag: state.bag.map((entry) => ({ ...entry })),
     purse: { ...state.purse },
     opened: [...state.opened],
+    picked: { ...state.picked },
     quests: { ...state.quests },
     minutes: state.minutes,
     heroDoll: state.heroDoll ? { ...state.heroDoll } : null,
@@ -466,6 +480,14 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
     )
   )
   state.opened = data.opened.filter((id) => givers.has(id))
+
+  // A field that was picked stays picked for as long as it said it would, and
+  // a plant that is gone from the world takes its hour with it.
+  const picked: Record<string, number> = {}
+  for (const [id, when] of Object.entries(data.picked ?? {})) {
+    if (givers.has(id)) picked[id] = when
+  }
+  state.picked = picked
 
   const quests: Record<string, QuestState> = {}
   for (const quest of project.quests) {

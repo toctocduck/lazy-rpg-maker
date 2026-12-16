@@ -643,6 +643,15 @@ const handlers: PanelHandlers = {
     renderCardNow()
     scheduleSave()
   },
+  setRegrow(id, hours) {
+    const character = here(state.project).characters.find((entry) => entry.id === id)
+    if (!character) return
+    state.history.begin(state.project)
+    character.regrow = hours
+    state.history.commit(state.project)
+    renderCardNow()
+    scheduleSave()
+  },
   setRide(id, ride) {
     const character = here(state.project).characters.find((entry) => entry.id === id)
     if (!character) return
@@ -2294,11 +2303,15 @@ async function boot(): Promise<void> {
   await loadStarterOrDraft()
   // In a browser the program opens on the cartridge screen first: it is the only
   // place a player can be told that a page is about to become a maker, and the
-  // click that closes it is the gesture an audio context asks for anyway.
-  if (!isElectron) await showSplash()
+  // click that closes it is the gesture an audio context asks for anyway. The
+  // screen stays up until the window with the ways in is drawn under it, then it
+  // fades: the editor is never on screen for a frame before that window.
+  const splash = isElectron ? null : showSplash()
+  if (splash) await splash.asked
   // Then a way to begin, never whatever was open last time: that work is one of
   // the rows, a click away.
   await openStartWindow()
+  if (splash) await splash.hide()
 
   const canvas = element<HTMLCanvasElement>('map')
   editor = new MapEditor(canvas, {

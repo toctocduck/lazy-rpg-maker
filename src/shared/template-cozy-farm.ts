@@ -334,8 +334,8 @@ export function createCozyFarmProject(): Project {
     return created
   }
 
-  // The farm: the hero on the road, the farmer by the field, a cat, a horse,
-  // a sign, and the chest of turnips inside the fenced field.
+  // The farm: the hero on the road, the farmer by the field, a cat, a horse, a
+  // sign, and the turnips growing inside the fenced field.
   place('p1', 'c-hero', 'hero', 12, 13)
   const farmer = place('p1', 'c-farmer', 'farmer', 17, 9)
   const seller = place('p1', 'c-seller', 'seller', 14, 12)
@@ -345,9 +345,9 @@ export function createCozyFarmProject(): Project {
   if (sign) {
     sign.lines = [t('The field is east, behind the fence. The house is west.')]
   }
-  const chest = place('p1', 'c-chest', 'chest', FIELD.col + 1, FIELD.row + 1)
-  if (chest) chest.gives = { itemId: 'i1', currencyId: null, count: 3 }
-  // Crop rows: bushes standing in the tilled soil.
+  // Crop rows: turnips growing in the tilled soil. Each plant gives one turnip
+  // and grows another in six hours of the world, so the field is a field and
+  // not a chest with leaves on it.
   const crops: Array<[number, number]> = [
     [FIELD.col + 3, FIELD.row + 2],
     [FIELD.col + 6, FIELD.row + 2],
@@ -364,8 +364,12 @@ export function createCozyFarmProject(): Project {
   ]
   let cropN = 0
   for (const [col, row] of crops) {
-    const crop = place('p1', `c-crop${cropN}`, 'bush', col, row)
-    if (crop) crop.lines = [t('A row of turnips, almost ready.')]
+    const plant = place('p1', `c-crop${cropN}`, 'crop', col, row)
+    if (plant) {
+      plant.gives = { itemId: 'i1', currencyId: null, count: 1 }
+      plant.regrow = 6
+      plant.lines = [t('A turnip is growing here. Give it a few hours.')]
+    }
     cropN += 1
   }
   // The fence around the field: fence characters on the grass ring, with one
@@ -396,10 +400,10 @@ export function createCozyFarmProject(): Project {
   placeExact('p2', 'c-hwin2', 'window', 9, 0)
   project.activePlaceId = 'p1'
 
-  // Two errands from the farmer: bring the turnips from the chest, and say
-  // hello to the cat. The chest is where the turnips come from, so the checks
-  // can see the errand is finishable.
-  if (farmer && chest) {
+  // Two errands from the farmer: bring three turnips from the field, and see
+  // the pond for the seller. The field is where the turnips come from, so the
+  // checks can see the errand is finishable.
+  if (farmer && crops.length) {
     project.quests.push({
       id: 'q1',
       name: t('The harvest'),
@@ -410,8 +414,8 @@ export function createCozyFarmProject(): Project {
       count: 3,
       col: 0,
       row: 0,
-      offer: [t('The turnips in the chest are ripe.'), t('Bring me three and I will pay you.')],
-      remind: [t('Three turnips, from the chest in the field.')],
+      offer: [t('The turnips in the field are ripe.'), t('Pull three and I will pay you.')],
+      remind: [t('Three turnips, from the field behind the fence.')],
       done: [t('Good harvest. Here are your coins.')],
       reward: { itemId: null, currencyId: 'c1', count: 20 },
       chainId: 'k1'

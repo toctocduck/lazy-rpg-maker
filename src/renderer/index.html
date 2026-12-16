@@ -18,9 +18,17 @@
       <div class="brand">
         <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
           <ellipse cx="12" cy="12" rx="10" ry="8.6" fill="#f2d95c" />
-          <path d="M5.2 10.9 H10.6 A2.7 2.7 0 0 0 5.2 10.9 Z" fill="#14141f" />
-          <path d="M13.4 10.9 H18.8 A2.7 2.7 0 0 0 13.4 10.9 Z" fill="#14141f" />
-          <rect x="10.5" y="14.6" width="3" height="1.5" rx="0.75" fill="#14141f" />
+          <path
+            d="M5.2 11 H10.6 A2.7 2.7 0 0 1 5.2 11 Z"
+            fill="#14141f"
+            transform="rotate(-7 7.9 11)"
+          />
+          <path
+            d="M13.4 11 H18.8 A2.7 2.7 0 0 1 13.4 11 Z"
+            fill="#14141f"
+            transform="rotate(7 16.1 11)"
+          />
+          <rect x="10.6" y="15.1" width="2.8" height="1.4" rx="0.7" fill="#14141f" />
         </svg>
         <span class="name" data-i18n>Lazy RPG Maker</span>
       </div>
@@ -277,9 +285,16 @@
       </div>
     </section>
 
-    <div id="splash-overlay" class="splash hidden" role="presentation">
+    <div id="splash-overlay" class="splash" role="presentation">
       <canvas id="splash"></canvas>
     </div>
+    <script>
+      // The cartridge screen is on from the first paint, so a slow load never
+      // shows the editor behind it. The desktop app has no such screen: there the
+      // preload has already put its bridge on the window, and this takes it away
+      // before anything is drawn.
+      if (window.lazy) document.getElementById('splash-overlay').classList.add('hidden')
+    </script>
 
     <div id="start-overlay" class="overlay hidden">
       <div class="dialog start">

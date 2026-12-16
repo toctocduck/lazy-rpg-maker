@@ -117,6 +117,7 @@ import {
   creatorSurprise,
   CREATOR_ROWS,
   currentPhase,
+  hoursLeft,
   journalEntries,
   journalKey,
   openJournal,
@@ -3444,6 +3445,97 @@ describe('the opening, the menu and the saves', () => {
     expect(box).toBeDefined()
     expect(takeGift(again, project, box!)).toBe(false)
     expect(again.bag).toEqual([{ id: 'i1', count: 1 }])
+  })
+
+  it('picks a plant, waits for it, and picks it again', () => {
+    // A turnip in the ground: it gives once, then again after six hours of the
+    // world, which is a fifth of the day the project asked for.
+    const project = normalizeProject({
+      name: 'Field',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      time: { mode: 'game', startHour: 8, daySeconds: 300, tint: false },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] },
+        {
+          id: 'plant',
+          kind: 'crop',
+          x: 2,
+          y: 3,
+          lines: ['A turnip is growing here.'],
+          gives: { itemId: 'i1', currencyId: null, count: 1 },
+          regrow: 6
+        }
+      ],
+      items: [
+        { id: 'i1', name: 'Turnip', icon: 'leaf', pocket: 'bag', effect: 'none', lines: [], start: 0 }
+      ]
+    })
+    const store = memoryStore()
+    const state = createState(project, store)
+    const plant = here(project).characters.find((one) => one.id === 'plant')
+
+    expect(plant).toBeDefined()
+    expect(talk(state, project)).toBe(true)
+    expect(state.bag).toEqual([{ id: 'i1', count: 1 }])
+    // A plant is not a chest: what fills the list is the hour it was picked.
+    expect(state.opened).toEqual([])
+    expect(state.picked.plant).toBe(0)
+
+    // Still in the ground a moment later, and the hero hears its own line.
+    expect(takeGift(state, project, plant!)).toBe(false)
+    expect(state.bag).toEqual([{ id: 'i1', count: 1 }])
+    expect(hoursLeft(state, project, plant!)).toBe(6)
+
+    // Six hours of a five minute day: seventy five seconds of play.
+    state.clock = 74.9
+    expect(takeGift(state, project, plant!)).toBe(false)
+    state.clock = 75
+    expect(takeGift(state, project, plant!)).toBe(true)
+    expect(state.bag).toEqual([{ id: 'i1', count: 2 }])
+    expect(state.picked.plant).toBe(75)
+
+    // The hour travels in the save and comes back with it.
+    saveNow(state)
+    const again = createState(project, store)
+    expect(applySave(again, project, again.store?.read() ?? null)).toBe(true)
+    const kept = here(project).characters.find((one) => one.id === 'plant')
+    expect(again.picked.plant).toBe(75)
+    again.clock = 80
+    expect(takeGift(again, project, kept!)).toBe(false)
+    again.clock = 150
+    expect(takeGift(again, project, kept!)).toBe(true)
+    expect(again.bag).toEqual([{ id: 'i1', count: 3 }])
+  })
+
+  it('takes a thing that does not grow only once', () => {
+    const project = normalizeProject({
+      name: 'Loot',
+      map: { cols: 10, rows: 10, ground: new Array(100).fill(0) },
+      characters: [
+        { id: 'hero', kind: 'hero', x: 2, y: 2, lines: [] },
+        {
+          id: 'box',
+          kind: 'chest',
+          x: 2,
+          y: 3,
+          lines: [],
+          gives: { itemId: 'i1', currencyId: null, count: 1 }
+        }
+      ],
+      items: [
+        { id: 'i1', name: 'Bread', icon: 'potion', pocket: 'bag', effect: 'heal', lines: [], start: 0 }
+      ]
+    })
+    const state = createState(project)
+    const box = here(project).characters.find((one) => one.id === 'box')
+    expect(box?.regrow).toBe(0)
+    expect(takeGift(state, project, box!)).toBe(true)
+    expect(state.picked).toEqual({})
+    expect(state.opened).toEqual(['box'])
+    // The clock does not matter to a chest.
+    state.clock = 100000
+    expect(takeGift(state, project, box!)).toBe(false)
+    expect(state.bag).toEqual([{ id: 'i1', count: 1 }])
   })
 
   it('says when a world has two openings', () => {

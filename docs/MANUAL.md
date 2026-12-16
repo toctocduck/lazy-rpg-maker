@@ -236,7 +236,7 @@ Thirty-four assets, grouped by what they are:
 | Group | Examples | What it does |
 | --- | --- | --- |
 | **Characters** | hero, farmer, mage, cat, trainer, nurse, doctor, seller, slime, moth, lizard, fish, bird, golem | they walk and they talk |
-| **Props** | sign, chest, crate, gem, table, chair, cabinet, TV | they stand still and give what they hold |
+| **Props** | sign, chest, crate, gem, crop, table, chair, cabinet, TV | they stand still and give what they hold |
 | **Vehicles** | horse, boat, electric scooter, courier e-bike | the action key climbs on |
 | **Decorations** | tree, bush, rock, reef, lighthouse, fence, cone, window | scenery, with a place they belong to |
 
@@ -333,6 +333,14 @@ program: import a 16 × 24 sheet and a cart, a bike, a camel or a raft is yours.
 
 A chest, a crate or a gem gives an item or a handful of coins, once. The card says
 which, and after the gift the thing is only something to talk to.
+
+**Comes back after (hours)** turns the same field into something that grows back.
+The hours are hours of the world, so they run at the speed the project set in
+*Time*: with a day of five minutes, six hours are seventy five seconds. A crop, a
+berry bush or a mine that refills all work this way, and the field says nothing
+about what is inside: the item is the author's business. While a plant has nothing
+for the hero it falls back to its own lines, so the sentence *A turnip is growing
+here* is what the player reads, and the test world uses exactly that.
 
 ### 7.5 Appears when
 

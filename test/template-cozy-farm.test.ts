@@ -76,10 +76,15 @@ describe('Cozy Farm template', () => {
     const fetch = project.quests.find((quest) => quest.kind === 'fetch')
     expect(fetch?.itemId).toBe('i1')
     expect(fetch?.count).toBe(3)
-    // The turnips come from the chest in the field.
-    const chest = project.places[0].characters.find((one) => one.kind === 'chest')
-    expect(chest?.gives?.itemId).toBe('i1')
-    expect(chest?.gives?.count).toBe(3)
+    // The turnips are pulled out of the ground, one plant at a time, and the
+    // plants come back.
+    const plants = project.places[0].characters.filter((one) => one.kind === 'crop')
+    expect(plants.length).toBe(12)
+    for (const plant of plants) {
+      expect(plant.gives?.itemId).toBe('i1')
+      expect(plant.gives?.count).toBe(1)
+      expect(plant.regrow).toBe(6)
+    }
     const visit = project.quests.find((quest) => quest.kind === 'visit')
     expect(visit?.col).toBe(9)
     expect(visit?.row).toBe(17)

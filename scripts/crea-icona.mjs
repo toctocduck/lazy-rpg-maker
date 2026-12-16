@@ -61,7 +61,7 @@ const ART = [
   '.yyyyyyyyyyyyyy.',
   '.yyyyyyyyyyyyyy.',
   '.yyeeeeyyeeeeyy.',
-  '.yyyeeyyyyeeyyy.',
+  '.yyeeeyyyyeeeyy.',
   '.yyyyyyyyyyyyyy.',
   '.yyyyyyeeyyyyyy.',
   '.yyyyyyyyyyyyyy.',

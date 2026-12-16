@@ -13,6 +13,7 @@ import {
   type Character,
   type Condition,
   MAX_LINES,
+  MAX_REGROW,
   MAX_ZONES,
   MOVES_RULES,
   PORTALS,
@@ -72,6 +73,8 @@ export interface PanelHandlers {
   removeSelected(): void
   /** What a chest, a crate or a gem gives the first time it is opened. */
   setGives(id: string, gives: Gift | null): void
+  /** The hours a gift takes to come back: zero for a thing that gives once. */
+  setRegrow(id: string, hours: number): void
   /** What the hero can climb on, or null for a character that carries nothing. */
   setRide(id: string, ride: Ride | null): void
   /** Where this one may walk: on land, in the water, wherever, or not at all. */
@@ -344,6 +347,7 @@ function spriteFor(
     direction: 'down' as Direction,
     sheetId,
     gives: null,
+    regrow: 0,
     battleSceneId: null,
     combatSheetId: null,
     doll,
@@ -655,7 +659,26 @@ function giftField(
       })
     })
     box.append(label(t('How many'), count))
-    note(box, t('Given once. After that it is only something to talk to.'))
+
+    const regrow = document.createElement('input')
+    regrow.type = 'number'
+    regrow.min = '0'
+    regrow.max = String(MAX_REGROW)
+    regrow.step = '1'
+    regrow.value = String(character.regrow)
+    regrow.dataset.field = 'Comes back after (hours)'
+    regrow.addEventListener('change', () => {
+      const hours = Math.min(MAX_REGROW, Math.max(0, Math.round(Number(regrow.value) || 0)))
+      regrow.value = String(hours)
+      handlers.setRegrow(character.id, hours)
+    })
+    box.append(label(t('Comes back after (hours)'), regrow))
+    note(
+      box,
+      character.regrow > 0
+        ? t('The item is there again after those hours of the world: a field to pick over and over.')
+        : t('Given once. After that it is only something to talk to.')
+    )
   } else if (!project.items.length) {
     note(box, t('Create an item in the Bag window first.'))
   }

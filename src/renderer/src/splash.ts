@@ -105,12 +105,26 @@ function padPressed(): boolean {
   return false
 }
 
+export interface SplashScreen {
+  /** Comes back when the player asks to go on. The screen is still up. */
+  asked: Promise<void>
+  /** Fades the screen away and takes it off the page. */
+  hide: () => Promise<void>
+}
+
 /**
- * Shows the screen and comes back when the player asks to go on. A browser has no
- * other way to start audio, so the gesture that closes it is also the gesture the
- * mixer needs later.
+ * Shows the screen and comes back with two handles: `asked` when the player asks
+ * to go on, `hide` to take the screen away.
+ *
+ * The two are apart on purpose. The window with the ways in is drawn while this
+ * screen still covers everything, and only then does it fade: closing it first
+ * would show the editor behind it for the time the window takes to appear, which
+ * reads as the program opening on the wrong screen.
+ *
+ * A browser has no other way to start audio either, so the gesture that closes it
+ * is also the gesture the mixer needs later.
  */
-export function showSplash(): Promise<void> {
+export function showSplash(): SplashScreen {
   const overlay = element('splash-overlay')
   const canvas = element('splash') as HTMLCanvasElement
   const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
@@ -118,16 +132,11 @@ export function showSplash(): Promise<void> {
 
   let frame = 0
   let stopAsking = (): void => {}
-  const done = new Promise<void>((resolve) => {
+  const asked = new Promise<void>((resolve) => {
     const finish = (): void => {
       stopAsking()
       window.cancelAnimationFrame(frame)
-      overlay.classList.add('out')
-      window.setTimeout(() => {
-        overlay.classList.add('hidden')
-        overlay.classList.remove('out')
-        resolve()
-      }, 260)
+      resolve()
     }
 
     const start = performance.now()
@@ -148,5 +157,16 @@ export function showSplash(): Promise<void> {
     stopAsking = whenAsked(finish)
     window.addEventListener('resize', () => paint(canvas, 0.85))
   })
-  return done
+
+  const hide = (): Promise<void> =>
+    new Promise<void>((resolve) => {
+      overlay.classList.add('out')
+      window.setTimeout(() => {
+        overlay.classList.add('hidden')
+        overlay.classList.remove('out')
+        resolve()
+      }, 260)
+    })
+
+  return { asked, hide }
 }
