@@ -1785,6 +1785,14 @@ export function issueText(issue: Issue): string {
       return t('Farming is on, and no item has a job: nothing can till, plant, water or pick.')
     case 'farm-no-bed':
       return t('Farming is on and there is no bed: the hero has nowhere to sleep the night off.')
+    case 'fighter-not-played':
+      return t(
+        'A character is set to fight in the open, and this style does not fight there: the mark does nothing.'
+      )
+    case 'open-without-fighters':
+      return t(
+        'This style fights on the map, and no character is set to fight in the open: the world has no fight at all.'
+      )
     case 'calm-no-farm':
       return t(
         'This style is played by the farm, and Farming is off: there is no clock, no stamina and no field. Turn it on in the Farm tab, or pick another style.'

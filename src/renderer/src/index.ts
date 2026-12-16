@@ -826,6 +826,15 @@ const handlers: PanelHandlers = {
     renderCardNow()
     scheduleSave()
   },
+  setFighter(id, value) {
+    const character = here(state.project).characters.find((c) => c.id === id)
+    if (!character) return
+    state.history.begin(state.project)
+    character.fighter = value
+    state.history.commit(state.project)
+    renderCardNow()
+    scheduleSave()
+  },
   createCharacter(kind) {
     state.history.begin(state.project)
     const cell = freeCellBesideHero(state.project)

@@ -70,6 +70,7 @@ export interface PanelHandlers {
   setCombatSheet(id: string, sheetId: string | null): void
   /** The battle scene a foe starts when the hero talks to it. */
   setBattleScene(id: string, sceneId: string | null): void
+  setFighter(id: string, value: boolean): void
   removeSelected(): void
   /** What a chest, a crate or a gem gives the first time it is opened. */
   setGives(id: string, gives: Gift | null): void
@@ -349,6 +350,7 @@ function spriteFor(
     gives: null,
     regrow: 0,
     battleSceneId: null,
+    fighter: false,
     combatSheetId: null,
     doll,
     voice: null,
@@ -524,7 +526,26 @@ export function talkFields(
   container.append(rideField(selected, handlers))
   container.append(appearsField(project, selected, handlers))
 
-  // A foe is a walker that starts a fight instead of a sentence.
+  // A foe is a walker that starts a fight instead of a sentence. In the style
+  // that fights on the map there is no scene to start: the question is whether
+  // this one is a fighter at all.
+  const inTheOpen = project.combat.kind === 'action-items'
+  if (inTheOpen) {
+    const fighter = select(
+      [
+        { value: 'no', label: t('No: this one talks') },
+        { value: 'yes', label: t('Yes: met in the open, with a blade') }
+      ],
+      selected.fighter ? 'yes' : 'no'
+    )
+    fighter.addEventListener('change', () =>
+      handlers.setFighter(selected.id, fighter.value === 'yes')
+    )
+    container.append(label(t('Fights in the open'), fighter))
+    if (selected.fighter) {
+      note(container, t('The action key swings at this one, and walking past it costs a heart.'))
+    }
+  }
   const battles = project.scenes.filter((scene) => scene.kind === 'battle')
   const fight = select(
     [
@@ -534,14 +555,16 @@ export function talkFields(
     selected.battleSceneId ?? ''
   )
   fight.addEventListener('change', () => handlers.setBattleScene(selected.id, fight.value || null))
-  container.append(label(t('Fight scene'), fight))
-  if (selected.battleSceneId) {
-    note(container, t('Talking to this one starts the fight instead of a conversation.'))
-  } else if (!battles.length) {
-    note(container, t('No battle scene yet. Create one in the Rules window.'))
-  }
-  if (selected.gives && selected.battleSceneId) {
-    note(container, t('It gives its item first, then it fights.'))
+  if (!inTheOpen) {
+    container.append(label(t('Fight scene'), fight))
+    if (selected.battleSceneId) {
+      note(container, t('Talking to this one starts the fight instead of a conversation.'))
+    } else if (!battles.length) {
+      note(container, t('No battle scene yet. Create one in the Rules window.'))
+    }
+    if (selected.gives && selected.battleSceneId) {
+      note(container, t('It gives its item first, then it fights.'))
+    }
   }
 }
 

@@ -2143,6 +2143,32 @@ async function run(language, port, expected) {
       }
     })()`)
     await sleep(700)
+    // The style that fights on the map: also played, and also without a note.
+    await page.evaluate(`(() => {
+      const select = [...document.querySelectorAll('#rules-body select')].find((one) => one.dataset.field === 'Fighting style')
+      if (select) {
+        select.value = 'action-items'
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+      }
+    })()`)
+    await sleep(700)
+    const openWarnings = await page.evaluate(
+      '[...document.querySelectorAll("#rules-body .warning")].map((one) => one.textContent).join(" | ")'
+    )
+    check(
+      `${expected.lang}: the fight in the open is played, not only described`,
+      !/Not playable/.test(openWarnings) &&
+        (await page.evaluate('document.querySelectorAll("#rules-body .how li").length')) === 3,
+      `warnings ${openWarnings}`
+    )
+    await page.evaluate(`(() => {
+      const select = [...document.querySelectorAll('#rules-body select')].find((one) => one.dataset.field === 'Fighting style')
+      if (select) {
+        select.value = 'turn-types'
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+      }
+    })()`)
+    await sleep(700)
     check(
       `${expected.lang}: it makes the battle scene for you`,
       await page.evaluate(`(() => {

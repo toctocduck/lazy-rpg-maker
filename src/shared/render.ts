@@ -50,6 +50,11 @@ import {
   pickRows,
   cropKey,
   cropStage,
+  cellInFront,
+  fightsInTheOpen,
+  SHOVE_SECONDS,
+  SPARK_SECONDS,
+  SWING_SECONDS,
   transitionPaint,
   walkFrame,
   type BagEntry,
@@ -657,6 +662,12 @@ interface Standing {
   season?: Season
 }
 
+/** The hero blinks while untouchable, so a blow that did not land is seen. */
+function heroOpacity(state: GameState): number {
+  if (state.hurt <= 0) return 1
+  return Math.floor(state.clock * 14) % 2 === 0 ? 0.35 : 1
+}
+
 function drawCharacters(
   ctx: CanvasRenderingContext2D,
   project: Project,
@@ -686,6 +697,9 @@ function drawCharacters(
 
   for (const character of characters) {
     const isHero = character.id === state.heroId
+    const foe = isHero ? undefined : state.foes?.[character.id]
+    // A creature that fell in the open is gone: not drawn, and its cell is free.
+    if (foe?.fallen) continue
     const actor = actorViewOf(state, character.id)
     // Two ways of not being there: the scene hid it, or its gate is still shut.
     const visible = isHero ? true : actor.visible && isVisible(state, character)
@@ -704,16 +718,21 @@ function drawCharacters(
       isHero && state.heroDoll
         ? { ...character, doll: state.heroDoll, sheetId: null }
         : character
+    // A creature that has just been struck steps back from the blow: a few
+    // pixels along the line it is not looking at.
+    const back = foe && foe.shove > 0 ? Math.sin((foe.shove / SHOVE_SECONDS) * Math.PI) * 4 : 0
+    const shoveX = direction === 'left' ? back : direction === 'right' ? -back : 0
+    const shoveY = direction === 'up' ? back : direction === 'down' ? -back : 0
     const entry: Standing = {
       character: look,
       x: baseX * TILE_SIZE,
       y: baseY * TILE_SIZE,
       direction,
       step,
-      opacity: isHero ? 1 : actor.opacity,
+      opacity: isHero ? heroOpacity(state) : actor.opacity,
       scale: isHero ? 1 : actor.scale,
-      offsetX: isHero ? 0 : actor.offsetX,
-      offsetY: isHero ? -seat : actor.offsetY,
+      offsetX: isHero ? 0 : actor.offsetX + shoveX,
+      offsetY: isHero ? -seat : actor.offsetY + shoveY,
       sortY: baseY * TILE_SIZE + (isHero ? 0 : actor.offsetY),
       season
     }
@@ -792,6 +811,73 @@ function drawCharacters(
       offsetY: item.offsetY,
       shadow: !(mount && item.character.id === state.heroId)
     })
+  }
+}
+
+/**
+ * The fight in the open, in three small things: the blade that comes out for a
+ * fifth of a second, the glint of the shield while the hero stands still with a
+ * creature in front, and the spark of a blow turned away.
+ */
+function drawMelee(ctx: CanvasRenderingContext2D, project: Project, state: GameState): void {
+  if (!fightsInTheOpen(project)) return
+  const heroX = state.hero.x * TILE_SIZE
+  const heroY = state.hero.y * TILE_SIZE
+  const [col, row] = cellInFront(state.hero)
+  const handX = Math.round(heroX)
+  const handY = Math.round(heroY) - 9
+
+  // The blade: a line of white from the hand into the cell in front, with a gold
+  // hilt, growing as the arm comes out.
+  if (state.swing > 0) {
+    const out = 1 - state.swing / SWING_SECONDS
+    const reach = 9 + Math.round(out * 7)
+    const blade = state.hero.direction
+    // A dark edge under the steel, so the blade reads on the grass as well as on
+    // stone. The hilt is one gold pixel where the hand is.
+    ctx.fillStyle = PALETTE.ink
+    if (blade === 'right') ctx.fillRect(handX + 1, handY + 2, reach + 1, 1)
+    else if (blade === 'left') ctx.fillRect(handX - reach - 2, handY + 2, reach + 1, 1)
+    else if (blade === 'up') ctx.fillRect(handX + 2, handY - reach, 1, reach + 1)
+    else ctx.fillRect(handX + 2, handY + 2, 1, reach + 1)
+    ctx.fillStyle = PALETTE.gold
+    ctx.fillRect(handX - 1, handY - 1, 3, 3)
+    ctx.fillStyle = PALETTE.white
+    if (blade === 'right') ctx.fillRect(handX + 2, handY, reach, 2)
+    else if (blade === 'left') ctx.fillRect(handX - reach - 2, handY, reach, 2)
+    else if (blade === 'up') ctx.fillRect(handX, handY - reach, 2, reach)
+    else ctx.fillRect(handX, handY + 2, 2, reach)
+  }
+
+  // The shield: a glint held in front, dim and then bright, so the hero can see
+  // when standing is covering them.
+  const foeInFront = here(project).characters.some(
+    (who) =>
+      who.id !== state.heroId &&
+      who.fighter &&
+      state.foes?.[who.id]?.fallen !== true &&
+      Math.floor(who.x) === col &&
+      Math.floor(who.y) === row
+  )
+  if (state.standing && foeInFront && state.swing <= 0) {
+    const shine = Math.floor(state.clock * 6) % 2 === 0 ? PALETTE.white : PALETTE.gold
+    const gx = col * TILE_SIZE + TILE_SIZE / 2
+    const gy = row * TILE_SIZE + TILE_SIZE / 2
+    ctx.fillStyle = shine
+    ctx.fillRect(Math.round((gx + heroX) / 2) - 4, Math.round((gy + heroY) / 2) - 4, 8, 1)
+    ctx.fillRect(Math.round((gx + heroX) / 2) - 1, Math.round((gy + heroY) / 2) - 6, 2, 5)
+  }
+
+  // The spark of a blow that landed on a shield or on a blade.
+  if (state.spark) {
+    const size = state.spark.left > SPARK_SECONDS * 0.5 ? 3 : 2
+    const sx = state.spark.col * TILE_SIZE + TILE_SIZE / 2 - size
+    const sy = state.spark.row * TILE_SIZE + TILE_SIZE / 2 - size
+    ctx.fillStyle = PALETTE.white
+    ctx.fillRect(sx - 2, sy + size, size + 2, size - 1)
+    ctx.fillRect(sx + size + 1, sy + size, size + 2, size - 1)
+    ctx.fillRect(sx + size, sy - 2, size - 1, size + 2)
+    ctx.fillRect(sx + size, sy + size + 1, size - 1, size + 2)
   }
 }
 
@@ -2435,6 +2521,7 @@ export function drawScene(
   drawGround(ctx, project, state, view)
   drawPortals(ctx, project, view, options.now)
   drawCharacters(ctx, project, state, view)
+  drawMelee(ctx, project, state)
   drawEdgeHints(ctx, project, state, options.now)
   // The hour goes over the world, under the boxes: night is darker, and that is
   // all it changes.

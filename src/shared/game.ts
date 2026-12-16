@@ -120,6 +120,31 @@ export const NOTICE_SECONDS = 2.2
 /** How long the world freezes when a hit lands (hit-stop), in seconds. */
 export const HIT_STOP_SECONDS = 0.09
 
+/** How long the blade stays out, and how long before it can come out again. */
+export const SWING_SECONDS = 0.22
+export const SWING_WAIT = 0.34
+/** Blows a creature of the open takes before it falls. */
+export const FOE_POINTS = 2
+/** How often a creature tries to strike a hero who walks past it. */
+export const FOE_WAIT = 1.1
+/** How long the hero cannot be hit again, and blinks. */
+export const HURT_SECONDS = 1.2
+/** How long a creature steps back after a turned blow, and the spark of it. */
+export const SHOVE_SECONDS = 0.26
+export const SPARK_SECONDS = 0.3
+
+/**
+ * A creature met in the open, in the style that fights on the map: what is left
+ * of it, when it may strike again, and how far it has stepped back. It lives in
+ * the state and not in the project: the world is the same in every save.
+ */
+export interface FoeFight {
+  points: number
+  wait: number
+  shove: number
+  fallen: boolean
+}
+
 export interface Hero {
   /** Position in tiles, at the centre of the body. */
   x: number
@@ -294,6 +319,17 @@ export interface GameState {
   usedChoices: string[]
   /** Hearts left, when the world has hearts. */
   hp: number
+  /** The creatures met in the open, by character id. */
+  foes: Record<string, FoeFight>
+  /** Seconds left of the blade being out, and before the next swing. */
+  swing: number
+  swingWait: number
+  /** Seconds left of the blink that makes the hero untouchable, or zero. */
+  hurt: number
+  /** A blow turned away, drawn for a moment: the cell, and the time left. */
+  spark: { col: number; row: number; left: number } | null
+  /** True while the hero stands still: standing is what holds the shield up. */
+  standing: boolean
   /** The last place that was dry ground: where a drowning puts you back. */
   safe: { x: number; y: number; direction: Direction } | null
   /** Where the game began: where a death puts you back. */
@@ -479,6 +515,12 @@ export function createState(
     flags: startingFlags(project),
     usedChoices: [],
     hp: project.rules.health === 'hearts' ? project.rules.hearts : 0,
+    foes: {},
+    swing: 0,
+    swingWait: 0,
+    hurt: 0,
+    spark: null,
+    standing: true,
     safe: { x, y, direction: hero ? hero.direction : 'down' },
     start: { x, y, direction: hero ? hero.direction : 'down' },
     wet: 0,
@@ -638,7 +680,14 @@ export function canStand(
       }
 
       const character = characterAt(project, col, row, ignore)
-      if (character && CHARACTERS[character.kind].solid && (!state || isVisible(state, character))) {
+      // A creature that has fallen is not in the way any more: its cell is free.
+      const fallen = character !== null && state != null && foeFallen(state, character.id)
+      if (
+        character &&
+        !fallen &&
+        CHARACTERS[character.kind].solid &&
+        (!state || isVisible(state, character))
+      ) {
         if (
           maskBlocksBox(
             characterMask(character.kind, feetOf(project, character)),
@@ -2307,6 +2356,7 @@ export function advance(
   if (dx === 0 && dy === 0) {
     // Standing still: snap the step counter so the legs come back to rest.
     state.hero.steps = Math.round(state.hero.steps)
+    meleeStep(state, project, dt, false)
     rememberPortal(state, project)
     settle(state, project, dt)
     return
@@ -2335,6 +2385,9 @@ export function advance(
   } else {
     warnAboutGround(state, project, nextX, nextY, walker?.moves ?? 'both')
   }
+  // Walking is what leaves the hero open: the fight in the open is played here,
+  // after the step, so a creature strikes at the cell the hero has just left.
+  meleeStep(state, project, dt, true)
   rememberPortal(state, project)
   settle(state, project, dt)
 }
@@ -2462,6 +2515,134 @@ function respawnTo(
     card: null,
     fight: null,
     song: undefined
+  }
+}
+
+// ----------------------------- the fight in the open -------------------------
+
+/** True when the world fights on the map, instead of on a screen of its own. */
+export function fightsInTheOpen(project: Project): boolean {
+  return project.combat.kind === 'action-items'
+}
+
+/** The cell a character standing on a whole cell looks at. */
+function cellFacing(col: number, row: number, direction: Direction): [number, number] {
+  if (direction === 'up') return [col, row - 1]
+  if (direction === 'down') return [col, row + 1]
+  if (direction === 'left') return [col - 1, row]
+  return [col + 1, row]
+}
+
+/**
+ * The creatures of the open: the ones the world marks as fighters. A neighbour
+ * with a line to say is not one of them.
+ */
+export function openFoes(project: Project, state: GameState): Character[] {
+  if (!fightsInTheOpen(project)) return []
+  return here(project).characters.filter(
+    (who) => who.id !== state.heroId && who.fighter && isVisible(state, who)
+  )
+}
+
+/** What is left of a creature, made the first time it is met. */
+export function foeOf(state: GameState, id: string): FoeFight {
+  const known = state.foes[id]
+  if (known) return known
+  const fresh: FoeFight = { points: FOE_POINTS, wait: FOE_WAIT, shove: 0, fallen: false }
+  state.foes[id] = fresh
+  return fresh
+}
+
+/** True when this creature has fallen: it is not drawn and not in the way. */
+export function foeFallen(state: GameState, id: string): boolean {
+  return state.foes[id]?.fallen === true
+}
+
+/**
+ * The action key with a creature in front: one blow of the blade. False when the
+ * press is not a blow, so the key goes on to talk, read or open as it always did.
+ */
+function strike(state: GameState, project: Project): boolean {
+  if (!fightsInTheOpen(project) || state.riding) return false
+  const who = inFrontOf(project, state.hero, state)
+  if (!who || !who.fighter) return false
+  const foe = foeOf(state, who.id)
+  if (foe.fallen) return false
+  // A blow already in the air swallows the press: a blade that could be pressed
+  // twice in a frame would fell a creature in one breath.
+  if (state.swingWait > 0) return true
+  state.swing = SWING_SECONDS
+  state.swingWait = SWING_WAIT
+  foe.points -= 1
+  foe.shove = SHOVE_SECONDS
+  state.spark = { col: Math.floor(who.x), row: Math.floor(who.y), left: SPARK_SECONDS }
+  state.hitStop = { left: HIT_STOP_SECONDS, who: 'foe' }
+  if (foe.points <= 0) {
+    foe.points = 0
+    foe.fallen = true
+  }
+  return true
+}
+
+/**
+ * One frame of the fight in the open: the blade comes out and goes back, the
+ * creatures strike at the cell they face, and standing still turns a blow away.
+ *
+ * It is the shield of the games of that era, without a second key: a hero who is
+ * walking is open, a hero who stands is covered. That is also the only way a
+ * finger on a tablet could ever hold it.
+ */
+export function meleeStep(
+  state: GameState,
+  project: Project,
+  dt: number,
+  moving: boolean
+): void {
+  if (!fightsInTheOpen(project)) return
+  state.standing = !moving
+  state.swing = Math.max(0, state.swing - dt)
+  state.swingWait = Math.max(0, state.swingWait - dt)
+  state.hurt = Math.max(0, state.hurt - dt)
+  if (state.spark) {
+    state.spark.left -= dt
+    if (state.spark.left <= 0) state.spark = null
+  }
+  const heroCol = Math.floor(state.hero.x)
+  const heroRow = Math.floor(state.hero.y)
+  for (const who of openFoes(project, state)) {
+    const foe = foeOf(state, who.id)
+    if (foe.fallen) continue
+    foe.shove = Math.max(0, foe.shove - dt)
+    foe.wait = Math.max(0, foe.wait - dt)
+    if (foe.wait > 0) continue
+    const [col, row] = cellFacing(who.x, who.y, who.direction)
+    if (col !== heroCol || row !== heroRow) continue
+    // A blow that met a hero standing still is turned away: the creature steps
+    // back, a spark says so, and the hero keeps every heart.
+    if (!moving) {
+      foe.shove = SHOVE_SECONDS
+      foe.wait = FOE_WAIT
+      state.spark = { col, row, left: SPARK_SECONDS }
+      continue
+    }
+    if (project.rules.health !== 'hearts') {
+      foe.wait = FOE_WAIT
+      continue
+    }
+    if (state.hurt > 0) continue
+    state.hp -= 1
+    state.hurt = HURT_SECONDS
+    state.hitStop = { left: HIT_STOP_SECONDS, who: 'hero' }
+    foe.wait = FOE_WAIT
+    if (state.hp <= 0) {
+      // The hearts come back whole and the creatures of the open come back with
+      // them: a fall is a new attempt, not the end of the game.
+      state.hp = project.rules.hearts
+      state.foes = {}
+      state.hurt = 0
+      respawnTo(state, state.start)
+      return
+    }
   }
 }
 
@@ -3212,6 +3393,10 @@ export function talk(state: GameState, project: Project): boolean {
   if (state.menu) return false
   // During a scene the hero does not chat with the neighbours.
   if (state.cutscene || state.transition) return false
+  // In the style that fights on the map the action key is the blade, when a
+  // creature stands in the cell in front. Everything else it used to do, it
+  // still does: the two are the same press.
+  if (strike(state, project)) return true
   const who = inFrontOf(project, state.hero, state)
   // A bed ends the day, and it answers before anything else: the hero who walks
   // up to it and presses the key means to sleep, not to chat.

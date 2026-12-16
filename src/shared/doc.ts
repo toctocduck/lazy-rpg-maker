@@ -1079,19 +1079,19 @@ export const COMBAT_SYSTEMS: Record<CombatKind, CombatSystem> = {
     scene: true
   },
   'action-items': {
-    name: 'Action on the map, two items on two keys',
+    name: 'Action on the map, a blade and a shield',
     family: 'action',
     pitch:
-      'The fight happens where the hero walks: position, a shield that turns a blow away, and two items on two keys, one of which a given foe cannot stand.',
+      'The fight happens where the hero walks: no screen, no transition. The blade is the action key, and standing still holds the shield up.',
     game: "The Legend of Zelda: Link's Awakening — Game Boy, 1993",
     how: [
-      'No transition: the enemy walks the same map as the hero.',
-      'Two buttons hold two items; a foe that is immune to one needs the other.',
-      'The shield stops a blow; a swing leaves the hero open for a moment.'
+      'No transition: a creature marked as a fighter stands on the map, and the fight happens there.',
+      'The action key swings the blade at the cell in front: two blows and the creature falls.',
+      'Walking past an angry creature costs a heart; standing still turns the blow away and the creature steps back.'
     ],
-    parts: ['A shield', 'Two items on two keys', 'A tool for each kind of foe'],
+    parts: ['A creature with a fight scene', 'Hearts, or nothing can hurt the hero'],
     sprite: 'weapon',
-    playable: false,
+    playable: true,
     scene: false
   },
   'time-energy': {
@@ -1499,6 +1499,12 @@ export interface Character {
   regrow: number
   /** A scene this one starts when the hero talks to it: the fight scene. */
   battleSceneId: string | null
+  /**
+   * True when this one is a fighter met in the open, which matters in the style
+   * that fights on the map. The scene above is what the other styles use, so the
+   * two live side by side and neither is guessed from the other.
+   */
+  fighter: boolean
   /** The sheet used in a fight, when the combat system asks for one. */
   combatSheetId: string | null
   /**
@@ -2222,6 +2228,7 @@ export function placeCharacter(
     gives: null,
     regrow: 0,
     battleSceneId: null,
+    fighter: false,
     combatSheetId: null,
     ride: defaultRide(kind)
   }
@@ -2968,6 +2975,8 @@ export type IssueKey =
   | 'farm-no-tools'
   | 'farm-no-bed'
   | 'calm-no-farm'
+  | 'fighter-not-played'
+  | 'open-without-fighters'
 
 export interface Issue {
   level: 'error' | 'info'
@@ -3083,6 +3092,17 @@ export function checkProject(project: Project): Issue[] {
     // A fight that cannot hurt anybody is a scene, not a fight. The calm style
     // has no fight at all, so it says nothing about hearts.
     issues.push({ level: 'info', key: 'combat-without-hearts', values: { name: system.name } })
+  }
+  const fighters = project.places
+    .flatMap((place) => place.characters)
+    .filter((character) => character.fighter)
+  if (fighters.length && project.combat.kind !== 'action-items') {
+    // A mark that the chosen style does not use is a false promise.
+    issues.push({ level: 'info', key: 'fighter-not-played', values: { name: fighters[0].id } })
+  }
+  if (project.combat.kind === 'action-items' && !fighters.length) {
+    // The open style with nobody to meet is a world with no fight at all.
+    issues.push({ level: 'info', key: 'open-without-fighters', values: {} })
   }
   if (system.family === 'calm' && !project.farm.enabled) {
     // The calm style is played by the farm: without its rules there is no clock,
@@ -3584,6 +3604,7 @@ function normalizeCharacters(
         typeof raw.battleSceneId === 'string' && sceneIds.has(raw.battleSceneId)
           ? raw.battleSceneId
           : null,
+      fighter: raw.fighter === true,
       combatSheetId:
         typeof raw.combatSheetId === 'string' && sheetIds.has(raw.combatSheetId)
           ? raw.combatSheetId
@@ -4666,6 +4687,7 @@ export function normalizeProject(data: unknown): Project {
       gives: null,
       regrow: 0,
       battleSceneId: null,
+      fighter: false,
       combatSheetId: null,
       ride: null,
       visibleIf: { mode: 'all', tests: [] }

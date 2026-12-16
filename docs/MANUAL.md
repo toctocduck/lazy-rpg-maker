@@ -774,7 +774,7 @@ the game and the year so you can play it before choosing.
 | --- | --- | --- | --- |
 | **No fighting at all** | — | walking, reading, looking around | yes |
 | **Turns, types and capture** | Pokémon Oro / Argento / Cristallo (GBC, 1999) | one against one, four moves, a type that hits harder, a weakened foe to catch | yes |
-| **Action on the map, two items on two keys** | The Legend of Zelda: Link's Awakening (GB, 1993) | position, a shield, two items on two keys | described |
+| **Action on the map, a blade and a shield** | The Legend of Zelda: Link's Awakening (GB, 1993) | the action key swings, standing still shields | yes |
 | **Days, stamina and no enemies** | Harvest Moon GBC 2 (GBC, 1999) | the clock, the fatigue and the field are the challenge | yes |
 | **Nine slots on a grid** | Lufia: The Legend Returns (GBC, 2001) | nine fighters, the row decides who strikes, elements combine | described |
 | **One shared time bar** | Grandia: Parallel Trippers (GBC, 2000) | everyone walks one bar, a timed hit cancels a move | described |
@@ -848,6 +848,38 @@ befriend. The field, the clock and the stamina are.
 
 With the farm rules off, the style has no clock, no stamina and no field, so the
 checks say so plainly and the world plays like a world with no fighting at all.
+
+### 15.6 The fight in the open
+
+Choose *Action on the map, a blade and a shield* and nothing takes the hero to
+another screen. A creature marked as a fighter stands where it was put, and the
+fight is played in the same cells the hero walks in:
+
+- **The action key swings the blade** at the cell in front. Two blows bring a
+  creature down, and a press that comes while the blade is still out does
+  nothing.
+- **Walking past a fighter costs a heart.** It strikes the cell it looks at,
+  once every second or so, and never from behind.
+- **Standing still holds the shield up.** A blow met while the hero stands is
+  turned away: a spark, and the creature steps back. The glint in front of the
+  hero shows the shield is up.
+- **A fallen creature leaves its cell free**, and stays down until the world is
+  reloaded or the hero falls.
+- **The last heart is not the end**: the hearts come back whole, the hero wakes
+  where the game began, and the fighters come back with them.
+
+Which creatures fight is a field of the character card: **Fights in the open**,
+with the answers *No: this one talks* and *Yes: met in the open, with a blade*.
+It only appears in this style, and the field *Fight scene* disappears with it,
+because no scene is played here.
+
+A fighter marked in a world with any other style does nothing, and the checks say
+so; a world of this style with no fighter at all has no fight in it, and they say
+that too.
+
+What this maker does not have, and the game it comes from does: a second item
+held on a second key and a shield that is raised by hand. Here the shield is
+standing still, which is also the only shield a finger on a tablet can hold.
 
 ## 16. The bag, items and coins
 

@@ -268,11 +268,12 @@ describe('a fight played through the keys', () => {
 })
 
 describe('which mechanics are playable', () => {
-  it('two are wired to the keys, one is played by the farm, and the rest are described', () => {
+  it('three are played, and the rest are described', () => {
     const playable = COMBAT_KINDS.filter((kind) => COMBAT_SYSTEMS[kind].playable)
-    expect(playable).toEqual(['turn-types', 'time-energy', 'cursor-timing'])
-    // The calm style has no battle screen at all: its loop is the farm.
+    expect(playable).toEqual(['turn-types', 'action-items', 'time-energy', 'cursor-timing'])
+    // Two styles have no battle screen at all: the farm and the open.
     expect(playableFight('time-energy')).toBe(false)
+    expect(playableFight('action-items')).toBe(false)
     for (const kind of COMBAT_KINDS) {
       if (playable.includes(kind)) continue
       expect(COMBAT_SYSTEMS[kind].playable).toBe(false)
