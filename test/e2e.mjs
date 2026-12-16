@@ -323,13 +323,31 @@ async function run(language, port, expected) {
     // --- What you see when the app opens: a way to begin, and not somebody
     // else's game. The village of the examples is one click away.
     check(
-      `${expected.lang}: the app opens with a panel to start from`,
+      `${expected.lang}: the app opens with a window to start from`,
       (await page.evaluate(
-        'document.getElementById("welcome-overlay").classList.contains("hidden")'
-      )) === false
+        'document.getElementById("start-overlay").classList.contains("hidden")'
+      )) === false &&
+        (await page.evaluate(
+          'document.getElementById("welcome-overlay").classList.contains("hidden")'
+        )) === true
     )
     check(
-      `${expected.lang}: the panel asks for a name, a size and a menu`,
+      `${expected.lang}: it offers a new project, a project file and the templates`,
+      (await page.evaluate('!!document.getElementById("start-new")')) === true &&
+        (await page.evaluate('!!document.getElementById("start-open")')) === true &&
+        (await page.evaluate('document.getElementById("start-template").textContent.trim()')) ===
+          'Create from template…A finished world to start from and change.'
+    )
+    // Nothing was open before this run: no work to go back to, no recent list.
+    check(
+      `${expected.lang}: a first run has nothing to continue`,
+      (await page.evaluate('!!document.getElementById("start-continue")')) === false &&
+        (await page.evaluate('!!document.querySelector("#start-body .start-recent")')) === false
+    )
+    await page.evaluate('document.getElementById("start-new").click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: a new project asks for a name, a size and a menu`,
       (await page.evaluate('document.querySelectorAll("#welcome-body select option").length')) === 3 &&
         (await page.evaluate('document.getElementById("welcome-menu").checked')) === true
     )
@@ -354,7 +372,10 @@ async function run(language, port, expected) {
       `${expected.lang}: the example village loads on request`,
       (await page.evaluate(
         'document.getElementById("welcome-overlay").classList.contains("hidden")'
-      )) === true
+      )) === true &&
+        (await page.evaluate(
+          'document.getElementById("start-overlay").classList.contains("hidden")'
+        )) === true
     )
 
     // --- What you see when the app opens
@@ -3459,10 +3480,18 @@ async function run(language, port, expected) {
       code: 'Enter',
       windowsVirtualKeyCode: 13
     })
-    await sleep(600)
+    // The fade from the menu to the world takes a moment, and a frame caught in
+    // the middle of a black fade is a small picture: read the canvas until the
+    // world is there, then judge it.
+    let shown = 0
+    for (let attempt = 0; attempt < 16 && shown <= 20000; attempt += 1) {
+      await sleep(250)
+      shown = Number(await page.evaluate('document.getElementById("game").toDataURL().length'))
+    }
     check(
       `${expected.lang}: the exported game opens the world when you choose`,
-      (await page.evaluate('document.getElementById("game").toDataURL().length')) > 20000
+      shown > 20000,
+      `the frame was ${shown} bytes long`
     )
     // Walk right for a moment: no exception may come out of it.
     await page.send('Input.dispatchKeyEvent', {
@@ -3501,8 +3530,9 @@ async function run(language, port, expected) {
   }
 }
 
-// The Combat Beasts template gets its own window and its own pass: the picker
-// only opens on a first launch, and the village run spends that launch.
+// The Combat Beasts template gets its own window and its own pass: it is reached
+// from the start window, on a launch of its own, so nothing of the village run is
+// in the way.
 async function runBeasts(port) {
   console.log('\n== Combat Beasts template ==')
   const app = await launch(port, 'en-US')
@@ -3519,8 +3549,8 @@ async function runBeasts(port) {
       await page.send('Input.dispatchKeyEvent', { type: 'keyUp', code, key, windowsVirtualKeyCode: vk })
     }
 
-    // The picker on the first launch: two ready templates, two announced.
-    await page.evaluate('document.getElementById("welcome-template").click()')
+    // The picker, opened from the start window: four ready templates.
+    await page.evaluate('document.getElementById("start-template").click()')
     await sleep(400)
     check(
       'beasts: the picker lists four ready templates',
@@ -3742,7 +3772,7 @@ async function runCozyFarm(port) {
       await page.send('Input.dispatchKeyEvent', { type: 'keyUp', code, key, windowsVirtualKeyCode: vk })
     }
 
-    await page.evaluate('document.getElementById("welcome-template").click()')
+    await page.evaluate('document.getElementById("start-template").click()')
     await sleep(400)
     check(
       'farm: the picker lists four ready templates',
@@ -3862,7 +3892,7 @@ async function runCardteller(port) {
       await page.send('Input.dispatchKeyEvent', { type: 'keyUp', code, key, windowsVirtualKeyCode: vk })
     }
 
-    await page.evaluate('document.getElementById("welcome-template").click()')
+    await page.evaluate('document.getElementById("start-template").click()')
     await sleep(400)
     check(
       'cardteller: the picker lists four ready templates',

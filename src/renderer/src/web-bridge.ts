@@ -357,7 +357,11 @@ function installWebBridge(): void {
     },
     project: {
       exportJson: (projectJson: string, name: string) => exportJsonWeb(projectJson, name),
-      importJson: () => importJsonWeb()
+      importJson: () => importJsonWeb(),
+      // A browser has no folder to keep a list of files in, so there are no
+      // recent projects here: the project lives in this browser only.
+      recent: () => Promise.resolve([]),
+      openRecent: () => Promise.resolve({ path: null, content: null, message: null })
     },
     prefs: {
       read: () => Promise.resolve(storageGet(PREFS_KEY)),

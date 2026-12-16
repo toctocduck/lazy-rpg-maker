@@ -1404,6 +1404,81 @@ button.wide {
   pointer-events: none;
 }
 
+/* The window the program opens on: three ways in, then the work in progress and
+   the projects opened lately. Each row is a button the width of the panel, so
+   the whole line is the target. */
+.dialog.start {
+  width: min(560px, calc(100vw - 40px));
+  max-height: calc(100vh - 60px);
+  overflow: auto;
+}
+
+.dialog.start h2 {
+  margin-bottom: 2px;
+}
+
+.start-ways,
+.start-recent {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.dialog.start h3 {
+  margin: 6px 0 2px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+button.start-option,
+button.start-row {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+button.start-option strong {
+  font-size: 13px;
+}
+
+button.start-option .muted,
+button.start-row .muted {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* The file a project lives in is worth a line, not the whole row: one line, and
+   the tail cut when it does not fit. */
+button.start-row .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+
+button.start-option:hover,
+button.start-row:hover {
+  border-color: var(--mint);
+}
+
+button.start-option:focus-visible,
+button.start-row:focus-visible {
+  outline: none;
+  border-color: var(--mint);
+  box-shadow: 0 0 0 1px var(--mint);
+}
+
 /* The panel of the first project: three answers, one button, no ceremony. */
 .dialog.welcome {
   width: min(540px, calc(100vw - 40px));

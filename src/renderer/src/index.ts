@@ -71,7 +71,9 @@ import {
 import { History } from '../../shared/history'
 import { THEMES, findTheme, normalizePrefs, type AppPrefs } from '../../shared/prefs'
 import { createEmptyProject, createStarterProject, TEMPLATES } from '../../shared/starter-world'
-import { openWelcome, type WelcomeHandlers } from './welcome'
+import { openWelcome, openTemplatePicker, type WelcomeHandlers } from './welcome'
+import { openStart } from './start'
+import type { RecentProject } from '../../shared/recent'
 import { cachedDrawings } from '../../shared/art'
 import type { GameTarget, MenuAction } from '../../shared/api'
 import { MapEditor, type Tool } from './editor'
@@ -1719,23 +1721,69 @@ async function exportProject(): Promise<void> {
   }
 }
 
-async function importProject(): Promise<void> {
-  const result = await window.lazy.project.importJson()
-  if (!result.content) {
-    if (result.message) showToast(result.message)
-    return
-  }
+/** Puts a project read from a file on screen. False when the file is not one. */
+function loadProjectText(content: string): boolean {
   try {
-    const loaded = normalizeProject(JSON.parse(result.content))
+    const loaded = normalizeProject(JSON.parse(content))
     state.history.begin(state.project)
     state.project = loaded
     state.history.commit(loaded)
     state.history.clear()
     projectReplaced()
     showToast(t('Project loaded: {name}', { name: loaded.name }))
+    return true
   } catch {
     showToast(t('That file does not look like a project.'))
+    return false
   }
+}
+
+async function importProject(): Promise<boolean> {
+  const result = await window.lazy.project.importJson()
+  if (!result.content) {
+    if (result.message) showToast(result.message)
+    return false
+  }
+  return loadProjectText(result.content)
+}
+
+/** Opens a project from the list of the ones opened lately. */
+async function openRecentProject(path: string): Promise<void> {
+  const result = await window.lazy.project.openRecent(path)
+  if (!result.content) {
+    if (result.message) showToast(result.message)
+    return
+  }
+  if (loadProjectText(result.content)) closeDialog('start-overlay')
+}
+
+/** The window the program opens on: where to begin. */
+async function openStartWindow(): Promise<void> {
+  let recent: RecentProject[] = []
+  try {
+    recent = await window.lazy.project.recent()
+  } catch {
+    // A list that cannot be read is a list with nothing in it.
+  }
+  openStart(
+    {
+      create() {
+        openFirstPanel(!restoredFromDraft)
+      },
+      open() {
+        void importProject()
+      },
+      template() {
+        // A template keeps its own name: the name on screen belongs to the work
+        // in progress, which this is not.
+        openTemplatePicker(firstRunHandlers(), restoredFromDraft ? '' : state.project.name)
+      },
+      recent(path) {
+        void openRecentProject(path)
+      }
+    },
+    { draft: restoredFromDraft ? state.project.name : null, recent }
+  )
 }
 
 // ---------------------------------- about ----------------------------------
@@ -2243,9 +2291,9 @@ async function boot(): Promise<void> {
   }
 
   await loadStarterOrDraft()
-  // Nothing to restore: the first thing a maker sees is a way to begin, not
-  // somebody else's game.
-  if (!restoredFromDraft) openWelcome(firstRunHandlers(), { firstRun: true, name: state.project.name, menu: state.project.title.menu })
+  // The program opens on a way to begin, never on whatever was open last time:
+  // that work is one of the rows, a click away.
+  await openStartWindow()
 
   const canvas = element<HTMLCanvasElement>('map')
   editor = new MapEditor(canvas, {

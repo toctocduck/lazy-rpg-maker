@@ -61,12 +61,12 @@ for (const size of SIZES) {
   })
   await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' })
   await page.waitForTimeout(700)
-  await page.evaluate(() => document.getElementById('welcome-overlay')?.classList.add('hidden'))
+  await page.evaluate(() => { for (const id of ['start-overlay', 'welcome-overlay']) document.getElementById(id)?.classList.add('hidden') })
   await page.click('#web-menu')
   await page.waitForTimeout(200)
   await page.click('#web-menu-panel button[data-action="example-village"]')
   await page.waitForTimeout(1200)
-  await page.evaluate(() => document.getElementById('welcome-overlay')?.classList.add('hidden'))
+  await page.evaluate(() => { for (const id of ['start-overlay', 'welcome-overlay']) document.getElementById(id)?.classList.add('hidden') })
 
   const layout = await page.evaluate(() => {
     const rect = (selector) => document.querySelector(selector).getBoundingClientRect()

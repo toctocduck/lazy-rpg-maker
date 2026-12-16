@@ -6,6 +6,7 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { buildGameHtml, safeFileName } from '../shared/export-html'
 import { buildCartridge } from '../shared/cartridge'
+import { normalizeRecent, rememberRecent, type RecentProject } from '../shared/recent'
 import type { GameTarget } from '../shared/api'
 import { normalizeProject } from '../shared/doc'
 import { normalizePrefs, type AppPrefs } from '../shared/prefs'
@@ -38,6 +39,39 @@ async function readPrefs(): Promise<AppPrefs> {
     return normalizePrefs(JSON.parse(raw))
   } catch {
     return normalizePrefs(null)
+  }
+}
+
+/** The list of projects opened lately: a start window reads it. */
+function recentPath(): string {
+  return join(app.getPath('userData'), 'recent.json')
+}
+
+async function readRecent(): Promise<RecentProject[]> {
+  try {
+    return normalizeRecent(JSON.parse(await fs.readFile(recentPath(), 'utf8')))
+  } catch {
+    return []
+  }
+}
+
+async function rememberProject(file: string): Promise<void> {
+  try {
+    let name = file
+    try {
+      const parsed = JSON.parse(await fs.readFile(file, 'utf8')) as { name?: string }
+      if (typeof parsed.name === 'string' && parsed.name.trim()) name = parsed.name
+    } catch {
+      // The name of the file will do.
+    }
+    const list = await readRecent()
+    await fs.writeFile(
+      recentPath(),
+      `${JSON.stringify(rememberRecent(list, { path: file, name, at: Date.now() }), null, 2)}\n`,
+      'utf8'
+    )
+  } catch {
+    // A shortcut that cannot be written is not worth a message.
   }
 }
 
@@ -276,6 +310,7 @@ async function importProject(): Promise<OpenResult> {
   if (chosen.canceled || !file) return { path: null, content: null, message: null }
   try {
     const content = await fs.readFile(file, 'utf8')
+    await rememberProject(file)
     return { path: file, content, message: null }
   } catch (error) {
     return {
@@ -310,6 +345,20 @@ function registerHandlers(): void {
   )
 
   ipcMain.handle('project:import', async () => importProject())
+
+  ipcMain.handle('project:recent', async () => readRecent())
+
+  ipcMain.handle('project:recent:open', async (_event, file: string) => {
+    try {
+      return { path: file, content: await fs.readFile(file, 'utf8'), message: null }
+    } catch {
+      return {
+        path: null,
+        content: null,
+        message: t('That project has moved or gone: open it by hand.')
+      }
+    }
+  })
 
   ipcMain.handle('system:info', (): SystemInfo => ({
     version: app.getVersion(),

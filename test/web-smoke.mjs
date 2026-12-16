@@ -40,12 +40,13 @@ const report = await page.evaluate(() => ({
   webMenuVisible: !document.getElementById('web-menu')?.classList.contains('hidden'),
   canvasPresent: !!document.getElementById('map'),
   canvasSize: (() => { const c = document.getElementById('map'); return c ? `${c.width}x${c.height}` : 'none' })(),
-  welcomeShown: !document.getElementById('welcome-overlay')?.classList.contains('hidden')
+  startShown: !document.getElementById('start-overlay')?.classList.contains('hidden'),
+  startOffers: ['start-new', 'start-open', 'start-template'].filter((id) => !!document.getElementById(id)).length
 }))
 console.log('report:', JSON.stringify(report, null, 2))
 
 // Exercise the web menu: open it, click "Open the lazy village".
-await page.evaluate(() => document.getElementById("welcome-overlay").classList.add("hidden"))
+await page.evaluate(() => document.getElementById("start-overlay").classList.add("hidden"))
 await page.click("#web-menu")
 await page.waitForTimeout(200)
 const panelVisible = await page.evaluate(() => !document.getElementById('web-menu-panel').classList.contains('hidden'))

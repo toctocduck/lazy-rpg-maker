@@ -16,7 +16,9 @@ const api: LazyApi = {
   project: {
     exportJson: (projectJson: string, name: string) =>
       ipcRenderer.invoke('project:export', projectJson, name),
-    importJson: () => ipcRenderer.invoke('project:import')
+    importJson: () => ipcRenderer.invoke('project:import'),
+    recent: () => ipcRenderer.invoke('project:recent'),
+    openRecent: (path: string) => ipcRenderer.invoke('project:recent:open', path)
   },
   prefs: {
     read: () => ipcRenderer.invoke('prefs:read'),

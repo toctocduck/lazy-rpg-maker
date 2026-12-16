@@ -1,4 +1,7 @@
 // The contract between the interface and the main process.
+
+import type { RecentProject } from './recent'
+
 // The interface cannot see Node, files or the disk: it only sees these functions.
 
 export interface FileResult {
@@ -51,6 +54,10 @@ export interface LazyApi {
     exportJson(projectJson: string, name: string): Promise<FileResult>
     /** Opens a saved project. Returns its content, or null if you cancel. */
     importJson(): Promise<OpenResult>
+    /** The projects opened lately, newest first: what a start window offers. */
+    recent(): Promise<RecentProject[]>
+    /** Opens one of those, by path. An empty answer when it has gone. */
+    openRecent(path: string): Promise<OpenResult>
   }
   /** The preferences of the software: language and theme. */
   prefs: {

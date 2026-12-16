@@ -1,0 +1,1284 @@
+# Lazy RPG Maker — manual
+
+This is the manual of the program: how it is installed, how a game is made from
+the first scene to the exported file, and what every window asks for. It is
+written to be read in order the first time and consulted later.
+
+If you only want to run the program, read [Installing](#2-installing) and
+[The start window](#3-the-start-window). The reference chapters — rules,
+formats, shortcuts — are the ones you come back to.
+
+## Contents
+
+1. [What this program is](#1-what-this-program-is)
+2. [Installing](#2-installing)
+3. [The start window](#3-the-start-window)
+4. [The views](#4-the-views)
+5. [Scenes](#5-scenes)
+6. [Painting a scene](#6-painting-a-scene)
+7. [Characters, vehicles and decorations](#7-characters-vehicles-and-decorations)
+8. [Portals](#8-portals)
+9. [Cutscenes](#9-cutscenes)
+10. [Quests](#10-quests)
+11. [Flags and the story map](#11-flags-and-the-story-map)
+12. [The opening, the menu and saves](#12-the-opening-the-menu-and-saves)
+13. [Time, light and the journal](#13-time-light-and-the-journal)
+14. [Combat](#14-combat)
+15. [The bag, items and coins](#15-the-bag-items-and-coins)
+16. [Text: box, font, size](#16-text-box-font-size)
+17. [The finish of the picture](#17-the-finish-of-the-picture)
+18. [Music](#18-music)
+19. [The Rules window and the checks](#19-the-rules-window-and-the-checks)
+20. [Preferences](#20-preferences)
+21. [Dolls: the hero the player makes](#21-dolls-the-hero-the-player-makes)
+22. [Your own sprites and pictures](#22-your-own-sprites-and-pictures)
+23. [Files and formats](#23-files-and-formats)
+24. [Keyboard, controller and touch](#24-keyboard-controller-and-touch)
+25. [Problems and their answers](#25-problems-and-their-answers)
+26. [How it is built, and how it is tested](#26-how-it-is-built-and-how-it-is-tested)
+27. [Licence and credits](#27-licence-and-credits)
+
+## 1. What this program is
+
+Lazy RPG Maker builds top-down role playing games in the style of the Game Boy
+Color and of the 16-bit machines after it: a grid of tiles, four directions,
+characters of a few pixels, dialogue in a box.
+
+A game is a list of **scenes** — the village, the meadow, the cave, the deck of a
+ship — and each scene has its own map, its own people, its own doors and its own
+named areas. There is no single open world to paint: a wide scene with roads in
+it is allowed, and so is a game of thirty small ones.
+
+The whole game leaves the program as one file (or as a cartridge, see
+[Exports](#23-files-and-formats)): no install, no server, no internet.
+
+The interface of the program is in English only. The games you make carry the
+language you write in them, at the level of every line, name, item and menu.
+
+## 2. Installing
+
+### 2.1 From the source
+
+Needs Node 22 or newer.
+
+```bash
+npm install
+npm run dev        # development, reloads on change
+./run.sh           # build once, then open it like a normal program
+```
+
+### 2.2 Desktop packages
+
+```bash
+npm run dist:linux   # AppImage and .deb
+npm run dist:win     # NSIS installer and portable exe
+npm run dist         # both
+```
+
+Everything lands in `dist/`. The AppImage and the portable exe are single files
+you can copy anywhere.
+
+### 2.3 Android
+
+The editor runs on Android as an app: the same page inside a WebView. A tablet
+gets the three columns in landscape and a stacked map over the palette in
+portrait; painting, pinching and erasing work with fingers. The build script
+installs the Java SDK if it is missing, then builds the APK:
+
+```bash
+./scripts/build-android.sh   # the APK lands in android/app/build/outputs/
+npm run android:open         # or open it in Android Studio, Build > Generate APK
+```
+
+Details are in [ANDROID.md](ANDROID.md).
+
+### 2.4 The game you export
+
+An exported game runs in any browser, on any system, without an install and
+without a connection. On a phone or a tablet it draws its own pad on the glass —
+a d-pad, A, B and the menu button — and a real controller plugged into the same
+device works at the same time through the Gamepad API.
+
+## 3. The start window
+
+The program opens on a window with three ways in:
+
+| Row | What it does |
+| --- | --- |
+| **New project** | opens the panel of a new project: the name of the game, the size of the first scene, and whether the game begins with a menu |
+| **Open project…** | reads a `.json` project file from the disk |
+| **Create from template…** | opens the list of ready projects |
+
+Under them, when there is something to show, are **Continue** — the work in
+progress from the last time the program was open — and the list of **recent
+projects**, newest first, with the file each one lives in. Nothing is opened by
+itself: the work of yesterday is a row, and it takes a click to go back to it.
+
+The panel of **New project** asks three things. The size of the first scene is
+one of three: *Small* 20 × 15, *Classic* 32 × 22, *Large* 60 × 40. Every setting
+can be changed later. The menu can be turned off, and then Play drops the player
+straight into the world.
+
+**File → New project…** (Ctrl+N) opens the same panel while a project is in hand,
+and says on its first line that the open project will be replaced.
+
+### 3.1 Templates
+
+**Create from template…** lists the starting projects. Each one is a normal
+project: change anything in it.
+
+| Template | What is inside |
+| --- | --- |
+| **The lazy village** | the demo world: a mage with a conversation, an errand, a chest, a pond, a storeroom behind the front door |
+| **Combat Beasts** | the first hour of a monster-taming game: a town with a lab, a route of tall grass with five wild beasts, turn fights with types and capture, an errand from the professor, its own beast sprite sheet |
+| **Cozy Farm** | a fenced field with crops, a pond, a barn, a cat and a horse, a clock of the game's own, two errands, no fighting at all |
+| **Cardteller of the Year** | the same village in two ages, joined by glowing stones, a chest that exists only in the past, a golem to beat there, a song per age |
+
+## 4. The views
+
+Everything the maker does is a view of the same game, and the bar under the
+title switches between them:
+
+| View | What it is for |
+| --- | --- |
+| **Scene** | the map in hand: the canvas, the palette of grounds and assets, the card of what is selected |
+| **Story** | the map of the story: people, answers, flags, errands and scenes as a graph |
+| **The map** | the scenes on one plane, with the links between them, the scene index and the settings of the current map |
+| **Cutscenes** | the list of scenes — cutscenes and battles — and their steps |
+| **Quests** | the errands of the world and the wizard that makes a new one |
+| **Music** | the tracker and piano roll, the songs of the project |
+| **Rules** | nine tabs of project settings, and the checks |
+| **Bag** | items, coins, the look of the bag |
+
+Escape comes back to the scene. The keys of the map belong to the scene: while
+another view is on screen the arrows do nothing. Only three jobs still open a
+window on top — a portal, a quest, a conversation — because each is a guided
+sequence with a beginning and an end.
+
+A scene can also be opened in a window of its own: double-click it in the scene
+index of *The map* view. That window is a full-size view of the scene, to be
+painted and studied on its own.
+
+## 5. Scenes
+
+### 5.1 One scene, one place
+
+A scene has a map of its own — grounds, characters, portals, zones — and a size
+of its own. An interior is a scene, not a rectangle cut out of the meadow: it has
+its own four walls and its own people, and the door that leads into it points
+back at the doorstep.
+
+The bar over the canvas says which scene is in hand, renames it, and adds
+another. A new scene is an empty 20 × 15 place with nothing in it but its ground.
+
+### 5.2 Codes and nesting
+
+Every scene has a code: the first is `0001`, the second `0002`. A scene that is
+nested inside another — a house interior, the deck of a ship — takes its
+parent's code plus its own ordinal: `00010001`, `00010002`. Codes show in the
+scene index, on the map plane and in the title of the window a double-click
+opens.
+
+### 5.3 The map plane and the scene index
+
+*The map* view shows all the scenes at once, as a small picture of each map. A
+click selects a scene, a double-click opens it in its own window.
+
+- the links between scenes are **dashed lines**, one per portal, from its cell to
+  the cell of arrival;
+- the **spawn points are circles**: gold where a portal drops the hero, mint where
+  the hero starts;
+- the **scene index** lists every scene with its code and name, searchable by
+  either; nesting is shown by indentation.
+
+The same view holds the settings of the map in hand: its size, its default
+transition, and the music that starts when the hero enters it (see
+[Music](#18-music)).
+
+### 5.4 Zones
+
+A zone is a rectangle of the map with a label on it: a road, a wood, a square.
+Walk in and the game announces it on a small panel at the top, the way a route
+card slides in on a handheld. One zone can sit inside another: the smallest one
+is the name you get.
+
+The panel is off by default. Rules → Text turns it on, and the length is one to
+five seconds.
+
+### 5.5 Adding and renaming a scene
+
+The bar over the canvas says which scene is in hand, renames it, and adds another
+with *New scene*. A new scene is an empty place with its own ground; its people,
+its doors and its zones are added one at a time, as on any other map.
+
+A scene is not removed from here: a portal, a zone or a quest that still names it
+would be left pointing at nothing. Empty it instead, or leave it unreachable — the
+checks say when a scene cannot be reached.
+
+## 6. Painting a scene
+
+The canvas is the map. What you can put on it comes from the palette on the left.
+
+### 6.1 Grounds
+
+Thirteen grounds: grass, tall grass, path, sand, water, stone, wall, tree, flowers,
+roof, bridge, bush, rock. Water, wall, tree, roof, bush and rock block the way; the
+rest can be walked on. The brush paints the ground under the pointer, the bucket
+fills a connected area of the same ground, the eraser puts back grass.
+
+Grounds with the **animated** flag — grass, tall grass, flowers, water — switch
+between two frames; stone and buildings stand still.
+
+### 6.2 Assets
+
+Thirty-four assets, grouped by what they are:
+
+| Group | Examples | What it does |
+| --- | --- | --- |
+| **Characters** | hero, farmer, mage, cat, trainer, nurse, doctor, seller, slime, moth, lizard, fish, bird, golem | they walk and they talk |
+| **Props** | sign, chest, crate, gem, table, chair, cabinet, TV | they stand still and give what they hold |
+| **Vehicles** | horse, boat, electric scooter, courier e-bike | the action key climbs on |
+| **Decorations** | tree, bush, rock, reef, lighthouse, fence, cone, window | scenery, with a place they belong to |
+
+Every person and prop already has something to say, so the first press of Play
+works before you write a word. Vehicles do not talk: the action key mounts them.
+Each decoration carries where it may be placed — on land, in the water, or on the
+wall of a building — and placement refuses the wrong ground with a message
+(`A fish belongs in the water.`).
+
+Assets with the **ANIMATED** flag (living things, vehicles, trees, bushes, the gem)
+idle on two frames 0.6 s apart, with the legs going up and down; a rock or a
+lighthouse does not animate.
+
+### 6.3 Buildings
+
+The building presets are a house, a shop, an inn, a tower and a cave. Pick one and
+click where the door goes: the building is stamped with its roof and walls, its
+inside is built as a scene of its own, already furnished (windows, a cabinet with
+a TV, a table and chairs), and a door portal is placed on each side. The ghost
+under the pointer is green when the building fits and red when something is in the
+way.
+
+### 6.4 Selecting and editing what is on the map
+
+A click with the arrow tool selects what is under it: a character, a portal, a
+zone. The card on the right shows its fields, and everything it holds is edited
+there — no second window for a name, a line or a speed.
+
+A selected character can be dragged to another cell. A portal can be selected and
+removed. A zone is dragged out with the zone tool, and its card renames it, colours
+it on the map and removes it. A building is placed with the stamp tool, and once
+placed it is ordinary ground and a door.
+
+## 7. Characters, vehicles and decorations
+
+A character is one object with one card. The card is the same for a person, a
+prop, a vehicle and a decoration: the fields that do not apply are not drawn,
+because a field that does nothing is a lie.
+
+### 7.1 The fields of a character
+
+| Field | What it decides |
+| --- | --- |
+| **Name** | how it is called in the editor and in the story map |
+| **Look** | the built-in drawing, an imported sheet, or a doll you shape here |
+| **Lines** | what it says when the hero talks to it |
+| **Where it may walk** | only on land, only in the water, wherever the world allows, or never |
+| **The hero can ride this one** | the vehicle fields: speed, and whether it floats |
+| **What it holds** | an item or a handful of coins, given once |
+| **Appears when** | a gate on a flag or on an errand |
+| **Fight scene** | a battle scene starts instead of the dialogue |
+| **Combat sprite** | the sheet the fight draws, when the chosen mechanic asks for one |
+| **Conversation** | the branching dialogue (see below) |
+| **How this one looks** | the doll (see [Dolls](#21-dolls-the-hero-the-player-makes)) |
+
+### 7.2 Where a thing may walk
+
+The rule belongs to the character, not to the world:
+
+- **only on land**: water is a wall for it, whatever the water rule says;
+- **only in the water**: dry ground is a wall — a fish, a raft, a frog;
+- **wherever the world allows**: the default, the water rule decides;
+- **it never moves**: a sign, a chest — furniture, not a character.
+
+A horse does not swim in a world where people do, because the rule of the mount
+is the one that walks while you are riding it. The checks point out a body
+standing on ground it cannot walk on, and a hero whose own rule and the world's
+water rule cannot both hold.
+
+### 7.3 Vehicles
+
+The horse, the boat, the electric scooter and the courier e-bike are vehicles.
+Face one and press the action key: a question asks whether you want to get on,
+and a yes puts the hero on the mount.
+
+- the hero stands on the mount's cell and is drawn on its back: one body, one
+  picture, no second collider;
+- the speed is a field of the character: 1.5× a cart, 2× a walking pace, 3× a
+  gallop — one horse can be faster than another;
+- the action key again gets you off where there is room: the mount keeps the cell
+  and the hero steps to the first free neighbour, forward first. If there is no
+  room, the game says so instead of putting you inside a wall;
+- a mount that **floats** goes on water and nowhere else: the hull has to be over
+  water, so a lake is a road and a meadow is a wall. Water rules have nothing to
+  say while you are in it, and it cannot drown you. A boat standing on the grass
+  cannot be boarded, and the checks point it out;
+- a portal, a respawn and a dead end leave the mount behind: a door is a door for
+  the hero on foot.
+
+Any character can be given these fields, not only the four that come with the
+program: import a 16 × 24 sheet and a cart, a bike, a camel or a raft is yours.
+
+### 7.4 What a thing holds
+
+A chest, a crate or a gem gives an item or a handful of coins, once. The card says
+which, and after the gift the thing is only something to talk to.
+
+### 7.5 Appears when
+
+Every character can wait for a condition: a rock that is only there after the
+errand starts, a crack in the wall that appears once you have the hammer, a pile
+of leaves with something inside.
+
+| The gate asks about | The tests |
+| --- | --- |
+| nothing | the thing is always on the map, which is the default |
+| a flag | *is*, *is not*, *at least*, *at most* — for the three kinds of flag |
+| an errand | not offered yet, started, ready to be closed, done |
+
+Up to three tests, all of them or any one. While the gate is shut the thing is not
+drawn, does not block the way, and there is nothing in front of the hero to talk
+to: the four questions — is it drawn, does it stop me, can I use it, does it give
+— are answered by the same gate.
+
+A cutscene is the exception: while a scene plays, the scene decides what is on
+screen, so a dream can show a door before it exists.
+
+The editor draws a thing that is waiting faint, with a dotted cell, so a prop
+nobody can see yet is still a prop you can find and edit.
+
+### 7.6 Conversations
+
+A list of lines is enough for a neighbour. A character who matters gets a
+conversation, and every card has the button that opens it.
+
+A conversation is a list of **nodes**. A node is what is said — two lines at most,
+because the box holds two — and what can be answered under it: up to three
+answers, each a card with four things.
+
+| On the card | What it decides |
+| --- | --- |
+| **The answer** | what the player reads in the box |
+| **Goes to** | the node it jumps to, or the end of the conversation |
+| **Offered when** | a gate of up to three tests on the flags of the world |
+| **What it changes** | up to three effects: a flag, an item given or taken, a quest, a scene, coins |
+
+An answer marked **only once** disappears after it has been taken: that is how a
+gift is given once and a question is asked once, without writing a condition.
+
+In play the box reads the lines first, then the answers take the room under them;
+the d-pad moves the cursor and the action key takes the answer. Whatever the
+answer changes happens on the spot, before the next node is read, so a scene
+opened by an answer plays before anybody says another word.
+
+The checks watch the story too: a flag nobody reads, a flag nobody writes, a
+number asked of a flag that holds yes or no, a node nobody jumps to. They are
+warnings, not refusals — a flag written for a chapter you have not built yet is
+not a mistake.
+
+The shape of all of this inside the project file is in
+[STORY-FORMAT.md](STORY-FORMAT.md).
+
+## 8. Portals
+
+A portal is a way from one cell of one scene to a cell of another scene. The
+wizard asks for the way in, the way out, and everything between them; the map of
+the scene of arrival is on screen, so the other side is always chosen by hand.
+
+### 8.1 The kinds
+
+Thirteen, and they are not all the same sort of thing:
+
+| Kind | What it is |
+| --- | --- |
+| **Door** | a way in; the walk goes on straight away in the scene of arrival |
+| **Stairs up**, **stairs down** | a way in, with a wipe that follows the direction |
+| **Cave**, **tunnel** | a way in, with its own art and timing |
+| **Elevator** | a way in, slower, with a fade |
+| **Teleport circle** | a way in; the only kind that may land in the map it stands in |
+| **Edge of the map** | a path into another scene: it leaves at the border and comes back in through the opposite border, at the same distance along it |
+| **Train**, **ferry**, **bus**, **taxi** | transport only: you step in, the trip happens as a line on the black, you step out |
+| **Ship** | a place as well as a way in: it opens into a scene of its own, with the cabins as doors inside it |
+
+The ship nests the way the S.S. Anne did: the gangway opens onto a **deck**, the
+deck is a scene, and the cabins are doors inside that scene. The wizard builds the
+deck when there is none — a 10 × 8 scene with a stone floor, a wall around it, a
+door in its bottom wall back to the harbour, and room for a cabin — so the first
+one takes a click and the rest is ordinary scene work.
+
+### 8.2 The wizard
+
+1. the **kind** of portal;
+2. the **cell of the way in**, on the map in hand;
+3. the **scene of arrival**, chosen from the list of the project;
+4. the **cell of arrival**, on a small map of that scene;
+5. the **direction the hero faces** on arrival;
+6. an optional **transition** of its own, and an optional scene to play on
+   arrival.
+
+The card of a portal on the right says which scene it opens into and lets you
+change it; the cell of arrival is then measured on that scene's map.
+
+A portal does not fire twice in a row: after you land on one, it stays quiet until
+you step off it, so two doors facing each other do not bounce you for ever.
+
+### 8.3 A path between two scenes
+
+An edge portal used to continue inside the same map, which put a road's other end
+in the same field. It now continues into a scene, and the two ends are the two
+opposite borders at the same distance along them: leave halfway down the right
+side of a scene and you come in halfway down the left side of the next one,
+facing inwards, whatever the two scenes' sizes are.
+
+The wizard writes that end for you and offers the scenes of the project. If the
+cell is a wall or a lake, the end slides along the same border to the nearest cell
+the hero can stand on.
+
+While the hero is a few pixels from an edge portal, a small blinking arrow shows
+which border is a way out.
+
+### 8.4 Transitions
+
+A transition is set in three places, in this order of specificity: for the world
+(the default, in *Rules*), for a scene, and for a single portal. The answers are:
+no transition, fade to black, fade to white, and four wipes.
+
+## 9. Cutscenes
+
+*Cutscenes* is the list of scenes. A scene is a list of steps played in order,
+each with its own length in seconds.
+
+| Step | What it does |
+| --- | --- |
+| **Say** | opens the dialogue box; the player reads at their own pace |
+| **Appear** | brings a character in: fade, slide from a side, grow in place |
+| **Disappear** | takes it out: fade, slide away, shrink |
+| **Walk to** | walks a character to a cell, and it stays there |
+| **Look** | turns a character towards a direction |
+| **Wait** | does nothing, for a while |
+| **Fade the screen** | to black or white, by any amount |
+| **Shake the screen** | moves the world about |
+| **Move the camera** | borrows the camera, to show something else |
+| **A card of words** | a line of text, big and centred, fading in and out on its own length |
+| **A picture** | a PNG of the project, filling the frame (see [below](#92-pictures)) |
+| **Music** | changes the song from this step on |
+
+A scene never rewrites the world: what it makes appear, disappear or grow is put
+back when it ends. A walk is the exception, because a walk is meant to change
+where someone is.
+
+Steps can be grouped and folded, and copied from one scene to another.
+
+### 9.1 Kinds of scene
+
+A scene has a kind, and the window says which:
+
+| Kind | When it plays |
+| --- | --- |
+| **Story** | when a portal, an answer or an errand asks for it |
+| **Battle** | when a fight starts |
+| **Opening** | before the menu, on a new game |
+
+### 9.2 Pictures
+
+A scene can be made of pictures: PNG files of any size, imported from the disk
+and carried inside the project as data, so the exported game is still one file.
+
+- a world holds up to forty pictures; the import measures the file from its own
+  bytes, so nothing has to be typed;
+- a step of the kind **A picture** browses them, with the name and the size of
+  each, and chooses how it fills the frame: *fit inside* (the whole picture,
+  centred, black around it), *fill the frame* (cropping the edges) or *stretch*;
+- the drawing is nearest-neighbour: a one-pixel line stays one pixel at every
+  size, which is what a black and white logo wants;
+- the card fades in and out on its own length, exactly like a card of words.
+
+A picture is capped at 4096 pixels a side and a few megabytes, so a runaway file
+cannot end up in every autosave.
+
+## 10. Quests
+
+*Quests* lists the errands of the world with their three speeches, editable in
+place. The wizard makes a new one in three steps: what kind of errand it is and
+who gives it, what everybody says, and what the hero walks away with.
+
+### 10.1 The kinds
+
+| Kind | What finishes it |
+| --- | --- |
+| **Talk to somebody** | a word with a chosen character |
+| **Bring something to somebody** | a number of an item in the bag, handed over at the end — it leaves the bag |
+| **Find something** | the thing is in the bag; no errand and no handing back |
+| **Reach a place** | walking onto a chosen cell of the map |
+| **Beat somebody** | their battle scene has played out to the end |
+
+### 10.2 The three speeches
+
+Three lines are the whole dialogue, and the game picks the right one:
+
+- **when they ask** — the offer, and the errand starts;
+- **while you are at it** — the reminder;
+- **when you bring it back** — the thanks, the reward, and the errand closes.
+
+A giver with a finished errand goes back to its ordinary lines, so nothing is ever
+locked.
+
+The reward is an item, a handful of coins, or a simple thank you. If the bag is
+full the reward waits and the errand stays on the table: nothing is lost by
+accident, and the notice says why.
+
+The checks say when an errand cannot be finished — nothing in the world gives the
+thing it asks for — when it has nothing to say, when two errands start from the
+same person, and when a fight is asked of somebody who has no battle scene.
+
+## 11. Flags and the story map
+
+### 11.1 Flags
+
+Flags are what the game remembers: a door that was opened, a purse that was
+filled, a name that was learned. They live in *Rules → Story*, and they come in
+three kinds — yes or no, a number, a word.
+
+A test asks whether a flag *is*, *is not*, *is at least* or *is at most* a value;
+a gate with three tests can require all of them or just one. An empty gate is an
+open gate, so a conversation written before the flags existed keeps working.
+
+### 11.2 The story map
+
+*Story* draws the world as cards with arrows between them: people, what they say,
+what the world remembers, the errands and the scenes.
+
+| Arrow | Means |
+| --- | --- |
+| solid | the story goes on: this answer leads to that card |
+| dashed mint | this card writes something: a flag, an errand, a scene |
+| dotted amber | this card asks about something another card wrote |
+
+Pick a card and the panel says what it changes and **who reads it** — every node
+whose gate depends on what this one wrote — with a button that opens the window
+where that card is written.
+
+**Threads** are the plot lines: a name and a colour, nothing else. Conversations,
+errands, scenes and flags wear it, and a piece without one is grey. The nine
+colours stay apart on a dark screen and for an eye that confuses red and green.
+Threads are made, renamed, recoloured and removed in the panel.
+
+Two filters help in a grown story: **only what changes something** hides the cards
+where nothing happens, and the chips in the bar show or hide a whole thread or a
+whole kind of card. **What if** gives a flag a pretend value and fades every card
+a player could no longer reach.
+
+The same story always gives the same picture: the layout has no randomness, which
+is what makes it testable. The picture is SVG, so every card can be reached with
+the keyboard, the wheel zooms, and *Inquadra* brings the whole story back into
+view.
+
+## 12. The opening, the menu and saves
+
+### 12.1 The opening
+
+A game can begin before the world does. *Rules → Opening* holds a **menu** with
+*new game* and *continue*, an optional **introduction** scene played when a new
+game starts, and one button — *Make the opening scene* — that writes a scene of
+kind **Opening**. That scene is a cutscene like the others, played before the menu
+appears: it is where the logos go, as cards of words or pictures.
+
+### 12.2 The menu of the game
+
+In play, **M** (or Start on a controller) opens the menu: bag, journal, *Save
+game*, *Load a game*, back to the game. Its look is a project setting: a panel on
+the side, the way a handheld opened a box in the corner, or the whole screen.
+
+### 12.3 Saves
+
+Two layers, answering two different questions.
+
+**Where was I?** The game writes one save by itself every time the hero lands
+somewhere new — after a portal, a door, a stair — and every time the page is left
+or hidden. *Continue* puts the hero back there with its hearts, its bag, its
+coins, the hour of the world and the chests it has already emptied. *New game*
+forgets all of it and plays the introduction.
+
+**Let me keep this one.** *Save game* asks which of **three slots** to write, and
+says the hour of the world and the day it was written next to each. *Load a game*
+reads one back into the running game — a mistake at the end of a dungeon is not a
+reason to lose the evening. The title menu also offers *Load a save*, but only
+when a slot has something in it.
+
+The automatic save is never touched by the slots, so *Continue* keeps working
+whatever the player does with them.
+
+### 12.4 Save files
+
+A save can leave the browser: *Write a save file…* downloads a JSON named after
+the game and the moment (`harbour-town-20240506-090705.json`), and *Read a save
+file…* puts one back. That is the backup, the way to move a game to another
+machine, and the way to keep a run worth remembering.
+
+The save lives in the storage of the browser, under the name of the game, so the
+exported file keeps working when it is opened again tomorrow on the same machine.
+When the browser refuses to keep anything — a private window, a locked-down phone
+— the game keeps the save in memory for the session instead of showing an error.
+Nothing is uploaded and nothing is shared.
+
+## 13. Time, light and the journal
+
+*Rules → Time* chooses how the world keeps the hour:
+
+- **No clock**: always day, nothing changes. The default.
+- **The clock of the machine**: the world follows the computer it runs on.
+- **The game's own clock**: a whole day lasts the seconds you say (ten minutes by
+  default), day and night in one sitting.
+
+The hours are the ones the old cartridges used: **morning from 4 to 10, day until
+18, night for the rest**. The same tab chooses the hour a new game starts at and
+whether the light changes with the hour: night is a dark wash, morning a warm one,
+and it stops well before the map becomes unreadable. The interface of the program
+is never tinted; only the game is.
+
+The **journal** is off by default. When it is on, **J** opens a page over the game:
+the errands taken on and waiting to be closed come first, then the ones behind,
+each with its state in one word. What has not been offered yet is not the player's
+business. It is a list of what you promised, with no compass and no markers.
+
+The hour travels in the save when the game keeps it itself; with the clock of the
+machine a save means *now*.
+
+## 14. Combat
+
+*Rules → Combat* chooses how a world fights, or that it does not fight at all.
+Six mechanics, each one shipped by a Game Boy or Game Boy Color game, named with
+the game and the year so you can play it before choosing.
+
+| Mechanic | The game it comes from | In one line | Playable today |
+| --- | --- | --- | --- |
+| **No fighting at all** | — | walking, reading, looking around | yes |
+| **Turns, types and capture** | Pokémon Oro / Argento / Cristallo (GBC, 1999) | one against one, four moves, a type that hits harder, a weakened foe to catch | yes |
+| **Action on the map, two items on two keys** | The Legend of Zelda: Link's Awakening (GB, 1993) | position, a shield, two items on two keys | described |
+| **Days, stamina and no enemies** | Harvest Moon GBC 2 (GBC, 1999) | the clock and the fatigue are the challenge | described |
+| **Nine slots on a grid** | Lufia: The Legend Returns (GBC, 2001) | nine fighters, the row decides who strikes, elements combine | described |
+| **One shared time bar** | Grandia: Parallel Trippers (GBC, 2000) | everyone walks one bar, a timed hit cancels a move | described |
+| **A cursor, one press** | Resident Evil Gaiden (GBC, 2001) | a bar slides over the foe, and the middle of it hits hardest | described |
+
+The mechanics marked *described* are explained in the window and marked as not
+playable, so nobody builds a game around a fight that does nothing. A project
+written with a mechanic that is no longer offered opens on the nearest one that
+is, and nothing else moves.
+
+### 14.1 What the window does when you choose one
+
+The tab names the game, draws the mechanic in a small screen that moves while you
+watch it, lists the loop in the order it happens, what it needs from you and which
+art it wants. For the mechanics played in a scene it also offers *Make the battle
+scene*: a real scene of kind **Battle**, whose steps already fit that family of
+mechanic, to be edited step by step like any other.
+
+### 14.2 Wild encounters
+
+With the turn-based mechanic also on: a chance per step, in percent, and the beasts
+that can appear. Stepping onto a tall grass cell rolls the dice, and a wild beast
+that is not on the map fights you. Winning removes nothing from the world, and the
+battle scene plays afterwards. The checks warn when encounters are set but no
+scene has tall grass, or the chosen mechanic cannot play them.
+
+### 14.3 A foe is a conversation that starts a fight
+
+In the card of a walker there is a *Fight scene* field. Pick a battle scene there
+and talking to that character starts the scene instead of opening the dialogue;
+leave it empty and it is back to talking. No conditions, no scripts.
+
+When the mechanic asks for one, the card grows a *Combat sprite* slot next to the
+walking one — creature, weapon or arena, as the catalogue says. A world where
+nobody fights does not show the field at all.
+
+The checks say when the parts do not add up: a mechanic played in a scene with no
+battle scene, a battle scene in a world with no fighting, a fight in a world
+without hearts, a battle scene with nobody in it, a fighter with no combat sprite.
+
+## 15. The bag, items and coins
+
+*Bag* is where the world decides its economy.
+
+### 15.1 Items
+
+An item is a name, one of six little drawings, a pocket, what happens when you use
+it — nothing yet, a line, or a heart back — and how many you begin with. Nothing
+has a weight and nothing has a price: the number that matters is how many *kinds*
+fit in the bag, which is a setting, because "thirty places" is a design decision
+and not a simulation.
+
+### 15.2 Two pockets
+
+Ordinary things take a place and can be dropped. Quest things never take a place,
+cannot be dropped, and answer *you cannot use it now* when there is nothing to use
+them on: the game never silently swallows an action.
+
+### 15.3 Three bags
+
+| Style | Look |
+| --- | --- |
+| **Emerald** | pockets with counts, and a strip of colour for the story things |
+| **Red** | one plain list with a cursor |
+| **Slots** | a shelf of boxes |
+
+The style changes the look of the bag screen; the data is the same, so a game can
+change its mind without losing anything.
+
+### 15.4 Coins
+
+Coins are optional and can be as many as you like — money and arcade tokens in one
+purse. A chest or a crate can hold twenty of them instead of an item, and the bag
+screen shows the purse along the top.
+
+### 15.5 In play
+
+**I** (or Y on a controller) opens the bag: arrows move, Enter uses, X throws away,
+I or Escape closes. Escape closes the bag before it closes the game.
+
+## 16. Text: box, font, size
+
+The look of the words is a project setting, in *Rules → Text*, not a per-line
+chore.
+
+| Setting | Options |
+| --- | --- |
+| **Box** | rounded, plain, light like a handheld, parchment |
+| **Font** | Pocket, Pocket bold, Pocket round, Unscii, and four faces of the system (sans, typewriter, book, spaced) |
+| **Size** | small, normal, large |
+| **Colour of the text** | cream, white, ink |
+
+Menus, dialogue, titles and the play window all follow it, and the tab shows a
+strip of the real thing while you choose. A box is solid: what stands behind it
+stops at its border, because a meadow read through a line of text is a line of
+text somebody has to guess at.
+
+The default of every project is **Pocket** at normal size, in a rounded box.
+
+The four pixel faces carry their own bits: three are drawn by this program, one
+pixel at a time — Pocket thin, Pocket bold, Pocket round, the last one aiming at
+the chunky, soft menus of a 1992 handheld — and one is **Unscii** by Viznut
+(Ville-Matias Heikkilä), which is in the public domain. No font file travels with
+a game: the glyphs are bits in the source (five by seven for the drawn ones, eight
+by eight for Unscii), so they cost nothing to ship, work in the exported single
+file, and there is nothing to licence. Accents are there too, so a game written in
+any language that uses them renders them. Sizes are a short set, and the pixel
+faces are drawn at whole scales, so a square stays a square.
+
+`fonts/unscii-8.hex` is the original file, and `node scripts/crea-font.mjs` turns
+the code points the maker needs into `src/shared/font-unscii.ts`.
+
+### 16.1 Nothing is cut off
+
+A dialogue box is not a fixed window with text falling out of the bottom: it
+measures the words first and grows to hold them. If a line is taller than the game
+window — a long one, or a small window — it is read a page at a time, with `2/3`
+in the corner, and the action key turns the page before it turns the line.
+
+The same rule holds everywhere a word is drawn: the title of the game, the name of
+an item in the bag, a line of a save slot, a card of the opening. A line too wide
+for its box is made smaller, and if even the smallest size does not fit, it ends
+with a line of dots instead of running off the edge.
+
+The bottom of a panel is measured, not guessed: every row that sits against the
+lower border of the menu, of the slots, of the journal and of a dialogue is placed
+from the height of the letters that were actually drawn. The strip of keys at the
+bottom of the play window has a line of its own, and the picture is measured on
+what is left, so the bar cannot cover the last line of a box.
+
+### 16.2 Ask an AI for help
+
+When a line does not come, the dialogue card has an **Ask an AI** link. It opens a
+short list — Duck.ai first, because it is free and keeps no profile of you, then
+Mistral, Claude, Gemini and ChatGPT — and the chosen page opens in a panel at the
+bottom of the window. It is somebody else's page: it gets no bridge, no Node, no
+files, and only `https`. If the page cannot be shown, it opens in your browser
+instead. Nothing is sent anywhere by the maker itself.
+
+## 17. The finish of the picture
+
+*Rules → Text* also holds the select that changes every frame of the game: the
+finish of the screen. What you drew is what you get, unless you ask otherwise.
+
+| Finish | What it does |
+| --- | --- |
+| **Clean, as drawn** | nothing at all |
+| **Eight colours, like a Color screen** | every pixel becomes one of eight inks — grass, water, sand, stone, roof, cream, ink — with an ordered dither over the shades in between |
+| **Four greens, like a Game Boy** | the same, down a ramp of brightness, in the four greens of the first Game Boy |
+| **Sixteen colours, like a SNES screen** | the palette cut to sixteen inks, nearest colour in RGB with a small ordered dither |
+| **The whole palette, like a GBA screen** | every ink the maker drew with, a 15-bit screen with almost no dithering |
+
+It is done to the picture, not to the monitor: the world is drawn at its own size,
+320 × 224, every pixel is asked which ink it belongs to, and only then is the
+result blown up to the window with hard edges. The dither is ordered (a four by
+four Bayer table), not random, so the same frame always comes out the same way and
+a walking sprite does not crawl or sparkle. The spread is small: a flat colour
+lands on its ink, and only the shades between two inks become a pattern.
+
+The finish never touches the source art. The sprites, the tiles and the palettes
+in the project are exactly what you saved; the pass happens on the finished frame,
+so a project can be finished one way today and another way tomorrow, and turning
+it off gives back the drawing pixel for pixel. The exported game carries the same
+code.
+
+These effects were tried and are not in the program, because they do not suit a
+game drawn at this size: five inks (the hero's shirt and the meadow land on the
+same ink and the hero disappears), the grid of an LCD, the scanlines of a
+television, a vignette, the curved corners of a tube (they cover half the pixels,
+the meadow becomes a moiré and the dialogue box becomes unreadable), and anything
+that needs a real shader program — it would not work in the single exported file.
+
+## 18. Music
+
+### 18.1 The window
+
+The tracker and the piano roll are the same picture: **time runs left to right,
+pitch bottom to top**, one lane per track, the lanes stacked so a bar reads down
+the page.
+
+A song holds **2 to 8 tracks** — the buttons next to the channel name add and
+remove them — and a new song starts with the 4 of a Game Boy; the ceiling is the 8
+of an SNES.
+
+### 18.2 Tracks, metres, patterns
+
+A track says what it plays: **a melody, drums, or nothing**.
+
+- a melody picks an instrument and reads its notes from a scale;
+- a drum track is eight lines instead of twelve semitones: kick, snare, closed and
+  open hat, tom, clap, shaker, crash. A hat left long is an open hat;
+- a silent track keeps what is written on it without making a sound.
+
+Each track counts in **its own metre** — 2/4, 3/4, 4/4, 5/4, 6/4, 7/4, 3/8, 6/8,
+12/8 — and the grids are drawn accordingly, so a melody in three-four can run
+against drums in four-four. The speed is one number for the whole song, in beats a
+minute, with the length of a row written under it in seconds. **Tap** reads the
+tempo out of four taps of your finger.
+
+A track holds up to four patterns of one to eight bars, plays them in order and
+starts again, so a two-bar phrase against a four-bar one meets itself every four
+bars — polymeter on purpose.
+
+**The strip over the grid is the pattern**: drag its right end and the pattern
+grows or shrinks a bar at a time, the notes beyond the new end set aside rather
+than thrown away, and the strip says how many bars it holds. A pattern starts
+where the previous one stops, so only the right end is a grip.
+
+**Copy takes the pattern of the lane you are on, paste writes it into the lane you
+are on**: that is how a drum figure becomes a melody, or a phrase moves up an
+octave. What travels is the rows, not the bars — a bar is a different length in
+every metre, so a three-four figure pasted into four-four keeps its rhythm and
+gains a bar.
+
+### 18.3 Scales and writing notes
+
+The scales are the twelve a person uses: major, minor, the modes, the two
+pentatonics, the blues, and all twelve notes for anybody who wants no help. The
+grid **dims the notes outside the scale** and a click lands on the nearest note
+inside it, ties going up. It is a hand on the shoulder, not a lock.
+
+You do not have to find the notes with the mouse. Click a cell and the track has a
+cursor: arrows move it, `Enter` writes and takes away, `Page Up` and `Page Down`
+change track, and the head of the lane says which note and which row you are on.
+`Fit` moves the window of a track onto the notes it already holds, and the octave
+buttons move it by twelve. When notes are left above or below the visible octave
+the lane says so (`↑2`).
+
+### 18.4 Effects
+
+Three on a track — **tone** (a filter), **movement** (vibrato, tremolo, chorus)
+and **echo** — and two on the whole song: **colour** (warm, drive, crush) and
+**medium** (tape, radio, vinyl). Five knobs and no more.
+
+### 18.5 Instruments
+
+A melody track wears the voice of a **set**. The one that ships with the maker is
+the N64 palette: an ocarina, strings, a harp, timpani, brass, a choir, a flute, a
+bell, an organ and a pluck. None of it is sampled: each voice is a recipe of two
+oscillators, an envelope, a breath of noise and a wobble, written in
+`src/shared/banks.ts`. A sampled set arrives with a download; a project that names
+an instrument nobody downloaded falls back on the oscillator under it instead of
+going silent. A voice is written in the project by its name, so a song keeps its
+instrument when the window is closed and opened again.
+
+### 18.6 Listening and rendering
+
+**Play** starts the song on the spot and a playhead walks every lane on its own
+metre. The same window renders the song to a **stereo wave file**: it is done off
+the audio clock, so it works with the sound switched off and gives the same bytes
+on any machine. Each channel sits where the mix puts it — a **pan** per track,
+automatic by default (the melodies fan out, the drums stay in the middle),
+editable with a slider — and the wave file keeps the same placement.
+
+### 18.7 MIDI
+
+**Export MIDI** writes the song as a standard MIDI file: format 1, one track per
+lane, drums on channel 10, 96 PPQ. **Import MIDI** reads one back: files with more
+than eight tracks ask which to keep, melody lanes come in monophonic, and
+everything is quantised to the row grid, with a note of what changed. There is no
+sound effect editor. The shape of a song inside the project file is in
+[MUSIC-FORMAT.md](MUSIC-FORMAT.md).
+
+### 18.8 Which song plays
+
+In the game the songs belong to the world. *Rules → Music* turns music on or off
+and chooses the tune a new game starts with, from a list that plays each song
+before you choose it.
+
+A scene brings in a song of its own, and a scene without one lets the music play
+on: that is how a theme carries from room to room. A scene of the map does the
+same: *The map* view has a *Music of this scene* selector — pick a song and it
+starts when the hero enters, pick *Silence* for a quiet cave, pick *The music
+plays on* to let the previous tune continue, which is the default.
+
+Songs travel inside the project file and inside the exported file: they are
+numbers, not recordings.
+
+
+## 19. The Rules window and the checks
+
+*Rules* holds what belongs to the **project**: how the world behaves, once, instead
+of in every corner of the map. It is nine tabs, so no single scroll is longer than
+a screen.
+
+| Tab | What is in it |
+| --- | --- |
+| **Water** | what a hero on foot does when it meets water; hearts; where a death puts you back |
+| **Combat** | the mechanic of the world, wild encounters, the battle scenes |
+| **Opening** | the menu, the introduction scene, the logo of the title, who makes the hero |
+| **Time** | the clock, the hour a new game starts at, the light, the journal |
+| **Menu** | the look of the menu of the game: side panel or whole screen |
+| **Text** | box, font, size and colour; the finish of the picture; the zone card and its length |
+| **Music** | music on or off, the tune a new game starts with, the instruments |
+| **Story** | the flags of the world, and their kinds |
+| **Checks** | everything that does not add up, listed |
+
+### 19.1 Water
+
+Five answers, and they are the oldest question of the genre:
+
+- **walk on it**, as if it were ground;
+- **swim**, with a sprite that loses its legs and two ripples;
+- a **wall** at the edge, with no explanation;
+- a **wall with a message**, when the hero pushes against it;
+- **drown**, which fades out and puts you back on dry land.
+
+### 19.2 Hearts and respawn
+
+Hearts are optional. With no hearts the game is pure exploration: nothing can hurt
+you and nothing pretends to. With hearts, the only danger the engine knows is deep
+water, and a death is not a game over: you come back where the game began, or on
+the last dry ground, with the hearts full again.
+
+### 19.3 The checks
+
+The last tab lists the combinations that would produce a broken or pointless game,
+before they bite: a portal that comes out inside a wall, two portals on one cell,
+an edge portal that is not on an edge, hearts in a world where nothing can cause
+them, drowning that sends you back to the start of the map however far you had
+walked, a scene no portal can reach.
+
+Nothing is blocked: you are told, and you decide. The Rules button grows a red dot
+when there is an error.
+
+## 20. Preferences
+
+The gear in the corner opens the **preferences**, which belong to you and not to
+the game. The first line of each window says which is which: a rule speaks about
+the game, a preference about the workshop, and nothing crosses over.
+
+The **themes** are the palettes people already know: Midnight, Monokai, Tokyo
+Night, Everforest, Gruvbox, Nord, Solarized light. They change the editor only:
+none of them ever reaches the game you are making.
+
+## 21. Dolls: the hero the player makes
+
+### 21.1 A character shaped instead of drawn
+
+The hero, the farmer and the mage can be **shaped**: pick a character on the map,
+and under its sprite there is *How this one looks*. Turn it from *the drawing that
+comes with the app* to *a person I shape here* and the whole 48 × 96 walk is drawn
+for you, layer by layer:
+
+- a **body**, as one letter: **M** (the shoulders wider), **F** (the waist
+  narrower, the hips wider) or **N** (no shoulders, no hips: a machine, or a suit
+  of armour). The template underneath is plain on purpose: a head, a neck,
+  shoulders, two arms, a torso, two legs. There is no anatomy to be seen in a doll
+  that is not wearing anything, and there never will be;
+- a **skin tone**, one of four;
+- **hair** — bald, short, long, a bun, a cap — in one of six colours;
+- what covers the **body**: nothing, a shirt, a tunic, a robe, a coat;
+- what covers the **legs**: nothing, trousers, shorts, a skirt;
+- the **colour of the garment** and of the trousers;
+- a **profile** for the two side views: the head moves forward, one eye, a nose,
+  an ear, one arm, and the legs swap places with the step. The drawings that come
+  with the maker do the same, so walking left looks like walking left and not like
+  a front with an eye missing.
+
+A person is a recipe in the project file, not an image, so a world with two hundred
+of them is not a byte heavier, and the exported game draws them itself. *Surprise
+me* invents one; *Back to the drawing* hands the character back to the art that
+came with the app. An imported sprite, when there is one, wins over the doll, and
+the note says so. A doll blocks the way with its feet, exactly like the hero, and
+walks with its own legs.
+
+### 21.2 The player chooses who walks in
+
+A world can hand the hero to the person playing it. *Rules → Opening → Who makes
+the hero*: the hero the world drew, or the player chooses.
+
+With the second one, a new game opens with the maker of heroes before the
+introduction: the same ten rows the editor uses — body, skin, hair and its colour,
+what goes on the body, what goes on the legs, both colours — the arrows to move and
+to change, Enter to go on, *Surprise me* for a hero nobody drew by hand, *Done* to
+begin.
+
+The recipe travels inside the save, so the hero you made is still there when you
+come back. A save written before this existed simply brings the world's hero back.
+The recipe wins over everything else: a sprite sheet or a doll the world gave the
+hero steps aside for the person the player asked to be.
+
+## 22. Your own sprites and pictures
+
+### 22.1 Sprite sheets
+
+Two shapes, one rule, no metadata:
+
+| What | The file |
+| --- | --- |
+| a **character that walks** | a 48 × 96 PNG: three columns (still, step A, step B) and four rows (down, left, right, up) |
+| a **thing that stays put** | a 16 × 24 PNG: one frame, no directions |
+
+Anything else is refused with a message saying what was found and what was
+expected, which is what keeps a project free of front-only villagers and chests
+with four useless rotations. The feet that block the way are measured from the
+picture itself. The whole specification, with diagrams and a checklist, is in
+[ASSET-FORMAT.md](ASSET-FORMAT.md).
+
+Once a sheet is in the project, click it in the palette: its card lets you
+**rename** it, **duplicate** it — a copy with a new name and the same pixels, to
+retouch one version and keep the other — and **remove** it. Characters wearing a
+removed sheet fall back to the built-in drawing, and the card says how many were
+using it.
+
+### 22.2 The title as a logo
+
+*Rules → Opening → The title of the menu*: pick a picture, or import one on the
+spot. With no logo the name is drawn in the pixel face of the world; with one, the
+menu shows your logo. A logo that goes missing brings the name back, and the Checks
+tab says what happened.
+
+## 23. Files and formats
+
+### 23.1 What the editor keeps
+
+| File | Where | What it is |
+| --- | --- | --- |
+| the draft | the folder of the application (`draft.json`) | the work in progress, written as you go |
+| the projects | wherever you save them | one `.json` file per project, written by *File → Export project…* |
+| the preferences | the folder of the application (`prefs.json`) | the theme of the editor |
+| the recent projects | the folder of the application (`recent.json`) | the rows of the start window |
+
+There is no Save button because there is nothing to decide: the work is written to
+disk as you go, and restored on launch. **Undo** and **redo** cover the editing.
+
+### 23.2 What an exported game is
+
+| Export | File | For |
+| --- | --- | --- |
+| **A web page for a computer** | `game.html` | one file with the engine, the map and the dialogue; double click it, or put it on a site |
+| **A web page for a phone** | `game-phone.html` | the same game with no zooming or scrolling and the pad on the glass |
+| **A cartridge** | `game.jsgame` | one file for RetroArch through the [jsgame-libretro](https://github.com/monteslu/jsgame-libretro) core, and for ES-DE, Batocera, Knulli and ROCKNIX, which list it in `roms/jsgames/` |
+
+A handheld cannot snapshot a running JavaScript engine, so a cartridge has no save
+states: the game saves in its own menu. Details are in
+[RETROARCH.md](RETROARCH.md).
+
+### 23.3 The formats, written down
+
+| Document | What it describes |
+| --- | --- |
+| [ASSET-FORMAT.md](ASSET-FORMAT.md) | sprite sheets and pictures |
+| [MUSIC-FORMAT.md](MUSIC-FORMAT.md) | a song inside the project file |
+| [STORY-FORMAT.md](STORY-FORMAT.md) | conversations, flags, quests and the story map |
+| [RETROARCH.md](RETROARCH.md) | the cartridge and the cores that run it |
+| [ANDROID.md](ANDROID.md) | the editor on a tablet, and the games exported from it |
+
+## 24. Keyboard, controller and touch
+
+The map is usable with a mouse, a keyboard, or a controller in play.
+
+| What | Mouse | Keyboard | Controller | Pad on the glass |
+| --- | --- | --- | --- | --- |
+| Paint | drag on the map | arrows move the cursor, `space` paints | — | — |
+| Erase | right click, or the Erase tool | `X` erases under the cursor, `E` takes the Erase tool | — | — |
+| Fill an area | Fill tool, then click | `G`, then `space` | — | — |
+| Pick a ground | click it in the palette | `1`–`9`, `Tab` / `Shift+Tab` | — | — |
+| Place a character | click it, then click the map | `Enter` | — | — |
+| Move a character | drag it | `Enter` to pick, arrows, `Enter` to drop | — | — |
+| Place a portal | pick a kind, then click the cell | `P`, then `Enter` | — | — |
+| Remove a portal | right click it with the portal tool | `Esc` cancels | — | — |
+| The size of the map, the transition | *The map* view | — | — | — |
+| Cutscenes, quests, music, rules, bag | the bar of the views | — | — | — |
+| Play | the Play button | `F5` | — | — |
+| Walk | — | arrows or `WASD` | d-pad or left stick | d-pad |
+| Talk | — | `Enter` or `Space` | `A` | `A` |
+| Open the bag | — | `I` | `Y` or `Select` | `B` |
+| In the bag: use, drop, close | — | `Enter`, `X`, `I` or `Esc` | `A`, `B`, `Y` | `A`, `B` |
+| Open the journal | — | `J` | — | — |
+| The menu of the game | — | `M` | `Start` | the menu button |
+| In the menu: choose, back | — | `Enter`, `Esc` | `A`, `B` | `A`, `B` |
+| Back to the editor | — | `Esc` | — | the button in the corner |
+
+A field owns the keyboard while you are in it: typing `wasd` in the box of the game
+name writes four letters instead of walking the camera away, and `Esc` puts the
+field down. Every shortcut above is asleep until the field is left.
+
+The pad on the glass appears in a game running on a phone or a tablet, and in the
+exported page for a phone. A gamepad plugged into the same device works at the
+same time.
+
+## 25. Problems and their answers
+
+**A window looks wrong, or a panel is empty.** The layout follows the size of the
+window: make it larger, or use a view at a time. Nothing is cut off at any size,
+but a very small window shows fewer things at once.
+
+**The game does not start from the start window.** *Play* runs the project in
+hand, whatever view is on screen. If the project is empty, the hero is on an empty
+meadow — that is a project, not a fault.
+
+**A line is too long for the box.** It is not cut: the box grows, or the line is
+read a page at a time. If it ends with dots, the text is wider than any size the
+box can hold at the smallest size — shorten the line.
+
+**A sprite is refused.** The message says the size that was found and the size
+that was expected: 48 × 96 for a walker, 16 × 24 for anything that stays put.
+
+**A song does not play.** A new project has no song at all, and the example
+village is silent by design: the window opens with a *New song* button. A project
+that names an instrument of a set nobody downloaded falls back on the oscillator
+under it instead of going silent.
+
+**The save is not there the next day.** In a private window, or on a device whose
+browser refuses storage, a save lives only for the session. *Write a save file…*
+puts it on the disk and *Read a save file…* brings it back.
+
+**The checks list something I do not understand.** Each line names the cell or the
+scene it is about; the click goes there. Nothing is blocked while a warning is on
+screen: a warning is a warning.
+
+**An old project opens differently.** A file written by an older version is read
+as well as it can be: what no longer exists falls back to the nearest thing that
+does, and the checks say what was changed.
+
+**The Android build stops.** The script needs the Java SDK and the Android SDK; it
+installs them when they are missing. The full sequence, including the environment
+variables, is in [ANDROID.md](ANDROID.md).
+
+## 26. How it is built, and how it is tested
+
+```
+src/shared/     the whole brain, no windows anywhere
+  doc.ts          the project model: map, grounds, characters, portals, scenes,
+                  forgiving loading
+  assets.ts       the sprite sheet format, as code
+  sheets.ts       importing and decoding a PNG
+  game.ts         movement, talking, camera, portals, cutscenes, the menu, quests
+  save.ts         what survives a closed window, and where it is kept
+  collision.ts    which pixels block you
+  palette.ts      the colours, and the four-per-drawing rule
+  art.ts          the drawings, made of rectangles and circles
+  render.ts       one function that draws the game, used by both hosts
+  gamepad.ts      controllers, merged with the keyboard
+  pad.ts          the pad on the glass, which is the keyboard again
+  export-html.ts  the project sewn into one HTML file, quiet or for a phone
+  cartridge.ts    the same game as a folder for a libretro core, and its zip
+  zip.ts          a zip written by hand, because a cartridge is one file
+src/main/       Electron: window, menu, files on disk
+src/preload/    the narrow bridge between the two
+src/renderer/   the editor: canvas, panels, cards, the windows
+src/web/        the game as it runs inside the exported file, and the same loop
+                wrapped as a cartridge
+docs/           the formats, written down
+```
+
+`src/shared` has no DOM code except in `art.ts` and `render.ts`, which is why the
+model, the engine, the collision, the palette and the exporter can all be tested in
+Node without a window.
+
+**Four colours per drawing.** A Game Boy Color background tile had four colours out
+of a fixed set. Here the master palette is bigger, but every single drawing still
+picks four at most, and a test reads `art.ts` and fails if any drawing uses a fifth
+colour or writes a colour by hand. The light comes from the top left everywhere.
+
+**Nothing stands in the air.** Every character and prop lays a small pixel shadow
+at its feet, drawn first, and the tile below tints it, so one shape works on grass,
+sand and stone. Where two grounds meet, the ground gets a rim, so the two do not
+butt together as a drawing of a grid.
+
+**Collision by pixels, not by squares.** Walk into a tree and you stop at the tree:
+its canopy and trunk have a shape, and only those pixels block you. The shapes live
+in `collision.ts` and `art.ts` draws from those very numbers, so a tree cannot look
+like one thing and block like another. The hero collides with its feet, which is
+what lets you stand with your head over the tile in front of you.
+
+### 26.1 The tests
+
+```bash
+npm run typecheck    # strict TypeScript, no errors allowed
+npm test             # the unit tests
+npm run test:e2e     # drives the real app
+```
+
+The unit tests cover the things that break quietly: the sprite sheet sizes and
+refusals, the PNG header reader, a portal trip and its no-bounce rule, a door that
+leaves for another scene and the save that remembers which one, an old file that
+opens as a single scene, the road that leaves one scene and comes back from the far
+side of the next one, every water rule and the drowning clock, the hearts and the
+two ways back, the horse you climb on and the boat that floats over water the rules
+would not let a walker cross, the step off that needs room, the save that remembers
+what you were riding, the checks themselves, the box styles and the fonts, the
+camera that follows the hero, every kind of scene step, the transitions, the map
+resize, the bag and its pockets, the gift a chest gives once, the purse and its
+currencies, the six combat mechanics and the battle scene each family produces, the
+foe that starts a fight instead of a conversation, the five kinds of errand, the
+three parts of a day and its two clocks, the journal and its key, the hour that
+travels in a save, the thirteen kinds of portal and the deck a ship builds for
+itself, the slots, the file name of a save, the menu that freezes the world, the
+opening cards, the glyphs of the pixel fonts and their accents, a doll that fits
+its box, a save that comes back with its bag and its emptied chests, a save refused
+by the storage, a project saved by version 1, the finish of the picture, and the
+music: a melody that stays monophonic, a kick and a snare that sound together, a
+note cut instead of dropped when a pattern is shortened, the rows a bar holds in
+every metre, a 3/4 track against a 4/4 one, a click that snaps onto the scale, and
+the events a silent track does not produce.
+
+The end-to-end run opens the app, goes through the start window and a template,
+paints, fills, undoes, places a character and writes its lines, types `wasd` in the
+name of the game to watch the letters land instead of the camera moving, places a
+portal through the wizard, makes a quest, sets a clock and a journal, walks into a
+door in Play mode, writes a song, exports a game file and plays that file — so the
+promise "one file that works" is checked, not assumed.
+
+## 27. Licence and credits
+
+MIT: do what you like with it.
+
+The program is written from scratch. It was born from a request to fork
+[RPG Paper Maker](https://github.com/RPG-Paper-Maker/RPG-Paper-Maker), whose licence
+is an end user agreement that forbids redistribution, so this is an independent
+implementation: no code, no assets and no data from that project.
+
+The works whose code or art is in this program, and the works that were read while
+building it, are listed with their licences in [CREDITS.md](../CREDITS.md). The
+licence texts that travel with the program are in `LICENSES/`.
