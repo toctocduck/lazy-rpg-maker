@@ -1417,18 +1417,28 @@ describe('the game window', () => {
     expect(tiny.rows).toBe(FRAME_ROWS)
   })
 
-  it('fits the picture to a tablet or a phone, and frames the rest', () => {
-    // A big screen holds five whole zooms: pixels stay square, and the picture
-    // sits in a frame of its own size.
-    const desktop = fitStage(2560, 1440, 1)
-    expect(desktop.scale).toBe(5)
-    expect(desktop.edgeToEdge).toBe(false)
-    expect(desktop.cssWidth).toBe(FRAME_COLS * 16 * 5)
+  it('fits the picture to a tablet or a phone, and keeps the frame on a monitor', () => {
+    // A monitor keeps the whole zoom and its frame, whatever the backdrop it
+    // leaves: that is the crisp picture, and the one a desk is for.
+    const big = fitStage(2560, 1440, 1)
+    expect(big.scale).toBe(5)
+    expect(big.edgeToEdge).toBe(false)
+    expect(big.cssWidth).toBe(FRAME_COLS * 16 * 5)
+
+    const desk = fitStage(1440, 860, 1)
+    expect(desk.edgeToEdge).toBe(false)
+    expect(desk.scale).toBe(2)
+    expect(desk.cssWidth).toBe(FRAME_COLS * 16 * 2)
+
+    // A small desktop window keeps it too, because the zoom nearly fills it.
+    const small = fitStage(800, 600, 1)
+    expect(small.edgeToEdge).toBe(false)
+    expect(small.cssWidth).toBe(FRAME_COLS * 16 * 2)
 
     // A tablet in landscape: two whole zooms would leave half the glass empty,
     // so the picture is fitted — taller than a whole zoom, and drawn at enough
     // detail that the browser only shrinks it.
-    const tablet = fitStage(1280, 800, 2)
+    const tablet = fitStage(1280, 800, 2, true)
     expect(tablet.edgeToEdge).toBe(true)
     expect(tablet.cssWidth).toBe(888)
     expect(tablet.cssHeight).toBe(800)
@@ -1436,22 +1446,22 @@ describe('the game window', () => {
 
     // A phone in portrait: the width is the limit, and the picture takes all
     // of it, at a zoom the glass can show without inventing a pixel.
-    const phone = fitStage(390, 844, 3)
+    const phone = fitStage(390, 844, 3, true)
     expect(phone.edgeToEdge).toBe(true)
     expect(phone.cssWidth).toBe(390)
     expect(phone.cssHeight).toBe(351)
     expect(phone.scale).toBeLessThanOrEqual(4)
 
     // A landscape phone fills the height and leaves the sides dark.
-    const sideways = fitStage(844, 390, 3)
+    const sideways = fitStage(844, 390, 3, true)
     expect(sideways.cssHeight).toBe(390)
     expect(sideways.cssWidth).toBeLessThan(844)
 
     // Nothing collapses in a tiny window, and nothing is drawn above four.
-    const tiny = fitStage(200, 150, 3)
+    const tiny = fitStage(200, 150, 3, true)
     expect(tiny.scale).toBeGreaterThanOrEqual(1)
     expect(tiny.cssWidth).toBeLessThanOrEqual(200)
-    expect(fitStage(4000, 3000, 3).scale).toBeLessThanOrEqual(4)
+    expect(fitStage(4000, 3000, 3, true).scale).toBeLessThanOrEqual(4)
   })
 })
 

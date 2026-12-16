@@ -1263,19 +1263,25 @@ same time.
 
 The game is always seen through the same window of twenty by eighteen tiles, so a
 scene looks the same on every machine. What changes is how big that window is
-drawn, and the rule is the one a phone needs:
+drawn.
 
-- When a **whole zoom** fills the screen — the room it leaves over is a tenth or
-  less — that zoom is used, and two world pixels are exactly two pixels.
-- Otherwise the picture is **fitted**: as big as the screen allows, in both
-  directions, and drawn at a zoom high enough that the browser only ever shrinks
-  it. Nothing is cropped and nothing is stretched: the picture keeps its shape,
-  fills the height when the window is wider than it is tall, and fills the width
-  when it is not. What is left around it is plain dark.
-- When the picture is fitted, the shadow and the border around it are gone, and
-  the bar of keys leaves the picture alone: on a phone only the way out stays.
-  The pad of the game keeps to the dark bands beside the picture when the window
-  is wide enough, and takes a strip at the bottom when it is not.
+**On a monitor** the picture keeps a whole-number zoom — two world pixels are
+exactly two pixels — and floats in its frame in the middle of the screen, even
+when that leaves a wide backdrop around it. That is the crisp picture, and the
+one a desk is for.
+
+**On a phone or a tablet** the picture is fitted instead: as big as the glass
+allows, in both directions, and drawn at a zoom high enough that the browser only
+ever shrinks it. Nothing is cropped and nothing is stretched: it fills the height
+when the screen is wider than it is tall, and the width when it is not. The frame,
+the shadow and the bar of keys go with it, and only the way out stays. The pad of
+the game keeps to the dark bands beside the picture, and takes a strip at the
+bottom when there are no bands.
+
+What makes a screen a small one is either its size — narrower than 900 pixels or
+shorter than 600 — or its **main pointer being a finger**. A phone and a monitor
+of the same width are told apart that way, so a desktop with a touch screen keeps
+the framed picture of a desktop.
 
 ## 26. Problems and their answers
 

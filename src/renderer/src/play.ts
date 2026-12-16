@@ -38,7 +38,7 @@ import {
 } from '../../shared/save'
 import { askForSaveFile, downloadSave } from '../../shared/save-file'
 import { Controller } from '../../shared/gamepad'
-import { createOnScreenPad, touchOnly, type OnScreenPad } from '../../shared/pad'
+import { createOnScreenPad, fingerFirst, touchOnly, type OnScreenPad } from '../../shared/pad'
 import { drawScene, fitStage, sceneHeight, sceneWidth } from '../../shared/render'
 import { forgetMusic, musicTick } from '../../shared/sound'
 
@@ -148,7 +148,8 @@ export class PlayMode {
     const stage = fitStage(
       window.innerWidth,
       Math.max(160, window.innerHeight - taken - padRoom),
-      window.devicePixelRatio || 1
+      window.devicePixelRatio || 1,
+      fingerFirst()
     )
     this.scale = stage.scale
     this.cols = stage.cols

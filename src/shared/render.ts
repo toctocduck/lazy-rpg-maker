@@ -148,6 +148,10 @@ export function chooseViewport(width: number, height: number): Viewport {
 /** The widest a world pixel may be drawn when the picture is fitted to a screen. */
 const FIT_MAX_SCALE = 4
 
+/** Under this width or height a window cannot spare room for a frame. */
+export const SMALL_STAGE_WIDTH = 900
+export const SMALL_STAGE_HEIGHT = 600
+
 export interface Stage extends Viewport {
   /** How big the canvas is shown, in CSS pixels. */
   cssWidth: number
@@ -164,33 +168,41 @@ export interface Stage extends Viewport {
  * The size of the frame on a screen, for the window that shows a game: the
  * editor's Play mode and the page an exported game is.
  *
- * A whole zoom is the crisp one, and it is what a desktop gets. On a phone or a
- * tablet that same rule leaves the game in a little box in the middle of the
- * screen, because twenty tiles of sixteen pixels are not much wider than a
- * phone. There the frame is fitted instead: as big as the screen allows, in
- * both directions, and drawn at a zoom high enough that the browser only ever
+ * A whole zoom is the crisp one, and it is what a monitor gets: the picture
+ * floats in its frame, in the middle of the screen, exactly as it always did.
+ *
+ * A phone or a tablet is a different machine: twenty tiles of sixteen pixels
+ * are not much wider than the glass, and a whole zoom there leaves the game in
+ * a little box. So on a screen that is small, or whose main pointer is a
+ * finger, the frame is fitted instead: as big as the screen allows, in both
+ * directions, and drawn at a zoom high enough that the browser only ever
  * shrinks it — a world pixel is never invented to fill a gap.
  *
  * `density` is the device pixels per CSS pixel, which decides how much detail
- * the canvas should hold before the screen shrinks it.
+ * the canvas should hold before the screen shrinks it. `finger` says the main
+ * way of pointing is a thumb, which is what tells a tablet apart from a
+ * monitor of the same size.
  */
-export function fitStage(width: number, height: number, density = 1): Stage {
+export function fitStage(width: number, height: number, density = 1, finger = false): Stage {
   const naturalW = FRAME_COLS * TILE_SIZE
   const naturalH = FRAME_ROWS * TILE_SIZE
   const fit = Math.min(width / naturalW, height / naturalH)
   const whole = Math.min(MAX_SCALE, Math.floor(fit))
-  // A whole zoom is kept while it fills the screen: at most a tenth of the
-  // room is allowed to go to the backdrop.
-  if (whole >= 1 && whole >= fit * 0.9) {
-    return {
-      cols: FRAME_COLS,
-      rows: FRAME_ROWS,
-      scale: whole,
-      cssWidth: naturalW * whole,
-      cssHeight: naturalH * whole,
-      edgeToEdge: false
-    }
-  }
+  const framed = (): Stage => ({
+    cols: FRAME_COLS,
+    rows: FRAME_ROWS,
+    scale: whole,
+    cssWidth: naturalW * whole,
+    cssHeight: naturalH * whole,
+    edgeToEdge: false
+  })
+  const cramped = finger || width < SMALL_STAGE_WIDTH || height < SMALL_STAGE_HEIGHT
+  // A monitor keeps the whole zoom, even when it leaves a wide backdrop: that
+  // is the crisp picture, and it is what a desk is for.
+  if (!cramped) return framed()
+  // On a small screen a whole zoom is still kept while it nearly fills the
+  // glass: at most a tenth of the room goes to the backdrop.
+  if (whole >= 1 && whole >= fit * 0.9) return framed()
   const wanted = Math.ceil(fit * Math.max(1, Math.min(3, density)))
   const scale = Math.max(1, Math.min(FIT_MAX_SCALE, wanted))
   return {

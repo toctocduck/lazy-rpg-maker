@@ -8,7 +8,7 @@
 
 import { normalizeProject, type Project } from '../shared/doc'
 import { fitStage } from '../shared/render'
-import { createOnScreenPad, touchOnly } from '../shared/pad'
+import { createOnScreenPad, fingerFirst, touchOnly } from '../shared/pad'
 import { GameLoop } from './game-loop'
 
 /** The project travels in a JSON block, so the game is one self-contained file. */
@@ -65,7 +65,10 @@ function start(): void {
     const stage = fitStage(
       window.innerWidth,
       Math.max(160, window.innerHeight - room),
-      window.devicePixelRatio || 1
+      window.devicePixelRatio || 1,
+      // The picture follows the machine it is opened on, not the export it
+      // came from: a phone page on a desk monitor is still a monitor.
+      fingerFirst()
     )
     loop.setViewport(stage)
   }

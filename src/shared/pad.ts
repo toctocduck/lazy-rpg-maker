@@ -72,6 +72,16 @@ export function touchOnly(): boolean {
   return window.matchMedia('(any-pointer: coarse)').matches
 }
 
+/**
+ * True when the main way of pointing is a finger, which is what tells a tablet
+ * from a monitor of the same size: a laptop with a touch screen answers no,
+ * because its pointer is the trackpad.
+ */
+export function fingerFirst(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  return window.matchMedia('(pointer: coarse)').matches
+}
+
 const STYLE = `
 #lazy-pad {
   position: fixed;
