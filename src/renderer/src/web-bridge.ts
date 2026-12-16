@@ -252,7 +252,7 @@ async function exportGameWeb(
   const cartridge = target === 'cartridge'
   let runtime: string
   try {
-    runtime = await runtimeText(cartridge ? 'cartuccia.js' : 'gioco.js')
+    runtime = await runtimeText(cartridge ? 'cartridge.js' : 'engine.js')
   } catch {
     return {
       path: null,

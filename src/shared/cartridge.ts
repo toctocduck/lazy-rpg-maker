@@ -55,7 +55,7 @@ export interface Cartridge {
 /**
  * Packs a project and the bundled cartridge engine into a cartridge.
  *
- * `runtime` is `out/runtime/cartuccia.js`; it becomes `index.js` here, unchanged,
+ * `runtime` is `out/runtime/cartridge.js`; it becomes `index.js` here, unchanged,
  * so the game a handheld runs is the game a browser runs.
  */
 export function buildCartridge(project: Project, runtime: string): Cartridge {

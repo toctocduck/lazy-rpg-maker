@@ -19,6 +19,6 @@
     "src/**/*.ts",
     "test/**/*.ts",
     "electron.vite.config.ts",
-    "vite.gioco.config.mts"
+    "vite.engine.config.mts"
   ]
 }

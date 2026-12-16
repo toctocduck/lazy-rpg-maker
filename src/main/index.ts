@@ -77,12 +77,12 @@ async function rememberProject(file: string): Promise<void> {
 
 /** The bundled game engine, pasted into every exported HTML file. */
 function runtimePath(): string {
-  return join(__dirname, '../runtime/gioco.js')
+  return join(__dirname, '../runtime/engine.js')
 }
 
 /** The same engine, wrapped for the cartridge a handheld loads. */
 function cartridgePath(): string {
-  return join(__dirname, '../runtime/cartuccia.js')
+  return join(__dirname, '../runtime/cartridge.js')
 }
 
 function createWindow(): void {
@@ -129,6 +129,17 @@ function createWindow(): void {
       void shell.openExternal(url)
     }
     return { action: 'deny' }
+  })
+
+  // A link clicked in the interface must not turn the workshop into somebody
+  // else's page. The window stays on its own file: an http or https address goes
+  // to the browser instead, the way a new window already does.
+  win.webContents.on('will-navigate', (event, url) => {
+    if (/^(file:|about:|data:)/i.test(url)) return
+    const devUrl = process.env['ELECTRON_RENDERER_URL']
+    if (devUrl && url.startsWith(devUrl)) return
+    event.preventDefault()
+    if (/^https:\/\//i.test(url)) void shell.openExternal(url)
   })
 
   // The panel that holds an AI page gets no bridge, no Node and no preload: it
@@ -349,6 +360,12 @@ function registerHandlers(): void {
   ipcMain.handle('project:recent', async () => readRecent())
 
   ipcMain.handle('project:recent:open', async (_event, file: string) => {
+    // Only a file the start window is showing: the interface asks to open one of
+    // its own rows, and this is the whole of what that means.
+    const list = await readRecent()
+    if (!list.some((entry) => entry.path === file)) {
+      return { path: null, content: null, message: t('That project is not on the list.') }
+    }
     try {
       return { path: file, content: await fs.readFile(file, 'utf8'), message: null }
     } catch {

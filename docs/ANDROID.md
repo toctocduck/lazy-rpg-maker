@@ -151,7 +151,7 @@ re-running it is not needed unless the plugins change.
 ## Preview without a phone
 
 ```sh
-npm run web            # builds out/renderer (with gioco.js beside it)
+npm run web            # builds out/renderer (with engine.js beside it)
 npx serve out/renderer # open http://localhost:3000
 npm run test:web       # headless Chromium smoke test (playwright)
 ```

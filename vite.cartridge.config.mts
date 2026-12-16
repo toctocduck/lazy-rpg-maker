@@ -14,8 +14,8 @@ export default defineConfig({
     lib: {
       entry: resolve(here, 'src/web/core.ts'),
       formats: ['iife'],
-      name: 'LazyCartuccia',
-      fileName: () => 'cartuccia.js'
+      name: 'LazyCartridge',
+      fileName: () => 'cartridge.js'
     }
   }
 })

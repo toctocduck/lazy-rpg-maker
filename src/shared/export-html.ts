@@ -1,7 +1,7 @@
 // Turning a project into one HTML file you can double click.
 //
 // There is no build step for the player: the engine is already bundled as a
-// single script (out/runtime/gioco.js) and gets pasted into the page together
+// single script (out/runtime/engine.js) and gets pasted into the page together
 // with the project data. One file, no dependencies, works offline.
 
 import type { Project } from './doc'

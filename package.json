@@ -1,7 +1,7 @@
 {
   "name": "lazy-rpg-maker",
   "productName": "Lazy RPG Maker",
-  "version": "0.78.0",
+  "version": "0.78.1",
   "description": "A tiny top-down role playing game maker for people who cannot be bothered: paint, place, press Play",
   "author": {
     "name": "toctocduck"
@@ -11,9 +11,9 @@
   "scripts": {
     "dev": "electron-vite dev",
     "start": "electron-vite preview",
-    "build": "electron-vite build && vite build --config vite.gioco.config.mts && vite build --config vite.cartuccia.config.mts",
+    "build": "electron-vite build && vite build --config vite.engine.config.mts && vite build --config vite.cartridge.config.mts",
     "web": "npm run build && node scripts/copia-runtime-web.mjs",
-    "android:sync": "npm run web && npx cap sync android",
+    "android:sync": "npm run web && rm -rf android/app/src/main/assets/public && npx cap sync android",
     "android:open": "npx cap open android",
     "android:build": "bash scripts/build-android.sh",
     "typecheck": "tsc --noEmit -p tsconfig.json",

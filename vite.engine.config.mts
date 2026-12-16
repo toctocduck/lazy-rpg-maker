@@ -2,9 +2,9 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 
-// Il motore di gioco, impacchettato in un solo file JavaScript.
-// È quello che finisce dentro l'HTML esportato: così il gioco si apre con un
-// doppio clic, senza installare niente e senza altri file accanto.
+// The game engine, packed as one JavaScript file. It is what goes inside the
+// exported HTML, so a game opens with a double click, with nothing to install
+// and no other file beside it.
 const here = fileURLToPath(new URL('.', import.meta.url))
 
 export default defineConfig({
@@ -14,8 +14,8 @@ export default defineConfig({
     lib: {
       entry: resolve(here, 'src/web/index.ts'),
       formats: ['iife'],
-      name: 'LazyGioco',
-      fileName: () => 'gioco.js'
+      name: 'LazyEngine',
+      fileName: () => 'engine.js'
     }
   }
 })

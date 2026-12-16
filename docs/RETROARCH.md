@@ -55,7 +55,7 @@ the single page: it is the same engine, wrapped differently.
 | The page | The cartridge |
 | --- | --- |
 | `<script type="application/json" id="project">` | `game.json`, fetched at start |
-| `gioco.js` pasted inline, starts on `DOMContentLoaded` | `index.js`, starts by itself |
+| `engine.js` pasted inline, starts on `DOMContentLoaded` | `index.js`, starts by itself |
 | `#game` canvas written in the page | the canvas the frontend hands over |
 | the window decides the size | 320 by 288, and the frontend scales it |
 | one file to double click | a folder, zipped into one `.jsgame` |
@@ -90,8 +90,8 @@ already works.
   `index.js`, `game.json`, `<game>.jsg`, `README.txt`) and the archive they go
   in. `src/shared/zip.ts` writes that archive by hand, stored and dated 1980, so
   the same game always produces the same bytes.
-- `vite.cartuccia.config.mts`: the second bundle, `out/runtime/cartuccia.js`,
-  built by `npm run build` beside `gioco.js`.
+- `vite.cartridge.config.mts`: the second bundle, `out/runtime/cartridge.js`,
+  built by `npm run build` beside `engine.js`.
 - The export window offers the three shapes; the phone page sets
   `data-pad="always"` so the pad appears whatever the browser reports.
 

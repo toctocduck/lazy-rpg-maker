@@ -288,7 +288,7 @@ async function launch(port, language) {
 /** Builds the same single file the app exports, using the autosave as source. */
 function writeGameFile(userData) {
   const project = JSON.parse(readFileSync(join(userData, 'draft.json'), 'utf8'))
-  const runtime = readFileSync(join(ROOT, 'out/runtime/gioco.js'), 'utf8')
+  const runtime = readFileSync(join(ROOT, 'out/runtime/engine.js'), 'utf8')
   const data = JSON.stringify(project)
     .replace(/</g, '\\u003c')
     .replace(/\u2028/g, '\\u2028')

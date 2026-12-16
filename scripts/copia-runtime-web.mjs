@@ -6,6 +6,6 @@
 import { copyFile, mkdir } from 'node:fs/promises'
 
 await mkdir('out/renderer', { recursive: true })
-await copyFile('out/runtime/gioco.js', 'out/renderer/gioco.js')
-await copyFile('out/runtime/cartuccia.js', 'out/renderer/cartuccia.js')
-console.log('out/renderer/gioco.js and cartuccia.js: the web editor can export games now')
+await copyFile('out/runtime/engine.js', 'out/renderer/engine.js')
+await copyFile('out/runtime/cartridge.js', 'out/renderer/cartridge.js')
+console.log('out/renderer/engine.js and cartridge.js: the web editor can export games now')
