@@ -929,7 +929,8 @@ standing still, which is also the only shield a finger on a tablet can hold.
 An item is a name, one of six little drawings, a pocket, what happens when you use
 it — nothing yet, a line, or a heart back — and how many you begin with. Nothing
 has a weight: the number that matters is how many *kinds* fit in the bag, which is
-a setting, because "thirty places" is a design decision and not a simulation.
+a setting under *More numbers*, because "thirty places" is a design decision and
+not a simulation.
 
 With farming on, an item also has a **job on the farm** — nothing, a seed, a can,
 a hoe or feed — and a seed names what it grows into. Section 14.3 has the details.
@@ -1186,10 +1187,12 @@ than a screen.
 | **Story** | the flags of the world, and their kinds |
 | **Checks** | everything that does not add up, listed |
 
-The fine numbers of a tab — the days of a season, the cost of a swing, the seconds
-of a whole day — are folded under **More numbers**, at the bottom of the tab that
-owns them, closed until somebody asks. The window keeps the fold as it is while
-the program runs, so a value can be typed without the numbers jumping away.
+The fine numbers of a window — the days of a season, the cost of a swing, the
+seconds of a whole day, how many kinds fit in the bag — are folded under **More
+numbers**, at the bottom of the tab that owns them, closed until somebody asks.
+One fold serves the whole program: opened in the bag, it is open in *Rules* too,
+and it stays where it was put while the program runs, so a value can be typed
+without the numbers jumping away.
 
 ### 20.1 The starting points
 

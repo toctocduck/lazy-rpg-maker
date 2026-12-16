@@ -1859,6 +1859,21 @@ export function showRulesTab(tab: RulesTab): void {
   activeTab = tab
 }
 
+/**
+ * The button that unfolds the numbers of the window it is in, and folds them
+ * again. One state for the whole program: a person who asked to see the numbers
+ * once does not have to ask in every window.
+ */
+function numbersToggle(rebuild: () => void): HTMLButtonElement {
+  const toggle = button('ghost small numbers-toggle', moreNumbers ? t('Fewer numbers') : t('More numbers'))
+  toggle.dataset.act = 'numbers'
+  toggle.addEventListener('click', () => {
+    moreNumbers = !moreNumbers
+    rebuild()
+  })
+  return toggle
+}
+
 function rulesTabs(body: HTMLElement): Record<RulesTab, HTMLElement> {
   const order: Array<{ id: RulesTab; label: string }> = [
     { id: 'base', label: t('Base') },
@@ -2036,13 +2051,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   }
   /** The button that unfolds the numbers of this tab, and folds them again. */
   const numbersButton = (target: HTMLElement): void => {
-    const toggle = button('ghost small numbers-toggle', moreNumbers ? t('Fewer numbers') : t('More numbers'))
-    toggle.dataset.act = 'numbers'
-    toggle.addEventListener('click', () => {
-      moreNumbers = !moreNumbers
-      buildRules(project, handlers)
-    })
-    target.append(toggle)
+    target.append(numbersToggle(() => buildRules(project, handlers)))
   }
 
   const water = selectOf(
@@ -3093,11 +3102,12 @@ export function buildBag(project: Project, handlers: BagHandlers): void {
       )
     })
   )
-  body.append(
-    field(t('How it looks'), style),
-    field(t('How many kinds fit'), capacity),
-    make('p', 'muted', t('Quest items take no space and cannot be dropped.'))
-  )
+  body.append(field(t('How it looks'), style))
+  if (moreNumbers) {
+    body.append(field(t('How many kinds fit'), capacity))
+  }
+  body.append(make('p', 'muted', t('Quest items take no space and cannot be dropped.')))
+  body.append(numbersToggle(() => buildBag(project, handlers)))
 
   body.append(make('h3', '', t('Money')))
   const enabled = make('input') as HTMLInputElement

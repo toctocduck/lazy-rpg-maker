@@ -1975,6 +1975,21 @@ async function run(language, port, expected) {
       (await page.evaluate('document.querySelectorAll("#bag-body .currency-card").length')) === 1 &&
         (await page.evaluate('document.querySelector("#bag-body .check input").checked')) === true
     )
+    // The capacity of the bag is a number, and numbers are folded away.
+    check(
+      `${expected.lang}: how many kinds fit is folded away with the other numbers`,
+      (await page.evaluate('document.getElementById("bag-body").innerText')).includes('How many kinds fit') ===
+        false &&
+        (await page.evaluate('document.querySelectorAll("#bag-body .numbers-toggle").length')) === 1
+    )
+    await page.evaluate('document.querySelector("#bag-body .numbers-toggle").click()')
+    await sleep(400)
+    check(
+      `${expected.lang}: and one press brings it back`,
+      (await page.evaluate('document.getElementById("bag-body").innerText')).includes('How many kinds fit')
+    )
+    await page.evaluate('document.querySelector("#bag-body .numbers-toggle").click()')
+    await sleep(300)
     // Changing the bag changes the game: the style is saved with the project.
     await page.evaluate(`(() => {
       const select = [...document.querySelectorAll('#bag-body select')]
