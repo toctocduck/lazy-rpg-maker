@@ -109,6 +109,7 @@ import {
   type LockField,
   type RuleLock
 } from '../../shared/doc'
+import { RULE_PRESETS } from '../../shared/presets'
 import { AI_SITES, DEFAULT_AI } from '../../shared/ai'
 import { combatDemo } from './combat-demo'
 import { ART_TILE, itemImage, tileImage } from '../../shared/art'
@@ -1628,6 +1629,7 @@ function mapPreview(
 // --------------------------------- the rules ---------------------------------
 
 export interface RulesHandlers {
+  applyPreset(id: string): void
   setRule<K extends keyof Rules>(key: K, value: Rules[K]): void
   setStyle<K extends keyof Style>(key: K, value: Style[K]): void
   setCombat(kind: CombatKind): void
@@ -1831,6 +1833,7 @@ export function spriteNeedName(sprite: CombatSprite): string {
 }
 
 export type RulesTab =
+  | 'base'
   | 'water'
   | 'combat'
   | 'opening'
@@ -1842,7 +1845,7 @@ export type RulesTab =
   | 'story'
   | 'checks'
 
-let activeTab: RulesTab = 'water'
+let activeTab: RulesTab = 'base'
 
 export function showRulesTab(tab: RulesTab): void {
   activeTab = tab
@@ -1850,6 +1853,7 @@ export function showRulesTab(tab: RulesTab): void {
 
 function rulesTabs(body: HTMLElement): Record<RulesTab, HTMLElement> {
   const order: Array<{ id: RulesTab; label: string }> = [
+    { id: 'base', label: t('Base') },
     { id: 'water', label: t('Water') },
     { id: 'combat', label: t('Combat') },
     { id: 'opening', label: t('Opening') },
@@ -1953,7 +1957,59 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   body.replaceChildren()
 
   const panels = rulesTabs(body)
-  let panel = panels.water
+  let panel = panels.base
+
+  // The sets, and what the world is standing on right now. A set is a shortcut
+  // that writes a handful of answers: everything that describes how a world
+  // feels stays where the author put it.
+  panel.append(make('h3', '', t('Start from a set')))
+  panel.append(
+    make(
+      'p',
+      'muted',
+      t(
+        'A set writes only what that kind of game needs: the clock, the music, the text, the coins, the bag and the zone card are never touched. "Nothing yet" also puts the journal back to off. Undo restores the previous rules in one step.'
+      )
+    )
+  )
+  for (const preset of RULE_PRESETS) {
+    const row = make('button', 'preset-row')
+    row.type = 'button'
+    row.dataset.preset = preset.id
+    row.append(make('strong', '', t(preset.name)))
+    row.append(make('span', 'muted', t(preset.pitch)))
+    row.addEventListener('click', () => handlers.applyPreset(preset.id))
+    panel.append(row)
+  }
+  panel.append(make('h3', '', t('This world, as it stands')))
+  const answers: Array<[string, string]> = [
+    [t('The fight'), combatName(project.combat.kind)],
+    [
+      t('Hearts'),
+      project.rules.health === 'hearts'
+        ? t('{n} hearts', { n: project.rules.hearts })
+        : t('None')
+    ],
+    [t('Water'), waterName(project.rules.water)],
+    [t('The day'), timeName(project.time.mode)],
+    [t('Farming'), project.farm.enabled ? t('On') : t('Off')],
+    [t('Journal'), project.journal.enabled ? t('On') : t('Off')]
+  ]
+  const summary = make('dl', 'rules-summary')
+  for (const [name, value] of answers) {
+    summary.append(make('dt', '', name))
+    summary.append(make('dd', '', value))
+  }
+  panel.append(summary)
+  panel.append(
+    make(
+      'p',
+      'muted',
+      t('The other tabs are the same answers, one at a time, with everything else a world can decide.')
+    )
+  )
+
+  panel = panels.water
 
   // The rules that hold another rule up. A control that cannot move is disabled
   // and says why underneath, so nobody is left guessing at a dead switch.

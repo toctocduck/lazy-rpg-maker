@@ -789,7 +789,7 @@ A night ends in two ways:
 
 One of the two is always left standing, because a day that never ends is a field
 that never grows. With the clock off the bed is held on; with the bed off,
-midnight is held on and the clock cannot be turned off. Section 20.4 has the
+midnight is held on and the clock cannot be turned off. Section 20.5 has the
 whole list.
 
 Both write the save, and both carry every crop one morning forward.
@@ -1168,11 +1168,12 @@ numbers, not recordings.
 ## 20. The Rules window and the checks
 
 *Rules* holds what belongs to the **project**: how the world behaves, once, instead
-of in every corner of the map. It is ten tabs, so no single scroll is longer than
-a screen.
+of in every corner of the map. It is eleven tabs, so no single scroll is longer
+than a screen.
 
 | Tab | What is in it |
 | --- | --- |
+| **Base** | six starting points, and the answers this world gives today |
 | **Water** | what a hero on foot does when it meets water; hearts; where a death puts you back |
 | **Combat** | the mechanic of the world, wild encounters, the battle scenes |
 | **Opening** | the menu, the introduction scene, the logo of the title, who makes the hero |
@@ -1184,7 +1185,33 @@ a screen.
 | **Story** | the flags of the world, and their kinds |
 | **Checks** | everything that does not add up, listed |
 
-### 20.1 Water
+### 20.1 The starting points
+
+The first tab answers the question every world begins with: what kind of game is
+this? Six sets, each one a few answers — the fight, the hearts, the water, the
+field — and a line of text saying what that kind of game is.
+
+| Set | What it writes |
+| --- | --- |
+| **Nothing yet** | no fight, no hearts, water that blocks, no farm, no encounters, journal off |
+| **A world to explore** | no fight, no hearts, water that blocks |
+| **A small adventure** | the blade on the map, three hearts, back to dry land, water to swim |
+| **Monster hunt** | turn fights with types and capture, three hearts, creatures waiting in the grass |
+| **A story in turns** | turn fights on the author's battle scenes, three hearts, nothing in the grass |
+| **The quiet farm** | the calm style, the farm with its bed, animals and friends, no hearts |
+
+A set is a shortcut, not a mode: it writes its answers and stops. The clock, the
+music, the text, the coins, the bag and the zone card are never touched, so a hunt
+can keep its night and a farm can keep its font. Only **Nothing yet** also turns
+the journal off, because that is its first value. Every set is one step of the
+undo history.
+
+Under the sets, the tab lists the answers the world gives right now — the fight,
+the hearts, the water, the day, the farm, the journal — so a glance says whether
+this is still the world you meant. Every answer is also in its own tab, one at a
+time, with everything else that tab decides.
+
+### 20.2 Water
 
 Five answers, and they are the oldest question of the genre:
 
@@ -1194,14 +1221,14 @@ Five answers, and they are the oldest question of the genre:
 - a **wall with a message**, when the hero pushes against it;
 - **drown**, which fades out and puts you back on dry land.
 
-### 20.2 Hearts and respawn
+### 20.3 Hearts and respawn
 
 Hearts are optional. With no hearts the game is pure exploration: nothing can hurt
 you and nothing pretends to. With hearts, the only danger the engine knows is deep
 water, and a death is not a game over: you come back where the game began, or on
 the last dry ground, with the hearts full again.
 
-### 20.3 The checks
+### 20.4 The checks
 
 The last tab lists the combinations that would produce a broken or pointless game,
 before they bite: a portal that comes out inside a wall, two portals on one cell,
@@ -1212,7 +1239,7 @@ walked, a scene no portal can reach.
 A check never stops you: it tells you, and you decide. The Rules button grows a
 red dot when there is an error.
 
-### 20.4 What cannot be turned off
+### 20.5 What cannot be turned off
 
 A few rules hold another one up. Where one setting would leave another with
 nothing to work with, the window keeps it still: the control is greyed, and the

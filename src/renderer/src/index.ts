@@ -56,6 +56,7 @@ import {
   type SceneStep,
   type TransitionId
 } from '../../shared/doc'
+import { applyPreset as applyRulePreset, presetById } from '../../shared/presets'
 import {
   MAX_SONGS,
   cloneSong,
@@ -1188,6 +1189,17 @@ const worldHandlers: WorldHandlers = {
 }
 
 const rulesHandlers: RulesHandlers = {
+  applyPreset(id) {
+    const preset = presetById(id)
+    if (!preset) return
+    state.history.begin(state.project)
+    applyRulePreset(state.project, id)
+    state.history.commit(state.project)
+    buildRules(state.project, rulesHandlers)
+    renderCardNow()
+    scheduleSave()
+    showToast(t('The rules of {name} are in place.', { name: t(preset.name) }))
+  },
   setRule(key, value) {
     state.history.begin(state.project)
     state.project.rules[key] = value

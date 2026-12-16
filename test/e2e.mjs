@@ -468,8 +468,8 @@ async function run(language, port, expected) {
     await page.evaluate('document.getElementById("rules").click()')
     await sleep(250)
     check(
-      `${expected.lang}: the rules window has ten tabs`,
-      (await page.evaluate('document.querySelectorAll(".rules-tabs .tab").length')) === 10
+      `${expected.lang}: the rules window has eleven tabs`,
+      (await page.evaluate('document.querySelectorAll(".rules-tabs .tab").length')) === 11
     )
     check(
       `${expected.lang}: one tab is open and the rest are out of the way`,
@@ -494,6 +494,36 @@ async function run(language, port, expected) {
         'document.querySelector(".rules-panel[data-tab=farm]").innerText'
       )).includes('An animal eats and gives by the farm day, and Farming is off')
     )
+    // The base tab: six starting points, and a set that leaves the clock alone.
+    check(
+      `${expected.lang}: the first tab is the six starting points`,
+      (await page.evaluate('document.querySelectorAll(".rules-panel[data-tab=base] .preset-row").length')) ===
+        6 &&
+        (await page.evaluate(
+          'document.querySelector(".rules-tabs .tab.active").classList.contains("tab-base")'
+        )) === true
+    )
+    const dayWas = await page.evaluate(`(() => {
+      const node = [...document.querySelectorAll('.rules-panel select')]
+        .find((one) => one.dataset.field === 'How the day goes by')
+      return node ? node.value : 'missing'
+    })()`)
+    await page.evaluate('document.querySelector(\'.preset-row[data-preset="explore"]\').click()')
+    await sleep(600)
+    const afterSet = await page.evaluate(`(() => {
+      const pick = (field) => [...document.querySelectorAll('.rules-panel select')]
+        .find((one) => one.dataset.field === field)
+      return {
+        fight: pick('Fighting style')?.value ?? 'missing',
+        day: pick('How the day goes by')?.value ?? 'missing',
+        toast: document.getElementById('toast-text').textContent
+      }
+    })()`)
+    check(
+      `${expected.lang}: a set writes its answers and leaves the clock where it was`,
+      afterSet.fight === 'none' && afterSet.day === dayWas && afterSet.toast.includes('A world to explore')
+    )
+
     // The story tab: a flag is a thing the game remembers, and it is written
     // here for the whole project.
     await page.evaluate('document.querySelector(".rules-tabs .tab-story").click()')

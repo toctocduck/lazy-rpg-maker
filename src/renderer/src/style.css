@@ -3032,6 +3032,55 @@ button.start-row:focus-visible {
   width: 460px;
 }
 
+/* A set of rules, in the Base tab: the same shape as a template of the start
+   window, because it is the same gesture. */
+.preset-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 9px 10px;
+  margin-bottom: 6px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.preset-row:hover {
+  border-color: #384150;
+}
+
+
+.preset-row strong {
+  font-size: 13px;
+}
+
+.preset-row .muted {
+  font-size: 12px;
+}
+
+/* What the world answers right now, in the same tab: two columns of words. */
+.rules-summary {
+  display: grid;
+  grid-template-columns: minmax(90px, 160px) 1fr;
+  gap: 4px 12px;
+  margin: 4px 0 10px;
+  font-size: 12.5px;
+}
+
+.rules-summary dt {
+  color: var(--muted);
+}
+
+.rules-summary dd {
+  margin: 0;
+}
+
 .template-row {
   display: flex;
   justify-content: space-between;
