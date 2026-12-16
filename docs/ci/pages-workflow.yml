@@ -1,0 +1,69 @@
+# Builds the web editor and publishes it on GitHub Pages, as a GitHub Actions
+# workflow.
+#
+# It lives here, and not in .github/workflows/, because a file in that folder can
+# only be pushed by a token with the `workflow` scope, which the tooling of this
+# machine does not have. The site is published from the gh-pages branch instead
+# (`npm run pages`), and this file is the automation for whenever the token has
+# the scope: move it to .github/workflows/pages.yml, set Settings > Pages >
+# Build and deployment > Source to "GitHub Actions", and push it.
+#
+# The site is the same page the desktop app shows: no Electron, no server, no
+# native menu. `npm run web` writes it into out/renderer, and Pages serves that
+# folder as a project site at https://<owner>.github.io/<repo>/.
+
+name: Pages
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time, and a newer push replaces a queued one instead of
+# publishing the older build after it.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build the web editor
+        run: npm run web
+
+      # Jekyll is not involved when the site is uploaded as an artifact, but the
+      # file costs nothing and keeps the folder usable on a plain branch too.
+      - name: Mark the folder as ready to serve
+        run: touch out/renderer/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out/renderer
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -4,6 +4,9 @@ A top-down role playing game maker in the style of the Game Boy Color and of the
 16-bit machines after it. It runs on Linux, Windows and Android, it works offline,
 and the games it makes are single files that run in a browser or on a handheld.
 
+The editor also runs in a browser, with nothing to install:
+**<https://toctocduck.github.io/lazy-rpg-maker/>**
+
 ![The editor, with the lazy village open](screenshots/editor.png)
 
 ## What a game is made of
@@ -75,6 +78,7 @@ browser, and a save can also be written to a JSON file. See
 | [docs/STORY-FORMAT.md](docs/STORY-FORMAT.md) | conversations, flags, quests and the story map |
 | [docs/RETROARCH.md](docs/RETROARCH.md) | the cartridge and the cores that run it |
 | [docs/ANDROID.md](docs/ANDROID.md) | the editor on a tablet |
+| [docs/PAGES.md](docs/PAGES.md) | the version in a browser, how it is published and what the host allows |
 | [CREDITS.md](CREDITS.md) | the code and art reused, with their licences, and the works that inspired this one |
 
 ## Tests

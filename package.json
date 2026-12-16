@@ -26,7 +26,8 @@
     "dist:win": "npm run icone && npm run build && electron-builder --win",
     "dist:android": "npm run android:sync",
     "dist": "npm run dist:linux && npm run dist:win",
-    "icone": "node scripts/crea-icona.mjs"
+    "icone": "node scripts/crea-icona.mjs",
+    "pages": "node scripts/publish-pages.mjs"
   },
   "dependencies": {
     "@capacitor/browser": "^7.0.0",
