@@ -37,6 +37,7 @@ import {
 } from '../shared/save'
 import { askForSaveFile, downloadSave } from '../shared/save-file'
 import { Controller } from '../shared/gamepad'
+import { createOnScreenPad, touchOnly } from '../shared/pad'
 import { musicTick, stopMusic } from '../shared/sound'
 import {
   chooseViewport,
@@ -101,8 +102,19 @@ function start(): void {
   let cols = 20
   let rows = 14
 
+  // A phone has no arrow keys: the pad on the glass turns a finger into the
+  // keys the engine already listens for.
+  const pad = createOnScreenPad()
+  if (touchOnly()) {
+    pad.show()
+    // The picture is fitted above the pad, not under it.
+    document.body.style.paddingBottom = `${pad.reserve()}px`
+    document.body.style.boxSizing = 'border-box'
+  }
+
   function resize(): void {
-    const viewport = chooseViewport(window.innerWidth, window.innerHeight)
+    const room = pad.reserve()
+    const viewport = chooseViewport(window.innerWidth, Math.max(160, window.innerHeight - room))
     scale = viewport.scale
     cols = viewport.cols
     rows = viewport.rows

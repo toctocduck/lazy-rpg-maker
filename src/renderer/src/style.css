@@ -2994,6 +2994,23 @@ button.wide {
   gap: 6px;
 }
 
+/* The game with a pad on the glass: the bar of keys would be a list of keys
+   nobody has, and the pad would cover it. What is left of it is the way out. */
+.overlay.thumbed .play-hint {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  bottom: auto;
+  left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.overlay.thumbed .play-hint > span {
+  display: none;
+}
+
 /* --------------------------- tablets and phones ---------------------------- */
 /*
  * Nothing below changes the look; it changes how much room each part gets. The

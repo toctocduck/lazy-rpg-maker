@@ -38,6 +38,7 @@ import {
 } from '../../shared/save'
 import { askForSaveFile, downloadSave } from '../../shared/save-file'
 import { Controller } from '../../shared/gamepad'
+import { createOnScreenPad, touchOnly, type OnScreenPad } from '../../shared/pad'
 import { chooseViewport, drawScene, sceneHeight, sceneWidth } from '../../shared/render'
 import { forgetMusic, musicTick } from '../../shared/sound'
 
@@ -60,12 +61,15 @@ export class PlayMode {
   private scale = 1
   private cols = 20
   private rows = 14
+  /** The buttons on the glass, for the windows that have no keyboard. */
+  private readonly pad: OnScreenPad
 
   constructor(
     private readonly overlay: HTMLElement,
     private readonly canvas: HTMLCanvasElement,
     private readonly onExit: () => void
   ) {
+    this.pad = createOnScreenPad({ host: overlay })
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('keyup', this.onKeyUp)
     window.addEventListener('resize', () => {
@@ -96,7 +100,14 @@ export class PlayMode {
     this.menuQueued = false
     this.controller.reset()
     this.overlay.classList.remove('hidden')
+    if (touchOnly()) {
+      this.pad.show()
+      // The bar of keys becomes one button in a corner: on a tablet it is a
+      // list of keys nobody has, and the pad would sit on top of it.
+      this.overlay.classList.add('thumbed')
+    }
     this.resize()
+    ;(window as unknown as { lazyPlay: PlayMode }).lazyPlay = this
     this.animation = requestAnimationFrame(this.frame)
   }
 
@@ -107,6 +118,8 @@ export class PlayMode {
     forgetMusic()
     this.state = null
     this.project = null
+    this.pad.hide()
+    this.overlay.classList.remove('thumbed')
     this.overlay.classList.add('hidden')
     this.onExit()
   }
@@ -121,10 +134,13 @@ export class PlayMode {
     // The bar of keys takes its room from the picture, not from the picture's
     // bottom edge: the canvas is measured on what is left.
     const bar = this.overlay.querySelector<HTMLElement>('.play-hint')
-    const taken = bar ? bar.offsetHeight + 24 : 0
+    const thumbed = this.pad.reserve()
+    // With the pad on screen the bar of keys leaves the flow and becomes one
+    // button in a corner, so it takes no room from the picture.
+    const taken = thumbed > 0 || !bar ? 0 : bar.offsetHeight + 24
     const viewport = chooseViewport(
       window.innerWidth,
-      Math.max(160, window.innerHeight - taken)
+      Math.max(160, window.innerHeight - taken - thumbed)
     )
     this.scale = viewport.scale
     this.cols = viewport.cols

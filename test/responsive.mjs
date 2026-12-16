@@ -151,6 +151,62 @@ for (const size of SIZES) {
   const zoomAfter = await page.evaluate(() => window.lazyEditor.zoom)
   check('two fingers zoom in', zoomAfter > zoomBefore * 1.2, `${zoomBefore} -> ${zoomAfter}`)
 
+  // The pad over the game: a finger presses a button, the button is a key, the
+  // hero walks. This is the whole chain that was missing on a tablet.
+  if (size.name === 'portrait 800×1280') {
+    await page.evaluate(() => document.getElementById('play').click())
+    await page.waitForTimeout(4200)
+    const padShown = await page.evaluate(() => {
+      const pad = document.getElementById('lazy-pad')
+      return pad !== null && !pad.classList.contains('hidden')
+    })
+    check('the pad is over the game', padShown)
+
+    const padPoint = async (action) =>
+      page.evaluate((name) => {
+        const node = document.querySelector(`#lazy-pad [data-pad='${name}']`)
+        const rect = node.getBoundingClientRect()
+        return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) }
+      }, action)
+    const tapPad = async (action) => {
+      const point = await padPoint(action)
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: point.x, y: point.y }]
+      })
+      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+
+    // Out of the opening cards and the title menu, into the world.
+    for (let tap = 0; tap < 3; tap++) {
+      await tapPad('a')
+      await page.waitForTimeout(600)
+    }
+    const before = await page.evaluate(() => ({
+      x: window.lazyPlay?.state?.hero?.x ?? -1,
+      y: window.lazyPlay?.state?.hero?.y ?? -1
+    }))
+    check('the game is running, and the hero is on a cell', before.x >= 0, JSON.stringify(before))
+
+    const right = await padPoint('right')
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: right.x, y: right.y }]
+    })
+    await page.waitForTimeout(900)
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.waitForTimeout(200)
+    const after = await page.evaluate(() => ({
+      x: window.lazyPlay?.state?.hero?.x ?? -1,
+      y: window.lazyPlay?.state?.hero?.y ?? -1
+    }))
+    check(
+      'a finger on the pad walks the hero',
+      after.x !== before.x || after.y !== before.y,
+      `${JSON.stringify(before)} -> ${JSON.stringify(after)}`
+    )
+  }
+
   await page.close()
 }
 

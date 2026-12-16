@@ -231,35 +231,43 @@ npm run android:open       # or open it in Android Studio, Build > Generate APK
 ```
 
 And the exported game is universal by itself: one HTML file that runs in any
-browser, on any system, with no install and no internet.
+browser, on any system, with no install and no internet. On a phone or a tablet
+it draws its own pad on the glass — a d-pad, A, B and the menu — because there
+are no arrow keys to press; with a real controller plugged in, the Gamepad API
+is what talks to the engine, so both work at once.
+
+Running a game the way a handheld runs a cartridge (RetroArch, ES-DE, an
+Anbernic) is a different road and its own piece of work:
+[docs/RETROARCH.md](docs/RETROARCH.md) says what exists, what a libretro core
+would need, and what it would cost.
 
 ## Controls
 
 The map is usable with a mouse, a keyboard, or one hand on the keyboard and the
 other on a sandwich.
 
-| What | Mouse | Keyboard | Controller |
-| --- | --- | --- | --- |
-| Paint | drag on the map | arrows move the cursor, `space` paints | — |
-| Erase | right click, or the Erase tool | `X` erases under the cursor, `E` takes the Erase tool | — |
-| Fill an area | Fill tool, then click | `G`, then `space` | — |
-| Pick a ground | click it in the palette | `1`–`9`, `Tab` / `Shift+Tab` | — |
-| Place a character | click it, then click the map | `Enter` | — |
-| Move a character | drag it | `Enter` to pick, arrows, `Enter` to drop | — |
-| Place a portal | pick a kind, then click the cell | `P`, then `Enter` | — |
-| Remove a portal | right click it with the portal tool | `Esc` cancels | — |
-| The size of the map, the transition | the map view | — | — |
-| Scenes | the Scenes button | — | — |
-| Bag, items, coins | the Bag button | — | — |
-| Play | the Play button | `F5` | — |
-| Walk | — | arrows or `WASD` | d-pad or left stick |
-| Talk | — | `Enter` or `Space` | `A` |
-| Open the bag | — | `I` | `Y` or `Select` |
-| In the bag: use, drop, close | — | `Enter`, `X`, `I` or `Esc` | `A`, `B`, `Y` |
-| Open the journal | — | `J` | — |
-| The menu of the game | — | `M` | `Start` |
-| In the menu: choose, back | — | `Enter`, `Esc` | `A`, `B` |
-| Back to the editor | — | `Esc` | — |
+| What | Mouse | Keyboard | Controller | Pad on the glass |
+| --- | --- | --- | --- | --- |
+| Paint | drag on the map | arrows move the cursor, `space` paints | — | — |
+| Erase | right click, or the Erase tool | `X` erases under the cursor, `E` takes the Erase tool | — | — |
+| Fill an area | Fill tool, then click | `G`, then `space` | — | — |
+| Pick a ground | click it in the palette | `1`–`9`, `Tab` / `Shift+Tab` | — | — |
+| Place a character | click it, then click the map | `Enter` | — | — |
+| Move a character | drag it | `Enter` to pick, arrows, `Enter` to drop | — | — |
+| Place a portal | pick a kind, then click the cell | `P`, then `Enter` | — | — |
+| Remove a portal | right click it with the portal tool | `Esc` cancels | — | — |
+| The size of the map, the transition | the map view | — | — | — |
+| Scenes | the Scenes button | — | — | — |
+| Bag, items, coins | the Bag button | — | — | — |
+| Play | the Play button | `F5` | — | — |
+| Walk | — | arrows or `WASD` | d-pad or left stick | d-pad |
+| Talk | — | `Enter` or `Space` | `A` | `A` |
+| Open the bag | — | `I` | `Y` or `Select` | `B` |
+| In the bag: use, drop, close | — | `Enter`, `X`, `I` or `Esc` | `A`, `B`, `Y` | `A`, `B` |
+| Open the journal | — | `J` | — | — |
+| The menu of the game | — | `M` | `Start` | the menu button |
+| In the menu: choose, back | — | `Enter`, `Esc` | `A`, `B` | `A`, `B` |
+| Back to the editor | — | `Esc` | — | the button in the corner |
 
 A field owns the keyboard while you are in it: typing `wasd` in the box of the
 game name writes four letters instead of walking the camera away, and `Esc` puts
@@ -280,6 +288,7 @@ src/shared/     the whole brain, no windows anywhere
   art.ts          the drawings, made of rectangles and circles, portals included
   render.ts       one function that draws the game, used by both hosts
   gamepad.ts      controllers, merged with the keyboard
+  pad.ts          the pad on the glass, which is the keyboard again
   export-html.ts  the project sewn into one HTML file
 src/main/       Electron: window, menu, files on disk
 src/preload/    the narrow bridge between the two
