@@ -2,8 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- On a phone the editor is panned and zoomed like any page: the layout is
-         the desktop one, the fingers do the rest. -->
+    <!-- The window sets the layout, not the device: three columns when there is
+         width for them, the map over the palette when there is not. -->
+
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
@@ -103,6 +104,9 @@
             </button>
             <button id="tool-zone" class="tool" data-tool="zone" data-i18n-title title="Mark a zone of the map (Z)" data-i18n>
               Zone
+            </button>
+            <button id="tool-erase" class="tool" data-tool="erase" data-i18n-title title="Erase back to grass (E)" data-i18n>
+              Erase
             </button>
           </div>
         </div>

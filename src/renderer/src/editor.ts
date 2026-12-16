@@ -27,7 +27,7 @@ import { canStamp, doorOffset, findBuilding } from '../../shared/buildings'
 import { gateHolds, type Gate } from '../../shared/game'
 import { drawCharacterSprite } from '../../shared/render'
 
-export type Tool = 'brush' | 'fill' | 'character' | 'portal' | 'zone' | 'stamp'
+export type Tool = 'brush' | 'fill' | 'character' | 'portal' | 'zone' | 'stamp' | 'erase'
 
 /** Everything the canvas needs to ask the rest of the app. */
 export interface EditorHost {
@@ -84,7 +84,7 @@ export class MapEditor {
   private offsetX = 0
   private offsetY = 0
   private hover: Cell | null = null
-  private dragging: 'paint' | 'pan' | 'character' | 'zone' | null = null
+  private dragging: 'paint' | 'pan' | 'character' | 'zone' | 'pinch' | null = null
   /** The two corners of the area being dragged on the map, if any. */
   private zoneFrom: Cell | null = null
   private zoneTo: Cell | null = null
@@ -92,6 +92,11 @@ export class MapEditor {
   private paintValue = 0
   private lastPainted: Cell | null = null
   private panStart = { x: 0, y: 0, offsetX: 0, offsetY: 0 }
+  /** The fingers on the canvas, so that two of them can zoom where a wheel cannot. */
+  private touches = new Map<number, { x: number; y: number }>()
+  /** What the two fingers found when they landed: their distance, the zoom, and
+   *  the cell of the map under their midpoint. */
+  private pinch = { distance: 1, zoom: 1, worldX: 0, worldY: 0 }
   private keyboardCell: Cell | null = null
   private frame = 0
   private animTimer = 0
@@ -494,6 +499,16 @@ export class MapEditor {
     } catch {
       /* synthetic events in tests may not carry an active pointerId */
     }
+
+    // Touch: one finger paints as the mouse does, two fingers zoom.
+    if (event.pointerType === 'touch') {
+      this.touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (this.touches.size === 2) {
+        this.beginPinch()
+        return
+      }
+    }
+
     const cell = this.cellFromEvent(event)
     const project = this.host.project()
     const inside = inMap(here(project).map, cell.col, cell.row)
@@ -540,6 +555,19 @@ export class MapEditor {
       this.zoneFrom = cell
       this.zoneTo = cell
       this.dragging = 'zone'
+      return
+    }
+
+    // The eraser tool: the same stroke the right button makes, for the fingers
+    // that have no right button.
+    if (this.host.tool() === 'erase') {
+      if (event.button !== 0) return
+      this.paintValue = GRASS
+      this.host.begin()
+      this.dragging = 'paint'
+      this.lastPainted = null
+      this.paintTo(cell)
+      this.host.changed()
       return
     }
 
@@ -606,6 +634,14 @@ export class MapEditor {
   }
 
   private onPointerMove = (event: PointerEvent): void => {
+    if (this.dragging === 'pinch') {
+      if (event.pointerType === 'touch') {
+        this.touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      }
+      this.movePinch()
+      return
+    }
+
     this.hover = this.cellFromEvent(event)
     this.host.cursor(this.hover.col, this.hover.row)
 
@@ -646,12 +682,17 @@ export class MapEditor {
   }
 
   private onPointerUp = (event: PointerEvent): void => {
+    this.touches.delete(event.pointerId)
     try {
       if (this.canvas.hasPointerCapture(event.pointerId)) {
         this.canvas.releasePointerCapture(event.pointerId)
       }
     } catch {
       /* ignore */
+    }
+    if (this.dragging === 'pinch') {
+      if (this.touches.size < 2) this.dragging = null
+      return
     }
     if (this.dragging === 'paint' || this.dragging === 'character') {
       this.host.end()
@@ -677,6 +718,38 @@ export class MapEditor {
 
   private onPointerLeave = (): void => {
     this.hover = null
+    this.requestDraw()
+  }
+
+  /**
+   * Two fingers on the canvas: the distance between them sets the zoom and
+   * their midpoint stays over the same cell of the map, which is what a pinch
+   * does everywhere else. A stroke that was already painting is closed first, so
+   * the undo step is not left open.
+   */
+  private beginPinch(): void {
+    if (this.dragging === 'paint' || this.dragging === 'character') this.host.end()
+    const points = [...this.touches.values()]
+    if (points.length < 2) return
+    const [a, b] = points
+    const rect = this.canvas.getBoundingClientRect()
+    this.dragging = 'pinch'
+    this.pinch.distance = Math.hypot(a.x - b.x, a.y - b.y) || 1
+    this.pinch.zoom = this.zoom
+    this.pinch.worldX = this.offsetX + ((a.x + b.x) / 2 - rect.left) / this.zoom
+    this.pinch.worldY = this.offsetY + ((a.y + b.y) / 2 - rect.top) / this.zoom
+  }
+
+  private movePinch(): void {
+    const points = [...this.touches.values()]
+    if (points.length < 2) return
+    const [a, b] = points
+    const rect = this.canvas.getBoundingClientRect()
+    const distance = Math.hypot(a.x - b.x, a.y - b.y) || 1
+    const wanted = this.pinch.zoom * (distance / this.pinch.distance)
+    this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, wanted))
+    this.offsetX = this.pinch.worldX - ((a.x + b.x) / 2 - rect.left) / this.zoom
+    this.offsetY = this.pinch.worldY - ((a.y + b.y) / 2 - rect.top) / this.zoom
     this.requestDraw()
   }
 

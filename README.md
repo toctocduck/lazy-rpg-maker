@@ -220,8 +220,10 @@ Everything lands in `dist/`. The AppImage and the portable exe are single
 files you can copy anywhere.
 
 On **Android** the editor runs as an app (Capacitor WebView around the same
-page): see [docs/ANDROID.md](docs/ANDROID.md). One script installs Java and the
-SDK if they are missing, then builds the APK:
+page): see [docs/ANDROID.md](docs/ANDROID.md). The window decides the layout, so
+a tablet gets the three columns in landscape and a stacked map over the palette
+in portrait; painting, pinching and erasing all work with fingers. One script
+installs Java and the SDK if they are missing, then builds the APK:
 
 ```bash
 npm run android:build      # the APK lands in android/app/build/outputs/
@@ -239,7 +241,7 @@ other on a sandwich.
 | What | Mouse | Keyboard | Controller |
 | --- | --- | --- | --- |
 | Paint | drag on the map | arrows move the cursor, `space` paints | — |
-| Erase | right click | `X` | — |
+| Erase | right click, or the Erase tool | `X` erases under the cursor, `E` takes the Erase tool | — |
 | Fill an area | Fill tool, then click | `G`, then `space` | — |
 | Pick a ground | click it in the palette | `1`–`9`, `Tab` / `Shift+Tab` | — |
 | Place a character | click it, then click the map | `Enter` | — |

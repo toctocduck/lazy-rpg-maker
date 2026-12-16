@@ -1,7 +1,7 @@
 {
   "name": "lazy-rpg-maker",
   "productName": "Lazy RPG Maker",
-  "version": "0.74.0",
+  "version": "0.75.0",
   "description": "A tiny top-down role playing game maker for people who cannot be bothered: paint, place, press Play",
   "author": {
     "name": "toctocduck"
@@ -20,6 +20,7 @@
     "test": "vitest run",
     "test:e2e": "npm run build && node test/e2e.mjs",
     "test:web": "npm run web && node test/web-smoke.mjs",
+    "test:responsive": "npm run build && node test/responsive.mjs",
     "dist:linux": "npm run icone && npm run build && electron-builder --linux",
     "dist:win": "npm run icone && npm run build && electron-builder --win",
     "dist:android": "npm run android:sync",

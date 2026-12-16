@@ -1,0 +1,161 @@
+// The editor on a tablet: no horizontal overflow, chrome that keeps its height,
+// the map that keeps the middle (or the whole width in portrait), a finger that
+// paints, two that zoom.
+//
+// It runs headless against out/renderer, so `npm run build` has to have run:
+// `npm run test:responsive` does both.
+import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { join, extname } from 'node:path'
+import { chromium } from 'playwright'
+
+const ROOT = new URL('../out/renderer', import.meta.url).pathname
+const MIME = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.json': 'application/json'
+}
+
+const SIZES = [
+  { name: 'landscape 1280×800', width: 1280, height: 800, portrait: false },
+  { name: 'landscape 1024×768', width: 1024, height: 768, portrait: false },
+  { name: 'portrait 800×1280', width: 800, height: 1280, portrait: true },
+  { name: 'portrait 600×960', width: 600, height: 960, portrait: true }
+]
+
+let failures = 0
+function check(name, condition, extra = '') {
+  if (condition) {
+    console.log(`  ok   ${name}`)
+  } else {
+    failures++
+    console.log(`  FAIL ${name}${extra ? ` — ${extra}` : ''}`)
+  }
+}
+
+const server = createServer(async (req, res) => {
+  try {
+    const path = req.url === '/' ? '/index.html' : req.url.split('?')[0]
+    const body = await readFile(join(ROOT, path))
+    res.writeHead(200, { 'content-type': MIME[extname(path)] ?? 'application/octet-stream' })
+    res.end(body)
+  } catch {
+    res.writeHead(404)
+    res.end('not found')
+  }
+})
+await new Promise((resolve) => server.listen(0, resolve))
+const port = server.address().port
+
+const browser = await chromium.launch()
+for (const size of SIZES) {
+  console.log(`\n${size.name}`)
+  const page = await browser.newPage({
+    viewport: { width: size.width, height: size.height },
+    hasTouch: true
+  })
+  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' })
+  await page.waitForTimeout(700)
+  await page.evaluate(() => document.getElementById('welcome-overlay')?.classList.add('hidden'))
+  await page.click('#web-menu')
+  await page.waitForTimeout(200)
+  await page.click('#web-menu-panel button[data-action="example-village"]')
+  await page.waitForTimeout(1200)
+  await page.evaluate(() => document.getElementById('welcome-overlay')?.classList.add('hidden'))
+
+  const layout = await page.evaluate(() => {
+    const rect = (selector) => document.querySelector(selector).getBoundingClientRect()
+    const painted = (document.getElementById('counts')?.textContent ?? '').match(/(\d+) painted/)
+    const buttons = [...document.querySelectorAll('button, select')].filter(
+      (node) => node.getBoundingClientRect().width > 0 && !node.closest('.toast')
+    )
+    return {
+      overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      stage: { w: Math.round(rect('.stage').width), y: Math.round(rect('.stage').y) },
+      palette: { y: Math.round(rect('.palette').y) },
+      inspector: { y: Math.round(rect('.inspector').y) },
+      views: Math.round(rect('.views').height),
+      painted: painted ? Number(painted[1]) : -1,
+      smallTargets: buttons
+        .filter((node) => node.getBoundingClientRect().height < 32)
+        .map((node) => `${node.id || node.className}:${Math.round(node.getBoundingClientRect().height)}`)
+    }
+  })
+
+  check('nothing spills sideways', layout.overflowX === 0, `${layout.overflowX}px`)
+  check('the bar of the views keeps its height', layout.views >= 40, `${layout.views}px`)
+  check('the map keeps the width', layout.stage.w >= size.width * (size.portrait ? 0.98 : 0.55), `${layout.stage.w}px of ${size.width}`)
+  check(
+    size.portrait
+      ? 'portrait: the map is above the palette, and the palette above the card'
+      : 'landscape: the three columns start on the same line',
+    size.portrait
+      ? layout.stage.y < layout.palette.y && layout.palette.y < layout.inspector.y
+      : layout.palette.y === layout.stage.y && layout.stage.y === layout.inspector.y,
+    JSON.stringify([layout.stage.y, layout.palette.y, layout.inspector.y])
+  )
+  check(
+    'a finger can hit what it is meant to hit',
+    layout.smallTargets.length === 0,
+    layout.smallTargets.join(', ')
+  )
+
+  // One finger paints: the touch events a real finger produces.
+  const client = await page.context().newCDPSession(page)
+  const middle = await page.evaluate(() => {
+    const rect = document.querySelector('.stage').getBoundingClientRect()
+    return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height * 0.6) }
+  })
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: middle.x - 30, y: middle.y }]
+  })
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: middle.x + 30, y: middle.y }]
+  })
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await page.waitForTimeout(250)
+  const afterTouch = await page.evaluate(() => ({
+    painted: Number(
+      (document.getElementById('counts')?.textContent ?? '').match(/(\d+) painted/)?.[1] ?? -1
+    ),
+    scrolled: window.scrollY !== 0
+  }))
+  check('a finger paints and the page stays put', afterTouch.painted !== layout.painted, `${layout.painted} -> ${afterTouch.painted}`)
+  check('the page did not scroll under the stroke', afterTouch.scrolled === false)
+
+  // Two fingers zoom, because a tablet has no wheel.
+  const zoomBefore = await page.evaluate(() => window.lazyEditor.zoom)
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [
+      { x: middle.x - 40, y: middle.y },
+      { x: middle.x + 40, y: middle.y }
+    ]
+  })
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [
+      { x: middle.x - 90, y: middle.y },
+      { x: middle.x + 90, y: middle.y }
+    ]
+  })
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await page.waitForTimeout(200)
+  const zoomAfter = await page.evaluate(() => window.lazyEditor.zoom)
+  check('two fingers zoom in', zoomAfter > zoomBefore * 1.2, `${zoomBefore} -> ${zoomAfter}`)
+
+  await page.close()
+}
+
+await browser.close()
+server.close()
+
+console.log(failures === 0 ? '\nAll checks passed' : `\n${failures} checks failed`)
+process.exit(failures === 0 ? 0 : 1)

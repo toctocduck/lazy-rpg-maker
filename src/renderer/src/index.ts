@@ -2062,6 +2062,8 @@ function bindKeys(): void {
       const cell = ensureCursor()
       if (state.tool === 'zone') editor.placeOrSelect(cell.col, cell.row)
       else if (state.tool === 'fill') editor.fillCell(cell.col, cell.row, state.tile)
+      // The eraser is a tool, so the keyboard honours it as the hand does.
+      else if (state.tool === 'erase') editor.paintCell(cell.col, cell.row, GRASS)
       else editor.paintCell(cell.col, cell.row, state.tile)
       return
     }
@@ -2109,6 +2111,7 @@ function bindKeys(): void {
     else if (event.key === 'Delete' || event.key === 'Backspace') handlers.removeSelected()
     else if (event.key === 'p' || event.key === 'P') handlers.pickPortal(state.portalKind)
     else if (event.key === 'z' || event.key === 'Z') handlers.setTool('zone')
+    else if (event.key === 'e' || event.key === 'E') handlers.setTool('erase')
     else if (event.key === 'Escape') {
       if (isDialogOpen('steps-overlay')) closeCharacterSteps()
       else if (isDialogOpen('trame-overlay')) closeStoryMap()

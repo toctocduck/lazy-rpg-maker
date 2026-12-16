@@ -158,10 +158,17 @@ npm run test:web       # headless Chromium smoke test (playwright)
 
 ## Notes and limits
 
-- The layout is the desktop one: on a phone, pan and pinch-zoom (the viewport
-  allows it); a tablet is the comfortable size. Painting works with a finger
-  (the canvas uses Pointer Events), right-click erase becomes the eraser tool,
-  and the wheel zoom becomes pinch.
+- The layout follows the window, not the device. A tablet in landscape keeps
+  three columns with the map in the middle; in portrait the map takes the whole
+  width on top and the palette and the card sit under it in bands of their own,
+  each one scrolling inside itself. Nothing overlaps and nothing is hidden.
+- One finger paints on the map (the canvas sets `touch-action: none`, or the
+  browser would take the drag for a page scroll) and two fingers pinch to zoom,
+  because a tablet has no wheel. The right button has no equivalent on glass, so
+  the tools gained an **Erase** button, which paints grass exactly as the right
+  button does.
+- Everything meant for a finger is at least 36 px tall when the primary pointer
+  is coarse: the view tabs, the scene bar, the tools and the small buttons.
 - Keyboard shortcuts (Ctrl+Z, F5…) have no keys on a phone; the same actions
   are on the toolbar and the ☰ menu.
 - The sampled bank is fetched from the jsdelivr CDN on first use and kept in

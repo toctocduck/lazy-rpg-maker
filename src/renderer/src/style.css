@@ -232,8 +232,22 @@ button.link {
 
 .body {
   display: grid;
-  grid-template-columns: 236px 1fr 292px;
+  /* The two side columns take a share of the window instead of a fixed number
+     of pixels: on a tablet the map has to keep the middle, not lose it. */
+  grid-template-columns:
+    clamp(200px, 17vw, 236px) minmax(0, 1fr)
+    clamp(210px, 20vw, 292px);
+  /* One row that may shrink: in a short window it is the map that gives way,
+     not the bar of the views, which used to be crushed to a strip. */
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
+}
+
+/* The chrome keeps its height whatever the window does. */
+header,
+.views,
+.status {
+  flex: 0 0 auto;
 }
 
 /* ------------------------------- the views --------------------------------- */
@@ -359,7 +373,9 @@ button.link {
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  /* As many columns as the panel allows: four on a wide window, three when the
+     side panel narrows, and never a tile too small to aim at. */
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
   gap: 6px;
 }
 
@@ -391,7 +407,9 @@ button.link {
 
 .characters {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* Three columns in the side panel, many more when the palette is a band under
+     the map and the panel is as wide as the window. */
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
   gap: 6px;
 }
 
@@ -512,6 +530,9 @@ button.tool.active {
   width: 100%;
   height: 100%;
   cursor: crosshair;
+  /* A finger on the map paints. Without this the browser takes the drag for a
+     scroll of the page and the stroke never happens. */
+  touch-action: none;
 }
 
 .hint {
@@ -2971,4 +2992,96 @@ button.wide {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* --------------------------- tablets and phones ---------------------------- */
+/*
+ * Nothing below changes the look; it changes how much room each part gets. The
+ * question is never "is this a tablet" but "how wide is the window", so the same
+ * rules hold for a small laptop window and for a tablet turned the other way.
+ */
+
+/* No wheel to zoom the map and no keyboard for the shortcuts, so everything a
+   finger is meant to hit has to be the size a finger can hit. */
+@media (pointer: coarse) {
+  .views .view-tab,
+  .place-bar select,
+  .place-bar input,
+  .place-bar button,
+  button.tool,
+  .group-head button,
+  button.ghost.small {
+    min-height: 36px;
+  }
+
+  /* The hint under the map is about the right button and the wheel, neither of
+     which a finger has. */
+  .hint {
+    display: none;
+  }
+}
+
+/* A portrait window cannot hold three columns: the map keeps the whole width on
+   top, the palette and the card sit under it in their own bands, each one
+   scrolling inside itself. Nothing is hidden and nothing overlaps. */
+@media (max-width: 900px) and (orientation: portrait) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(132px, 30vh) minmax(132px, 28vh);
+  }
+
+  .stage {
+    order: 1;
+  }
+
+  .palette {
+    order: 2;
+    border-right: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .inspector {
+    order: 3;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  /* The bar of the scene wraps instead of squeezing the two fields until the
+     scene name is two letters wide. */
+  .place-bar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .place-bar select,
+  .place-bar input {
+    flex: 1 1 130px;
+  }
+
+  .place-bar button {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+
+  /* The hint under the map talks about the right button and the wheel, which a
+     tablet does not have. */
+  .hint {
+    display: none;
+  }
+}
+
+/* Narrow in any orientation: the counters in the status bar give way with an
+   ellipsis rather than pushing the bar past the window. */
+@media (max-width: 900px) {
+  .status {
+    gap: 8px;
+  }
+
+  #counts {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
 }

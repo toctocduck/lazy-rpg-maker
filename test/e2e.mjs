@@ -862,6 +862,32 @@ async function run(language, port, expected) {
       (await paintedCount()) === beforeKeyboard
     )
 
+    // --- The eraser, which on a tablet is the only way back to grass: there is
+    // no right button to hold.
+    await page.evaluate('document.getElementById("tool-erase").click()')
+    await sleep(200)
+    check(
+      `${expected.lang}: the eraser is a tool of its own`,
+      (await page.evaluate('document.getElementById("tool-erase").classList.contains("active")')) ===
+        true
+    )
+    const beforeErase = await paintedCount()
+    await press('Space', ' ', 32)
+    await sleep(250)
+    check(
+      `${expected.lang}: the eraser takes the ground back to grass`,
+      (await paintedCount()) === beforeErase - 1,
+      `${beforeErase} -> ${await paintedCount()}`
+    )
+    await page.evaluate('document.getElementById("undo").click()')
+    await sleep(200)
+    check(
+      `${expected.lang}: an erased cell comes back`,
+      (await paintedCount()) === beforeErase
+    )
+    await page.evaluate('document.getElementById("tool-brush").click()')
+    await sleep(150)
+
     // --- The zones of the map: a drag marks one, a click picks it, a name
     await page.evaluate('document.getElementById("tool-zone").click()')
     await sleep(300)
