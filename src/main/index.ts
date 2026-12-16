@@ -5,6 +5,8 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { buildGameHtml, safeFileName } from '../shared/export-html'
+import { buildCartridge } from '../shared/cartridge'
+import type { GameTarget } from '../shared/api'
 import { normalizeProject } from '../shared/doc'
 import { normalizePrefs, type AppPrefs } from '../shared/prefs'
 import { bankDownload, bankRead, bankRemove, bankStatus } from './bank'
@@ -42,6 +44,11 @@ async function readPrefs(): Promise<AppPrefs> {
 /** The bundled game engine, pasted into every exported HTML file. */
 function runtimePath(): string {
   return join(__dirname, '../runtime/gioco.js')
+}
+
+/** The same engine, wrapped for the cartridge a handheld loads. */
+function cartridgePath(): string {
+  return join(__dirname, '../runtime/cartuccia.js')
 }
 
 function createWindow(): void {
@@ -188,10 +195,15 @@ async function writeFileSafely(path: string, content: string | Uint8Array): Prom
   }
 }
 
-async function exportGame(projectJson: string, name: string): Promise<FileResult> {
+async function exportGame(
+  target: GameTarget,
+  projectJson: string,
+  name: string
+): Promise<FileResult> {
+  const cartridge = target === 'cartridge'
   let runtime: string
   try {
-    runtime = await fs.readFile(runtimePath(), 'utf8')
+    runtime = await fs.readFile(cartridge ? cartridgePath() : runtimePath(), 'utf8')
   } catch {
     return {
       path: null,
@@ -206,17 +218,34 @@ async function exportGame(projectJson: string, name: string): Promise<FileResult
     return { path: null, message: t('The project could not be read.') }
   }
 
+  const suffix = cartridge ? '.jsgame' : target === 'mobile' ? '-phone.html' : '.html'
   const chosen = await dialog.showSaveDialog({
     title: t('Where should the game go?'),
-    defaultPath: join(app.getPath('documents'), `${safeFileName(name)}.html`),
-    filters: [{ name: t('Web page'), extensions: ['html'] }]
+    defaultPath: join(app.getPath('documents'), `${safeFileName(name)}${suffix}`),
+    filters: cartridge
+      ? [{ name: t('Cartridge for RetroArch'), extensions: ['jsgame', 'zip'] }]
+      : [{ name: t('Web page'), extensions: ['html'] }]
   })
   if (chosen.canceled || !chosen.filePath) return { path: null, message: null }
 
   try {
-    const html = buildGameHtml(normalizeProject(project), runtime)
+    if (cartridge) {
+      const packed = buildCartridge(normalizeProject(project), runtime)
+      await fs.writeFile(chosen.filePath, packed.archive)
+      return {
+        path: chosen.filePath,
+        message: t('Cartridge saved: add it to the games folder of your frontend.')
+      }
+    }
+    const html = buildGameHtml(normalizeProject(project), runtime, { mobile: target === 'mobile' })
     await writeFileSafely(chosen.filePath, html)
-    return { path: chosen.filePath, message: t('Game saved: double click it to play.') }
+    return {
+      path: chosen.filePath,
+      message:
+        target === 'mobile'
+          ? t('Game saved: open it in the browser of the phone and keep it.')
+          : t('Game saved: double click it to play.')
+    }
   } catch (error) {
     return { path: null, message: t('Could not save the game: {reason}', { reason: String(error) }) }
   }
@@ -270,8 +299,10 @@ function registerHandlers(): void {
     await writeFileSafely(autosavePath(), String(content))
   })
 
-  ipcMain.handle('game:export', async (_event, projectJson: string, name: string) =>
-    exportGame(projectJson, name)
+  ipcMain.handle(
+    'game:export',
+    async (_event, target: GameTarget, projectJson: string, name: string) =>
+      exportGame(target, projectJson, name)
   )
 
   ipcMain.handle('project:export', async (_event, projectJson: string, name: string) =>

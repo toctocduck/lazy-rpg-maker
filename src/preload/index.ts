@@ -2,7 +2,7 @@
 // controlled way. The interface cannot see Node, the files or the system.
 
 import { contextBridge, ipcRenderer } from 'electron'
-import type { BankProgress, LazyApi, MenuAction, MenuApi } from '../shared/api'
+import type { BankProgress, GameTarget, LazyApi, MenuAction, MenuApi } from '../shared/api'
 
 const api: LazyApi = {
   autosave: {
@@ -10,8 +10,8 @@ const api: LazyApi = {
     write: (content: string) => ipcRenderer.invoke('autosave:write', content)
   },
   game: {
-    exportHtml: (projectJson: string, name: string) =>
-      ipcRenderer.invoke('game:export', projectJson, name)
+    exportGame: (target: GameTarget, projectJson: string, name: string) =>
+      ipcRenderer.invoke('game:export', target, projectJson, name)
   },
   project: {
     exportJson: (projectJson: string, name: string) =>

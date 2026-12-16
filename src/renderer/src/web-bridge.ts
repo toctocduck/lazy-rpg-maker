@@ -7,6 +7,7 @@ import type {
   BankProgress,
   BankStatus,
   FileResult,
+  GameTarget,
   LazyApi,
   MenuApi,
   OpenResult,
@@ -15,6 +16,7 @@ import type {
 import { BANK_BASE_URL, SAMPLED_INSTRUMENTS } from '../../shared/banks'
 import { normalizeProject } from '../../shared/doc'
 import { buildGameHtml, safeFileName } from '../../shared/export-html'
+import { buildCartridge } from '../../shared/cartridge'
 import { t } from '../../shared/i18n'
 import { isElectron, isNativeApp, platformName } from './runtime'
 
@@ -186,9 +188,19 @@ async function bankReadWeb(instrument: string): Promise<string | null> {
  * app there is no download folder to aim at, so the file is written to the
  * cache and the system share sheet lets the user keep it wherever they want.
  */
+/** Base64, because a binary file crosses into the Android app that way. */
+function toBase64(bytes: Uint8Array): string {
+  let binary = ''
+  const chunk = 0x8000
+  for (let index = 0; index < bytes.length; index += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunk))
+  }
+  return btoa(binary)
+}
+
 async function handOverFile(
   fileName: string,
-  content: string,
+  content: string | Uint8Array,
   mime: string,
   message: string
 ): Promise<FileResult> {
@@ -198,7 +210,7 @@ async function handOverFile(
       const { Share } = await import('@capacitor/share')
       const written = await Filesystem.writeFile({
         path: fileName,
-        data: content,
+        data: typeof content === 'string' ? content : toBase64(content),
         directory: Directory.Cache,
         recursive: true
       })
@@ -211,7 +223,9 @@ async function handOverFile(
       return { path: null, message: t('Could not save: {reason}', { reason }) }
     }
   }
-  const blob = new Blob([content], { type: mime })
+  const blob = new Blob([typeof content === 'string' ? content : new Uint8Array(content)], {
+    type: mime
+  })
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
@@ -224,16 +238,21 @@ async function handOverFile(
 }
 
 /** The bundled game engine, next to the page, copied there by the web build. */
-async function runtimeText(): Promise<string> {
-  const response = await fetch('gioco.js')
-  if (!response.ok) throw new Error(`gioco.js: ${response.status}`)
+async function runtimeText(file: string): Promise<string> {
+  const response = await fetch(file)
+  if (!response.ok) throw new Error(`${file}: ${response.status}`)
   return response.text()
 }
 
-async function exportHtmlWeb(projectJson: string, name: string): Promise<FileResult> {
+async function exportGameWeb(
+  target: GameTarget,
+  projectJson: string,
+  name: string
+): Promise<FileResult> {
+  const cartridge = target === 'cartridge'
   let runtime: string
   try {
-    runtime = await runtimeText()
+    runtime = await runtimeText(cartridge ? 'cartuccia.js' : 'gioco.js')
   } catch {
     return {
       path: null,
@@ -242,8 +261,25 @@ async function exportHtmlWeb(projectJson: string, name: string): Promise<FileRes
   }
   try {
     const project = normalizeProject(JSON.parse(projectJson))
-    const html = buildGameHtml(project, runtime)
-    return await handOverFile(`${safeFileName(name)}.html`, html, 'text/html', t('Game saved: double click it to play.'))
+    if (cartridge) {
+      const packed = buildCartridge(project, runtime)
+      return await handOverFile(
+        packed.fileName,
+        packed.archive,
+        'application/zip',
+        t('Cartridge saved: add it to the games folder of your frontend.')
+      )
+    }
+    const mobile = target === 'mobile'
+    const html = buildGameHtml(project, runtime, { mobile })
+    return await handOverFile(
+      `${safeFileName(name)}${mobile ? '-phone' : ''}.html`,
+      html,
+      'text/html',
+      mobile
+        ? t('Game saved: open it in the browser of the phone and keep it.')
+        : t('Game saved: double click it to play.')
+    )
   } catch (error) {
     return { path: null, message: t('Could not save the game: {reason}', { reason: String(error) }) }
   }
@@ -316,7 +352,8 @@ function installWebBridge(): void {
       }
     },
     game: {
-      exportHtml: (projectJson: string, name: string) => exportHtmlWeb(projectJson, name)
+      exportGame: (target: GameTarget, projectJson: string, name: string) =>
+        exportGameWeb(target, projectJson, name)
     },
     project: {
       exportJson: (projectJson: string, name: string) => exportJsonWeb(projectJson, name),

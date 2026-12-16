@@ -1227,6 +1227,23 @@ describe('the exported game', () => {
     expect(html).toContain('<\\/script>')
   })
 
+  it('the page for a phone cannot be zoomed, bounced or greyed by a tap', () => {
+    const html = buildGameHtml(testProject(), 'const x = 1', { mobile: true })
+    expect(html).toContain('user-scalable=no')
+    expect(html).toContain('viewport-fit=cover')
+    expect(html).toContain('name="theme-color"')
+    expect(html).toContain('overscroll-behavior: none')
+    expect(html).toContain('-webkit-tap-highlight-color: transparent')
+    // The pad is asked for whatever the browser reports.
+    expect(html).toContain('data-pad="always"')
+  })
+
+  it('the page for a computer is the quiet one', () => {
+    const html = buildGameHtml(testProject(), 'const x = 1')
+    expect(html).not.toContain('data-pad="always"')
+    expect(html).not.toContain('user-scalable=no')
+  })
+
   it('is a complete page with no outside files', () => {
     const html = buildGameHtml(testProject(), 'const x = 1')
     expect(html.startsWith('<!doctype html>')).toBe(true)

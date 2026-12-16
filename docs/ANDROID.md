@@ -169,6 +169,10 @@ npm run test:web       # headless Chromium smoke test (playwright)
   button does.
 - Everything meant for a finger is at least 36 px tall when the primary pointer
   is coarse: the view tabs, the scene bar, the tools and the small buttons.
+- **Export** works on the tablet too, and all three shapes go through the share
+  sheet: the HTML page, the phone page, and the `.jsgame` cartridge (handed over
+  as one file, ready for a handheld library). Nothing is written to a folder you
+  have to find afterwards: the sheet is where you choose where it goes.
 - Keyboard shortcuts (Ctrl+Z, F5…) have no keys on a phone; the same actions
   are on the toolbar and the ☰ menu.
 - The sampled bank is fetched from the jsdelivr CDN on first use and kept in

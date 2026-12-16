@@ -3412,6 +3412,26 @@ async function run(language, port, expected) {
       page.problems.join(' | ')
     )
 
+    // --- The shapes of an export: one page, one page for a phone, a cartridge
+    await page.evaluate('document.getElementById("export").click()')
+    await sleep(300)
+    const shapes = await page.evaluate(
+      '[...document.querySelectorAll("#export-overlay .option")].map((node) => node.id).join(",")'
+    )
+    check(
+      `${expected.lang}: the export window offers a page, a phone page and a cartridge`,
+      shapes === 'export-html,export-mobile,export-cartridge',
+      shapes
+    )
+    await page.evaluate('document.getElementById("export-close").click()')
+    await sleep(200)
+    check(
+      `${expected.lang}: the export window closes again`,
+      await page.evaluate(
+        'document.getElementById("export-overlay").classList.contains("hidden")'
+      )
+    )
+
     // --- The exported game, opened in the same window (Electron has no new targets)
     const gameFile = writeGameFile(app.userData)
     const problemsBefore = page.problems.length

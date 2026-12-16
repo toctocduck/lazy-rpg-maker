@@ -133,8 +133,11 @@ want your own art, there is one format to respect and no metadata to fill in.
 - **Sprite sheets you bring**: two accepted sizes, decided by the file itself.
   See [docs/ASSET-FORMAT.md](docs/ASSET-FORMAT.md).
 - **Play in the window** with F5, and come back with Escape.
-- **Export one file**: `game.html` contains the engine, the map and the
-  dialogue. It runs in any browser, offline, on a phone too.
+- **Export in three shapes**, from one window: a page for a computer
+  (`game.html`, one file with the engine, the map and the dialogue), a page for
+  a phone (`game-phone.html`, same game with no zooming or scrolling and the pad
+  always on), and a cartridge for a handheld (`game.jsgame`, for RetroArch and
+  ES-DE). See [docs/RETROARCH.md](docs/RETROARCH.md).
 - **Undo, redo, autosave.** There is no Save button because there is nothing to
   decide: your work is written to disk as you go, and restored on launch.
 - **Rules**: what happens in water (walk on it, swim with another sprite, a wall
@@ -236,10 +239,13 @@ it draws its own pad on the glass — a d-pad, A, B and the menu — because the
 are no arrow keys to press; with a real controller plugged in, the Gamepad API
 is what talks to the engine, so both work at once.
 
-Running a game the way a handheld runs a cartridge (RetroArch, ES-DE, an
-Anbernic) is a different road and its own piece of work:
-[docs/RETROARCH.md](docs/RETROARCH.md) says what exists, what a libretro core
-would need, and what it would cost.
+**Export** offers three shapes of the same game. The third is a cartridge: one
+`.jsgame` file holding the engine, the world and a `package.json`, which
+RetroArch runs through the
+[jsgame-libretro](https://github.com/monteslu/jsgame-libretro) core and
+ES-DE, Batocera, Knulli and ROCKNIX list in `roms/jsgames/`. A handheld cannot
+snapshot a running JavaScript engine, so there are no save states: the game
+saves in its own menu. [docs/RETROARCH.md](docs/RETROARCH.md) has the details.
 
 ## Controls
 
@@ -289,11 +295,14 @@ src/shared/     the whole brain, no windows anywhere
   render.ts       one function that draws the game, used by both hosts
   gamepad.ts      controllers, merged with the keyboard
   pad.ts          the pad on the glass, which is the keyboard again
-  export-html.ts  the project sewn into one HTML file
+  export-html.ts  the project sewn into one HTML file, quiet or for a phone
+  cartridge.ts    the same game as a folder for a libretro core, and its zip
+  zip.ts          a zip written by hand, because a cartridge is one file
 src/main/       Electron: window, menu, files on disk
 src/preload/    the narrow bridge between the two
 src/renderer/   the editor: canvas, panels, cards, the world and scene windows
-src/web/        the game as it runs inside the exported HTML file
+src/web/        the game as it runs inside the exported HTML file, and the same
+                loop wrapped as a cartridge for a handheld
 docs/           the formats, written down
 ```
 

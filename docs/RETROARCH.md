@@ -1,15 +1,17 @@
 # Running a game on a handheld: RetroArch, ES-DE and the like
 
-What it would take to play an exported game the way people play a handheld ROM,
-and what of it is true today. Short version: the input is already there, the
-packaging is not, and the whole thing is one release of work rather than a
-switch.
+How a game made here ends up on a handheld, the way a cartridge ends up in a
+slot. Short version: **Export → A cartridge for a handheld** writes one
+`.jsgame` file which RetroArch (through the jsgame-libretro core) and ES-DE,
+Batocera, Knulli and ROCKNIX load like any other game; the engine inside is the
+one the browser page runs, wrapped differently.
 
 ## What exists today
 
-An exported game is **one HTML file**: the project JSON in a `<script>` block,
-the engine in an inline `gioco.js`, the frame drawn on a `<canvas>`. Double
-click it, or host it, and it runs in any browser, with no install and no network.
+A game leaves the maker in three shapes, all of them from **Export**: a page for
+a computer, a page for a phone, and a cartridge. The first two are **one HTML
+file** — the project JSON in a `<script>` block, the engine inline, the frame
+drawn on a `<canvas>` — which runs with no install and no network.
 
 Input already goes further than a keyboard. `src/shared/gamepad.ts` reads
 `navigator.getGamepads()` and maps the standard layout — d-pad buttons 12–15,
@@ -45,17 +47,18 @@ It is early software, but it runs unmodified 2D games today on Linux, Windows,
 macOS and Android, and it is the one realistic road from this maker to an
 Anbernic or a Retroid.
 
-## What an export for it would have to be
+## The cartridge
 
-Not the single HTML: the core never parses HTML and never runs inline scripts.
-The same engine, wrapped differently:
+A core never parses HTML and never runs inline scripts, so the cartridge is not
+the single page: it is the same engine, wrapped differently.
 
-| Today | For the core |
+| The page | The cartridge |
 | --- | --- |
-| `index.html` with `<script type="application/json" id="project">` | `game.json`, fetched at start |
-| `gioco.js` pasted inline, starts on `DOMContentLoaded` | `index.js`, starts at the end of the module |
-| `#game` canvas written in the exported HTML | a canvas the runtime creates if the page has none |
-| one file to double click | a folder, plus a `.jsgame` zip for distribution |
+| `<script type="application/json" id="project">` | `game.json`, fetched at start |
+| `gioco.js` pasted inline, starts on `DOMContentLoaded` | `index.js`, starts by itself |
+| `#game` canvas written in the page | the canvas the frontend hands over |
+| the window decides the size | 320 by 288, and the frontend scales it |
+| one file to double click | a folder, zipped into one `.jsgame` |
 
 Concretely, one more entry point beside `src/web/index.ts` — the same
 `createState` / `advance` / `drawScene` loop, reading `game.json` instead of a
@@ -73,28 +76,48 @@ through its own menu, exactly as it does in a browser. Also gone: the single
 file. The game becomes a folder, which is how every other emulated system
 already works.
 
-## What it would cost, and in which order
+## What was built
 
-1. **The second entry point** (`src/web/core.ts`): half a day. Same loop, no
-   DOM assumptions, a canvas it makes itself, project from `game.json`.
-2. **The export target**: writing the folder, then a zip. The zip is the only
-   fiddly part: either a small writer of our own (about a hundred lines, no
-   dependency) or the folder alone and let the player zip it.
-3. **A real check**: installing the core in RetroArch on a Linux desktop
-   (AppImage or the libretro buildbot build), loading the folder, checking
-   picture, sound, d-pad, saves. Nothing here can be tested on this machine: the
-   core needs libnode and a native toolchain.
-4. **A handheld**: Knulli, Batocera, ROCKNIX or muOS with the core installed,
-   a `.jsgame` in `roms/jsgames`, and the game lists itself after "Update
-   Gamelists".
+- `src/web/game-loop.ts`: the loop, once. The page and the cartridge both use
+  it, so a game cannot behave one way in a browser and another on a handheld,
+  and a fix lands in both.
+- `src/web/core.ts`: the cartridge entry. The project comes from `game.json`
+  fetched beside the script, the canvas comes from the frontend, the picture is
+  320 by 288 (20 by 18 tiles, one pixel each) and the frontend scales it.
+  File saves are off — there is no page to open a picker — and the game saves in
+  its own slots, which the core keeps with the save RAM.
+- `src/shared/cartridge.ts`: the five files of the folder (`package.json`,
+  `index.js`, `game.json`, `<game>.jsg`, `README.txt`) and the archive they go
+  in. `src/shared/zip.ts` writes that archive by hand, stored and dated 1980, so
+  the same game always produces the same bytes.
+- `vite.cartuccia.config.mts`: the second bundle, `out/runtime/cartuccia.js`,
+  built by `npm run build` beside `gioco.js`.
+- The export window offers the three shapes; the phone page sets
+  `data-pad="always"` so the pad appears whatever the browser reports.
 
-Two days of work plus the hardware check, and no risk to what exists: the HTML
-export stays the default, the folder export is one more button.
+## How to put a cartridge in a library
 
-## If the goal is only "play it on the tablet"
+RetroArch, on a computer:
 
-Then none of this is needed. The exported HTML already runs in the tablet's
-browser, full screen, with the pad on the glass and a real controller through
-the Gamepad API. The RetroArch road matters for a device with buttons and no
-touch screen, or for living inside a library that already has ES-DE and a shelf
-of cartridges.
+1. Install the core: *Main Menu → Online Updater → Core Downloader*, or drop a
+   jsgame-libretro build into `~/.config/retroarch/cores/`.
+2. *Main Menu → Load Content* and pick the `.jsgame`, or the folder it unzips to.
+
+A handheld — Knulli, Batocera, ROCKNIX, muOS:
+
+1. Copy the `.jsgame` into `roms/jsgames/` (or `/userdata/roms/jsgames/`).
+2. Run "Update Gamelists" in the frontend, and the game appears on the shelf.
+
+Saves live where every other save lives: RetroArch writes them as `.srm` beside
+the content when the core asks for save RAM.
+
+## What it cannot do
+
+Save states and rewind. A V8 heap is not serialisable, so the frontend cannot
+snapshot a running game; the save is the one the game writes through its own
+menu. Everything else travels: the songs (WebAudio), the input (the core turns
+the RetroPad into a standard Gamepad API, which `gamepad.ts` already reads), the
+saves, the rules, the whole project.
+
+The game is a folder, not a file, which is how every other emulated system
+already works — the `.jsgame` is just that folder in one file.

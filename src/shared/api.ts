@@ -25,6 +25,14 @@ export interface SystemInfo {
   arch: string
 }
 
+/**
+ * What a game can be exported as.
+ *
+ * `html` is one page for a computer, `mobile` the same page made for a finger,
+ * `cartridge` the folder a libretro frontend loads (RetroArch, ES-DE).
+ */
+export type GameTarget = 'html' | 'mobile' | 'cartridge'
+
 export interface LazyApi {
   /** The automatic save: you do not see it, you do not choose it, it is there. */
   autosave: {
@@ -32,8 +40,11 @@ export interface LazyApi {
     write(content: string): Promise<void>
   }
   game: {
-    /** Writes the game as a single HTML file that opens with a double click. */
-    exportHtml(projectJson: string, name: string): Promise<FileResult>
+    /**
+     * Writes the game as the player asked: one HTML page for a computer, one
+     * page made for a phone, or a cartridge for a handheld library.
+     */
+    exportGame(target: GameTarget, projectJson: string, name: string): Promise<FileResult>
   }
   project: {
     /** A readable backup of the project, to keep somewhere safe. */

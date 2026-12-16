@@ -33,29 +33,72 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;')
 }
 
+export interface GamePageOptions {
+  /**
+   * A page made for a phone: no zooming, no bouncing, the pad always on, and
+   * the notch taken into account. The engine is the same one.
+   */
+  mobile?: boolean
+}
+
 /**
  * The whole game as one HTML page.
  *
  * `runtime` is the bundled engine, `project` what the player will actually see.
  */
-export function buildGameHtml(project: Project, runtime: string): string {
+export function buildGameHtml(project: Project, runtime: string, options: GamePageOptions = {}): string {
   const data = escapeForScript(JSON.stringify(project))
   // Inside a <script> the sequence "</script" ends the block, even inside a
   // string. Escaping the slash keeps the JavaScript identical and the page intact.
   const engine = runtime.replace(/<\/script/gi, '<\\/script')
   const title = escapeHtml(project.name)
+  const mobile = options.mobile === true
 
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+  const viewport = mobile
+    ? 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'
+    : 'width=device-width, initial-scale=1'
+
+  // A phone page is a page that must not move under the finger: no pinch on the
+  // page, no bounce at the edges, no grey flash on a tap.
+  const head = mobile
+    ? `<meta name="viewport" content="${viewport}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1116">
+<title>${title}</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0f1116;
+    overscroll-behavior: none;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  canvas { display: block; image-rendering: pixelated; touch-action: none; }
+</style>`
+    : `<meta name="viewport" content="${viewport}">
 <title>${title}</title>
 <style>
   html, body { margin: 0; height: 100%; background: #0f1116; }
   body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
   canvas { display: block; image-rendering: pixelated; }
-</style>
+</style>`
+
+  return `<!doctype html>
+<html lang="en"${mobile ? ' data-pad="always"' : ''}>
+<head>
+<meta charset="utf-8">
+${head}
 </head>
 <body>
 <canvas id="game"></canvas>

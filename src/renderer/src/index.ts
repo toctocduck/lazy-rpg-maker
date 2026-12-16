@@ -73,7 +73,7 @@ import { THEMES, findTheme, normalizePrefs, type AppPrefs } from '../../shared/p
 import { createEmptyProject, createStarterProject, TEMPLATES } from '../../shared/starter-world'
 import { openWelcome, type WelcomeHandlers } from './welcome'
 import { cachedDrawings } from '../../shared/art'
-import type { MenuAction } from '../../shared/api'
+import type { GameTarget, MenuAction } from '../../shared/api'
 import { MapEditor, type Tool } from './editor'
 import { PlayMode } from './play'
 import {
@@ -1680,15 +1680,26 @@ async function save(): Promise<void> {
 
 // ---------------------------------- export ----------------------------------
 
-async function exportGame(): Promise<void> {
-  const result = await window.lazy.game.exportHtml(
+/**
+ * Writes the game as the player chose: one page, one page for a phone, or a
+ * cartridge for a handheld library. In a browser and on Android the file is
+ * handed over (a download, or the share sheet), so there is no folder to show.
+ */
+async function exportGame(target: GameTarget): Promise<void> {
+  const result = await window.lazy.game.exportGame(
+    target,
     JSON.stringify(state.project),
     state.project.name
   )
+  closeDialog('export-overlay')
   if (result.path) {
-    showToast(result.message ?? t('Game saved.'), t('Show in folder'), () => {
-      void window.lazy.system.showFile(result.path as string)
-    })
+    if (isElectron) {
+      showToast(result.message ?? t('Game saved.'), t('Show in folder'), () => {
+        void window.lazy.system.showFile(result.path as string)
+      })
+    } else {
+      showToast(result.message ?? t('Game saved.'))
+    }
   } else if (result.message) {
     showToast(result.message)
   }
@@ -1728,6 +1739,11 @@ async function importProject(): Promise<void> {
 }
 
 // ---------------------------------- about ----------------------------------
+
+/** The three shapes a game can leave in. */
+function openExportWindow(): void {
+  openDialog('export-overlay')
+}
 
 async function showAbout(): Promise<void> {
   const info = await window.lazy.system.info()
@@ -1809,7 +1825,11 @@ function bindButtons(): void {
     input.value = ''
     if (file) void importPictureFile(file)
   })
-  element('export').addEventListener('click', () => void exportGame())
+  element('export').addEventListener('click', () => openExportWindow())
+  element('export-html').addEventListener('click', () => void exportGame('html'))
+  element('export-mobile').addEventListener('click', () => void exportGame('mobile'))
+  element('export-cartridge').addEventListener('click', () => void exportGame('cartridge'))
+  element('export-close').addEventListener('click', () => closeDialog('export-overlay'))
   element('about').addEventListener('click', () => void showAbout())
   element('about-close').addEventListener('click', () => {
     element('about-overlay').classList.add('hidden')
@@ -1935,7 +1955,7 @@ function onMenu(action: MenuAction): void {
   }
   else if (action === 'undo') undo()
   else if (action === 'redo') redo()
-  else if (action === 'export-game') void exportGame()
+  else if (action === 'export-game') openExportWindow()
   else if (action === 'export-project') void exportProject()
   else if (action === 'import-project') void importProject()
   else if (action === 'new-project') openFirstPanel(false)
