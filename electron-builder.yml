@@ -11,6 +11,10 @@ directories:
 files:
   - out/**/*
   - package.json
+  # The licence of the program and the ones of the work it carries travel with
+  # it: an app that names a licence has to be able to show it.
+  - LICENSE
+  - LICENSES/**/*
 
 appImage:
   # Senza spazi: GitHub li trasforma in punti quando alleghi il file.

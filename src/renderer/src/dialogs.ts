@@ -2102,7 +2102,9 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   )
   combat.addEventListener('change', () => handlers.setCombat(combat.value as CombatKind))
   panel.append(field(t('Fighting style'), combat))
-  if (!system.playable) {
+  // A world with no fighting has nothing to wire to the keys: there is no
+  // mechanic missing, and the warning would be about a fight nobody asked for.
+  if (!system.playable && project.combat.kind !== 'none') {
     panel.append(
       make(
         'p',

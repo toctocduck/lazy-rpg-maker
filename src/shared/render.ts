@@ -68,7 +68,7 @@ import {
 } from './game'
 /**
  * The frame a thing is drawn in. While it walks, the walk cycle; standing
- * still, an ANIMATED kind alternates its two idle frames half a second apart,
+ * still, an ANIMATED kind alternates its two idle frames 0.6 s apart,
  * and everything else stays on the first frame.
  */
 function frameFor(kind: CharacterKind, walk: number, clock: number): number {

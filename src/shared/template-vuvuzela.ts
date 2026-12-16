@@ -5,7 +5,6 @@
 // rock in the present, and a golem walks only in the past.
 
 import { t } from './i18n'
-import { BEAST_SHEET_PNG } from './beast-sheet'
 import { emptySong, emptyTrack, type Song } from './music'
 import {
   CHAIN_COLOURS,
@@ -26,7 +25,6 @@ import {
   type CharacterKind,
   type GameMap,
   type Project,
-  type SceneStep,
   DEFAULT_FARM
 } from './doc'
 
@@ -280,78 +278,6 @@ function pastSong(): Song {
   return song
 }
 
-/** The fight: fast and minor, the song the battle scene starts. */
-function battleSong(): Song {
-  const song = emptySong('song-battle', t('A fight in the past'))
-  song.bpm = 140
-  const melody = song.tracks[0]
-  melody.voice = 'brass'
-  melody.volume = 13
-  melody.scaleRoot = 9
-  melody.scale = 'minor'
-  melody.patterns = [
-    {
-      id: 'p1',
-      bars: 2,
-      notes: [
-        { row: 0, length: 2, pitch: 69, drum: null },
-        { row: 2, length: 2, pitch: 72, drum: null },
-        { row: 4, length: 2, pitch: 76, drum: null },
-        { row: 6, length: 2, pitch: 74, drum: null },
-        { row: 8, length: 2, pitch: 72, drum: null },
-        { row: 10, length: 2, pitch: 69, drum: null },
-        { row: 12, length: 4, pitch: 67, drum: null },
-        { row: 16, length: 2, pitch: 69, drum: null },
-        { row: 18, length: 2, pitch: 72, drum: null },
-        { row: 20, length: 2, pitch: 76, drum: null },
-        { row: 22, length: 2, pitch: 79, drum: null },
-        { row: 24, length: 4, pitch: 76, drum: null },
-        { row: 28, length: 4, pitch: 74, drum: null }
-      ]
-    }
-  ]
-  const bass = song.tracks[1]
-  bass.voice = 'pluck'
-  bass.volume = 8
-  bass.scaleRoot = 9
-  bass.scale = 'minor'
-  bass.patterns = [
-    {
-      id: 'p1',
-      bars: 2,
-      notes: [
-        { row: 0, length: 8, pitch: 45, drum: null },
-        { row: 8, length: 8, pitch: 43, drum: null },
-        { row: 16, length: 8, pitch: 41, drum: null },
-        { row: 24, length: 8, pitch: 43, drum: null }
-      ]
-    }
-  ]
-  song.tracks[2] = emptyTrack('silent', 0)
-  const drums = song.tracks[3]
-  drums.volume = 10
-  drums.patterns = [
-    {
-      id: 'p1',
-      bars: 2,
-      notes: [
-        { row: 0, length: 1, pitch: 60, drum: 'kick' },
-        { row: 4, length: 1, pitch: 60, drum: 'snare' },
-        { row: 8, length: 1, pitch: 60, drum: 'kick' },
-        { row: 12, length: 1, pitch: 60, drum: 'snare' },
-        { row: 16, length: 1, pitch: 60, drum: 'kick' },
-        { row: 20, length: 1, pitch: 60, drum: 'snare' },
-        { row: 24, length: 1, pitch: 60, drum: 'kick' },
-        { row: 28, length: 1, pitch: 60, drum: 'snare' },
-        ...[2, 6, 10, 14, 18, 22, 26, 30].map((row) => ({ row, length: 1, pitch: 60, drum: 'hat' as const }))
-      ]
-    }
-  ]
-  return song
-}
-
-// --- the project ------------------------------------------------------------
-
 /**
  * The Cardteller of the Year starting point. Person ids are written by hand and
  * unique across the whole project, because the checks read every scene at
@@ -405,15 +331,7 @@ export function createCardtellerProject(): Project {
       }
     ],
     activePlaceId: 'p1',
-    assets: [
-      {
-        id: 'sheet-beast',
-        name: t('Beast'),
-        kind: 'walker',
-        png: BEAST_SHEET_PNG,
-        feet: { x: 5, y: 18, w: 6, h: 6 }
-      }
-    ],
+    assets: [],
     pictures: [],
     scenes: [],
     items: [
@@ -449,7 +367,7 @@ export function createCardtellerProject(): Project {
       enabled: true,
       currencies: [{ id: 'c1', name: t('Coin'), symbol: 'C', start: 15 }]
     },
-    combat: { kind: 'turn-types', sight: { on: false, tiles: 4, fullCircle: false, wallsBlock: true }, encounters: { chance: 0, foes: [] } },
+    combat: { kind: 'action-items', sight: { on: false, tiles: 4, fullCircle: false, wallsBlock: true }, encounters: { chance: 0, foes: [] } },
     title: { ...DEFAULT_TITLE, menu: true },
     flags: [
       {
@@ -467,7 +385,7 @@ export function createCardtellerProject(): Project {
     menu: { ...DEFAULT_MENU },
     music: {
       enabled: true,
-      songs: [presentSong(), pastSong(), battleSong()],
+      songs: [presentSong(), pastSong()],
       defaultSongId: 'song-present'
     },
     quests: [],
@@ -530,8 +448,9 @@ export function createCardtellerProject(): Project {
   if (chest) chest.gives = { itemId: 'i1', currencyId: null, count: 1 }
   const golem = place('p2', 'c-golem', 'golem', 26, 8)
   if (golem) {
-    golem.battleSceneId = 'battle1'
-    golem.combatSheetId = 'sheet-beast'
+    // Met in the open, as the oracle games met their beasts: it stands on the
+    // road, two blows bring it down, and its cell is free afterwards.
+    golem.fighter = true
   }
 
   // The cottage: furniture and two windows.
@@ -578,7 +497,7 @@ export function createCardtellerProject(): Project {
       col: 0,
       row: 0,
       offer: [t('A golem walks the east road in the past. It should not walk there.')],
-      remind: [t('The golem is in the past, on the east road. Touch it and it will fight.')],
+      remind: [t('The golem is in the past, on the east road. Two blows of the blade bring it down.')],
       done: [t('The road is quiet again. Take this.')],
       reward: { itemId: 'i2', currencyId: null, count: 2 },
       chainId: 'k1'
@@ -645,27 +564,6 @@ export function createCardtellerProject(): Project {
       ]
     })
   }
-
-  // The battle scene: the golem is the cast (and has its sprite), and the last
-  // step puts the past's tune back.
-  const battleSteps: SceneStep[] = [{ kind: 'say', speaker: '', lines: [t('The fight is over.')] }]
-  if (golem) {
-    battleSteps.push(
-      { kind: 'appear', characterId: golem.id, effect: 'slide-left', duration: 0.4 },
-      { kind: 'say', speaker: t('Golem'), lines: [t('...')] },
-      { kind: 'disappear', characterId: golem.id, effect: 'fade', duration: 0.4 }
-    )
-  }
-  battleSteps.push({ kind: 'music', songId: 'song-past' })
-  project.scenes.push({
-    id: 'battle1',
-    name: t('The golem fight'),
-    transition: null,
-    kind: 'battle',
-    song: 'song-battle',
-    chainId: 'k1',
-    steps: battleSteps
-  })
 
   // The shift scenes: played when a stone is stepped on, they change the song
   // with the age.

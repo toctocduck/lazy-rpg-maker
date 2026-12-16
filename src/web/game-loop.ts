@@ -25,6 +25,7 @@ import {
   pickKey,
   resumeFrom,
   startOpening,
+  pressKey,
   talk,
   type GameState
 } from '../shared/game'
@@ -254,10 +255,14 @@ export class GameLoop {
       if (state.journalOpen) closeJournal(state)
       else openJournal(state, project)
     }
-    if (this.talkQueued || sample.talk) {
+    if (this.talkQueued) {
       this.talkQueued = false
       talk(state, project)
     }
+    // A controller has one button for all of it, and no keyboard to reach the
+    // windows with: the open window takes the press first.
+    if (sample.talk) pressKey(state, project, 'act')
+    if (sample.back) pressKey(state, project, 'back')
     advance(state, project, sample.input, seconds)
     drawScene(context, project, state, {
       cols: this.cols,

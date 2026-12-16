@@ -143,7 +143,10 @@ export const MOVES_RULES: MovesRule[] = ['land', 'water', 'both', 'still']
  */
 export type TerrainRule = 'any' | 'land' | 'water' | 'building'
 
-export const RIDE_SPEEDS = [1.5, 2, 3]
+// The speeds a mount may go, in walking paces. The last one is the city two: a
+// scooter and a courier bike are faster than a gallop, and the field has to be
+// able to show what they were given.
+export const RIDE_SPEEDS = [1.5, 2, 3, 4]
 
 /** What a horse goes like before anybody changes it. */
 export const DEFAULT_RIDE: Ride = { speed: 2, floats: false }
@@ -1217,7 +1220,7 @@ export const COMBAT_SYSTEMS: Record<CombatKind, CombatSystem> = {
       'The action key swings the blade at the cell in front: two blows and the creature falls.',
       'Walking past an angry creature costs a heart; standing still turns the blow away and the creature steps back.'
     ],
-    parts: ['A creature with a fight scene', 'Hearts, or nothing can hurt the hero'],
+    parts: ['A creature marked as a fighter', 'Hearts, or nothing can hurt the hero'],
     sprite: 'weapon',
     playable: true,
     scene: false
@@ -3325,7 +3328,10 @@ export function checkProject(project: Project): Issue[] {
     }
     if (quest.kind === 'fight') {
       const target = everybody.find((one) => one.id === quest.targetId)
-      if (!target || !target.battleSceneId) {
+      // A foe is met on its battle scene in the turn styles, and in the open in
+      // the style with a blade, where the fight is the creature on the map.
+      const openFight = project.combat.kind === 'action-items' && target?.fighter === true
+      if (!target || !(target.battleSceneId || openFight)) {
         issues.push({
           level: 'info',
           key: 'quest-no-fight',

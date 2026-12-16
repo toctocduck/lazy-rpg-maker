@@ -2983,7 +2983,7 @@ async function run(language, port, expected) {
       `${expected.lang}: it says how fast, and that it does not float`,
       (await page.evaluate(
         '(() => { const speed = [...document.querySelectorAll("#card select")].find((entry) => entry.dataset.field === "Ride speed"); const floats = [...document.querySelectorAll("#card input")].find((entry) => entry.dataset.field === "Ride floats"); return speed && floats ? speed.options.length + "/" + floats.checked : "none" })()'
-      )) === '3/false'
+      )) === '4/false'
     )
     await page.evaluate(
       '(() => { const node = [...document.querySelectorAll("#card input")].find((entry) => entry.dataset.field === "Ride"); node.checked = false; node.dispatchEvent(new Event("change")) })()'
@@ -4180,7 +4180,7 @@ async function runCardteller(port) {
     await page.evaluate('document.querySelector(".view[data-view=world] .view-back").click()')
     await sleep(400)
 
-    // Rules: turn fights, and the Checks tab has nothing to say.
+    // Rules: a blade in the open, and the Checks tab has nothing to say.
     await page.evaluate('document.getElementById("rules").click()')
     await sleep(500)
     await page.evaluate('document.querySelector(".view[data-view=rules] .rules-tabs [data-tab=checks]").click()')
@@ -4194,20 +4194,24 @@ async function runCardteller(port) {
     await page.evaluate('document.querySelector(".view[data-view=rules] .view-back").click()')
     await sleep(400)
 
-    // The autosave carries the two ages, the stones and the three songs.
+    // The autosave carries the two ages, the stones and the two songs, and the
+    // fight is met in the open: no battle scene in the file.
     const draft = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
       'cardteller: the autosave carries the two ages, the stones and the songs',
       draft.places.length === 3 &&
         draft.places[0].portals.filter((p) => p.kind === 'teleport').length === 2 &&
         draft.places[1].portals.filter((p) => p.kind === 'teleport').length === 2 &&
-        draft.music.songs.length === 3 &&
+        draft.music.songs.length === 2 &&
+        draft.combat.kind === 'action-items' &&
+        draft.scenes.every((s) => s.kind !== 'battle') &&
         draft.quests.length === 2 &&
         draft.scenes.filter((s) => s.kind === 'story').length === 2,
       JSON.stringify({
         places: draft.places.length,
         stones: draft.places[0].portals.filter((p) => p.kind === 'teleport').length,
-        songs: draft.music.songs.length
+        songs: draft.music.songs.length,
+        combat: draft.combat.kind
       })
     )
 

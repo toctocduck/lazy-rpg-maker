@@ -111,6 +111,7 @@ import {
   pauseChoose,
   pauseEntries,
   pauseKey,
+  pressKey,
   pickConfirm,
   pickKey,
   pickRows,
@@ -1331,7 +1332,8 @@ describe('the controller', () => {
       right: false,
       talk: false,
       bag: false,
-      menu: false
+      menu: false,
+      back: false
     })
     // A pad with a Y button asks for the bag; the A button still talks.
     expect(readPad(pad([0, 0], [3])).bag).toBe(true)
@@ -1340,6 +1342,8 @@ describe('the controller', () => {
     const start = readPad(pad([0, 0], [9]))
     expect(start.menu).toBe(true)
     expect(start.talk).toBe(false)
+    // B is the way back, and it is a press of its own, not the bag.
+    expect(readPad(pad([0, 0], [1]))).toMatchObject({ back: true, bag: false, talk: false })
   })
 
   it('merges keyboard and pad, and fires talk only once per press', () => {
@@ -4488,6 +4492,12 @@ describe('the hour of the world', () => {
     advance(state, project, NO_INPUT, 0.1, morning)
     expect(Math.round(state.minutes)).toBe(7 * 60 + 5)
     expect(currentPhase(state)).toBe('morning')
+    // Midnight of the machine is midnight: the day of the world turns with the
+    // date of the computer, or a farm on that clock would never grow.
+    expect(state.day).toBe(2)
+    // The same date twice turns nothing twice.
+    advance(state, project, NO_INPUT, 0.1, new Date(2024, 0, 2, 9, 0, 0, 0))
+    expect(state.day).toBe(2)
   })
 
   it('does not move when the world has no clock', () => {
@@ -4935,6 +4945,27 @@ describe('the slots, the menu and the files', () => {
     expect(state.pause).toBeNull()
     expect(state.bagOpen).toBe(true)
     closeBag(state)
+  })
+
+  it('takes a controller press into the window that is open', () => {
+    const project = harbourProject()
+    const state = createState(project)
+    startWorld(state, project)
+    // The menu of the game: A chooses, B goes back.
+    expect(openPause(state, project)).toBe(true)
+    state.pause = { index: pauseEntries(state, project).indexOf('bag') }
+    expect(pressKey(state, project, 'act')).toBe(true)
+    expect(state.pause).toBeNull()
+    expect(state.bagOpen).toBe(true)
+    // The bag: B shuts it, and the world is back under the hero.
+    expect(pressKey(state, project, 'back')).toBe(true)
+    expect(state.bagOpen).toBe(false)
+    // In the open world B does nothing at all.
+    expect(pressKey(state, project, 'back')).toBe(false)
+    // And the pad's one back button closes the menu too.
+    openPause(state, project)
+    expect(pauseKey(state, project, 'KeyI')).toBe(true)
+    expect(state.pause).toBeNull()
   })
 
   it('saves where the player pointed, and loads it back', () => {

@@ -122,6 +122,42 @@ describe('the fight in the open', () => {
     expect(foeOf(state, slime.id).points).toBe(0)
   })
 
+  it('closes a fight errand the moment the fighter falls', () => {
+    const project = open()
+    const slime = creature(project)
+    project.quests = [
+      {
+        id: 'q1',
+        name: 'The slime in the field',
+        kind: 'fight',
+        giverId: 'c-farmer',
+        targetId: slime.id,
+        itemId: null,
+        count: 1,
+        col: 0,
+        row: 0,
+        offer: [],
+        remind: [],
+        done: [],
+        reward: null,
+        chainId: null
+      }
+    ]
+    // No battle scene played and no end of scene: the last blow is the end of
+    // the errand, the way it is in the games this style comes from.
+    const taken = createState(project)
+    taken.quests.q1 = 'active'
+    foeOf(taken, slime.id).points = 1
+    talk(taken, project)
+    expect(taken.quests.q1).toBe('ready')
+
+    // An errand still waiting to be offered is not touched by a stray blow.
+    const waiting = createState(project)
+    foeOf(waiting, slime.id).points = 1
+    talk(waiting, project)
+    expect(waiting.quests.q1).toBeUndefined()
+  })
+
   it('frees the cell of a fallen creature, and leaves the others alone', () => {
     const project = open()
     const state = createState(project)

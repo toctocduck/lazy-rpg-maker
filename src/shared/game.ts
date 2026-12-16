@@ -383,6 +383,12 @@ export interface GameState {
   /** Which day of the world it is: the first morning is day one. */
   day: number
   /**
+   * The day of the wall clock that was last seen, when the world follows the
+   * machine. It is how midnight is noticed without asking the page for a timer:
+   * the date changes, and the day of the world turns with it.
+   */
+  clockDay: string | null
+  /**
    * What is left of the energy of the day: tilling, watering and harvesting
    * spend it, a night gives it back. Zero when the project has no energy rule.
    */
@@ -558,6 +564,7 @@ export function createState(
     quests: {},
     minutes: project.time.startHour * 60,
     day: 1,
+    clockDay: null,
     energy: farmOf(project).energy,
     crops: {},
     tilled: [],
@@ -1190,6 +1197,9 @@ export function pauseKey(state: GameState, project: Project, code: string): bool
       return true
     case 'Escape':
     case 'KeyM':
+    // The pad on the glass has one button for the bag and for going back: in
+    // the menu it closes, in the world it opens the bag.
+    case 'KeyI':
       closePause(state)
       return true
     default:
@@ -1567,6 +1577,16 @@ export function advanceClock(
     return
   }
   const now = wall ?? new Date()
+  // Midnight of the machine is midnight all the same: a farm that counts its
+  // days has to see the date change, or its field would never grow while the
+  // player keeps the clock of the computer.
+  const key = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`
+  const turnsAtMidnight = farmOf(project).enabled ? farmOf(project).midnight : true
+  if (!state.clockDay) state.clockDay = key
+  else if (state.clockDay !== key) {
+    state.clockDay = key
+    if (turnsAtMidnight) nextDay(state, project, false)
+  }
   state.minutes =
     now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60 + now.getMilliseconds() / 60000
 }
@@ -2696,6 +2716,12 @@ function strike(state: GameState, project: Project): boolean {
   if (foe.points <= 0) {
     foe.points = 0
     foe.fallen = true
+    // A creature that falls in the open is a foe dealt with, exactly as a battle
+    // scene that has played out: the errands that named it are ready to close.
+    for (const quest of project.quests) {
+      if (quest.kind !== 'fight' || questStateOf(state, quest) !== 'active') continue
+      if (quest.targetId === who.id) state.quests[quest.id] = 'ready'
+    }
   }
   return true
 }
@@ -3489,6 +3515,26 @@ function endFight(state: GameState, project: Project): void {
  * The talk key does two things: opens the dialogue with whoever is in front,
  * or moves the open one along. Returns true when something happened.
  */
+/**
+ * One press of the action button, from a controller: the window that is open
+ * takes it first, and only the open world goes on to the action key. The keys of
+ * a keyboard reach the same windows through their own door, so a player with a
+ * pad is not a player with half a game.
+ */
+export function pressKey(state: GameState, project: Project, action: 'act' | 'back'): boolean {
+  const code = action === 'act' ? 'Enter' : 'Escape'
+  // The maker of heroes is a screen of its own, and it has no way back: a new
+  // game has to end somewhere.
+  if (state.creator) return action === 'act' ? creatorKey(state, project, code) : false
+  if (state.bagOpen) return bagKey(state, project, code)
+  if (state.pause) return pauseKey(state, project, code)
+  if (state.pick) return pickKey(state, project, code)
+  if (state.journalOpen) return journalKey(state, project, code)
+  if (state.menu) return action === 'act' ? menuConfirm(state, project) : false
+  if (action === 'back') return false
+  return talk(state, project)
+}
+
 export function talk(state: GameState, project: Project): boolean {
   // A question with two answers owns the action key: the press confirms the one
   // the player picked. Without this the answer never comes back to the engine,

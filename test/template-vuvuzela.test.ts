@@ -91,9 +91,8 @@ describe('Cardteller of the Year template', () => {
     const now = project.places[0]
     expect(now.characters.some((one) => one.kind === 'chest')).toBe(false)
     const golem = past.characters.find((one) => one.kind === 'golem')
-    expect(golem?.battleSceneId).toBe('battle1')
-    expect(golem?.combatSheetId).toBe('sheet-beast')
-    expect(project.assets[0].png.startsWith('data:image/png;base64,')).toBe(true)
+    expect(golem?.fighter).toBe(true)
+    expect(golem?.battleSceneId).toBeNull()
   })
 
   it('has two errands from two givers: fetch the key, beat the golem', () => {
@@ -108,24 +107,22 @@ describe('Cardteller of the Year template', () => {
     expect(fight?.reward?.itemId).toBe('i2')
   })
 
-  it('wires the golem to the battle scene, which has a cast with a sprite', () => {
+  it('fights in the open: no battle scene, the golem stands on the road', () => {
     const project = world()
-    const battle = project.scenes.find((s) => s.id === 'battle1')
-    expect(battle?.kind).toBe('battle')
-    expect(battle?.song).toBe('song-battle')
-    const cast = new Set(
-      battle?.steps.filter((s) => 'characterId' in s).map((s) => (s as { characterId: string }).characterId)
-    )
-    expect([...cast]).toEqual(['c-golem'])
+    expect(project.scenes.some((s) => s.kind === 'battle')).toBe(false)
+    expect(project.combat.kind).toBe('action-items')
+    // A fighter is what the open style needs; the errand closes when it falls.
+    const golem = project.places[1].characters.find((one) => one.kind === 'golem')
+    expect(golem?.fighter).toBe(true)
+    expect(project.assets).toEqual([])
   })
 
-  it('has three songs: present, past and battle, with the present as default', () => {
+  it('has two songs: present and past, with the present as default', () => {
     const project = world()
     expect(project.music.defaultSongId).toBe('song-present')
-    expect(project.music.songs.map((s) => s.id)).toEqual(['song-present', 'song-past', 'song-battle'])
+    expect(project.music.songs.map((s) => s.id)).toEqual(['song-present', 'song-past'])
     expect(project.music.songs[1].tracks[0].scale).toBe('minor')
     expect(findHero(project)).not.toBeNull()
-    expect(project.combat.kind).toBe('turn-types')
     expect(project.rules.health).toBe('hearts')
   })
 
