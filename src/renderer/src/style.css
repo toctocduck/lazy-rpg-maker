@@ -104,10 +104,12 @@ input[type='checkbox'] {
   flex: 0 0 auto;
 }
 
+/* The mascot carries its own colours: it is the same drawing as the icon, so it
+   must not take the colour of the theme. */
 .brand .mark {
   width: 20px;
   height: 20px;
-  fill: var(--mint);
+  flex: none;
 }
 
 .brand .name {

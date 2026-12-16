@@ -1,14 +1,14 @@
-// Makes the icon of the maker: a portrait of the hero drawn on a 16 by 16
-// board, written as a PNG by hand, and the same drawing becomes the Android
-// launcher.
+// Makes the icon of the maker: the mascot, a yellow ball with two closed eyes,
+// drawn on a 16 by 16 board, written as a PNG by hand, and the same drawing
+// becomes the Android launcher.
 //
 // Node can deflate (zlib), and a PNG is just a header, compressed rows and a
 // checksum per chunk. That is all it takes to ship an icon that builds on any
 // machine, with no ImageMagick to install.
 //
 // The drawing is a table of glyphs, one character per cell, and every glyph
-// maps to a colour of src/shared/palette.ts. A portrait instead of a village
-// because an icon has to survive at 48 pixels: a head and a pair of shoulders
+// maps to a colour of src/shared/palette.ts. A ball instead of a scene because
+// an icon has to survive at 48 pixels: one round shape, two lids and a mouth
 // still read there, a house, a tree and a road turn into a smudge.
 //
 //   node scripts/crea-icona.mjs             writes build/ and android/
@@ -47,30 +47,28 @@ function colour(name) {
 }
 
 /**
- * The hero: hair on top and down both sides, a red headband across the crown,
- * two rows of eyes, a mouth, the neck and the tunic of the shoulders. The
- * fringe is short in the middle so the forehead shows, which is what keeps the
- * face from looking like a helmet; the headband puts one warm colour in a
- * drawing that is otherwise brown, skin and blue, and the tunic darkens on its
- * outer edge so the shoulders have a rim instead of ending flat.
+ * The mascot: a yellow ball, wider than it is tall, with two half circles for
+ * eyes and a small mouth. It has to read at 48 pixels, so it is three shapes
+ * and two colours: the ball, the two lids, the mouth. Nothing else, because
+ * anything else is a smudge at launcher size.
  */
 const ART = [
   '................',
-  '....hhhhhhhh....',
-  '...rrrrrrrrrr...',
-  '...hhhhhhhhhh...',
-  '...hhhsssshhh...',
-  '...hssssssssh...',
-  '...hseesseesh...',
-  '...hseesseesh...',
-  '...hssssssssh...',
-  '...hsssmssssh...',
-  '....ssssssss....',
-  '..ttttsssstttt..',
-  '.BttttttttttttB.',
-  'BttttttttttttttB',
-  'BttttttttttttttB',
-  'BttttttttttttttB'
+  '................',
+  '.....yyyyyy.....',
+  '...yyyyyyyyyy...',
+  '..yyyyyyyyyyyy..',
+  '.yyyyyyyyyyyyyy.',
+  '.yyyyyyyyyyyyyy.',
+  '.yyeeeeyyeeeeyy.',
+  '.yyyeeyyyyeeyyy.',
+  '.yyyyyyyyyyyyyy.',
+  '.yyyyyyeeyyyyyy.',
+  '.yyyyyyyyyyyyyy.',
+  '..yyyyyyyyyyyy..',
+  '...yyyyyyyyyy...',
+  '................',
+  '................',
 ]
 
 /**
@@ -80,13 +78,8 @@ const ART = [
  * that).
  */
 const LEGEND = {
-  h: 'woodDark',
-  s: 'skin',
-  e: 'ink',
-  m: 'ink',
-  t: 'tunic',
-  B: 'tunicDark',
-  r: 'roof'
+  y: 'petalYellow',
+  e: 'ink'
 }
 
 const cells = ART.map((row, cy) => {

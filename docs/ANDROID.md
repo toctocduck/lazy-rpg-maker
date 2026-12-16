@@ -183,7 +183,8 @@ npm run test:web       # headless Chromium smoke test (playwright)
   the same 16 by 16 grid as the app art, in the colours of
   `src/shared/palette.ts`: the desktop `build/icon.png` at 512, the launcher at
   every density in `android/app/src/main/res/mipmap-*`, and the adaptive
-  foreground as the hero alone, transparent outside, over the dark set in
+  foreground as the mascot alone (the yellow ball with the closed eyes),
+  transparent outside, over the dark set in
   `values/ic_launcher_background.xml`. Re-run it after touching the palette;
   `npm run dist:linux` and `dist:win` run it for you.
 - The icon is 16 cells of drawing blown up with no filtering, so it stays sharp
