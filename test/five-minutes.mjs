@@ -64,22 +64,6 @@ const act = async (label, run) => {
 const click = (selector, label = selector) =>
   act(`click ${label}`, () => page.click(selector))
 
-const clickText = (scope, pattern, label = pattern) =>
-  act(`click ${label}`, async () => {
-    const ok = await page.evaluate(
-      ([where, text]) => {
-        const found = [...document.querySelectorAll(where)].find((one) =>
-          new RegExp(text, 'i').test(one.textContent || '')
-        )
-        if (!found) return false
-        found.click()
-        return true
-      },
-      [scope, pattern]
-    )
-    if (!ok) throw new Error(`nothing matching ${pattern} in ${scope}`)
-  })
-
 /** Types into a field and lets the program hear it, the way a person's hands do. */
 const typeInto = (selector, text, label = selector) =>
   act(`type into ${label}`, async () => {
@@ -114,14 +98,14 @@ await typeInto('#quest-body .triple input', 'Porta 3 funghi a Nonna -> 10 monete
 const lineProblems = await page.evaluate(() =>
   [...document.querySelectorAll('#quest-body .quest-preview .error')].map((one) => one.textContent)
 )
-const creates = await page.evaluate(
-  () => document.querySelectorAll('#quest-body .quest-preview button').length
-)
-// Each thing the line could not find, made with one click, in the order the
-// problems are read: the thing, the money, the person.
-for (const label of ['Funghi', 'Monete', 'Nonna']) {
-  await clickText('#quest-body .quest-preview button', `Create “${label}”`, `Create "${label}"`)
-}
+const offers = await page.evaluate(() => ({
+  buttons: document.querySelectorAll('#quest-body .quest-preview button').length,
+  label: document.querySelector('#quest-body .quest-preview .quest-makes button')?.textContent ?? '',
+  list: document.querySelector('#quest-body .quest-preview .quest-makes p')?.textContent ?? ''
+}))
+// Everything the line could not find, made in one click: the button says how
+// many, and the line above it says which.
+await click('#quest-body .quest-preview .quest-makes button', offers.label)
 const afterMaking = await page.evaluate(() => ({
   problems: document.querySelectorAll('#quest-body .quest-preview .error').length,
   ready: !document.querySelector('#quest-body .triple button').disabled
@@ -150,7 +134,7 @@ const report = {
   actions,
   lineProblems,
   madeFromLine: afterMaking,
-  offersToMake: creates,
+  offersToMake: offers,
   quest: quest && {
     kind: quest.kind,
     itemId: quest.itemId,

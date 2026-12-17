@@ -632,6 +632,18 @@ button.tool.active {
   color: var(--danger);
 }
 
+/* What the line asked for and the world is missing: the list, and one button. */
+.quest-makes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 0;
+}
+
+.quest-makes p {
+  margin: 0;
+}
+
 /* The archetypes: one line of what an errand can be, and one of them is chosen. */
 .quest-kinds {
   display: flex;

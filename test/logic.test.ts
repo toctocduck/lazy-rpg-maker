@@ -1034,11 +1034,15 @@ describe('a project that begins', () => {
     expect(hero.kind).toBe('hero')
     expect([hero.x, hero.y]).toEqual([10, 7])
     expect(project.title.menu).toBe(false)
-    // Nothing of the example village comes along: no errand, no portal, no chest.
+    // Nothing of the example village comes along: no errand, no portal, no chest,
+    // and nothing the maker did not ask for — no thing in the bag, no money.
     expect(project.quests).toEqual([])
     expect(here(project).portals).toEqual([])
     expect(project.flags).toEqual([])
     expect(here(project).characters.some((one) => one.kind === 'chest')).toBe(false)
+    expect(project.items).toEqual([])
+    expect(project.coins.currencies).toEqual([])
+    expect(project.coins.enabled).toBe(false)
   })
 
   it('never leaves a nameless game', () => {

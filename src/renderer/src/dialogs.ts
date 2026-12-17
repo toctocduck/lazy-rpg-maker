@@ -3349,8 +3349,8 @@ export interface QuestHandlers {
   remove(id: string): void
   change(id: string, patch: Partial<Quest>): void
   openWizard(): void
-  /** Makes the person, the thing or the money a line asked for and did not find. */
-  makeMissing(what: { kind: 'character' | 'item' | 'currency'; name: string }): void
+  /** Makes the people, the things and the money a line asked for and did not find. */
+  makeMissing(what: Array<{ kind: 'character' | 'item' | 'currency'; name: string }>): void
 }
 
 function rewardName(project: Project, reward: QuestReward | null): string {
@@ -3417,17 +3417,28 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
     const read = parseQuestLine(typed, project, freeGiverId(project))
     const built = read.quest
     if (!built) {
+      // What the line asked for and the world does not have yet is made here, in
+      // one click: a person reads the three complaints once and answers them
+      // together, not three times.
+      const missing: Array<{ kind: 'character' | 'item' | 'currency'; name: string }> = []
       for (const problem of read.problems) {
         preview.append(make('p', 'error small-text', problem.text))
-        // What the line asked for and the world does not have yet is one click
-        // away, here, instead of a trip to another tab.
-        const makes = problem.makes
-        if (makes) {
-          const create = button('ghost small fix', t('Create “{name}”', { name: makes.name }))
-          // The view comes back with the line still in it, read again.
-          create.addEventListener('click', () => handlers.makeMissing(makes))
-          preview.append(create)
-        }
+        if (problem.makes) missing.push(problem.makes)
+      }
+      if (missing.length) {
+        const names = missing.map((one) => one.name)
+        const asks = make('div', 'quest-makes')
+        asks.append(make('p', 'muted small-text', t('The world is missing {names}.', { names: names.join(', ') })))
+        const create = button(
+          'ghost small fix',
+          missing.length === 1
+            ? t('Create “{name}”', { name: names[0] })
+            : t('Create all ({n})', { n: missing.length })
+        )
+        // The view comes back with the line still in it, read again.
+        create.addEventListener('click', () => handlers.makeMissing(missing))
+        asks.append(create)
+        preview.append(asks)
       }
       makeIt.disabled = true
       return

@@ -527,68 +527,72 @@ const questHandlers: QuestHandlers = {
   openWizard() {
     openQuestWizard(state.project, questHandlers)
   },
-  makeMissing(what) {
+  makeMissing(list) {
     const project = state.project
-    const name = what.name.trim().slice(0, 40)
-    if (what.kind === 'item') {
-      // The thing the sentence asked for, with the plain shape of a thing: an
-      // icon, a line when it is used, nothing when it is picked up.
-      begin(t('Added {name}', { name }))
-      let n = project.items.length + 1
-      while (project.items.some((item) => item.id === `i${n}`)) n += 1
-      project.items.push({
-        id: `i${n}`,
-        name: name || t('Item {n}', { n }),
-        icon: 'leaf',
-        pocket: 'bag',
-        effect: 'nothing',
-        lines: [],
-        start: 0,
-        job: 'none',
-        plants: null,
-        days: 1,
-        price: 0
-      })
-      state.history.commit(project)
-      buildQuests(project, questHandlers)
-      scheduleSave()
-      showToast(t('{name} is in the bag list.', { name }))
-      return
+    if (!list.length) return
+    // One step, whatever the sentence asked for: what it named is made together,
+    // so one undo takes it all back.
+    begin(t('Made {n} things', { n: list.length }))
+    const made: string[] = []
+    let person: string | null = null
+    for (const what of list) {
+      const name = what.name.trim().slice(0, 40)
+      if (what.kind === 'item') {
+        // The thing the sentence asked for, with the plain shape of a thing: an
+        // icon, a line when it is used, nothing when it is picked up.
+        let n = project.items.length + 1
+        while (project.items.some((item) => item.id === `i${n}`)) n += 1
+        const shown = name || t('Item {n}', { n })
+        project.items.push({
+          id: `i${n}`,
+          name: shown,
+          icon: 'leaf',
+          pocket: 'bag',
+          effect: 'nothing',
+          lines: [],
+          start: 0,
+          job: 'none',
+          plants: null,
+          days: 1,
+          price: 0
+        })
+        made.push(shown)
+      } else if (what.kind === 'currency') {
+        // Money, switched on by the sentence that pays in it.
+        let n = project.coins.currencies.length + 1
+        while (project.coins.currencies.some((entry) => entry.id === `c${n}`)) n += 1
+        const shown = name || t('Coin {n}', { n })
+        project.coins.enabled = true
+        project.coins.currencies.push({
+          id: `c${n}`,
+          name: shown,
+          symbol: (name || '¤').slice(0, 1).toUpperCase(),
+          start: 0
+        })
+        made.push(shown)
+      } else {
+        // Somebody with that name, beside the hero: the sentence named them, so
+        // the world gets them. A farmer is the plain person of this app.
+        const cell = freeCellBesideHero(project)
+        const created = placeCharacter(project, 'farmer', cell.col, cell.row)
+        created.name = name
+        person = created.id
+        made.push(created.name)
+      }
     }
-    if (what.kind === 'currency') {
-      // Money, switched on by the sentence that pays in it.
-      begin(t('Added {name}', { name }))
-      let n = project.coins.currencies.length + 1
-      while (project.coins.currencies.some((entry) => entry.id === `c${n}`)) n += 1
-      project.coins.enabled = true
-      project.coins.currencies.push({
-        id: `c${n}`,
-        name: name || t('Coin {n}', { n }),
-        symbol: (name || '¤').slice(0, 1).toUpperCase(),
-        start: 0
-      })
-      state.history.commit(project)
-      buildQuests(project, questHandlers)
-      scheduleSave()
-      showToast(t('{name} is the money of this world.', { name }))
-      return
-    }
-    if (what.kind === 'character') {
-      // Somebody with that name, beside the hero: the sentence named them, so the
-      // world gets them. A farmer is the plain person of this app.
-      begin(t('Added {name}', { name: what.name }))
-      const cell = freeCellBesideHero(project)
-      const created = placeCharacter(project, 'farmer', cell.col, cell.row)
-      created.name = what.name.trim().slice(0, 40)
-      state.history.commit(project)
-      select(created.id)
-      syncStatus()
-      editor.requestDraw()
-      buildQuests(project, questHandlers)
-      scheduleSave()
-      showToast(t('{name} is on the map.', { name: created.name }))
-      return
-    }
+    state.history.commit(project)
+    if (person) select(person)
+    syncStatus()
+    editor.requestDraw()
+    buildQuests(project, questHandlers)
+    scheduleSave()
+    const last = made[made.length - 1]
+    const words = made.length === 1 ? last : `${made.slice(0, -1).join(', ')} and ${last}`
+    showToast(
+      made.length === 1
+        ? t('{name} is in the world. Go on with the line.', { name: words })
+        : t('{names} are in the world. Go on with the line.', { names: words })
+    )
   }
 }
 
