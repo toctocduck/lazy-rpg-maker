@@ -2043,6 +2043,16 @@ function openCharacterMenu(who: Character, at: { x: number; y: number }): void {
   const items: MenuItem[] = []
 
   if (who.kind !== 'hero') {
+    // An errand starts at the person it belongs to: the panel opens already
+    // knowing who asks.
+    const errand = state.project.quests.find((quest) => quest.giverId === who.id)
+    items.push({
+      label: errand ? t('Their errand') : t('Give them an errand'),
+      hint: errand
+        ? t('{name} already gives one; another would never be heard.', { name: errand.name })
+        : t('Two answers, and it is made.'),
+      run: () => openQuestWizard(state.project, questHandlers, who.id)
+    })
     items.push({
       label: who.conversationId ? t('The conversation') : t('Write the conversation'),
       run: () => openConversation(who.id)

@@ -2925,6 +2925,39 @@ async function run(language, port, expected) {
         expected.farmer &&
         (await page.evaluate('document.querySelectorAll(\'[data-act="duplicate-character"]\').length')) === 1
     )
+    // --- An errand starts at the person: the menu of who stands there
+    await shiftF10()
+    await sleep(350)
+    const errandMenu = JSON.parse(
+      await page.evaluate(
+        `JSON.stringify([...document.querySelectorAll('[data-menu="open"] .context-item')].map((one) => one.textContent))`
+      )
+    )
+    check(
+      `${expected.lang}: a person in the world is given an errand from their menu`,
+      errandMenu.length === 4 && errandMenu.some((one) => /errand/i.test(one)),
+      JSON.stringify(errandMenu)
+    )
+    await page.evaluate(
+      `[...document.querySelectorAll('[data-menu="open"] .context-item')].find((one) => /errand/i.test(one.textContent)).click()`
+    )
+    await sleep(450)
+    const fromMenu = JSON.parse(
+      await page.evaluate(`JSON.stringify({
+        open: !document.getElementById('quest-wizard-overlay').classList.contains('hidden'),
+        giver: document.querySelector('#quest-wizard-body select')?.selectedOptions[0]?.textContent ?? ''
+      })`)
+    )
+    check(
+      `${expected.lang}: the panel opens on that person, with the archetype chosen`,
+      fromMenu.open && /farmer/i.test(fromMenu.giver),
+      JSON.stringify(fromMenu)
+    )
+    await page.evaluate(
+      'document.querySelector("#quest-wizard-body .row.end button.ghost").click()'
+    )
+    await sleep(300)
+
     const countBefore = await characterCount()
     const farmersBefore = JSON.parse(
       readFileSync(join(app.userData, 'draft.json'), 'utf8')
