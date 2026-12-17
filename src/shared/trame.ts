@@ -38,7 +38,7 @@ export const STORY_KIND_LABEL: Record<StoryKind, string> = {
   node: 'What is said',
   flag: 'Flags',
   quest: 'Errands',
-  scene: 'Scenes',
+  scene: 'Cutscenes',
   prop: 'Props'
 }
 

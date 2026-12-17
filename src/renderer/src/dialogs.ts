@@ -961,14 +961,14 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
     list.append(node)
   }
 
-  const add = button('ghost small', t('New scene'))
+  const add = button('ghost small', t('New cutscene'))
   add.addEventListener('click', handlers.addScene)
   list.append(add)
 
   const scene = project.scenes.find((entry) => entry.id === openSceneId)
   if (!scene) {
     detail.append(
-      make('p', 'muted', t('No scenes yet. A scene is a cutscene: steps played in order.'))
+      make('p', 'muted', t('No cutscenes yet: a cutscene is the steps played in order.'))
     )
     return
   }
@@ -988,7 +988,7 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
   song.dataset.act = 'pick-scene-song'
   song.addEventListener('click', () => handlers.pickSceneSong(scene.id))
 
-  const remove = button('danger small', t('Delete the scene'))
+  const remove = button('danger small', t('Delete the cutscene'))
   remove.addEventListener('click', () => handlers.removeScene(scene.id))
 
   const kind = selectOf(
@@ -998,10 +998,10 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
   kind.addEventListener('change', () => handlers.setSceneKind(scene.id, kind.value as SceneKind))
 
   detail.append(
-    field(t('Name'), name, 'The name of the scene'),
-    field(t('What kind of scene'), kind),
-    field(t('Transition of the scene'), transition),
-    field(t('Music of the scene'), song),
+    field(t('Name'), name, 'The name of the cutscene'),
+    field(t('What kind of cutscene'), kind),
+    field(t('The transition'), transition),
+    field(t('The music'), song),
     remove
   )
   if (scene.kind === 'battle') {
@@ -1010,7 +1010,7 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
         'p',
         'muted',
         t(
-          'A battle scene starts when the hero talks to a foe. Choose it in the character card, under Fight scene.'
+          'A battle cutscene starts when the hero talks to a foe. Choose it in the character card, under Fight cutscene.'
         )
       )
     )
@@ -1768,9 +1768,9 @@ export function issueText(issue: Issue): string {
     case 'scene-unused':
       return t('The scene {name} is not used by any portal.', issue.values)
     case 'combat-no-scene':
-      return t('{name} plays in a battle scene, and there is none yet.', issue.values)
+      return t('{name} plays in a battle cutscene, and there is none yet.', issue.values)
     case 'combat-none-with-battle-scene':
-      return t('{name} is a battle scene, but this world has no fighting.', issue.values)
+      return t('{name} is a battle cutscene, but this world has no fighting.', issue.values)
     case 'combat-without-hearts':
       return t('{name} needs something that can hurt the hero, but health is off.', issue.values)
     case 'encounters-not-playable':
@@ -1784,9 +1784,9 @@ export function issueText(issue: Issue): string {
         'Trainer sightlines are on, but only the turn-based fighting plays them: pick "Turns, types and capture", or turn the sightlines off.'
       )
     case 'sight-no-trainers':
-      return t('Trainer sightlines are on, but no character has a battle scene to start.')
+      return t('Trainer sightlines are on, but no character has a battle cutscene to start.')
     case 'battle-without-fighters':
-      return t('The battle scene {name} has no characters in it.', issue.values)
+      return t('The battle cutscene {name} has no characters in it.', issue.values)
     case 'battle-sprite-missing':
       return t('{name} fights in {scene} and has no combat sprite.', issue.values)
     case 'title-twice':
@@ -2262,7 +2262,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
         make(
           'p',
           'muted',
-          t('The fight plays in the scene {name}. Edit it in the Scenes window.', {
+          t('The fight plays in the cutscene {name}. Edit it in the Cutscenes window.', {
             name: battles[0].name
           })
         )
@@ -2438,7 +2438,7 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       make(
         'p',
         'muted',
-        t('The opening scene is {name}. Edit it in the Scenes window.', {
+        t('The opening cutscene is {name}. Edit it in the Cutscenes window.', {
           name: opening.name
         })
       )

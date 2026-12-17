@@ -622,8 +622,8 @@ its song starts with the cut rather than when the battle screen has arrived.
 
 ## 9. Cutscenes
 
-*Cutscenes* is the list of scenes. A scene is a list of steps played in order,
-each with its own length in seconds.
+*Cutscenes* is the list of cutscenes. A cutscene is a list of steps played in
+order, each with its own length in seconds.
 
 | Step | What it does |
 | --- | --- |
@@ -640,19 +640,19 @@ each with its own length in seconds.
 | **A picture** | a PNG of the project, filling the frame (see [below](#92-pictures)) |
 | **Change the music** | changes the song from this step on |
 
-A scene never rewrites the world: what it makes appear, disappear or grow is put
-back when it ends. A walk is the exception, because a walk is meant to change
-where someone is. The music comes back with it: a scene borrows the tune, and when
-it ends the place the player is standing in plays its own song again — a place
-with no song of its own gets back the one that was playing before the scene, and a
-place that asked for silence stays silent. A battle is the case that shows it: the
+A cutscene never rewrites the world: what it makes appear, disappear or grow is
+put back when it ends. A walk is the exception, because a walk is meant to change
+where someone is. The music comes back with it: a cutscene borrows the tune, and
+when it ends the place the player is standing in plays its own song again — a place
+with no song of its own gets back the one that was playing before the cutscene, and
+a place that asked for silence stays silent. A battle is the case that shows it: the
 battle music belongs to the engagement, and the room is itself again afterwards.
 
-Steps can be grouped and folded, and copied from one scene to another.
+Steps can be grouped and folded, and copied from one cutscene to another.
 
-### 9.1 Kinds of scene
+### 9.1 Kinds of cutscene
 
-A scene has a kind, and the window says which:
+A cutscene has a kind, and the window says which:
 
 | Kind | When it plays |
 | --- | --- |
@@ -664,7 +664,7 @@ The same three are written as *story*, *battle* and *title* in the project file.
 
 ### 9.2 Pictures
 
-A scene can be made of pictures: PNG files of any size, imported from the disk
+A cutscene can be made of pictures: PNG files of any size, imported from the disk
 and carried inside the project as data, so the exported game is still one file.
 
 - a world holds up to forty pictures; the import measures the file from its own

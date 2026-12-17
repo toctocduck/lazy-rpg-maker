@@ -640,7 +640,7 @@ export function talkFields(
   )
   fight.addEventListener('change', () => handlers.setBattleScene(selected.id, fight.value || null))
   if (!inTheOpen) {
-    container.append(label(t('Fight scene'), fight))
+    container.append(label(t('Fight cutscene'), fight))
     if (selected.battleSceneId) {
       note(container, t('Talking to this one starts the fight instead of a conversation.'))
     } else if (!battles.length) {
@@ -1347,7 +1347,7 @@ export function renderCard(
   const row = document.createElement('div')
   row.className = 'row'
 
-  const scenes = button('ghost small', t('Scenes'))
+  const scenes = button('ghost small', t('Cutscenes'))
   scenes.addEventListener('click', handlers.openScenes)
 
   const newWorld = button('ghost small', t('Start over'))

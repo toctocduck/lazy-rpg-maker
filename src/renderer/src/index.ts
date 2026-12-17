@@ -1149,7 +1149,7 @@ const sceneHandlers: SceneHandlers = {
     begin()
     state.project.scenes.push({
       id: nextSceneId(state.project),
-      name: t('Scene {n}', { n: state.project.scenes.length + 1 }),
+      name: t('Cutscene {n}', { n: state.project.scenes.length + 1 }),
       chainId: null,
       steps: [],
       transition: null,
@@ -1562,7 +1562,7 @@ const rulesHandlers: RulesHandlers = {
     buildRules(project, rulesHandlers)
     renderCardNow()
     scheduleSave()
-    showToast(t('{name} is saved in the Scenes window.', { name: scene.name }))
+    showToast(t('{name} is saved in the Cutscenes window.', { name: scene.name }))
   },
   makeBattleScene(kind) {
     const project = state.project
@@ -1581,7 +1581,7 @@ const rulesHandlers: RulesHandlers = {
     buildRules(project, rulesHandlers)
     renderCardNow()
     scheduleSave()
-    showToast(t('{name} is saved in the Scenes window.', { name: scene.name }))
+    showToast(t('{name} is saved in the Cutscenes window.', { name: scene.name }))
   }
 }
 
