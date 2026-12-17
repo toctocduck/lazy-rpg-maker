@@ -3401,6 +3401,67 @@ export interface Issue {
   at?: { placeId: string; col: number; row: number }
 }
 
+/**
+ * What is wrong with one errand: the ones that cannot be finished, and the ones
+ * that talk over each other. One function, so that a quest written by hand, one
+ * typed as a sentence and one imported from outside are held to the same rules.
+ */
+export function validateQuest(project: Project, quest: Quest): Issue[] {
+  const issues: Issue[] = []
+  const everybody = project.places.flatMap((place) => place.characters)
+
+  if (!quest.offer.length && !quest.done.length) {
+    issues.push({ level: 'info', key: 'quest-no-lines', values: { name: quest.name } })
+  }
+  // What a person can offer is their first errand: a second one is speech the
+  // player never hears. A quest that is not in the project yet — one being
+  // previewed — stands against all of them.
+  const index = project.quests.findIndex((one) => one.id === quest.id)
+  const others = index < 0 ? project.quests : project.quests.slice(0, index)
+  const first = others.find((one) => one.giverId === quest.giverId)
+  if (first) {
+    issues.push({
+      level: 'info',
+      key: 'quest-same-giver',
+      values: { name: quest.giverId, other: first.name }
+    })
+  }
+  if (quest.kind === 'fight') {
+    const target = everybody.find((one) => one.id === quest.targetId)
+    // A foe is met on its battle scene in the turn styles, and in the open in
+    // the style with a blade, where the fight is the creature on the map.
+    const openFight = project.combat.kind === 'action-items' && target?.fighter === true
+    if (!target || !(target.battleSceneId || openFight)) {
+      issues.push({
+        level: 'info',
+        key: 'quest-no-fight',
+        values: { name: quest.name, target: quest.targetId }
+      })
+    }
+  }
+  if (quest.itemId && (quest.kind === 'fetch' || quest.kind === 'find')) {
+    // Where could it come from? A container, a field, the starting bag, or a
+    // reward. A seed counts: what it grows into is how the hero gets it.
+    const item = project.items.find((one) => one.id === quest.itemId)
+    const fromContainer = everybody.some((c) => c.gives?.itemId === quest.itemId)
+    const fromField = project.items.some(
+      (one) => one.job === 'seed' && one.plants === quest.itemId
+    )
+    const fromStart = (item?.start ?? 0) >= quest.count
+    const fromReward = project.quests.some(
+      (other) => other.id !== quest.id && other.reward?.itemId === quest.itemId
+    )
+    if (!fromContainer && !fromField && !fromStart && !fromReward) {
+      issues.push({
+        level: 'info',
+        key: 'quest-nowhere',
+        values: { name: quest.name, item: item?.name ?? quest.itemId }
+      })
+    }
+  }
+  return issues
+}
+
 /** Everything that could quietly produce a broken or pointless game. */
 export function checkProject(project: Project): Issue[] {
   const issues: Issue[] = []
@@ -3595,55 +3656,7 @@ export function checkProject(project: Project): Issue[] {
 
   // Errands: the ones that cannot be finished, and the ones that talk over each
   // other, are worth knowing about before a player finds out.
-  const givers = new Map<string, string>()
-  for (const quest of project.quests) {
-    if (!quest.offer.length && !quest.done.length) {
-      issues.push({ level: 'info', key: 'quest-no-lines', values: { name: quest.name } })
-    }
-    const first = givers.get(quest.giverId)
-    if (first) {
-      issues.push({
-        level: 'info',
-        key: 'quest-same-giver',
-        values: { name: quest.giverId, other: first }
-      })
-    } else {
-      givers.set(quest.giverId, quest.name)
-    }
-    if (quest.kind === 'fight') {
-      const target = everybody.find((one) => one.id === quest.targetId)
-      // A foe is met on its battle scene in the turn styles, and in the open in
-      // the style with a blade, where the fight is the creature on the map.
-      const openFight = project.combat.kind === 'action-items' && target?.fighter === true
-      if (!target || !(target.battleSceneId || openFight)) {
-        issues.push({
-          level: 'info',
-          key: 'quest-no-fight',
-          values: { name: quest.name, target: quest.targetId }
-        })
-      }
-    }
-    if (quest.itemId && (quest.kind === 'fetch' || quest.kind === 'find')) {
-      // Where could it come from? A container, a field, the starting bag, or a
-      // reward. A seed counts: what it grows into is how the hero gets it.
-      const item = project.items.find((one) => one.id === quest.itemId)
-      const fromContainer = everybody.some((c) => c.gives?.itemId === quest.itemId)
-      const fromField = project.items.some(
-        (one) => one.job === 'seed' && one.plants === quest.itemId
-      )
-      const fromStart = (item?.start ?? 0) >= quest.count
-      const fromReward = project.quests.some(
-        (other) => other.id !== quest.id && other.reward?.itemId === quest.itemId
-      )
-      if (!fromContainer && !fromField && !fromStart && !fromReward) {
-        issues.push({
-          level: 'info',
-          key: 'quest-nowhere',
-          values: { name: quest.name, item: item?.name ?? quest.itemId }
-        })
-      }
-    }
-  }
+  for (const quest of project.quests) issues.push(...validateQuest(project, quest))
 
   const used = new Set(
     project.places.flatMap((place) => [
