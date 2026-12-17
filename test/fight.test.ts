@@ -300,7 +300,7 @@ describe('the opening of a fight', () => {
           name: 'Battle',
           bpm: 120,
           colour: 'warm',
-          media: 'pulse',
+          media: 'tape',
           loop: true,
           tracks: []
         }

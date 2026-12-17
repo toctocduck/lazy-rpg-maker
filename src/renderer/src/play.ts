@@ -82,7 +82,17 @@ export class PlayMode {
     return this.state !== null
   }
 
-  start(project: Project): void {
+  /** The game in hand, for the tests and for the maker's own console. */
+  get game(): GameState | null {
+    return this.state
+  }
+
+  /**
+   * Opens the game. `here` starts it in the scene in hand, at the cell of the
+   * hero, without the title and without the introduction: the maker asked to see
+   * this door, not to play the game from the beginning again.
+   */
+  start(project: Project, options: { here?: boolean } = {}): void {
     closeContextMenu()
     // A copy: a cutscene can move characters around, and Play must never
     // rearrange the world you are editing.
@@ -94,7 +104,7 @@ export class PlayMode {
     this.state = createState(this.project, store, slots)
     // A new session starts with a quiet room, whatever was playing before.
     forgetMusic()
-    startOpening(this.state, this.project)
+    if (!options.here) startOpening(this.state, this.project)
     this.previous = 0
     this.talkQueued = false
     this.bagQueued = false

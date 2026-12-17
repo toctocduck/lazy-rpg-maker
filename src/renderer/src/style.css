@@ -3193,6 +3193,161 @@ button.start-row:focus-visible {
   display: none;
 }
 
+/* ------------------------------ the checks badge --------------------------- */
+/*
+ * A number in the header, where the eye already is: a problem found by the
+ * program and never told to anybody is a problem nobody fixes.
+ */
+.checks-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.badge {
+  min-width: 16px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--danger);
+  color: #16181d;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.badge.quiet {
+  background: var(--panel-2);
+  color: var(--muted);
+}
+
+.issue-link {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+
+.issue-link:hover {
+  color: var(--mint);
+}
+
+/* ---------------------------- the palette filter --------------------------- */
+/*
+ * A field over the shelves: with fifty things to place, the fourth shelf is
+ * already a scroll. It sits in the palette, not in a window of its own.
+ */
+.asset-find {
+  padding: 0 10px 8px;
+}
+
+.asset-find input {
+  width: 100%;
+}
+
+/* No button of the browser inside the field: Escape, or the keyboard, is the
+   way out, and the little cross is a second look nobody asked for. */
+input[type='search']::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+#recent {
+  padding-bottom: 4px;
+}
+
+/* ------------------------------ the find box ------------------------------- */
+/*
+ * One field over a short list, near the top of the window where the eye already
+ * is. Not a window of its own: it is a way of reaching the window you meant.
+ */
+#palette-overlay {
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 10vh;
+  background: rgba(8, 10, 14, 0.72);
+}
+
+.palette-box {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 92vw);
+  max-height: 72vh;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+#palette-input {
+  padding: 12px 14px;
+  font-size: 15px;
+  background: var(--panel);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+
+#palette-input:focus {
+  outline: none;
+  border-bottom-color: var(--mint);
+}
+
+#palette-list {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.palette-item {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  width: 100%;
+  padding: 9px 14px;
+  background: none;
+  border: 0;
+  border-left: 2px solid transparent;
+  text-align: left;
+}
+
+.palette-item .who {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-item .where {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.palette-item .shelf {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.palette-item.active {
+  background: var(--panel-2);
+  border-left-color: var(--mint);
+}
+
+#palette-empty {
+  padding: 12px 14px;
+}
+
 /* --------------------------- tablets and phones ---------------------------- */
 /*
  * Nothing below changes the look; it changes how much room each part gets. The

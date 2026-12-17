@@ -3257,6 +3257,11 @@ export interface Issue {
   level: 'error' | 'info'
   key: IssueKey
   values: Record<string, string | number>
+  /**
+   * Where it is, when the answer is a cell of the map: the checks window takes
+   * the maker there instead of asking them to find it.
+   */
+  at?: { placeId: string; col: number; row: number }
 }
 
 /** Everything that could quietly produce a broken or pointless game. */
@@ -3561,14 +3566,16 @@ export function checkProject(project: Project): Issue[] {
         issues.push({
           level: 'info',
           key: 'ground-forbidden',
-          values: { name: nameOf(project, character), where: 'land' }
+          values: { name: nameOf(project, character), where: 'land' },
+          at: { placeId: place.id, col: character.x, row: character.y }
         })
       }
       if (character.moves === 'land' && wet) {
         issues.push({
           level: 'info',
           key: 'ground-forbidden',
-          values: { name: nameOf(project, character), where: 'water' }
+          values: { name: nameOf(project, character), where: 'water' },
+          at: { placeId: place.id, col: character.x, row: character.y }
         })
       }
       // A saddle on something nailed to the ground is a seat nobody can use.
@@ -3576,7 +3583,8 @@ export function checkProject(project: Project): Issue[] {
         issues.push({
           level: 'error',
           key: 'still-with-ride',
-          values: { name: nameOf(project, character) }
+          values: { name: nameOf(project, character) },
+          at: { placeId: place.id, col: character.x, row: character.y }
         })
       }
       // The rules of the shelves: vehicles do not talk, only vehicles are
@@ -3588,14 +3596,16 @@ export function checkProject(project: Project): Issue[] {
           issues.push({
             level: 'error',
             key: 'vehicle-talks',
-            values: { name: nameOf(project, character) }
+            values: { name: nameOf(project, character) },
+            at: { placeId: place.id, col: character.x, row: character.y }
           })
         }
         if (character.moves === 'water' && !character.ride?.floats) {
           issues.push({
             level: 'error',
             key: 'vehicle-sinks',
-            values: { name: nameOf(project, character) }
+            values: { name: nameOf(project, character) },
+            at: { placeId: place.id, col: character.x, row: character.y }
           })
         }
       }
@@ -3603,7 +3613,8 @@ export function checkProject(project: Project): Issue[] {
         issues.push({
           level: 'error',
           key: 'npc-ridden',
-          values: { name: nameOf(project, character) }
+          values: { name: nameOf(project, character) },
+          at: { placeId: place.id, col: character.x, row: character.y }
         })
       }
       if (category === 'decoration') {
@@ -3616,7 +3627,8 @@ export function checkProject(project: Project): Issue[] {
           issues.push({
             level: 'info',
             key: 'decoration-wrong-ground',
-            values: { name: nameOf(project, character), where: need }
+            values: { name: nameOf(project, character), where: need },
+            at: { placeId: place.id, col: character.x, row: character.y }
           })
         }
       }
@@ -3655,7 +3667,8 @@ export function checkProject(project: Project): Issue[] {
           cell: `${character.x},${character.y}`,
           first: nameOf(project, first),
           second: nameOf(project, character)
-        }
+        },
+        at: { placeId: place.id, col: character.x, row: character.y }
       })
     } else {
       occupied.set(cell, character)
@@ -3673,7 +3686,8 @@ export function checkProject(project: Project): Issue[] {
           name: nameOf(project, character),
           place: place.name,
           cell: `${character.x},${character.y}`
-        }
+        },
+        at: { placeId: place.id, col: character.x, row: character.y }
       })
     }
     // The hero is the camera as much as a character: they are drawn and moved

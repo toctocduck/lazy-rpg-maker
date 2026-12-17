@@ -246,6 +246,8 @@ describe('the rules of the shelves, in the checks', () => {
     expect(issue).toBeDefined()
     expect(issue?.values.cell).toBe('5,7')
     expect(issue?.level).toBe('info')
+    // A line that knows where it is: the checks window jumps there.
+    expect(issue?.at).toEqual({ placeId: house.placeId, col: 5, row: 7 })
     // A cabinet is solid, so the door is shut rather than merely decorated.
     expect(checkProject(project).some((one) => one.level === 'error')).toBe(false)
     placeCharacter(project, 'cabinet', 5, 7)

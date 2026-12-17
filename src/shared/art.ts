@@ -810,15 +810,15 @@ function drawDecoCone(ctx: Ctx): void {
 }
 
 function drawDecoWindow(ctx: Ctx): void {
-  // Hung on a wall cell: frame, glass, crossbar, sill. A character is drawn with
-  // its feet on the last row of the cell, so the window has to fill the bottom
-  // sixteen rows and no more: drawn higher, it hangs over the row above, and on
-  // a house that row is the roof.
-  rect(ctx, 3, 9, 10, 13, P.woodDark)
-  rect(ctx, 4, 10, 8, 11, P.waterLit)
-  rect(ctx, 7, 10, 2, 11, P.woodDark)
-  rect(ctx, 4, 14, 8, 2, P.woodDark)
-  rect(ctx, 5, 11, 3, 2, P.white)
+  // A window hangs on a wall cell and fills it: frame, glass, crossbar, sill.
+  // Sixteen rows and no more, so nothing of it sticks out over the cell above,
+  // where on a house the roof is. A character is drawn with its feet on the
+  // floor of the cell, which is where the sill goes.
+  rect(ctx, 3, 8, 10, 15, P.woodDark)
+  rect(ctx, 4, 9, 8, 12, P.waterLit)
+  rect(ctx, 7, 9, 2, 12, P.woodDark)
+  rect(ctx, 4, 13, 8, 2, P.woodDark)
+  rect(ctx, 5, 10, 3, 2, P.white)
   rect(ctx, 2, 22, 12, 2, P.plaster)
 }
 
@@ -1709,8 +1709,8 @@ const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
   guitar: drawGuitar
 }
 
-/** The kinds that do not touch the ground: a shadow under them would lie. */
-const AIRBORNE: CharacterKind[] = ['fish', 'boat', 'reef', 'bird', 'moth', 'ghost', 'bat']
+/** The kinds that do not stand on the ground: a shadow under them would lie. */
+const AIRBORNE: CharacterKind[] = ['fish', 'boat', 'reef', 'bird', 'moth', 'ghost', 'bat', 'window']
 
 /**
  * The shadow a character lays on the ground: a flattened diamond of whole

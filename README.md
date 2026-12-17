@@ -21,6 +21,11 @@ elevators, teleport circles, the edge of the map, trains, ferries, buses, taxis 
 ships with their own deck. A portal asks for the scene and the cell it comes out in,
 on a map of that scene.
 
+The editor is one window with eight views of the same game, a palette you can
+filter, a number in the header that counts what the checks found — and Ctrl+K, one
+field that reaches a scene, a thing to place, a rule or a command without leaving
+the one you are on.
+
 A character has lines, or a whole **conversation** with answers, gates and
 consequences. The world can hold **flags**, **quests** with their three speeches
 and a reward, an **inventory** with items and coins, **cutscenes** built step by

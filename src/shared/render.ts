@@ -495,6 +495,13 @@ export interface Placement {
 }
 
 /**
+ * The kinds that are part of a wall rather than standing in front of it. Their
+ * picture fills the cell of the wall, so it is drawn four pixels lower than a
+ * walker's.
+ */
+const WALL_HUNG: CharacterKind[] = ['window']
+
+/**
  * Draws one character, with an imported sheet when it has one and with the
  * drawing that comes with the app otherwise. The pivot is the feet, so growing
  * a character makes it grow out of the floor instead of sinking into it.
@@ -509,12 +516,16 @@ export function drawCharacterSprite(
   const image = sheet ? sheetImage(sheet.id, sheet.png) : null
   const opacity = place.opacity ?? 1
   if (opacity <= 0.01) return
+  // What hangs on a wall fills its cell from the top of the wall to the sill: it
+  // is not a walker, so its picture drops the few pixels between the feet of one
+  // and the floor of the cell.
+  const drop = WALL_HUNG.includes(character.kind) ? 4 : 0
 
   ctx.save()
   ctx.globalAlpha = Math.max(0, Math.min(1, opacity))
   ctx.translate(
     Math.round(place.x + (place.offsetX ?? 0)),
-    Math.round(place.y + (place.offsetY ?? 0))
+    Math.round(place.y + (place.offsetY ?? 0) + drop)
   )
   if (place.shadow !== false) drawFeetShadow(ctx, character.kind)
   const scale = place.scale ?? 1

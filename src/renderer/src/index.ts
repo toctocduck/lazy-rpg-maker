@@ -9,6 +9,7 @@ import {
   CHARACTERS,
   canPlaceCharacter,
   characterAt,
+  portalAt,
   freeCellBesideHero,
   moveCharacter,
   placeCharacter,
@@ -54,9 +55,11 @@ import {
   type Project,
   type Scene,
   type SceneStep,
-  type TransitionId
+  type TransitionId,
+  placeCode
 } from '../../shared/doc'
 import { applyPreset as applyRulePreset, presetById } from '../../shared/presets'
+import { BUILDING_PRESETS } from '../../shared/buildings'
 import {
   MAX_SONGS,
   cloneSong,
@@ -84,6 +87,7 @@ import { PlayMode } from './play'
 import {
   buildCharacters,
   buildPortals,
+  buildRecent,
   buildSheets,
   buildTiles,
   markBuildings,
@@ -104,6 +108,7 @@ import { buildMusic, musicKeys, stopMusicWindow, type MusicHandlers } from './mu
 import { cancelSongPick, confirmSongPick, openSongPicker } from './songs'
 import { buildTalk, openTalk, type TalkHandlers } from './talks'
 import { closeContextMenu, isContextMenuOpen, openContextMenu, type MenuItem } from './menu'
+import { closePalette, isPaletteOpen, openPalette, wirePalette, type PaletteEntry } from './palette'
 import { closeCharacterSteps, openCharacterSteps, renderCharacterSteps, setCharacterStepsProject } from './steps'
 import { buildTrame, openTrame, type TrameHandlers } from './trame'
 import type { StoryPlace } from '../../shared/trame'
@@ -118,6 +123,7 @@ import {
   getStepClipboard,
   setStepClipboard,
   buildWorld,
+  RULES_TAB_ORDER,
   closeDialog,
   closePortalWizard,
   closeQuestWizard,
@@ -162,6 +168,10 @@ interface AppState {
   selectedPortalId: string | null
   /** The area in hand in the zone tool, or null. */
   selectedZoneId: string | null
+  /** What the field over the palette is asking for. */
+  assetFilter: string
+  /** The last things put down, newest first: four at most. */
+  recent: CharacterKind[]
   history: History
 }
 
@@ -696,6 +706,9 @@ const handlers: PanelHandlers = {
     state.sheet = null
     state.tool = 'character'
     state.portalStart = null
+    // Newest first, no copies: the row is a short memory, not a history.
+    state.recent = [kind, ...state.recent.filter((one) => one !== kind)].slice(0, 4)
+    buildRecent(element('recent'), state.recent, handlers)
     syncPanels()
   },
   pickSheet(sheetId) {
@@ -1342,6 +1355,15 @@ const rulesHandlers: RulesHandlers = {
     buildRules(state.project, rulesHandlers)
     scheduleSave()
   },
+  gotoCell(placeId, col, row) {
+    if (!placeById(state.project, placeId)) return
+    closeDialog('rules-overlay')
+    showView('scene')
+    if (state.project.activePlaceId !== placeId) switchPlace(placeId)
+    const who = characterAt(state.project, col, row)
+    select(who ? who.id : null)
+    editor.focusCell(col, row)
+  },
   removeFlag(id) {
     const project = state.project
     state.history.begin(project)
@@ -1415,6 +1437,127 @@ const rulesHandlers: RulesHandlers = {
 function openRulesWindow(): void {
   buildRules(state.project, rulesHandlers)
   openDialog('rules-overlay')
+}
+
+/** The find box: the same key opens it and puts it away. */
+function openFind(): void {
+  if (isPaletteOpen()) closePalette()
+  else openPalette(paletteEntries())
+}
+
+/** The game from the cell the maker is looking at: no title, no introduction. */
+function playFromHere(): void {
+  hideToast()
+  play.start(state.project, { here: true })
+}
+
+/**
+ * Everything the find box can reach, built when it opens: the views, every scene
+ * by its code, everything the palette can place, the rules tab by tab, and the
+ * commands. It is a picture of the project as it stands, so it cannot go stale.
+ */
+function paletteEntries(): PaletteEntry[] {
+  const project = state.project
+  const entries: PaletteEntry[] = []
+
+  const views: Array<{ label: string; open: () => void }> = [
+    { label: t('Scene'), open: () => showView('scene') },
+    { label: t('Story'), open: () => openStoryMap() },
+    { label: t('The map'), open: () => openWorldWindow() },
+    { label: t('Cutscenes'), open: () => openScenesWindow() },
+    { label: t('Quests'), open: () => openQuestsWindow() },
+    { label: t('Music'), open: () => openMusicWindow() },
+    { label: t('Rules'), open: () => openRulesWindow() },
+    { label: t('Bag'), open: () => openBagWindow() }
+  ]
+  for (const view of views) entries.push({ label: view.label, group: t('View'), run: view.open })
+
+  for (const place of project.places) {
+    const code = placeCode(project, place)
+    entries.push({
+      label: `${code} · ${place.name}`,
+      group: t('Scene'),
+      hint: t('Open it on the map'),
+      run: () => {
+        showView('scene')
+        switchPlace(place.id)
+      }
+    })
+  }
+
+  for (const kind of Object.keys(CHARACTERS) as CharacterKind[]) {
+    if (kind === 'hero') continue
+    entries.push({
+      label: t(CHARACTERS[kind].name),
+      group: t('Place'),
+      hint: t('Pick it, then click the map'),
+      run: () => {
+        showView('scene')
+        handlers.pickKind(kind)
+      }
+    })
+  }
+
+  for (const preset of BUILDING_PRESETS) {
+    entries.push({
+      label: t(preset.name),
+      group: t('Building'),
+      hint: t('Pick it, then click where the door goes'),
+      run: () => {
+        showView('scene')
+        handlers.pickBuilding(preset.id)
+      }
+    })
+  }
+
+  for (const tab of RULES_TAB_ORDER) {
+    entries.push({
+      label: `${t('Rules')}: ${t(tab.label)}`,
+      group: t('Rule'),
+      run: () => {
+        showRulesTab(tab.id)
+        openRulesWindow()
+      }
+    })
+  }
+
+  entries.push({
+    label: t('Play'),
+    group: t('Command'),
+    hint: t('F5'),
+    run: () => {
+      hideToast()
+      play.start(project)
+    }
+  })
+  entries.push({
+    label: t('Play from here'),
+    group: t('Command'),
+    hint: t('F6 · the scene in hand, without the title'),
+    run: () => playFromHere()
+  })
+  entries.push({
+    label: t('New character'),
+    group: t('Command'),
+    hint: t('The list, the look, the talk, the cell'),
+    run: () => handlers.openSteps(null)
+  })
+  entries.push({
+    label: t('Export game…'),
+    group: t('Command'),
+    run: () => openExportWindow()
+  })
+  entries.push({
+    label: t('Checks'),
+    group: t('Command'),
+    hint: t('Everything that does not add up'),
+    run: () => {
+      showRulesTab('checks')
+      openRulesWindow()
+    }
+  })
+
+  return entries
 }
 
 /** The map of the story: people, answers, flags, errands and scenes. */
@@ -1595,10 +1738,24 @@ function syncPanels(): void {
   markSheets(element('sheets'), state.sheet)
   markPortals(element('portals'), state.portalKind, state.tool)
   markTools(document.body, state.tool)
-  element('rules').classList.toggle(
-    'has-errors',
-    checkProject(state.project).some((issue) => issue.level === 'error')
-  )
+  // One pass of the checks feeds both the tab and the number in the header:
+  // the second is what makes the first ever get looked at.
+  const issues = checkProject(state.project)
+  const trouble = issues.filter((issue) => issue.level === 'error').length
+  element('rules').classList.toggle('has-errors', trouble > 0)
+  // The number is everything worth reading; the colour says whether it is on
+  // fire. A note that nobody sees is a note nobody acts on.
+  const notes = issues.length - trouble
+  const badge = element('checks-count')
+  badge.textContent = String(trouble + notes)
+  badge.classList.toggle('hidden', trouble + notes === 0)
+  badge.classList.toggle('quiet', trouble === 0)
+  element('checks').title =
+    trouble > 0
+      ? t('{count} problems to fix', { count: trouble })
+      : notes > 0
+        ? t('{count} notes to read', { count: notes })
+        : t('No problems found')
   undoButton.disabled = !state.history.canUndo
   redoButton.disabled = !state.history.canRedo
 }
@@ -1694,6 +1851,8 @@ function projectReplaced(): void {
   state.portalStart = null
   state.sheet = null
   buildSheets(element('sheets'), state.project, state.sheet, handlers)
+  buildCharacters(element('characters'), handlers, state.assetFilter)
+  buildRecent(element('recent'), state.recent, handlers)
   renderCardNow()
   syncPanels()
   syncStatus()
@@ -1874,6 +2033,12 @@ function bindButtons(): void {
   // The bar of the views: one button each, and the same functions the old
   // buttons called. The scene is the one everything else comes back to.
   element('scene-view').addEventListener('click', () => showView('scene'))
+  element('find').addEventListener('click', () => openFind())
+  element('checks').addEventListener('click', () => {
+    showRulesTab('checks')
+    openRulesWindow()
+  })
+  wirePalette()
   // A character, in four steps: the list, the look, the talk, the cell.
   element('character-new').addEventListener('click', () =>
     handlers.openSteps(state.selectedId ?? null)
@@ -2079,6 +2244,13 @@ function bindKeys(): void {
     // A menu owns the keys while it is up: the map stays still under it, and
     // Escape is the menu's to close.
     if (isContextMenuOpen()) return
+    // The find box answers from anywhere, a field included: looking for a scene
+    // must not first mean putting the cursor down.
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault()
+      openFind()
+      return
+    }
     // A field with the cursor in it owns the keyboard: typing "wasd" in the name
     // of the game must write four letters, not walk the camera round the map.
     const target = event.target as HTMLElement | null
@@ -2123,6 +2295,11 @@ function bindKeys(): void {
       event.preventDefault()
       hideToast()
       play.start(state.project)
+      return
+    }
+    if (event.key === 'F6') {
+      event.preventDefault()
+      playFromHere()
       return
     }
     if (control && event.key.toLowerCase() === 'z') {
@@ -2335,6 +2512,8 @@ async function boot(): Promise<void> {
     selectedId: null,
     selectedPortalId: null,
     selectedZoneId: null,
+    assetFilter: '',
+    recent: [],
     history: new History()
   }
 
@@ -2361,6 +2540,13 @@ async function boot(): Promise<void> {
     pickedBuilding: () => state.building,
     placeAt: (cell) => {
       const kind = state.kind
+      // A door is the way out: a decoration dropped on it would cover it and
+      // send the player's feet into a conversation with a window.
+      if (portalAt(state.project, cell.col, cell.row)) {
+        showToast(t('A door stands here. Pick another cell.'))
+        editor.requestDraw()
+        return
+      }
       // A decoration checks the ground before the history opens: a tree in the
       // pond is refused with a word, not half placed.
       const need = canPlaceCharacter(state.project, kind, cell.col, cell.row)
@@ -2489,8 +2675,31 @@ async function boot(): Promise<void> {
     },
     contextMenu: (at) => {
       const who = characterAt(state.project, at.col, at.row)
-      if (!who) return
-      openCharacterMenu(who, { x: at.x, y: at.y })
+      if (who) {
+        openCharacterMenu(who, { x: at.x, y: at.y })
+        return
+      }
+      // Empty ground: the two things a maker wants from the map itself, without
+      // walking to the header for them.
+      openContextMenu(
+        { x: at.x, y: at.y },
+        [
+          {
+            label: t('Play from here'),
+            hint: t('F6 · this scene, without the title'),
+            run: () => playFromHere()
+          },
+          {
+            label: t('The checks'),
+            hint: t('What does not add up'),
+            run: () => {
+              showRulesTab('checks')
+              openRulesWindow()
+            }
+          }
+        ],
+        t('The map')
+      )
     },
     begin: () => state.history.begin(state.project),
     end: () => {
@@ -2512,6 +2721,9 @@ async function boot(): Promise<void> {
   })
   // The tests click cells by world coordinates, not by screen offsets.
   ;(window as unknown as { lazyEditor: MapEditor }).lazyEditor = editor
+  // The same handle for the game in the preview: a test can ask whether the
+  // title opened, without reading a picture.
+  ;(window as unknown as { lazyPlay: PlayMode }).lazyPlay = play
 
   play = new PlayMode(element('play-overlay'), element<HTMLCanvasElement>('play-canvas'), () =>
     canvas.focus()
@@ -2519,6 +2731,7 @@ async function boot(): Promise<void> {
 
   buildTiles(element('tiles'), handlers)
   buildCharacters(element('characters'), handlers)
+  buildRecent(element('recent'), state.recent, handlers)
   buildSheets(element('sheets'), state.project, state.sheet, handlers)
   buildPortals(element('portals'), handlers)
   renderCardNow()
@@ -2526,6 +2739,14 @@ async function boot(): Promise<void> {
   syncPanels()
   syncStatus()
   setSaved(restoredFromDraft ? t('Work in progress restored') : t('Saved'))
+
+  const filter = element<HTMLInputElement>('asset-filter')
+  filter.addEventListener('input', () => {
+    state.assetFilter = filter.value
+    buildCharacters(element('characters'), handlers, state.assetFilter)
+    markCharacters(element('characters'), state.kind, state.tool)
+    markBuildings(element('characters'), state.building, state.tool)
+  })
 
   const placesSelect = element<HTMLSelectElement>('places')
   placesSelect.addEventListener('change', () => switchPlace(placesSelect.value))

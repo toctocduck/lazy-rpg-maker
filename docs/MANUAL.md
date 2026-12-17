@@ -158,10 +158,24 @@ top — a portal, a quest, a conversation, a new character with its four steps, 
 song picker, the AI helper — because each is a guided sequence with a beginning and
 an end.
 
+### 4.1 The find box
+
+**Ctrl+K**, or the magnifier in the header, opens one field over a short list. It
+reaches everything from anywhere, a field with the cursor in it included:
+
+- the eight views;
+- every scene, by its code or by its name — `0001`, or `store`;
+- everything the palette can place, and the five buildings;
+- the rules, tab by tab (`rules checks` is two words and a keystroke);
+- the commands: Play, Play from here, New character, Export, Checks.
+
+Type a few letters, move with the arrows, press Enter. Escape puts it away. It is
+built when it opens, so it always shows the project as it stands.
+
 A scene can also be opened in a window of its own: double-click its row in the
-scene index of *The map* view. That window shows the ground of the scene at full
-size, with nothing else on it, to be studied on its own; painting still happens on
-the canvas of the Scene view.
+scene index of *The map* view. That window shows the scene at full size — the
+ground, the doors and the people standing on it — to be studied on its own;
+painting still happens on the canvas of the Scene view.
 
 ## 5. Scenes
 
@@ -257,13 +271,21 @@ Fifty-three assets, grouped by what they are:
 | **Vehicles** | horse, boat, scooter, e-bike | the action key climbs on |
 | **Decorations** | tree, bush, rock, reef, lighthouse, fence, cone, window, fountain in stone or marble, statue in stone or gold | scenery, with a place they belong to |
 
+A field over the shelves keeps what matches the word you type, people and
+buildings together: `dog` leaves one button. Under it, **Last used** holds the
+last four things you put down — a square needs twenty trees, and hunting for the
+tree button every time is the slow way round.
+
 Every person, and most props, already has something to say, so the first press of
 Play works before you write a word. Plain furniture — table, chair, cabinet, TV —
 says nothing until a line is written for it. Vehicles do not talk: the action key
 mounts them.
 Each decoration carries where it may be placed — on land, in the water, or on the
 wall of a building — and placement refuses the wrong ground with a message
-(`A fish belongs in the water.`).
+(`A fish belongs in the water.`). A window is the wall one: it fills the cell of
+the wall it hangs on, frame and sill inside it, and it is never drawn over the roof
+or over the row above. Nothing at all can be placed on a cell that already holds a
+door: the way out stays a way out (`A door stands here. Pick another cell.`).
 
 Assets with the **ANIMATED** flag (living things, vehicles, trees, bushes, the gem)
 idle on two frames 0.6 s apart, with the legs going up and down; a rock or a
@@ -1251,7 +1273,13 @@ scroll is longer than a screen.
 | **Text** | box, font, size and colour; the finish of the picture |
 | **Music** | music on or off, the tune a new game starts with, and the button that opens the music window |
 | **Story** | the flags of the world, and their kinds |
-| **Checks** | everything that does not add up, listed |
+| **Checks** | everything that does not add up, listed; a line that knows where it is takes you there |
+
+The number beside **Checks** in the header is everything the checks have to say,
+counted: red when something is broken, grey when they are only notes. A click opens
+the tab. A line about a cell — a fish out of water, a decoration on the wrong
+ground, something standing on a door — is a button: it closes the window, opens the
+scene, selects what is there and puts the cursor on it.
 
 The fine numbers of a window — the days of a season, the cost of a swing, the
 seconds of a whole day, how many kinds fit in the bag — are folded under **More
@@ -1476,6 +1504,8 @@ The map is usable with a mouse, a keyboard, or a controller in play.
 | The size of the map, the transition | *The map* view | — | — | — |
 | Cutscenes, quests, music, rules, bag | the bar of the views | — | — | — |
 | Play | the Play button | `F5` | — | — |
+| Play from here: the scene in hand, no title, no introduction | right click on the map | `F6` | — | — |
+| Find a scene, a thing, a rule or a command | the magnifier in the header | `Ctrl+K` | — | — |
 | Walk | — | arrows or `WASD` | d-pad or left stick | d-pad |
 | Talk | — | `Enter` or `Space` | `A` | `A` |
 | Open the bag | — | `I` | `Y` or `Select` | `B` |

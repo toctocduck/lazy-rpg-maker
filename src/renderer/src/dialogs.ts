@@ -1682,6 +1682,8 @@ export interface RulesHandlers {
   addFlag(): void
   changeFlag(id: string, patch: Partial<Flag>): void
   removeFlag(id: string): void
+  /** Takes the maker to a cell of the map, from a line of the checks. */
+  gotoCell(placeId: string, col: number, row: number): void
 }
 
 export function waterName(rule: WaterRule): string {
@@ -1908,20 +1910,23 @@ function numbersToggle(rebuild: () => void): HTMLButtonElement {
   return toggle
 }
 
+/** The tabs of the rules window, in the order they are read. */
+export const RULES_TAB_ORDER: Array<{ id: RulesTab; label: string }> = [
+  { id: 'base', label: 'Base' },
+  { id: 'water', label: 'Water' },
+  { id: 'combat', label: 'Combat' },
+  { id: 'opening', label: 'Opening' },
+  { id: 'time', label: 'Time' },
+  { id: 'farm', label: 'Farm' },
+  { id: 'menu', label: 'Menu' },
+  { id: 'words', label: 'Text' },
+  { id: 'music', label: 'Music' },
+  { id: 'story', label: 'Story' },
+  { id: 'checks', label: 'Checks' }
+]
+
 function rulesTabs(body: HTMLElement): Record<RulesTab, HTMLElement> {
-  const order: Array<{ id: RulesTab; label: string }> = [
-    { id: 'base', label: t('Base') },
-    { id: 'water', label: t('Water') },
-    { id: 'combat', label: t('Combat') },
-    { id: 'opening', label: t('Opening') },
-    { id: 'time', label: t('Time') },
-    { id: 'farm', label: t('Farm') },
-    { id: 'menu', label: t('Menu') },
-    { id: 'words', label: t('Text') },
-    { id: 'music', label: t('Music') },
-    { id: 'story', label: t('Story') },
-    { id: 'checks', label: t('Checks') }
-  ]
+  const order = RULES_TAB_ORDER
   const bar = make('div', 'rules-tabs')
   const panels = {} as Record<RulesTab, HTMLElement>
   const buttons: HTMLButtonElement[] = []
@@ -2821,7 +2826,17 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
   } else {
     const list = make('ul', 'issues')
     for (const issue of issues) {
-      const item = make('li', issue.level === 'error' ? 'error' : 'info', issueText(issue))
+      const item = make('li', issue.level === 'error' ? 'error' : 'info')
+      if (issue.at) {
+        const at = issue.at
+        const jump = make('button', 'issue-link', issueText(issue))
+        jump.type = 'button'
+        jump.title = t('Go to the cell')
+        jump.addEventListener('click', () => handlers.gotoCell(at.placeId, at.col, at.row))
+        item.append(jump)
+      } else {
+        item.textContent = issueText(issue)
+      }
       list.append(item)
     }
     panel.append(list)

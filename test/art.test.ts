@@ -117,6 +117,25 @@ describe('a character seen from the two sides', () => {
   })
 })
 
+describe('a window on a wall', () => {
+  it('fills the cell it hangs on and never the row above', () => {
+    // The canvas is taller than a cell, because a walker stands on his feet: the
+    // window is the one drawing that must stay inside the bottom sixteen rows,
+    // or it hangs over the roof of the house it is nailed to.
+    const drawing = characterImage('window', 'down', 0)
+    const top = Math.min(...drawing.ops.map((op) => op.y))
+    const bottom = Math.max(...drawing.ops.map((op) => op.y + op.h))
+    expect(top).toBeGreaterThanOrEqual(8)
+    expect(bottom).toBeLessThanOrEqual(24)
+  })
+
+  it('lays no shadow on the ground, and is not animated', () => {
+    const still = census(characterImage('window', 'down', 0).ops, false)
+    const second = census(characterImage('window', 'down', 1).ops, false)
+    expect(second).toEqual(still)
+  })
+})
+
 describe('the ANIMATED flag', () => {
   it('gives every animated kind two idle frames, and the others one', () => {
     for (const kind of Object.keys(CHARACTERS) as CharacterKind[]) {

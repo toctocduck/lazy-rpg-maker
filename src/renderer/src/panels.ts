@@ -181,32 +181,72 @@ function paletteHeading(text: string): HTMLHeadingElement {
   return heading
 }
 
+/** One button of the palette: a thing you can put on the map, drawn as it is. */
+function characterButton(kind: CharacterKind, handlers: PanelHandlers): HTMLButtonElement {
+  const node = button('character', '', t(CHARACTERS[kind].name))
+  node.dataset.kind = kind
+  node.setAttribute('aria-label', t(CHARACTERS[kind].name))
+
+  const canvas = smallCanvas(ART_TILE, CHARACTER_HEIGHT)
+  canvas.getContext('2d')?.drawImage(characterImage(kind, 'down', 0), 0, 0)
+  node.append(canvas)
+
+  node.addEventListener('click', () => handlers.pickKind(kind))
+  return node
+}
+
+/**
+ * The last few things the maker put down. A square needs twenty trees, and
+ * hunting for the tree button in the shelves every time is the slow way round.
+ */
+export function buildRecent(
+  container: HTMLElement,
+  recent: CharacterKind[],
+  handlers: PanelHandlers
+): void {
+  container.replaceChildren()
+  container.classList.toggle('hidden', recent.length === 0)
+  if (!recent.length) return
+  container.append(paletteHeading(t('Last used')))
+  for (const kind of recent) container.append(characterButton(kind, handlers))
+}
+
 /**
  * The things you can put on the map, grouped by what they are: people, furniture,
  * vehicles, and at the bottom the buildings, which are stamped rather than
  * placed. Three to a row, each one drawn from its own art.
  */
-export function buildCharacters(container: HTMLElement, handlers: PanelHandlers): void {
+export function buildCharacters(
+  container: HTMLElement,
+  handlers: PanelHandlers,
+  filter = ''
+): void {
   container.replaceChildren()
   const kinds = Object.keys(CHARACTERS) as CharacterKind[]
+  // A word, and the shelves keep what matches it: with fifty things to place,
+  // reading four shelves to find the dog is the slow way round.
+  const wanted = filter.trim().toLowerCase()
+  const shown = (kind: CharacterKind): boolean =>
+    !wanted ||
+    t(CHARACTERS[kind].name).toLowerCase().includes(wanted) ||
+    kind.includes(wanted)
+
   for (const category of ASSET_CATEGORIES) {
+    const inShelf = kinds.filter((k) => KIND_CATEGORY[k] === category && shown(k))
+    if (!inShelf.length) continue
     container.append(paletteHeading(t(CATEGORY_LABELS[category])))
-    for (const kind of kinds.filter((k) => KIND_CATEGORY[k] === category)) {
-      const node = button('character', '', t(CHARACTERS[kind].name))
-      node.dataset.kind = kind
-      node.setAttribute('aria-label', t(CHARACTERS[kind].name))
-
-      const canvas = smallCanvas(ART_TILE, CHARACTER_HEIGHT)
-      canvas.getContext('2d')?.drawImage(characterImage(kind, 'down', 0), 0, 0)
-      node.append(canvas)
-
-      node.addEventListener('click', () => handlers.pickKind(kind))
-      container.append(node)
-    }
+    for (const kind of inShelf) container.append(characterButton(kind, handlers))
   }
 
+  const buildings = BUILDING_PRESETS.filter(
+    (preset) => !wanted || t(preset.name).toLowerCase().includes(wanted) || preset.id.includes(wanted)
+  )
+  if (!buildings.length) {
+    if (!container.children.length) note(container, t('Nothing matches.'))
+    return
+  }
   container.append(paletteHeading(t('Buildings')))
-  for (const preset of BUILDING_PRESETS) {
+  for (const preset of buildings) {
     const node = button('character building', '', t(preset.name))
     node.dataset.building = preset.id
     node.setAttribute('aria-label', t(preset.name))
