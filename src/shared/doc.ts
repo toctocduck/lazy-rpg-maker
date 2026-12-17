@@ -1813,6 +1813,13 @@ export interface Character {
    */
   moves: MovesRule
   /**
+   * The area of this place it walks about in, by id, or null for one that stands
+   * where it was put. The area is the pen: a walker takes one tile at a time and
+   * never leaves it, which is how the villagers of the games we grew up in move
+   * without a single line of path-finding.
+   */
+  walkZoneId?: string | null
+  /**
    * When this one is there at all: a door that appears once the key is found, a
    * rock that hides a coin, a boat that waits at the shore after the letter is
    * read. An empty gate means always, which is every character written before
@@ -3120,9 +3127,14 @@ export function addZone(
 }
 
 export function removeZone(project: Project, id: string): boolean {
-  const before = here(project).zones.length
-  here(project).zones = here(project).zones.filter((zone) => zone.id !== id)
-  return here(project).zones.length !== before
+  const place = here(project)
+  const before = place.zones.length
+  place.zones = place.zones.filter((zone) => zone.id !== id)
+  if (place.zones.length === before) return false
+  // A walker whose area is gone stands where it was put: an id pointing at
+  // nothing is a neighbour that never takes a step and nobody can see why.
+  for (const who of place.characters) if (who.walkZoneId === id) who.walkZoneId = null
+  return true
 }
 
 export function removePortal(project: Project, id: string): boolean {
@@ -3396,6 +3408,7 @@ export type IssueKey =
   | 'hero-water-clash'
   | 'zone-twice'
   | 'zone-card-no-zones'
+  | 'walk-outside'
   | 'vehicle-talks'
   | 'vehicle-sinks'
   | 'npc-ridden'
@@ -3583,6 +3596,26 @@ export function checkProject(project: Project): Issue[] {
   }
   if (project.rules.zoneCard.enabled && !project.places.some((place) => place.zones.length)) {
     issues.push({ level: 'info', key: 'zone-card-no-zones', values: {} })
+  }
+
+  // A neighbour whose area has drifted off it never takes a step: the picture
+  // looks right, nothing happens, and nothing on screen says why.
+  for (const place of project.places) {
+    for (const who of place.characters) {
+      if (!who.walkZoneId) continue
+      const zone = place.zones.find((one) => one.id === who.walkZoneId)
+      if (!zone) continue
+      const col = Math.floor(who.x)
+      const row = Math.floor(who.y)
+      const inside =
+        col >= zone.col && col < zone.col + zone.cols && row >= zone.row && row < zone.row + zone.rows
+      if (inside) continue
+      issues.push({
+        level: 'info',
+        key: 'walk-outside',
+        values: { name: nameOf(project, who), zone: zone.name }
+      })
+    }
   }
 
   const hasWater = project.places.some((place) =>
@@ -4088,7 +4121,8 @@ function normalizeCharacters(
   map: GameMap,
   sheetIds: Set<string>,
   sceneIds: Set<string>,
-  gateIds: GateIds
+  gateIds: GateIds,
+  zoneIds: Set<string>
 ): Character[] {
   if (!Array.isArray(data)) return []
   const seen = new Set<string>()
@@ -4123,6 +4157,10 @@ function normalizeCharacters(
       moves: (MOVES_RULES as string[]).includes(raw.moves as string)
         ? (raw.moves as MovesRule)
         : defaultMovesFor(kind),
+      // The area it walks in belongs to this place, so an area that is not here
+      // is not an area this one can walk in: the field goes, and it stands still.
+      walkZoneId:
+        typeof raw.walkZoneId === 'string' && zoneIds.has(raw.walkZoneId) ? raw.walkZoneId : null,
       x: wholeNumber(decimalNumber(raw.x, 0), 0, 0, map.cols - 1),
       y: wholeNumber(decimalNumber(raw.y, 0), 0, 0, map.rows - 1),
       lines: normalizeLines(raw.lines),
@@ -5181,7 +5219,14 @@ export function normalizeProject(data: unknown): Project {
         ? source.name.trim().slice(0, 40)
         : t('New scene')
     const zones = normalizeZones(source.zones, map)
-    const characters = normalizeCharacters(source.characters, map, assetIds, sceneIds, gateIds)
+    const characters = normalizeCharacters(
+      source.characters,
+      map,
+      assetIds,
+      sceneIds,
+      gateIds,
+      new Set(zones.map((zone) => zone.id))
+    )
     const portals = normalizePortals(source.portals, map, sceneIds)
     const parentId =
       typeof source.parentId === 'string' && source.parentId.trim() ? source.parentId.trim() : null

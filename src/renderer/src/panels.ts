@@ -90,6 +90,8 @@ export interface PanelHandlers {
   setRide(id: string, ride: Ride | null): void
   /** Where this one may walk: on land, in the water, wherever, or not at all. */
   setMoves(id: string, moves: MovesRule): void
+  /** The area this one walks about in, or null for one that stays where it is. */
+  setWalkZone(id: string, zoneId: string | null): void
   /** When this one is on the map at all: an empty gate is always. */
   setVisibleIf(id: string, condition: Condition): void
   removePortal(id: string): void
@@ -600,6 +602,11 @@ export function talkFields(
   container.append(aiLink(handlers))
   container.append(giftField(project, selected, handlers))
   container.append(movesField(selected, handlers))
+  // The hero is walked by the player, and a thing that never moves has nowhere
+  // to go: the field is there for the neighbours that can stroll.
+  if (selected.kind !== 'hero' && selected.moves !== 'still') {
+    container.append(walkField(project, selected, handlers))
+  }
   container.append(rideField(selected, handlers))
   container.append(appearsField(project, selected, handlers))
 
@@ -821,6 +828,40 @@ function movesField(character: Character, handlers: PanelHandlers): HTMLElement 
   note(box, movesNote(character.moves))
   if (isAnimated(character.kind)) {
     note(box, t('Two idle frames, half a second apart, while it stands still.'))
+  }
+  return box
+}
+
+/**
+ * Where this one walks about: a named area of the map, or nowhere at all.
+ *
+ * An area is drawn on the map and has a name, so the pen of a neighbour is a
+ * thing the author can see, drag and colour instead of a number in a field. The
+ * walk never leaves it, and the field is listed under the rule that says whether
+ * this one can walk at all.
+ */
+function walkField(project: Project, character: Character, handlers: PanelHandlers): HTMLElement {
+  const box = document.createElement('div')
+  box.className = 'walks'
+  const zones = here(project).zones
+  const choice = select(
+    [
+      { value: '', label: t('It stands where it was put') },
+      ...zones.map((zone: Zone) => ({ value: zone.id, label: zone.name }))
+    ],
+    character.walkZoneId ?? ''
+  )
+  choice.dataset.field = 'Walks about in'
+  choice.addEventListener('change', () =>
+    handlers.setWalkZone(character.id, choice.value || null)
+  )
+  box.append(label(t('Walks about in'), choice))
+  if (!zones.length) {
+    note(box, t('Mark an area on the map first: the area is the pen this one walks in.'))
+  } else if (character.walkZoneId) {
+    note(box, t('One tile at a time, turning at the walls and at the edge of the area.'))
+  } else {
+    note(box, t('A neighbour that stays put. Give it an area and it walks about in it.'))
   }
   return box
 }

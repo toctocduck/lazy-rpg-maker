@@ -763,6 +763,15 @@ const handlers: PanelHandlers = {
     renderCardNow()
     scheduleSave()
   },
+  setWalkZone(id, zoneId) {
+    const character = here(state.project).characters.find((entry) => entry.id === id)
+    if (!character || (character.walkZoneId ?? null) === zoneId) return
+    begin()
+    character.walkZoneId = zoneId
+    state.history.commit(state.project)
+    renderCardNow()
+    scheduleSave()
+  },
   setVisibleIf(id, condition) {
     const character = here(state.project).characters.find((entry) => entry.id === id)
     if (!character) return

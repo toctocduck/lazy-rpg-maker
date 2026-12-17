@@ -37,7 +37,9 @@ can be finished.
 ![The errands, written in one line](screenshots/quests.png)
 
 A character has lines, or a whole **conversation** with answers, gates and
-consequences. The world can hold **flags**, **quests** with their three speeches
+consequences; give a neighbour one of the areas of the map and it **walks about**
+in it, one tile at a time, the way the villagers of the games we grew up in do.
+The world can hold **flags**, **quests** with their three speeches
 and a reward, an **inventory** with items and coins, **cutscenes** built step by
 step, an **opening** with cards of words and pictures, a **menu** with three save
 slots, a clock with day and night, a journal, a **farm** with seasons, crops and

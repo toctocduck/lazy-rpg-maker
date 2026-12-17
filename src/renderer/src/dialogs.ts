@@ -1737,6 +1737,11 @@ export function issueText(issue: Issue): string {
       return t('The hero can walk on water.')
     case 'zone-twice':
       return t('{second} covers the same cells as {first}, so it never comes up.', issue.values)
+    case 'walk-outside':
+      return t(
+        '{name} walks about in {zone} and stands outside it: this one never takes a step.',
+        issue.values
+      )
     case 'zone-card-no-zones':
       return t('The name of the zone is on, and no zone has been marked on the map.')
     case 'hearts-no-danger':

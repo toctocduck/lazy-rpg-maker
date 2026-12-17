@@ -1116,6 +1116,47 @@ async function run(language, port, expected) {
     })()`)
     await sleep(400)
 
+    // --- Where it walks about: an area of the map is the pen of a neighbour
+    const walkSelect = `[...document.querySelectorAll('#card select')].find((one) => one.dataset.field === 'Walks about in')`
+    check(
+      `${expected.lang}: the card says where this one walks about`,
+      (await page.evaluate(`!!${walkSelect}`)) === true
+    )
+    const area = String(
+      await page.evaluate(
+        `(() => { const select = ${walkSelect}; return select ? select.options[1].value : '' })()`
+      )
+    )
+    await page.evaluate(`(() => {
+      const select = ${walkSelect}
+      select.value = '${area}'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(700)
+    const walking = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
+    const walkers = walking.places[0].characters.filter((one) => one.walkZoneId === area)
+    check(
+      `${expected.lang}: the area it walks in is saved with the character`,
+      walkers.length === 1,
+      `${walkers.length} walk in ${area}`
+    )
+    check(
+      `${expected.lang}: the card reads the area back`,
+      String(
+        await page.evaluate(
+          `(() => { const select = ${walkSelect}; return select ? select.value : 'no field' })()`
+        )
+      ) === area
+    )
+    // Back to standing where it was put, so the rest of the run measures what it
+    // meant to measure.
+    await page.evaluate(`(() => {
+      const select = ${walkSelect}
+      select.value = ''
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await sleep(400)
+
     // --- A thing that waits for the story: the gate of its appearance
     check(
       `${expected.lang}: the card asks when this one appears`,

@@ -55,7 +55,8 @@ import {
   MAX_NODES,
   flattenSteps,
   type SceneStep,
-  type TransitionId
+  type TransitionId,
+  type Zone
 } from './doc'
 import {
   CLOTH,
@@ -373,6 +374,12 @@ export interface GameState {
    * A crop is back on its own after the hours it was given.
    */
   picked: Record<string, number>
+  /**
+   * Seconds left before the next step of each neighbour that walks about, by
+   * character id. It lives in the game and not in the world: where a villager
+   * stands in the middle of a stroll is not something the author wrote.
+   */
+  paces: Record<string, number>
   /** The bag screen: whether it is open, and which row the cursor is on. */
   bagOpen: boolean
   bagIndex: number
@@ -556,6 +563,7 @@ export function createState(
     bonds: {},
     bondDay: {},
     picked: {},
+    paces: {},
     bagOpen: false,
     bagIndex: 0,
     menu: null,
@@ -2320,6 +2328,118 @@ export function advanceScene(state: GameState, project: Project, seconds: number
  * `seconds` is the elapsed time. It is capped at a tenth of a second: if the
  * window freezes for a moment, the hero does not walk through walls.
  */
+/**
+ * How long a neighbour waits between one tile and the next, in seconds. One pace
+ * for everybody: a village where each person strolls at their own speed is a
+ * village of settings, and this is not that.
+ */
+const WALK_PACE = 1.1
+
+/** The four ways to go, in a fixed order: the same world always walks the same. */
+const WAYS: Array<{ dir: Direction; dx: number; dy: number }> = [
+  { dir: 'down', dx: 0, dy: 1 },
+  { dir: 'left', dx: -1, dy: 0 },
+  { dir: 'right', dx: 1, dy: 0 },
+  { dir: 'up', dx: 0, dy: -1 }
+]
+
+/**
+ * How long this one waits before its first step. A sum of its letters, so two
+ * neighbours do not start walking on the same frame and a crowd never marches in
+ * time. It is not a random number: the same world starts the same way.
+ */
+function firstPace(id: string): number {
+  let sum = 0
+  for (const letter of id) sum += letter.codePointAt(0) ?? 0
+  return WALK_PACE * (0.4 + (sum % 60) / 100)
+}
+
+/** Can this one put its feet in that tile, without leaving its area? */
+function clearWay(
+  state: GameState,
+  project: Project,
+  who: Character,
+  zone: Zone,
+  way: { dx: number; dy: number },
+  heroCol: number,
+  heroRow: number
+): boolean {
+  const col = Math.floor(who.x) + way.dx
+  const row = Math.floor(who.y) + way.dy
+  if (col < zone.col || col >= zone.col + zone.cols) return false
+  if (row < zone.row || row >= zone.row + zone.rows) return false
+  // Where the player stands: the hero is not in the world's own list of bodies
+  // while it walks, so the cell it is on has to be asked about on its own.
+  if (col === heroCol && row === heroRow) return false
+  return canStand(project, col + 0.5, row + FEET_IN_CELL, who.id, false, state, who.moves)
+}
+
+/**
+ * The neighbours walk about.
+ *
+ * Whoever has an area to walk in takes one tile at a time, keeps the way it is
+ * going, and turns when the next tile is a wall, a pond, somebody else, or the
+ * edge of the area. It is the walk of the villages we grew up in: no
+ * path-finding, no chasing, nothing to set up beyond drawing the area and
+ * pointing at it.
+ *
+ * The world is walked as it is, tile by tile, so the memory of where everybody
+ * is belongs to the game and not to the project: a stroll is not an edit.
+ */
+export function walkNpcs(
+  state: GameState,
+  project: Project,
+  dt: number,
+  roll = Math.random
+): void {
+  const place = here(project)
+  if (!place.zones.length) return
+  const heroCol = Math.floor(state.hero.x)
+  const heroRow = Math.floor(state.hero.y)
+  for (const who of place.characters) {
+    if (who.id === state.heroId) continue
+    if (!who.walkZoneId) continue
+    if (who.moves === 'still') continue
+    if (!isVisible(state, who)) continue
+    const zone = place.zones.find((one) => one.id === who.walkZoneId)
+    if (!zone) continue
+
+    const left = (state.paces[who.id] ?? firstPace(who.id)) - dt
+    if (left > 0) {
+      state.paces[who.id] = left
+      continue
+    }
+
+    // The way it is going, and then the others: a walker that has to think about
+    // every step is a walker that looks lost.
+    const ahead = WAYS.find((one) => one.dir === who.direction) ?? WAYS[0]
+    if (clearWay(state, project, who, zone, ahead, heroCol, heroRow)) {
+      who.x = Math.floor(who.x) + ahead.dx
+      who.y = Math.floor(who.y) + ahead.dy
+      state.paces[who.id] = WALK_PACE
+      continue
+    }
+    // Blocked. Turning back is the last resort, so a walker in a corridor goes to
+    // the end and comes back instead of trembling against the wall.
+    const back = ahead.dir === 'down' ? 'up' : ahead.dir === 'up' ? 'down' : ahead.dir === 'left' ? 'right' : 'left'
+    const open = WAYS.filter(
+      (one) => one.dir !== back && clearWay(state, project, who, zone, one, heroCol, heroRow)
+    )
+    const any = open.length
+      ? open
+      : WAYS.filter((one) => clearWay(state, project, who, zone, one, heroCol, heroRow))
+    if (!any.length) {
+      // Nowhere to go: it faces the wall and waits, and the next beat asks again.
+      state.paces[who.id] = WALK_PACE
+      continue
+    }
+    const picked = any[Math.min(any.length - 1, Math.floor(roll() * any.length))]
+    who.direction = picked.dir
+    // Half a pace: turning and stepping on the same beat reads as a twitch.
+    state.paces[who.id] = WALK_PACE * 0.5
+  }
+}
+
 export function advance(
   state: GameState,
   project: Project,
@@ -2400,6 +2520,8 @@ export function advance(
     // Standing still: snap the step counter so the legs come back to rest.
     state.hero.steps = Math.round(state.hero.steps)
     meleeStep(state, project, dt, false)
+    // The neighbours go on with their day while the hero reads the sky.
+    walkNpcs(state, project, dt)
     rememberPortal(state, project)
     settle(state, project, dt)
     return
@@ -2431,6 +2553,7 @@ export function advance(
   // Walking is what leaves the hero open: the fight in the open is played here,
   // after the step, so a creature strikes at the cell the hero has just left.
   meleeStep(state, project, dt, true)
+  walkNpcs(state, project, dt)
   rememberPortal(state, project)
   settle(state, project, dt)
 }

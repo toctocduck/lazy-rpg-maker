@@ -392,6 +392,7 @@ because a field that does nothing is a lie.
 | **Sprite** | the built-in drawing, an imported sheet, or a doll you shape here |
 | **What they say** | what it says when the hero talks to it |
 | **Where it can walk** | only on land, only in the water, wherever the world allows, or *it never moves* |
+| **Walks about in** | the area of the map it strolls in, or *it stands where it was put* |
 | **The hero can ride this** | the vehicle fields: speed, and whether it floats |
 | **What it holds** | an item or a handful of coins, given once |
 | **Appears when** | a gate on a flag or on an errand |
@@ -416,6 +417,23 @@ A horse does not swim in a world where people do, because the rule of the mount
 is the one that walks while you are riding it. The checks point out a body
 standing on ground it cannot walk on, and a hero whose own rule and the world's
 water rule cannot both hold.
+
+### 7.2.1 A neighbour that walks about
+
+A card that may walk can also be given an area to walk in, and then the neighbour
+strolls about inside it. The area is one of the ones already marked on the map:
+the pen of a villager is a thing you draw, name and drag, not a number in a field.
+
+The walk is the one of the villages we grew up in: one tile at a time, the same
+way kept until something is in the way — a wall, a pond, another body, the edge
+of the area — and then a turn, and on again. Nobody follows a path and nobody
+runs after the hero, so a neighbour can never walk into a cut-scene it was not
+part of. The step is about a second, the same for everybody: a village where each
+person strolls at their own speed is a village of settings.
+
+The checks say when a walker stands outside its own area, which is what happens
+after the area is dragged away from it: the picture looks right and this one never
+takes a step.
 
 ### 7.3 Vehicles
 
