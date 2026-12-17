@@ -2261,6 +2261,45 @@ export function placeById(project: Project, id: string | null | undefined): Plac
 }
 
 /**
+ * Visits the people of every scene. A gate, a gift or an effect can name one
+ * anywhere, so a rule that says "everything that named it goes" has to walk the
+ * whole world, not only the scene that happens to be open.
+ */
+export function forEachCharacter(project: Project, visit: (who: Character) => void): void {
+  for (const place of project.places) {
+    for (const who of place.characters) visit(who)
+  }
+}
+
+/** Visits every answer of every talk, so a rule can clean them all at once. */
+function forEveryChoice(project: Project, visit: (choice: Choice) => void): void {
+  for (const talk of project.conversations) {
+    for (const node of talk.nodes) {
+      for (const choice of node.choices) visit(choice)
+    }
+  }
+}
+
+/**
+ * The world with the ground of one scene resized. The map belongs to the place
+ * and not to the top of the file: a caller that writes a new map at the top
+ * leaves every scene as it was, which reads as a resize that did nothing.
+ */
+export function resizePlaceMap(
+  project: Project,
+  placeId: string,
+  cols: number,
+  rows: number
+): Project {
+  return {
+    ...project,
+    places: project.places.map((place) =>
+      place.id === placeId ? { ...place, map: resizeMap(place.map, cols, rows) } : place
+    )
+  }
+}
+
+/**
  * The code a scene answers to in the index: a four-digit hex number for a scene
  * of the world (0001, 0002...), and for a sub-scene the parent's code with its
  * own hex number appended — the house inside map 0001 is 0001000a. Codes are
@@ -2494,6 +2533,61 @@ export function removeSheet(project: Project, sheetId: string): void {
       if (character.combatSheetId === sheetId) character.combatSheetId = null
     }
   }
+}
+
+/**
+ * Deletes a flag, and every gate and every effect that named it, wherever they
+ * live: a name that answers nothing is worse than no name at all.
+ */
+export function removeFlag(project: Project, flagId: string): void {
+  project.flags = project.flags.filter((flag) => flag.id !== flagId)
+  forEachCharacter(project, (who) => {
+    who.visibleIf.tests = who.visibleIf.tests.filter(
+      (test) => !(test.kind === 'flag' && test.flagId === flagId)
+    )
+  })
+  forEveryChoice(project, (choice) => {
+    choice.when.tests = choice.when.tests.filter(
+      (test) => !(test.kind === 'flag' && test.flagId === flagId)
+    )
+    choice.effects = choice.effects.filter(
+      (effect) => !(effect.kind === 'flag' && effect.flagId === flagId)
+    )
+  })
+}
+
+/** Deletes an errand, and the gates and effects that named it. */
+export function removeQuest(project: Project, questId: string): void {
+  project.quests = project.quests.filter((quest) => quest.id !== questId)
+  forEachCharacter(project, (who) => {
+    who.visibleIf.tests = who.visibleIf.tests.filter(
+      (test) => !(test.kind === 'quest' && test.questId === questId)
+    )
+  })
+  forEveryChoice(project, (choice) => {
+    choice.when.tests = choice.when.tests.filter(
+      (test) => !(test.kind === 'quest' && test.questId === questId)
+    )
+    choice.effects = choice.effects.filter(
+      (effect) => !(effect.kind === 'quest' && effect.questId === questId)
+    )
+  })
+}
+
+/** Deletes an item. A chest that held it gives nothing, rather than pointing into the void. */
+export function removeItem(project: Project, itemId: string): void {
+  project.items = project.items.filter((item) => item.id !== itemId)
+  forEachCharacter(project, (character) => {
+    if (character.gives?.itemId === itemId) character.gives = null
+  })
+}
+
+/** Deletes a coin. A chest that held it gives nothing. */
+export function removeCurrency(project: Project, currencyId: string): void {
+  project.coins.currencies = project.coins.currencies.filter((entry) => entry.id !== currencyId)
+  forEachCharacter(project, (character) => {
+    if (character.gives?.currencyId === currencyId) character.gives = null
+  })
 }
 
 /**

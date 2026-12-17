@@ -42,7 +42,11 @@ import {
   removeCharacter,
   removePortal,
   removeScene,
-  resizeMap,
+  resizePlaceMap,
+  removeFlag,
+  removeQuest,
+  removeItem,
+  removeCurrency,
   retuneFlag,
   cloneStep,
   duplicatePlace,
@@ -289,17 +293,6 @@ function applyProject(next: Project): void {
   projectReplaced()
 }
 
-/**
- * Visits the people of every scene. A gate, a gift or an effect can name one
- * anywhere, so a rule that says "everything that named it goes" must walk the
- * whole world, not only the scene that happens to be open.
- */
-function forEveryCharacter(project: Project, visit: (who: Character) => void): void {
-  for (const place of project.places) {
-    for (const who of place.characters) visit(who)
-  }
-}
-
 function sheetProblemText(problem: SheetProblem): string {
   if (problem.reason === 'not-png') return t('That file is not a PNG.')
   if (problem.reason === 'unreadable') return t('That PNG could not be read.')
@@ -423,12 +416,9 @@ const bagHandlers: BagHandlers = {
   },
   removeItem(id) {
     begin()
-    state.project.items = state.project.items.filter((item) => item.id !== id)
     // A chest that held it must not point into the void, in this scene or any
-    // other.
-    forEveryCharacter(state.project, (character) => {
-      if (character.gives?.itemId === id) character.gives = null
-    })
+    // other: the rule lives with the document.
+    removeItem(state.project, id)
     state.history.commit(state.project)
     buildBag(state.project, bagHandlers)
     renderCardNow()
@@ -476,12 +466,7 @@ const bagHandlers: BagHandlers = {
   },
   removeCurrency(id) {
     begin()
-    state.project.coins.currencies = state.project.coins.currencies.filter(
-      (entry) => entry.id !== id
-    )
-    forEveryCharacter(state.project, (character) => {
-      if (character.gives?.currencyId === id) character.gives = null
-    })
+    removeCurrency(state.project, id)
     state.history.commit(state.project)
     buildBag(state.project, bagHandlers)
     renderCardNow()
@@ -516,26 +501,7 @@ const questHandlers: QuestHandlers = {
   remove(id) {
     const project = state.project
     state.history.begin(project)
-    project.quests = project.quests.filter((quest) => quest.id !== id)
-    // An errand that is gone takes its gates and its effects with it, wherever
-    // the people who carry them live.
-    forEveryCharacter(project, (who) => {
-      who.visibleIf.tests = who.visibleIf.tests.filter(
-        (test) => !(test.kind === 'quest' && test.questId === id)
-      )
-    })
-    for (const talk of project.conversations) {
-      for (const node of talk.nodes) {
-        for (const choice of node.choices) {
-          choice.when.tests = choice.when.tests.filter(
-            (test) => !(test.kind === 'quest' && test.questId === id)
-          )
-          choice.effects = choice.effects.filter(
-            (effect) => !(effect.kind === 'quest' && effect.questId === id)
-          )
-        }
-      }
-    }
+    removeQuest(project, id)
     state.history.commit(project)
     buildQuests(state.project, questHandlers)
     scheduleSave()
@@ -1259,13 +1225,8 @@ const worldHandlers: WorldHandlers = {
   resizeMap(cols, rows) {
     const active = here(state.project)
     if (cols === active.map.cols && rows === active.map.rows) return
-    const map = resizeMap(active.map, cols, rows)
-    // The ground of a scene lives in that scene, not at the top of the file: the
-    // new map goes back into the place it came from, or the resize is a no-op.
-    const places = state.project.places.map((place) =>
-      place.id === active.id ? { ...place, map } : place
-    )
-    applyProject(normalizeProject({ ...state.project, places }))
+    // The ground of a scene lives in that scene, not at the top of the file.
+    applyProject(normalizeProject(resizePlaceMap(state.project, active.id, cols, rows)))
     buildWorld(state.project, worldHandlers)
     showToast(t('The world is now {cols}×{rows} tiles.', { cols, rows }))
   },
@@ -1456,26 +1417,7 @@ const rulesHandlers: RulesHandlers = {
   removeFlag(id) {
     const project = state.project
     state.history.begin(project)
-    project.flags = project.flags.filter((flag) => flag.id !== id)
-    // Every gate and every effect that named it goes with it, rather than
-    // keeping a name that answers nothing.
-    forEveryCharacter(project, (who) => {
-      who.visibleIf.tests = who.visibleIf.tests.filter(
-        (test) => !(test.kind === 'flag' && test.flagId === id)
-      )
-    })
-    for (const talk of project.conversations) {
-      for (const node of talk.nodes) {
-        for (const choice of node.choices) {
-          choice.when.tests = choice.when.tests.filter(
-            (test) => !(test.kind === 'flag' && test.flagId === id)
-          )
-          choice.effects = choice.effects.filter(
-            (effect) => !(effect.kind === 'flag' && effect.flagId === id)
-          )
-        }
-      }
-    }
+    removeFlag(project, id)
     state.history.commit(project)
     buildRules(project, rulesHandlers)
     scheduleSave()
