@@ -631,8 +631,28 @@ cannot end up in every autosave.
 ## 10. Quests
 
 *Quests* lists the errands of the world with their three speeches, editable in
-place. The wizard makes a new one in three steps: what kind of errand it is and
-who gives it, what everybody says, and what the hero walks away with.
+place. A new one is made in two ways, and both of them end with the same errand.
+
+**In one line.** The field at the top of the tab reads a sentence as it is typed:
+
+```
+Porta 3 funghi a Nonna -> 10 monete
+```
+
+The verb is the kind — *porta* (*bring*), *raccogli* (*find*), *parla con* (*talk
+to*), *uccidi* (*beat*) — the number is how many, and what follows the arrow is
+what the hero walks away with: some coins, or an item. The line under it says
+what the sentence means before Enter makes it, and every word it could not place
+is said in plain words: an item this world does not have, a person who does not
+live here, two people with the same name, money turned off. Nothing is guessed.
+
+**In the panel.** `+ New quest` opens one screen: the five archetypes are buttons
+at the top, who gives it and what it is about are the two answers it waits for,
+and the name, the three speeches and the reward arrive already written. Change
+what you want; a speech you have typed in is never overwritten.
+
+The shortest way of all: right-click a person on the map and choose *Give them an
+errand*, and the panel opens already knowing who asks.
 
 ### 10.1 The kinds
 
@@ -663,7 +683,17 @@ handed over.
 The checks say when an errand cannot be finished — nothing in the world gives the
 thing it asks for — when it has nothing to say, when two errands start from the
 same person, and when a fight is asked of somebody who is neither a battle scene
-nor a fighter.
+nor a fighter. They also say when an errand names a person or a thing that is not
+there any more, which is what a file written elsewhere can bring in.
+
+One of those lines carries a button. An errand with no dialogue gets *Fix it*,
+which writes the three speeches it would have been made with; nothing else has a
+button, because everything else is a choice and not a repair.
+
+Whether an errand is sound — its shape, its giver, the people and things it
+names — is asked of one function, `validateQuest`, and it is the same answer
+wherever the errand came from: the panel, the one line, the checks window, and a
+quest read from a file of somebody else's making.
 
 ## 11. Flags and the story map
 
