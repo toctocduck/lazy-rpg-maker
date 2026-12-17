@@ -1754,6 +1754,12 @@ export function issueText(issue: Issue): string {
       return t('{name} is a second opening scene. Only the first one plays.', issue.values)
     case 'quest-no-lines':
       return t('The quest {name} has no dialogue. Write what the giver asks for.', issue.values)
+    case 'quest-no-giver':
+      return t('The quest {name} is offered by nobody: the person who gives it is gone.', issue.values)
+    case 'quest-no-target':
+      return t('The quest {name} names {target}, who is not in this world.', issue.values)
+    case 'quest-no-item':
+      return t('The quest {name} asks for {item}, which is not in the item list.', issue.values)
     case 'quest-same-giver':
       return t('{name} gives two quests, but only {other} is offered.', issue.values)
     case 'picture-missing':

@@ -3357,6 +3357,9 @@ export type IssueKey =
   | 'battle-sprite-missing'
   | 'title-twice'
   | 'quest-no-lines'
+  | 'quest-no-giver'
+  | 'quest-no-target'
+  | 'quest-no-item'
   | 'quest-same-giver'
   | 'quest-no-fight'
   | 'quest-nowhere'
@@ -3410,6 +3413,11 @@ export function validateQuest(project: Project, quest: Quest): Issue[] {
   const issues: Issue[] = []
   const everybody = project.places.flatMap((place) => place.characters)
 
+  // The people and things it names have to be here: a quest that arrived from
+  // somewhere else can point at a stranger.
+  if (!everybody.some((one) => one.id === quest.giverId)) {
+    issues.push({ level: 'error', key: 'quest-no-giver', values: { name: quest.name } })
+  }
   if (!quest.offer.length && !quest.done.length) {
     issues.push({ level: 'info', key: 'quest-no-lines', values: { name: quest.name } })
   }
@@ -3426,17 +3434,25 @@ export function validateQuest(project: Project, quest: Quest): Issue[] {
       values: { name: quest.giverId, other: first.name }
     })
   }
-  if (quest.kind === 'fight') {
+  if (quest.kind === 'talk' || quest.kind === 'fight') {
     const target = everybody.find((one) => one.id === quest.targetId)
-    // A foe is met on its battle scene in the turn styles, and in the open in
-    // the style with a blade, where the fight is the creature on the map.
-    const openFight = project.combat.kind === 'action-items' && target?.fighter === true
-    if (!target || !(target.battleSceneId || openFight)) {
+    if (!target) {
       issues.push({
-        level: 'info',
-        key: 'quest-no-fight',
+        level: 'error',
+        key: 'quest-no-target',
         values: { name: quest.name, target: quest.targetId }
       })
+    } else if (quest.kind === 'fight') {
+      // A foe is met on its battle scene in the turn styles, and in the open in
+      // the style with a blade, where the fight is the creature on the map.
+      const openFight = project.combat.kind === 'action-items' && target.fighter === true
+      if (!(target.battleSceneId || openFight)) {
+        issues.push({
+          level: 'info',
+          key: 'quest-no-fight',
+          values: { name: quest.name, target: quest.targetId }
+        })
+      }
     }
   }
   if (quest.itemId && (quest.kind === 'fetch' || quest.kind === 'find')) {
@@ -3451,11 +3467,17 @@ export function validateQuest(project: Project, quest: Quest): Issue[] {
     const fromReward = project.quests.some(
       (other) => other.id !== quest.id && other.reward?.itemId === quest.itemId
     )
-    if (!fromContainer && !fromField && !fromStart && !fromReward) {
+    if (!item) {
+      issues.push({
+        level: 'error',
+        key: 'quest-no-item',
+        values: { name: quest.name, item: quest.itemId }
+      })
+    } else if (!fromContainer && !fromField && !fromStart && !fromReward) {
       issues.push({
         level: 'info',
         key: 'quest-nowhere',
-        values: { name: quest.name, item: item?.name ?? quest.itemId }
+        values: { name: quest.name, item: item.name }
       })
     }
   }

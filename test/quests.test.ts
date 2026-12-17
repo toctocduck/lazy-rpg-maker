@@ -15,6 +15,7 @@ import {
   type Project,
   type Quest
 } from '../src/shared/doc'
+import { parseQuestLine } from '../src/shared/quest-line'
 import { createProjectOfSize } from '../src/shared/starter-world'
 
 function world(): Project {
@@ -122,6 +123,20 @@ describe('the checks of one errand', () => {
     expect(validateQuest(project, errand).map((issue) => issue.key)).toEqual(['quest-no-fight'])
   })
 
+  it('points at a stranger, in the quest and in the thing it asks for', () => {
+    const { project, nonna } = twoPeople()
+    const stranger = quest(project, { giverId: 'c99', targetId: 'c99' })
+    project.quests.push(stranger)
+    expect(validateQuest(project, stranger).map((issue) => issue.key)).toEqual([
+      'quest-no-giver',
+      'quest-no-target'
+    ])
+
+    const ghost = quest(project, { giverId: nonna, kind: 'fetch', itemId: 'ghost', count: 2 })
+    project.quests.push(ghost)
+    expect(validateQuest(project, ghost).map((issue) => issue.key)).toEqual(['quest-no-item'])
+  })
+
   it('is the same answer the checks window gives for the whole project', () => {
     const { project, nonna } = twoPeople()
     const empty = quest(project, { giverId: nonna, targetId: nonna, offer: [], done: [] })
@@ -130,5 +145,138 @@ describe('the checks of one errand', () => {
     project.quests.push(again)
     const whole = checkProject(project).filter((issue) => issue.key.startsWith('quest-'))
     expect(whole).toEqual([...validateQuest(project, empty), ...validateQuest(project, again)])
+  })
+})
+
+/** A kitchen: Nonna by her sprite sheet, mushrooms and a ring in the bag list. */
+function kitchen(): { project: Project; nonna: string; cat: string } {
+  const project = world()
+  placeCharacter(project, 'hero', 1, 1)
+  project.assets.push({
+    id: 's-nonna',
+    name: 'Nonna',
+    kind: 'walker',
+    png: '',
+    feet: { x: 0, y: 0, w: 1, h: 1 }
+  })
+  const nonna = placeCharacter(project, 'farmer', 3, 3, 's-nonna').id
+  project.assets.push({
+    id: 's-gatto',
+    name: 'Gatto',
+    kind: 'walker',
+    png: '',
+    feet: { x: 0, y: 0, w: 1, h: 1 }
+  })
+  const cat = placeCharacter(project, 'cat', 5, 5, 's-gatto').id
+  project.items.push(item('funghi', 'Funghi'))
+  project.items.push(item('anello', 'Anello'))
+  project.coins = {
+    enabled: true,
+    currencies: [{ id: 'monete', name: 'Monete', symbol: 'm', start: 0 }]
+  }
+  return { project, nonna, cat }
+}
+
+describe('one line of Italian', () => {
+  it('reads a delivery, and a reward of money', () => {
+    const { project, nonna, cat: from } = kitchen()
+    const read = parseQuestLine('Porta 3 funghi a Nonna -> 10 monete', project, from)
+    expect(read.problems).toEqual([])
+    const quest = read.quest
+    expect(quest).not.toBeNull()
+    expect(quest?.kind).toBe('fetch')
+    expect(quest?.count).toBe(3)
+    expect(quest?.itemId).toBe('funghi')
+    // Bringing them is done at the person who asked for them.
+    expect(quest?.giverId).toBe(nonna)
+    expect(quest?.reward).toEqual({ itemId: null, currencyId: 'monete', count: 10 })
+    // The three lines are there, so the errand is not created silent.
+    expect(quest?.offer.length).toBe(1)
+    expect(quest?.remind.length).toBe(1)
+    expect(quest?.done.length).toBe(1)
+    expect(quest?.name).toContain('3')
+    // Nothing gives mushrooms yet: the one reusable check says so, as a note.
+    expect(read.issues.map((issue) => issue.key)).toEqual(['quest-nowhere'])
+    expect(read.issues[0].level).toBe('info')
+  })
+
+  it('reads a gathering, a reward of one thing, and who asks', () => {
+    const { project, cat: byKind } = kitchen()
+    const read = parseQuestLine('Raccogli 2 funghi -> 1 anello', project, byKind)
+    expect(read.problems).toEqual([])
+    expect(read.quest?.kind).toBe('find')
+    expect(read.quest?.count).toBe(2)
+    expect(read.quest?.giverId).toBe(byKind)
+    expect(read.quest?.reward).toEqual({ itemId: 'anello', currencyId: null, count: 1 })
+  })
+
+  it('reads a word to say and a foe to beat, by the name on the sprite sheet', () => {
+    const { project, nonna, cat } = kitchen()
+    const talk = parseQuestLine('Parla con nonna', project, nonna)
+    expect(talk.problems).toEqual([])
+    expect(talk.quest?.kind).toBe('talk')
+    expect(talk.quest?.targetId).toBe(nonna)
+
+    const fight = parseQuestLine('Uccidi il Gatto', project, nonna)
+    expect(fight.problems).toEqual([])
+    expect(fight.quest?.kind).toBe('fight')
+    expect(fight.quest?.targetId).toBe(cat)
+  })
+
+  it('says what it could not read, in words the maker can act on', () => {
+    const { project, nonna } = kitchen()
+    const ask = (line: string) => parseQuestLine(line, project, nonna)
+
+    expect(ask('').problems[0]).toContain('Porta 3 funghi a Nonna')
+    expect(ask('Compra il pane').problems[0]).toContain('porta')
+    expect(ask('Porta 3 sassi a Nonna').problems[0]).toContain('sassi')
+    expect(ask('Porta 3 funghi a Nessuno').problems[0]).toContain('Nessuno')
+    expect(ask('Porta 3 funghi a Nonna -> 10 gemme').problems[0]).toContain('gemme')
+    expect(ask('Raccogli 2 funghi a Nonna').problems[0]).toContain('Nonna')
+    expect(ask('Porta 3 funghi a Nonna -> 1 anello -> 2 monete').problems.length).toBe(1)
+    // A line with a problem makes no errand at all: half a quest is worse.
+    expect(ask('Porta 3 sassi a Nonna').quest).toBeNull()
+  })
+
+  it('says when the money it pays in is turned off', () => {
+    const { project, nonna } = kitchen()
+    project.coins.enabled = false
+    const read = parseQuestLine('Porta 3 funghi a Nonna -> 10 monete', project, nonna)
+    expect(read.quest).toBeNull()
+    expect(read.problems[0]).toContain('monete')
+  })
+
+  it('asks which person is meant when two are called the same', () => {
+    const { project, nonna } = kitchen()
+    placeCharacter(project, 'farmer', 7, 7, 's-nonna')
+    const read = parseQuestLine('Parla con Nonna', project, nonna)
+    expect(read.quest).toBeNull()
+    expect(read.problems[0]).toMatch(/[a-z]\d/)
+  })
+
+  it('wants somebody to give the errand, and says so when there is nobody', () => {
+    const empty = world()
+    placeCharacter(empty, 'hero', 1, 1)
+    empty.items.push(item('funghi', 'Funghi'))
+    const read = parseQuestLine('Raccogli 3 funghi', empty)
+    expect(read.quest).toBeNull()
+    expect(read.problems[0]).toContain('map')
+  })
+
+  it('keeps an item whose own name holds the word that hands it over', () => {
+    const { project, nonna } = kitchen()
+    project.items.push(item('pane-a-fette', 'Pane a fette'))
+    const read = parseQuestLine('Porta 2 pane a fette a Nonna', project, nonna)
+    expect(read.problems).toEqual([])
+    expect(read.quest?.itemId).toBe('pane-a-fette')
+    expect(read.quest?.count).toBe(2)
+    expect(read.quest?.giverId).toBe(nonna)
+  })
+
+  it('reads the same line the same way twice', () => {
+    const { project, nonna } = kitchen()
+    const once = parseQuestLine('Porta 3 funghi a Nonna', project, nonna).quest
+    const twice = parseQuestLine('Porta 3 funghi a Nonna', project, nonna).quest
+    expect(once).toEqual(twice)
   })
 })
