@@ -2552,6 +2552,53 @@ button.start-row:focus-visible {
   color: var(--text);
 }
 
+/* A chapter, written in one line, and what the line means under it. */
+.trame-chapter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.trame-chapter textarea {
+  resize: vertical;
+  min-height: 46px;
+  line-height: 1.4;
+}
+
+.trame-chapter-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.trame-row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.trame-row .what {
+  color: var(--muted);
+}
+
+.trame-row .said {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.trame-problems {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--amber);
+}
+
 .trame-chains {
   display: flex;
   flex-direction: column;

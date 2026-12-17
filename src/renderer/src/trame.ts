@@ -30,6 +30,7 @@ import {
   type StoryNode,
   type StoryPlace
 } from '../../shared/trame'
+import { parseChapterLine } from '../../shared/chapter'
 import { layoutGraph } from '../../shared/graph'
 import { t } from '../../shared/i18n'
 import { QUEST_STATES, conditionWords, questStateLabel } from './conditions'
@@ -62,6 +63,9 @@ let kindsOn = new Set<StoryKind>(['talk', 'node', 'flag', 'quest', 'scene', 'pro
 let onlyChanges = false
 /** What the field of the bar is looking for in the words of the world. */
 let findText = ''
+
+/** The chapter being written, kept across the rebuilds of the panel. */
+let chapterLine = ''
 let whatIf = false
 const assumed: Record<string, FlagValue> = {}
 const assumedQuests: Record<string, QuestState> = {}
@@ -477,6 +481,7 @@ function drawSide(): void {
   }
   const node = graph.nodes.find((one) => one.id === selected) ?? null
   if (!node) {
+    side.append(chapterPanel())
     side.append(chainPanel())
     // The pretend values belong to the map, not to the card in hand: they are
     // useful the moment the mode is on, with nothing selected.
@@ -681,6 +686,104 @@ function askedQuests(): Quest[] {
     }
   }
   return project.quests.filter((quest) => ids.has(quest.id))
+}
+
+/**
+ * A chapter, written in one line: the name, the place after an `@`, and what it
+ * asks after a `:`. The pane under the line says what the line means — the place
+ * it found, the people it names, the errand it would make — and nothing is
+ * written yet: a chapter has no body to be saved in until the threads carry one.
+ */
+function chapterPanel(): HTMLElement {
+  const box = make('div', 'trame-chapter')
+  box.append(make('h3', '', t('Chapters')))
+  // A textarea, because a sentence does not fit in the narrow column of the map
+  // and cutting it in the middle of a word is how a line stops being readable.
+  const line = make('textarea')
+  line.rows = 2
+  line.id = 'trame-chapter-line'
+  line.value = chapterLine
+  line.placeholder = t('The old key @ The farm: bring 3 mushrooms to Nonna')
+  line.dataset.field = 'A chapter in one line'
+  const preview = make('div', 'trame-chapter-preview')
+  preview.id = 'trame-chapter-preview'
+  line.addEventListener('input', () => {
+    chapterLine = line.value
+    // Only the pane under the line is rebuilt: the line keeps the cursor.
+    fillChapterPreview(preview)
+  })
+  box.append(line, preview)
+  fillChapterPreview(preview)
+  return box
+}
+
+/** One thing the line says, and what it says: a row of the pane. */
+function chapterRow(what: string, said: string): HTMLElement {
+  const row = make('div', 'trame-row')
+  row.append(make('span', 'what', what), make('span', 'said', said))
+  return row
+}
+
+/** What the line means, said under it, and nothing guessed. */
+function fillChapterPreview(box: HTMLElement): void {
+  box.replaceChildren()
+  if (!project) return
+  const world = project
+  const read = parseChapterLine(world, chapterLine)
+  if (!chapterLine.trim()) {
+    box.append(
+      make(
+        'p',
+        'muted small-text',
+        t('Write it as “The old key @ The farm: bring 3 mushrooms to Nonna”.')
+      )
+    )
+    return
+  }
+  if (!read.chapter) {
+    const list = make('ul', 'trame-problems')
+    for (const problem of read.problems) list.append(make('li', '', problem.text))
+    box.append(list)
+    return
+  }
+  const chapter = read.chapter
+  const place = world.places.find((one) => one.id === chapter.placeId) ?? null
+  const everybody = world.places.flatMap((one) => one.characters)
+  const names = chapter.cast.map((id) => {
+    const who = everybody.find((one) => one.id === id)
+    return who ? nameOf(world, who) : id
+  })
+  box.append(
+    chapterRow(
+      t('Happens in'),
+      place ? place.name : t('Nowhere in particular: add “@ The farm”.')
+    )
+  )
+  box.append(chapterRow(t('What it asks'), chapter.goal))
+  box.append(
+    chapterRow(
+      t('Who is in it'),
+      names.length ? names.join(', ') : t('Nobody yet: the sentence names none.')
+    )
+  )
+  if (chapter.quest) {
+    box.append(
+      make('p', 'muted small-text', t('It would make the errand “{name}”.', { name: chapter.quest.name }))
+    )
+  } else if (read.errand) {
+    // The goal opens with a verb, so it wants to be an errand and cannot be one
+    // yet: the chapter stands, and the pane says what the errand is missing.
+    const list = make('ul', 'trame-problems')
+    for (const problem of read.errand.problems) list.append(make('li', '', problem.text))
+    box.append(list)
+  }
+  box.append(
+    make(
+      'p',
+      'muted small-text',
+      t('Nothing is written yet: this pane only says what the line means.')
+    )
+  )
 }
 
 /** The chains of the world: the only thing this window writes by itself. */

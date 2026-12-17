@@ -265,6 +265,51 @@ console.log('beforeFix:', JSON.stringify(beforeFix))
 console.log('afterFix:', JSON.stringify(afterFix))
 const fixOk = beforeFix.fixes >= 1 && afterFix.fixes === beforeFix.fixes - 1 && afterFix.quiet === 0
 
+// The map of the story writes a chapter in one line: the name, the place after
+// an "@", and what it asks after a ":". The pane under the line says what it
+// means, in the words of this world.
+await page.click('#more-views')
+await page.waitForTimeout(300)
+await page.evaluate(
+  `[...document.querySelectorAll('[data-menu="open"] .context-item')].find((one) => /Story/i.test(one.textContent)).click()`
+)
+await page.waitForTimeout(600)
+const chapterEmpty = await page.evaluate(
+  () => document.getElementById('trame-chapter-preview')?.textContent ?? ''
+)
+await page.fill('#trame-chapter-line', 'The old key @ The village: bring 3 mushrooms to Nonna')
+await page.waitForTimeout(300)
+const chapterRead = JSON.parse(
+  await page.evaluate(`JSON.stringify({
+    view: !document.querySelector('[data-view="trame"]').classList.contains('hidden'),
+    written: document.getElementById('trame-chapter-line')?.value ?? '',
+    rows: [...document.querySelectorAll('#trame-chapter-preview .trame-row')].map((one) => one.textContent),
+    problems: [...document.querySelectorAll('#trame-chapter-preview .trame-problems li')].map((one) => one.textContent)
+  })`)
+)
+await page.fill('#trame-chapter-line', 'The old key @ The cellar: bring 3 mushrooms to Nonna')
+await page.waitForTimeout(300)
+const chapterWrongPlace = JSON.parse(
+  await page.evaluate(`JSON.stringify({
+    problems: [...document.querySelectorAll('#trame-chapter-preview .trame-problems li')].map((one) => one.textContent),
+    rows: document.querySelectorAll('#trame-chapter-preview .trame-row').length
+  })`)
+)
+console.log('chapterEmpty:', JSON.stringify(chapterEmpty))
+console.log('chapterRead:', JSON.stringify(chapterRead, null, 2))
+console.log('chapterWrongPlace:', JSON.stringify(chapterWrongPlace, null, 2))
+const chapterOk =
+  chapterEmpty.length > 0 &&
+  chapterRead.view &&
+  chapterRead.rows.length === 3 &&
+  chapterRead.rows.some((row) => row.includes('The village')) &&
+  chapterRead.rows.some((row) => row.includes('bring 3 mushrooms to Nonna')) &&
+  chapterRead.rows.some((row) => row.includes('Who is in it')) &&
+  chapterWrongPlace.rows === 0 &&
+  chapterWrongPlace.problems.length === 1 &&
+  /cellar/i.test(chapterWrongPlace.problems[0]) &&
+  chapterWrongPlace.problems[0].includes('The village')
+
 // Switch to the music view (DOM-only) to prove the tabs work on the web build.
 await page.click('#more-views')
 await page.waitForTimeout(300)
@@ -290,6 +335,7 @@ process.exit(
     questOk &&
     lineOk &&
     fixOk &&
+    chapterOk &&
     musicVisible
     ? 0
     : 1

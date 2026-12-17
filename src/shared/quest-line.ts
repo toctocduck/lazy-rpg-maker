@@ -117,7 +117,7 @@ const ARTICLES = [
 ]
 
 /** A phrase as the eye reads it: lowercase, one space, no accents. */
-function loose(text: string): string {
+export function loose(text: string): string {
   return text
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -302,6 +302,21 @@ export function sentenceOf(kind: QuestKind, rest: string): string {
 }
 
 /**
+ * The kind of errand a sentence opens with, or null when it opens with prose.
+ * One place reads the verbs, so the line that writes an errand and the line that
+ * writes a chapter always agree on what "bring" and "raccogli" are.
+ */
+/** The verb a sentence opens with, in either language. */
+function verbOf(text: string): { kind: QuestKind; word: string } | null {
+  const low = text.trim().toLowerCase()
+  return VERBS.find((one) => low === one.word || low.startsWith(`${one.word} `)) ?? null
+}
+
+export function errandVerbOf(text: string): QuestKind | null {
+  return verbOf(text)?.kind ?? null
+}
+
+/**
  * Reads one line — "Bring 3 mushrooms to Nonna -> 10 coins" — into an errand.
  *
  * `giverId` is who the maker opened the panel on: it is who asks, unless the
@@ -331,8 +346,7 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
   const head = parts[0].trim()
   const rewardText = parts.length === 2 ? parts[1].trim() : ''
 
-  const low = head.toLowerCase()
-  const verb = VERBS.find((one) => low === one.word || low.startsWith(`${one.word} `))
+  const verb = verbOf(head)
   if (!verb) {
     return {
       quest: null,
