@@ -15,24 +15,42 @@ export type FinishId = 'none' | 'gbc' | 'gameboy' | 'snes' | 'gba'
 
 export const FINISHES: FinishId[] = ['none', 'gbc', 'gameboy', 'snes', 'gba']
 
-/** Sixteen inks for the SNES screen: the house palette cut down to half. */
+// The inks of the reduced screens are quoted from the palette by name. Written
+// out as numbers they go stale the day a lawn is repainted, and then the screen
+// shows the old meadow over the new one — a filter that changes the colours
+// instead of a screen that reduces them.
+const inkOfPalette = (name: keyof typeof PALETTE): string => PALETTE[name]
+
+/** Eight inks for a Color screen: the house palette cut down to its bones. */
+const GBC_INKS = [
+  inkOfPalette('ink'),
+  inkOfPalette('leafDark'),
+  inkOfPalette('grass'),
+  inkOfPalette('water'),
+  inkOfPalette('sand'),
+  inkOfPalette('roof'),
+  inkOfPalette('cream'),
+  inkOfPalette('white')
+]
+
+/** Sixteen inks for a SNES screen: the house palette cut down to half. */
 const SNES_INKS = [
-  '#14141f',
-  '#2f6b32',
-  '#5fa34b',
-  '#86c463',
-  '#2a5c9c',
-  '#3f86cf',
-  '#79b8ea',
-  '#b99a63',
-  '#7d8496',
-  '#4a4f63',
-  '#aeb6c6',
-  '#9a6a3f',
-  '#6b4326',
-  '#bf5b45',
-  '#f2e7cd',
-  '#fffdf5'
+  inkOfPalette('ink'),
+  inkOfPalette('leafDark'),
+  inkOfPalette('grass'),
+  inkOfPalette('grassLit'),
+  inkOfPalette('waterDark'),
+  inkOfPalette('water'),
+  inkOfPalette('waterLit'),
+  inkOfPalette('sand'),
+  inkOfPalette('stoneDark'),
+  inkOfPalette('stone'),
+  inkOfPalette('stoneLit'),
+  inkOfPalette('wood'),
+  inkOfPalette('woodDark'),
+  inkOfPalette('roof'),
+  inkOfPalette('cream'),
+  inkOfPalette('white')
 ]
 
 export interface FinishSpec {
@@ -61,7 +79,7 @@ export const FINISH_SPECS: Record<FinishId, FinishSpec> = {
   // Eight colours taken from this house's own palette, which is what a Game Boy
   // Color screen did with a tile: grass, water, sand, stone, roof, cream, ink.
   gbc: {
-    colours: ['#14141f', '#2f6b32', '#5fa34b', '#3f86cf', '#d9be86', '#bf5b45', '#f2e7cd', '#fffdf5'],
+    colours: GBC_INKS,
     spread: 34,
     mode: 'rgb'
   },
@@ -80,7 +98,9 @@ export const FINISH_SPECS: Record<FinishId, FinishSpec> = {
   // The whole house palette, like a GBA screen in 15-bit colour: every ink the
   // maker drew with, no dithering worth the name.
   gba: {
-    colours: Object.values(PALETTE),
+    // Every ink that is a colour: the soft shadow of the palette is a shade of
+    // ink with an alpha in it, and a screen cannot show that.
+    colours: Object.values(PALETTE).filter((ink) => /^#[0-9a-f]{6}$/i.test(ink)),
     spread: 10,
     mode: 'rgb'
   }
@@ -112,10 +132,48 @@ function rgbOf(hex: string): [number, number, number] {
   ]
 }
 
-const RAMPS = new Map<FinishId, { colours: Array<[number, number, number]>; lumas: number[] }>()
-const NONE_RAMP = { colours: [] as Array<[number, number, number]>, lumas: [] as number[] }
+interface Ramp {
+  colours: Array<[number, number, number]>
+  lumas: number[]
+  /** How far the dither may push a pixel before an ink stops being itself. */
+  spread: number
+}
 
-function rampOf(id: FinishId): { colours: Array<[number, number, number]>; lumas: number[] } {
+const RAMPS = new Map<FinishId, Ramp>()
+const NONE_RAMP: Ramp = { colours: [], lumas: [], spread: 0 }
+
+/**
+ * The widest dither a ramp can take, in the same arithmetic the finish does:
+ * every pixel is pushed by up to half the spread in each channel, so a spread
+ * wider than the gap between two inks lifts a flat colour off itself and paints
+ * it as a checkerboard of both. That is how a white wall used to arrive as
+ * confetti on a Color screen: the promised spread was wider than the gap
+ * between white and cream, and nothing was checking. The gaps belong to the
+ * inks, so the answer is found by trying the promised spread and giving way
+ * until every ink stays its own colour.
+ */
+function widestSpread(ramp: Ramp, mode: 'luma' | 'rgb', wanted: number): number {
+  const offsets = BAYER.flat().map((value) => value / 16 - 0.5)
+  const holds = (spread: number): boolean => {
+    for (let ink = 0; ink < ramp.colours.length; ink++) {
+      const [r, g, b] = ramp.colours[ink]
+      for (const offset of offsets) {
+        const push = offset * spread
+        const chosen =
+          mode === 'rgb'
+            ? nearestColour(ramp.colours, r + push, g + push, b + push)
+            : inkFor(ramp, ramp.lumas[ink] + push)
+        if (chosen !== ink) return false
+      }
+    }
+    return true
+  }
+  let spread = Math.max(0, Math.floor(wanted))
+  while (spread > 0 && !holds(spread)) spread -= 1
+  return spread
+}
+
+function rampOf(id: FinishId): Ramp {
   const known = RAMPS.get(id)
   if (known) return known
   const spec = FINISH_SPECS[id]
@@ -130,7 +188,8 @@ function rampOf(id: FinishId): { colours: Array<[number, number, number]>; lumas
     (a, b) => 0.299 * a[0] + 0.587 * a[1] + 0.114 * a[2] - (0.299 * b[0] + 0.587 * b[1] + 0.114 * b[2])
   )
   const lumas = colours.map(([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b)
-  const ramp = { colours, lumas }
+  const bare = { colours, lumas, spread: 0 }
+  const ramp = { colours, lumas, spread: widestSpread(bare, spec.mode, spec.spread) }
   RAMPS.set(id, ramp)
   return ramp
 }
@@ -187,7 +246,7 @@ export function finishPixels(
       const at = (y * width + x) * 4
       // A steady pattern, not a coin: the same frame always dithers the same
       // way, and a moving sprite does not crawl.
-      const push = (BAYER[y % 4][x % 4] / 16 - 0.5) * spec.spread
+      const push = (BAYER[y % 4][x % 4] / 16 - 0.5) * ramp.spread
       const ink =
         spec.mode === 'rgb'
           ? nearestColour(ramp.colours, data[at] + push, data[at + 1] + push, data[at + 2] + push)

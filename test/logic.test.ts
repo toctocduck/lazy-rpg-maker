@@ -5483,9 +5483,38 @@ describe('the finish of the picture', () => {
   it('dithers only the shades between two inks, never a flat colour', () => {
     // A colour that is already an ink of the palette lands on it and stays
     // solid: the meadow must stay a meadow, not become a checkerboard.
-    const flat = frame(16, 16, () => [95, 163, 75, 255])
+    // The lawn is asked of the palette, not written here as a number: a test
+    // that quotes the old meadow passes while the screen shows it over the new.
+    const lawn = PALETTE.grass
+    const flat = frame(16, 16, () => [
+      parseInt(lawn.slice(1, 3), 16),
+      parseInt(lawn.slice(3, 5), 16),
+      parseInt(lawn.slice(5, 7), 16),
+      255
+    ])
     finishPixels(flat, 16, 16, 'gbc')
-    expect(inksIn(flat)).toEqual(['#5fa34b'])
+    expect(inksIn(flat)).toEqual([lawn])
+  })
+
+  it('keeps every ink it can show solid, or a flat colour comes out as confetti', () => {
+    // The other half of the promise: a colour the finish can show is shown as
+    // that colour, on every pixel. A spread wider than the gap between two inks
+    // fails here first — the meadow would arrive as a checkerboard.
+    const channels = (hex: string): number[] => [
+      parseInt(hex.slice(1, 3), 16),
+      parseInt(hex.slice(3, 5), 16),
+      parseInt(hex.slice(5, 7), 16),
+      255
+    ]
+    for (const id of FINISHES) {
+      const spec = FINISH_SPECS[id]
+      if (!spec.colours.length) continue
+      for (const ink of spec.colours) {
+        const data = frame(8, 8, () => channels(ink))
+        finishPixels(data, 8, 8, id)
+        expect(inksIn(data), `${id} cannot hold ${ink} still`).toEqual([ink])
+      }
+    }
   })
 
   it('is steady: the same frame is treated the same way twice', () => {

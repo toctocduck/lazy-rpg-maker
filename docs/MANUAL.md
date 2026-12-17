@@ -1324,8 +1324,13 @@ It is done to the picture, not to the monitor: the world is drawn at its own siz
 320 × 288, every pixel is asked which ink it belongs to, and only then is the
 result blown up to the window with hard edges. The dither is ordered (a four by
 four Bayer table), not random, so the same frame always comes out the same way and
-a walking sprite does not crawl or sparkle. The spread is small: a flat colour
-lands on its ink, and only the shades between two inks become a pattern.
+a walking sprite does not crawl or sparkle. The spread is measured, not guessed:
+it is as wide as the closest pair of inks allows, so a flat colour lands on its
+ink and stays solid — a white wall is not allowed to arrive as a confetti of
+white and cream — and only the shades between two inks become a pattern.
+
+The inks each finish can show are quoted from the palette by name, so a screen
+never shows the meadow of an older palette over the one you are painting with.
 
 The finish never touches the source art. The sprites, the tiles and the palettes
 in the project are exactly what you saved; the pass happens on the finished frame,

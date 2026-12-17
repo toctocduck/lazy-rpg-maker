@@ -9,46 +9,56 @@
 // Why it is worth the trouble: a limited palette forces readable shapes. The
 // test in test/logic.test.ts counts the colours used by every drawing, so the
 // rule cannot quietly rot.
+//
+// The other half of the rule is the ladder of values. Two materials that stand
+// next to each other on the map — the lawn and the street, the roof and the wall
+// — have to differ by enough light that each reads as its own thing at one pixel
+// to the tile. When they do not, the dither of a sixteen pixel tile averages them
+// into one muddy colour at any zoom, which is what a map used to do here: lawn,
+// street and roofs all sat between 43% and 56% of the light, so a village read as
+// one bruise. The ladder now is: lawn 60%, roofs, timber and street under 40%,
+// plaster above 85%, water in between; and every triple (dark, base, lit) keeps
+// that order.
 
 export const PALETTE = {
   /** Outlines, eyes, the darkest ink: never a shadow, always a line. */
   ink: '#14141f',
 
   // Lawn
-  grass: '#5fa34b',
-  grassDark: '#3f7a35',
-  grassLit: '#86c463',
+  grass: '#6fae55',
+  grassDark: '#4f8c40',
+  grassLit: '#93d070',
 
   // Sand, path, beach
-  sand: '#d9be86',
-  sandDark: '#b99a63',
-  sandLit: '#efdcaa',
+  sand: '#dcc08a',
+  sandDark: '#c2a570',
+  sandLit: '#f0e0b4',
 
   // Water
-  water: '#3f86cf',
-  waterDark: '#2a5c9c',
-  waterLit: '#79b8ea',
+  water: '#2f78c6',
+  waterDark: '#225c9e',
+  waterLit: '#7cbdf0',
 
   // Stone
-  stone: '#7d8496',
-  stoneDark: '#4a4f63',
-  stoneLit: '#aeb6c6',
+  stone: '#747c8e',
+  stoneDark: '#3c4152',
+  stoneLit: '#9aa3b5',
 
   // Plaster and timber
-  plaster: '#e6d8b8',
-  plasterDark: '#cdbb96',
-  wood: '#9a6a3f',
-  woodDark: '#6b4326',
-  woodLit: '#c79a67',
+  plaster: '#f0e4c8',
+  plasterDark: '#d6c8a6',
+  wood: '#a06a3e',
+  woodDark: '#54331d',
+  woodLit: '#c08a5f',
 
   // Leaves
-  leaf: '#4f9b46',
-  leafDark: '#2f6b32',
+  leaf: '#3f8a3c',
+  leafDark: '#28602c',
 
   // Roof
-  roof: '#bf5b45',
-  roofDark: '#8c3a2e',
-  roofLit: '#dd8168',
+  roof: '#a8402f',
+  roofDark: '#78281e',
+  roofLit: '#cf6b52',
 
   /** What everything lays on the ground: a soft dark that lets the tile below
    *  show through, so a shadow works on grass, sand and stone alike. */
@@ -100,26 +110,26 @@ export const SEASON_GREENS: Record<string, SeasonGreens> = {
   },
   // Summer: the same greens, deeper, with the light on them.
   summer: {
-    grass: '#57a03f',
-    grassDark: '#3a7430',
-    grassLit: '#8ac95a',
-    leaf: '#469038',
-    leafDark: '#2a6329'
+    grass: '#68a94c',
+    grassDark: '#4a8438',
+    grassLit: '#8ecb62',
+    leaf: '#3a8536',
+    leafDark: '#256028'
   },
   // Autumn: a lawn going over and leaves turned.
   autumn: {
-    grass: '#a5a04c',
-    grassDark: '#7b7836',
-    grassLit: '#c6bd6c',
+    grass: '#a8a355',
+    grassDark: '#827e3e',
+    grassLit: '#cbc474',
     leaf: '#c07a35',
     leafDark: '#8a5322'
   },
   // Winter: colour drained out of everything, and no snow: a cold month, not a
   // snowstorm.
   winter: {
-    grass: '#8e9c94',
-    grassDark: '#6a776f',
-    grassLit: '#aab7ad',
+    grass: '#93a19a',
+    grassDark: '#6f7c76',
+    grassLit: '#b0bdb3',
     leaf: '#5f7f74',
     leafDark: '#3f5a54'
   }

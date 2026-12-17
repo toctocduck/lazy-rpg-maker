@@ -79,7 +79,9 @@ function drawGrass(ctx: Ctx, seed: number, frame = 0): void {
     px(ctx, x, y + 1 + frame, P.grassDark)
     px(ctx, x + 1, y + 1 + frame, P.grassDark)
   }
-  for (let i = 0; i < 4; i++) {
+  // Two marks, not a scatter: a single dark pixel per cell, forty cells of it,
+  // reads as grit over the lawn at any zoom instead of as grass.
+  for (let i = 0; i < 2; i++) {
     px(ctx, 2 + Math.floor(random() * 12), 2 + Math.floor(random() * 12), P.grassDark)
   }
 }
@@ -204,13 +206,16 @@ function drawFlowers(ctx: Ctx, seed: number, frame = 0): void {
 
 function drawRoof(ctx: Ctx): void {
   rect(ctx, 0, 0, ART_TILE, ART_TILE, P.roof)
-  for (let row = 0; row < 4; row++) {
-    const y = row * 4
+  // Two courses to the cell, eight pixels apart. Four courses of four read as
+  // a weave, because at the zoom of the game the lines stop being slates and
+  // become a grid of lines with nothing between them.
+  for (let row = 0; row < 2; row++) {
+    const y = row * 8
     rect(ctx, 0, y, ART_TILE, 1, P.roofDark)
-    const offset = row % 2 === 0 ? 0 : 2
-    for (let x = offset; x < ART_TILE; x += 4) {
-      rect(ctx, x, y + 1, 1, 3, P.roofDark)
-      rect(ctx, x + 1, y + 1, 3, 1, P.roofLit)
+    const offset = row % 2 === 0 ? 0 : 4
+    for (let x = offset; x < ART_TILE; x += 8) {
+      rect(ctx, x, y + 1, 1, 7, P.roofDark)
+      rect(ctx, x + 1, y + 1, 6, 1, P.roofLit)
     }
   }
 }
@@ -256,10 +261,12 @@ function drawAsphalt(ctx: Ctx, seed: number): void {
   // street reads as a tiled floor instead of a road.
   rect(ctx, 0, 0, ART_TILE, ART_TILE, P.stoneDark)
   const random = seeded(seed)
-  for (let i = 0; i < 9; i++) {
+  // Grit, not confetti: thirteen bright pixels on a dark cell turn into a grey
+  // haze at the zoom of the game, and a street stops looking like a street.
+  for (let i = 0; i < 6; i++) {
     px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.stone)
   }
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 2; i++) {
     px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.stoneLit)
   }
   // A patch of wear, where the wheels go.
