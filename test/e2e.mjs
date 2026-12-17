@@ -2925,8 +2925,10 @@ async function run(language, port, expected) {
         expected.farmer &&
         (await page.evaluate('document.querySelectorAll(\'[data-act="duplicate-character"]\').length')) === 1
     )
-    // --- An errand starts at the person: the menu of who stands there
-    await shiftF10()
+    // --- An errand starts at the person: the menu of who stands there. The
+    // farmer was put down at that point of the window, so the right button there
+    // is the right button on the farmer.
+    await rightClick(box.x - 180, box.y + 120)
     await sleep(350)
     const errandMenu = JSON.parse(
       await page.evaluate(

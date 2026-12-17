@@ -126,43 +126,25 @@ await typeInto('.currency-card input[type="text"]', 'Monete', 'the coin name')
 // its own, so leaving it is a step of its own.
 await click('.view[data-view=bag] .view-back', 'Back to the scene')
 
-// Somebody to ask for them.
-await click('#character-new', 'New character')
-await click('.steps-kinds .character[data-kind="farmer"]', 'a farmer')
-await clickText('#steps-body .steps-foot button', '^Next$', 'Next (the look)')
-await clickText('#steps-body .steps-foot button', '^Next$', 'Next (what they say)')
-await clickText('#steps-body .steps-foot button', '^Done$', 'Done (where they stand)')
-
-// The errand. The line is what the tab offers first, so it is tried first.
+// The errand, and the person it names: the sentence says Nonna, nobody is
+// called that, and the window offers to make her where the words are.
 await click('#quests', 'the Quests tab')
 await typeInto('#quest-body .triple input', 'Porta 3 funghi a Nonna -> 10 monete', 'the errand line')
 const lineProblems = await page.evaluate(() =>
   [...document.querySelectorAll('#quest-body .quest-preview .error')].map((one) => one.textContent)
 )
-// It cannot be made from the line today — an item that was just made is found,
-// but "Nonna" is not a name this world has. The panel is the way that works.
-await clickText('#quest-body button', 'New quest', 'New quest (the panel)')
-const panel = await page.evaluate(() => ({
-  open: !document.getElementById('quest-wizard-overlay').classList.contains('hidden'),
-  fields: [...document.querySelectorAll('#quest-wizard-body [data-field]')].map(
-    (one) => one.dataset.field
-  )
+await clickText('#quest-body .quest-preview button', 'Create', 'Create "Nonna"')
+const afterMaking = await page.evaluate(() => ({
+  problems: document.querySelectorAll('#quest-body .quest-preview .error').length,
+  ready: !document.querySelector('#quest-body .triple button').disabled
 }))
-await typeInto('#quest-wizard-body [data-field="How many"]', '3', 'how many mushrooms')
-await act('choose the reward', async () => {
-  await page.selectOption('#quest-wizard-body [data-field="What they give"]', { label: 'Coins: Monete' })
+await act('press Enter in the errand line', async () => {
+  await page.evaluate(`(() => {
+    const input = document.querySelector('#quest-body .triple input')
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  })()`)
 })
-// Two fields are called "How many": the first counts the mushrooms, the last
-// one counts the coins.
-await act('type into how many coins', async () => {
-  await page.evaluate(() => {
-    const all = [...document.querySelectorAll('#quest-wizard-body [data-field="How many"]')]
-    const box = all[all.length - 1]
-    box.value = '10'
-    box.dispatchEvent(new Event('change', { bubbles: true }))
-  })
-})
-await click('#quest-wizard-body .row.end button.primary', 'Make the quest')
+await page.waitForTimeout(600)
 
 // And play it.
 await click('#play', 'Play')
@@ -179,7 +161,7 @@ const quest = (draft.quests || [])[0] || null
 const report = {
   actions,
   lineProblems,
-  panelFields: panel.fields,
+  madeNonna: afterMaking,
   quest: quest && {
     kind: quest.kind,
     itemId: quest.itemId,

@@ -1733,6 +1733,12 @@ export interface Conversation {
 
 export interface Character {
   id: string
+  /**
+   * What the maker calls them, when the sprite sheet's name is not the answer.
+   * Optional: a world written before this field existed has no names to read,
+   * and the name of the drawing or of the kind stands in, as it always did.
+   */
+  name?: string
   kind: CharacterKind
   /** Position in tiles: standing in the middle of a tile is fine. */
   x: number
@@ -3970,6 +3976,8 @@ export function checkProject(project: Project): Issue[] {
 /** The name a character is known by, for a message. */
 /** What a character is called on screen: its sheet's name, or its kind's. */
 export function nameOf(project: Project, character: Character): string {
+  const own = character.name?.trim()
+  if (own) return own
   const sheet = character.sheetId ? findSheet(project, character.sheetId) : null
   return sheet ? sheet.name : t(CHARACTERS[character.kind].name)
 }
@@ -4089,6 +4097,10 @@ function normalizeCharacters(
       typeof raw.sheetId === 'string' && sheetIds.has(raw.sheetId) ? raw.sheetId : null
     characters.push({
       id,
+      // A name is only a name: read if it is there, dropped if it is not.
+      ...(typeof raw.name === 'string' && raw.name.trim()
+        ? { name: raw.name.trim().slice(0, 40) }
+        : {}),
       kind,
       moves: (MOVES_RULES as string[]).includes(raw.moves as string)
         ? (raw.moves as MovesRule)

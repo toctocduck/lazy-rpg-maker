@@ -21,6 +21,7 @@ import {
   TILES,
   TRANSITIONS,
   findSheet,
+  nameOf,
   isAnimated,
   type CharacterKind,
   type Direction,
@@ -62,6 +63,8 @@ export interface PanelHandlers {
   /** Arms the stamp tool with this building: the next map click is its door. */
   pickBuilding(presetId: string): void
   setTool(tool: Tool): void
+  /** What this one is called, when the drawing's name is not the answer. */
+  setName(id: string, name: string): void
   setLines(id: string, text: string): void
   setFacing(id: string, direction: Direction): void
   setCharacterSheet(id: string, sheetId: string | null): void
@@ -507,6 +510,17 @@ export function lookFields(
   handlers: PanelHandlers
 ): void {
   const sheet = findSheet(project, selected.sheetId)
+
+  // The name first: it is what the errand line reads, and what the player sees
+  // over the words of the person.
+  const name = document.createElement('input')
+  name.type = 'text'
+  name.maxLength = 40
+  name.spellcheck = false
+  name.value = selected.name ?? ''
+  name.placeholder = nameOf(project, selected)
+  name.addEventListener('change', () => handlers.setName(selected.id, name.value))
+  container.append(label(t('Name'), name))
 
   const ownSheet = select(sheetOptions(project), selected.sheetId ?? '')
   ownSheet.addEventListener('change', () =>

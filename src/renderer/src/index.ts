@@ -517,6 +517,25 @@ const questHandlers: QuestHandlers = {
   },
   openWizard() {
     openQuestWizard(state.project, questHandlers)
+  },
+  makeMissing(what) {
+    const project = state.project
+    if (what.kind === 'character') {
+      // Somebody with that name, beside the hero: the sentence named them, so the
+      // world gets them. A farmer is the plain person of this app.
+      begin(t('Added {name}', { name: what.name }))
+      const cell = freeCellBesideHero(project)
+      const created = placeCharacter(project, 'farmer', cell.col, cell.row)
+      created.name = what.name.trim().slice(0, 40)
+      state.history.commit(project)
+      select(created.id)
+      syncStatus()
+      editor.requestDraw()
+      buildQuests(project, questHandlers)
+      scheduleSave()
+      showToast(t('{name} is on the map.', { name: created.name }))
+      return
+    }
   }
 }
 
@@ -781,6 +800,20 @@ const handlers: PanelHandlers = {
     // and every other tool goes back to what was selected on the map.
     renderCardNow()
     editor.requestDraw()
+  },
+  setName(id, name) {
+    const character = here(state.project).characters.find((c) => c.id === id)
+    if (!character) return
+    const clean = name.trim().slice(0, 40)
+    if ((character.name ?? '') === clean) return
+    begin()
+    // An empty name is no name at all: the drawing and the kind stand in, which
+    // is what every world written before this field did.
+    if (clean) character.name = clean
+    else delete character.name
+    state.history.commit(state.project)
+    scheduleSave()
+    renderCardNow()
   },
   setLines(id, text) {
     const character = here(state.project).characters.find((c) => c.id === id)

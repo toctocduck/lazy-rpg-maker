@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   checkProject,
+  nameOf,
   nextQuestId,
   placeCharacter,
   validateQuest,
@@ -260,12 +261,12 @@ describe('one line of Italian', () => {
     const { project, nonna } = kitchen()
     const ask = (line: string) => parseQuestLine(line, project, nonna)
 
-    expect(ask('').problems[0]).toContain('Porta 3 funghi a Nonna')
-    expect(ask('Compra il pane').problems[0]).toContain('porta')
-    expect(ask('Porta 3 sassi a Nonna').problems[0]).toContain('sassi')
-    expect(ask('Porta 3 funghi a Nessuno').problems[0]).toContain('Nessuno')
-    expect(ask('Porta 3 funghi a Nonna -> 10 gemme').problems[0]).toContain('gemme')
-    expect(ask('Raccogli 2 funghi a Nonna').problems[0]).toContain('Nonna')
+    expect(ask('').problems[0].text).toContain('Porta 3 funghi a Nonna')
+    expect(ask('Compra il pane').problems[0].text).toContain('porta')
+    expect(ask('Porta 3 sassi a Nonna').problems[0].text).toContain('sassi')
+    expect(ask('Porta 3 funghi a Nessuno').problems[0].text).toContain('Nessuno')
+    expect(ask('Porta 3 funghi a Nonna -> 10 gemme').problems[0].text).toContain('gemme')
+    expect(ask('Raccogli 2 funghi a Nonna').problems[0].text).toContain('Nonna')
     expect(ask('Porta 3 funghi a Nonna -> 1 anello -> 2 monete').problems.length).toBe(1)
     // A line with a problem makes no errand at all: half a quest is worse.
     expect(ask('Porta 3 sassi a Nonna').quest).toBeNull()
@@ -276,7 +277,7 @@ describe('one line of Italian', () => {
     project.coins.enabled = false
     const read = parseQuestLine('Porta 3 funghi a Nonna -> 10 monete', project, nonna)
     expect(read.quest).toBeNull()
-    expect(read.problems[0]).toContain('monete')
+    expect(read.problems[0].text).toContain('monete')
   })
 
   it('asks which person is meant when two are called the same', () => {
@@ -284,7 +285,7 @@ describe('one line of Italian', () => {
     placeCharacter(project, 'farmer', 7, 7, 's-nonna')
     const read = parseQuestLine('Parla con Nonna', project, nonna)
     expect(read.quest).toBeNull()
-    expect(read.problems[0]).toMatch(/[a-z]\d/)
+    expect(read.problems[0].text).toMatch(/[a-z]\d/)
   })
 
   it('wants somebody to give the errand, and says so when there is nobody', () => {
@@ -293,7 +294,7 @@ describe('one line of Italian', () => {
     empty.items.push(item('funghi', 'Funghi'))
     const read = parseQuestLine('Raccogli 3 funghi', empty)
     expect(read.quest).toBeNull()
-    expect(read.problems[0]).toContain('map')
+    expect(read.problems[0].text).toContain('map')
   })
 
   it('keeps an item whose own name holds the word that hands it over', () => {
@@ -326,6 +327,45 @@ describe('one line of Italian', () => {
     const fight = parseQuestLine('Beat the Gatto', project, nonna)
     expect(fight.problems).toEqual([])
     expect(fight.quest?.targetId).toBe(cat)
+  })
+
+  it('offers to make the person the sentence names and the world does not have', () => {
+    const { project } = kitchen()
+    const read = parseQuestLine('Porta 3 funghi a Zia', project, '')
+    expect(read.quest).toBeNull()
+    const problem = read.problems[0]
+    // The mushrooms are found and the aunt is not: the split still happens, so
+    // the problem is about the person and not about the whole sentence.
+    expect(problem.text).toContain('Zia')
+    expect(problem.makes).toEqual({ kind: 'character', name: 'Zia' })
+  })
+
+  it('finds a person by the name the maker gave them', () => {
+    const { project, cat } = kitchen()
+    const nonna = project.places[0].characters.find((one) => one.kind === 'farmer')
+    expect(nonna).toBeDefined()
+    expect(nameOf(project, nonna!)).toBe('Nonna')
+
+    // A name wins over the drawing and over the kind.
+    nonna!.name = 'Grandma'
+    expect(nameOf(project, nonna!)).toBe('Grandma')
+    const talk = parseQuestLine('Parla con Grandma', project, cat)
+    expect(talk.problems).toEqual([])
+    expect(talk.quest?.targetId).toBe(nonna!.id)
+
+    // And an empty name is no name: the drawing speaks again.
+    nonna!.name = '   '
+    expect(nameOf(project, nonna!)).toBe('Nonna')
+  })
+
+  it('asks which one when two people wear the same name, and offers no guess', () => {
+    const { project, nonna } = kitchen()
+    placeCharacter(project, 'farmer', 7, 7, 's-nonna')
+    const read = parseQuestLine('Parla con Nonna', project, nonna)
+    const problem = read.problems[0]
+    expect(read.quest).toBeNull()
+    expect(problem.text).toMatch(/[a-z]\d/)
+    expect(problem.makes).toBeUndefined()
   })
 
   it('reads the same line the same way twice', () => {

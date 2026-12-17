@@ -21,11 +21,21 @@ import {
 } from './doc'
 import { t } from './i18n'
 
+/**
+ * Something the line could not place, and what would place it. The name is kept
+ * so the window can offer to make the thing on the spot instead of sending the
+ * maker to another tab.
+ */
+export interface QuestLineProblem {
+  text: string
+  makes?: { kind: 'character' | 'item' | 'currency'; name: string }
+}
+
 /** What one line produced: an errand, or the reasons there is none. */
 export interface QuestLine {
   quest: Quest | null
   /** The sentence itself: the words that could not be placed. */
-  problems: string[]
+  problems: QuestLineProblem[]
   /**
    * What the errand it describes is worth, from the same function the checks
    * window asks. An error here stops the errand being made; a note is only read.
@@ -131,9 +141,9 @@ function peopleOf(project: Project): Character[] {
 function findPerson(
   project: Project,
   text: string
-): { character: Character | null; problems: string[] } {
+): { character: Character | null; problems: QuestLineProblem[] } {
   const wanted = withoutArticle(text)
-  if (!wanted) return { character: null, problems: [t('The line does not say who.')] }
+  if (!wanted) return { character: null, problems: [{ text: t('The line does not say who.') }] }
   const people = peopleOf(project)
   const byId = people.filter((one) => loose(one.id) === wanted)
   if (byId.length === 1) return { character: byId[0], problems: [] }
@@ -142,9 +152,17 @@ function findPerson(
   )
   if (named.length === 1) return { character: named[0], problems: [] }
   if (!named.length) {
+    // Nobody is called that: the window offers to make somebody with that name,
+    // because a sentence about Nonna is how a world gets a Nonna.
+    const wanted = text.trim()
     return {
       character: null,
-      problems: [t('Nobody here is called “{name}”.', { name: text.trim() })]
+      problems: [
+        {
+          text: t('Nobody here is called “{name}”.', { name: wanted }),
+          makes: { kind: 'character', name: wanted }
+        }
+      ]
     }
   }
   // Two people wear the same name: the number is the only thing that tells them
@@ -152,11 +170,13 @@ function findPerson(
   return {
     character: null,
     problems: [
-      t('{count} people are called “{name}”: write one of {ids}.', {
-        count: named.length,
-        name: text.trim(),
-        ids: named.map((one) => one.id).join(', ')
-      })
+      {
+        text: t('{count} people are called “{name}”: write one of {ids}.', {
+          count: named.length,
+          name: text.trim(),
+          ids: named.map((one) => one.id).join(', ')
+        })
+      }
     ]
   }
 }
@@ -271,7 +291,7 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
     return {
       quest: null,
       problems: [
-        t('Write the errand first, as in “Porta 3 funghi a Nonna -> 10 monete”.')
+        { text: t('Write the errand first, as in “Porta 3 funghi a Nonna -> 10 monete”.') }
       ],
       issues: []
     }
@@ -281,7 +301,7 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
   if (parts.length > 2) {
     return {
       quest: null,
-      problems: [t('One reward only: there is more than one “->”.')],
+      problems: [{ text: t('One reward only: there is more than one “->”.') }],
       issues: []
     }
   }
@@ -294,7 +314,11 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
     return {
       quest: null,
       problems: [
-        t('Start with the kind of errand: porta (bring), raccogli (find), parla con (talk to), uccidi (beat).')
+        {
+          text: t(
+            'Start with the kind of errand: porta (bring), raccogli (find), parla con (talk to), uccidi (beat).'
+          )
+        }
       ],
       issues: []
     }
@@ -303,12 +327,12 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
   if (!body) {
     return {
       quest: null,
-      problems: [t('The line says what to do, but not to what or to whom.')],
+      problems: [{ text: t('The line says what to do, but not to what or to whom.') }],
       issues: []
     }
   }
 
-  const problems: string[] = []
+  const problems: QuestLineProblem[] = []
   const people = peopleOf(project)
   let giver = giverId
   let target: Character | null = null
@@ -337,10 +361,13 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
       }
     }
     cuts.sort((a, b) => b.at - a.at)
+    // The split only needs the left part to be a thing this world has. Who is on
+    // the right is a separate question, with its own answer — including the offer
+    // to make somebody with that name.
     for (const cut of cuts) {
       const left = numbered.rest.slice(0, cut.at).trim()
       const right = numbered.rest.slice(cut.at + cut.joiner.length).trim()
-      if (findItem(project, left) && findPerson(project, right).character) {
+      if (findItem(project, left)) {
         itemPhrase = left
         whoPhrase = right
         break
@@ -348,7 +375,9 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
     }
     const item = findItem(project, itemPhrase)
     if (!item) {
-      problems.push(t('There is no “{name}” among the items of this world.', { name: itemPhrase }))
+      problems.push({
+        text: t('There is no “{name}” among the items of this world.', { name: itemPhrase })
+      })
     } else {
       itemId = item.id
     }
@@ -362,40 +391,40 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
         target = who.character
       }
     } else if (whoPhrase) {
-      problems.push(
-        t('Nothing is handed over in a find: take “{name}” out of the line.', { name: whoPhrase })
-      )
+      problems.push({
+        text: t('Nothing is handed over in a find: take “{name}” out of the line.', { name: whoPhrase })
+      })
     }
   }
 
   if (!giver) {
-    problems.push(
-      people.length
+    problems.push({
+      text: people.length
         ? t('Say who hands this errand out.')
         : t('Put somebody on the map first: an errand needs a giver.')
-    )
+    })
   }
 
   if (rewardText) {
     const numbered = leadingCount(rewardText)
     const currency = findCurrency(project, numbered.rest)
     if (currency && !project.coins.enabled) {
-      problems.push(
-        t('Money is turned off in this world, so {name} cannot be the reward.', {
+      problems.push({
+        text: t('Money is turned off in this world, so {name} cannot be the reward.', {
           name: numbered.rest
         })
-      )
+      })
     } else if (currency) {
       reward = { itemId: null, currencyId: currency.id, count: numbered.count }
     } else {
       const rewardItem = findItem(project, numbered.rest)
       if (rewardItem) reward = { itemId: rewardItem.id, currencyId: null, count: numbered.count }
       else
-        problems.push(
-          t('“{name}” is neither an item nor money, so it cannot be the reward.', {
+        problems.push({
+          text: t('“{name}” is neither an item nor money, so it cannot be the reward.', {
             name: numbered.rest
           })
-        )
+        })
     }
   }
 

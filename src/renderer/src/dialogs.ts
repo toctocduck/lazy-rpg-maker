@@ -3305,6 +3305,8 @@ export interface QuestHandlers {
   remove(id: string): void
   change(id: string, patch: Partial<Quest>): void
   openWizard(): void
+  /** Makes the person, the thing or the money a line asked for and did not find. */
+  makeMissing(what: { kind: 'character' | 'item' | 'currency'; name: string }): void
 }
 
 function rewardName(project: Project, reward: QuestReward | null): string {
@@ -3321,6 +3323,13 @@ function rewardName(project: Project, reward: QuestReward | null): string {
   }
   return ''
 }
+
+/**
+ * The line as it was typed. The view is rebuilt whenever the world changes — a
+ * person made from the sentence, an errand added — and the words a maker is in
+ * the middle of writing must not go with it.
+ */
+let questLineText = ''
 
 export function buildQuests(project: Project, handlers: QuestHandlers): void {
   const body = el('quest-body')
@@ -3340,7 +3349,7 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
   // One line, read as it is typed: the shortest way to the errand most worlds
   // have. It says what it could not place instead of guessing, and what the
   // errand it did place would become.
-  const lineInput = textInput('')
+  const lineInput = textInput(questLineText)
   lineInput.placeholder = 'Porta 3 funghi a Nonna -> 10 monete'
   const preview = make('div', 'quest-preview')
   const makeIt = button('primary small', t('Make it'))
@@ -3365,7 +3374,16 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
     const built = read.quest
     if (!built) {
       for (const problem of read.problems) {
-        preview.append(make('p', 'error small-text', problem))
+        preview.append(make('p', 'error small-text', problem.text))
+        // What the line asked for and the world does not have yet is one click
+        // away, here, instead of a trip to another tab.
+        const makes = problem.makes
+        if (makes) {
+          const create = button('ghost small fix', t('Create “{name}”', { name: makes.name }))
+          // The view comes back with the line still in it, read again.
+          create.addEventListener('click', () => handlers.makeMissing(makes))
+          preview.append(create)
+        }
       }
       makeIt.disabled = true
       return
@@ -3402,11 +3420,15 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
     if (makeIt.disabled) return
     const read = parseQuestLine(lineInput.value, project, freeGiverId(project))
     if (!read.quest) return
+    questLineText = ''
     lineInput.value = ''
     handlers.create(read.quest)
   }
 
-  lineInput.addEventListener('input', readIt)
+  lineInput.addEventListener('input', () => {
+    questLineText = lineInput.value
+    readIt()
+  })
   lineInput.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return
     event.preventDefault()
