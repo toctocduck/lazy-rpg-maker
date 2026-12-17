@@ -81,6 +81,7 @@ import {
 
   t,
 } from '../../shared/i18n'
+import { questRepair } from '../../shared/quest-line'
 import { History } from '../../shared/history'
 import { THEMES, findTheme, normalizePrefs, type AppPrefs } from '../../shared/prefs'
 import { createEmptyProject, createStarterProject, TEMPLATES } from '../../shared/starter-world'
@@ -1413,6 +1414,18 @@ const rulesHandlers: RulesHandlers = {
     const who = characterAt(state.project, col, row)
     select(who ? who.id : null)
     editor.focusCell(col, row)
+  },
+  mend(issue) {
+    const project = state.project
+    const repair = questRepair(project, issue)
+    if (!repair) return
+    const quest = project.quests.find((one) => one.id === repair.questId)
+    if (!quest) return
+    begin()
+    Object.assign(quest, repair.patch)
+    state.history.commit(project)
+    buildRules(project, rulesHandlers)
+    scheduleSave()
   },
   removeFlag(id) {
     const project = state.project

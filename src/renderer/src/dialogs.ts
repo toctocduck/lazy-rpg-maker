@@ -123,7 +123,12 @@ import {
 import { FINISHES, finishName, type FinishId } from '../../shared/look'
 import { drawCharacterSprite, drawTextPreview } from '../../shared/render'
 import { englishOf, t } from '../../shared/i18n'
-import { defaultQuestLines, defaultQuestName, parseQuestLine } from '../../shared/quest-line'
+import {
+  defaultQuestLines,
+  defaultQuestName,
+  parseQuestLine,
+  questRepair
+} from '../../shared/quest-line'
 import { aiLink, transitionOptions, transitionName } from './panels'
 import { closeContextMenu } from './menu'
 
@@ -1685,6 +1690,8 @@ export interface RulesHandlers {
   removeFlag(id: string): void
   /** Takes the maker to a cell of the map, from a line of the checks. */
   gotoCell(placeId: string, col: number, row: number): void
+  /** Mends a line of the checks where the mending is the only answer. */
+  mend(issue: Issue): void
 }
 
 export function waterName(rule: WaterRule): string {
@@ -2843,6 +2850,15 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
         item.append(jump)
       } else {
         item.textContent = issueText(issue)
+      }
+      // A line that can be mended where it stands carries the button that does
+      // it. What cannot be mended without a choice keeps only its sentence.
+      const repair = questRepair(project, issue)
+      if (repair) {
+        const mend = button('ghost small fix', t('Fix it'))
+        mend.title = t('Write the three lines this errand would have been made with.')
+        mend.addEventListener('click', () => handlers.mend(issue))
+        item.append(mend)
       }
       list.append(item)
     }

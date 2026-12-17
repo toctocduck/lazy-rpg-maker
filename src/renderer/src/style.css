@@ -3335,6 +3335,11 @@ button.start-row:focus-visible {
   color: var(--mint);
 }
 
+/* The one line of the checks that can be mended where it stands. */
+.issues li button.fix {
+  margin-left: 8px;
+}
+
 /* ---------------------------- the palette filter --------------------------- */
 /*
  * A field over the shelves: with fifty things to place, the fourth shelf is

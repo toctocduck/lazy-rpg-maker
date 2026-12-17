@@ -15,7 +15,7 @@ import {
   type Project,
   type Quest
 } from '../src/shared/doc'
-import { parseQuestLine } from '../src/shared/quest-line'
+import { parseQuestLine, questRepair } from '../src/shared/quest-line'
 import { createProjectOfSize } from '../src/shared/starter-world'
 
 function world(): Project {
@@ -176,6 +176,39 @@ function kitchen(): { project: Project; nonna: string; cat: string } {
   }
   return { project, nonna, cat }
 }
+
+describe('the repair of an errand that says nothing', () => {
+  it('writes the three lines it would have been made with, and the line goes', () => {
+    const { project, nonna } = twoPeople()
+    const silent = quest(project, { giverId: nonna, targetId: nonna, offer: [], done: [] })
+    project.quests.push(silent)
+    const issue = validateQuest(project, silent)[0]
+    expect(issue.key).toBe('quest-no-lines')
+
+    const repair = questRepair(project, issue)
+    expect(repair?.questId).toBe(silent.id)
+    Object.assign(silent, repair?.patch)
+    expect(silent.offer.length).toBe(1)
+    expect(silent.remind.length).toBe(1)
+    expect(silent.done.length).toBe(1)
+    expect(validateQuest(project, silent)).toEqual([])
+  })
+
+  it('mends nothing else: a choice is not a repair', () => {
+    const { project, nonna } = twoPeople()
+    const twice = quest(project, { giverId: nonna, targetId: nonna })
+    project.quests.push(twice)
+    const second = quest(project, { giverId: nonna, targetId: nonna })
+    project.quests.push(second)
+    const issue = validateQuest(project, second).find((one) => one.key === 'quest-same-giver')
+    expect(issue).toBeDefined()
+    expect(questRepair(project, issue!)).toBeNull()
+
+    // A line whose errand is no longer there mends nothing either.
+    const vanished = { ...issue!, key: 'quest-no-lines' as const, values: { name: 'x', id: 'q9' } }
+    expect(questRepair(project, vanished)).toBeNull()
+  })
+})
 
 describe('one line of Italian', () => {
   it('reads a delivery, and a reward of money', () => {

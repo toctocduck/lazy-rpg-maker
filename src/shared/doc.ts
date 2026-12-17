@@ -3419,7 +3419,13 @@ export function validateQuest(project: Project, quest: Quest): Issue[] {
     issues.push({ level: 'error', key: 'quest-no-giver', values: { name: quest.name } })
   }
   if (!quest.offer.length && !quest.done.length) {
-    issues.push({ level: 'info', key: 'quest-no-lines', values: { name: quest.name } })
+    // The id comes with the name: a line of the checks that can be mended where
+    // it stands has to name the errand without mistaking one for another.
+    issues.push({
+      level: 'info',
+      key: 'quest-no-lines',
+      values: { name: quest.name, id: quest.id }
+    })
   }
   // What a person can offer is their first errand: a second one is speech the
   // player never hears. A quest that is not in the project yet — one being

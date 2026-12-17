@@ -181,6 +181,43 @@ const lineOk =
   refused.ready === false &&
   refused.errors.length === 1
 
+// An errand made with nothing to say is a line of the checks, and a line the
+// program can mend alone: the button writes the three lines it would have had.
+await page.evaluate('[...document.querySelectorAll("#quest-body > button")].pop().click()')
+await page.waitForTimeout(400)
+await page.evaluate(`[...document.querySelectorAll('#quest-wizard-body textarea')].forEach((one) => {
+  one.value = ''
+  one.dispatchEvent(new Event('input', { bubbles: true }))
+})`)
+await page.evaluate('document.querySelector("#quest-wizard-body .row.end button.primary").click()')
+await page.waitForTimeout(800)
+await page.evaluate('document.querySelector(`.view[data-view=quests] .view-back`).click()')
+await page.waitForTimeout(300)
+await page.click('#rules')
+await page.waitForTimeout(500)
+await page.evaluate(`document.querySelector('.rules-tabs .tab[data-tab="checks"]').click()`)
+await page.waitForTimeout(300)
+const beforeFix = JSON.parse(
+  await page.evaluate(`JSON.stringify({
+    lines: document.querySelectorAll('.rules-panel[data-tab="checks"] .issues li').length,
+    fixes: document.querySelectorAll('.rules-panel[data-tab="checks"] .issues li button.fix').length
+  })`)
+)
+await page.evaluate(
+  `document.querySelector('.rules-panel[data-tab="checks"] .issues li button.fix').click()`
+)
+await page.waitForTimeout(800)
+const afterFix = JSON.parse(
+  await page.evaluate(`JSON.stringify({
+    fixes: document.querySelectorAll('.rules-panel[data-tab="checks"] .issues li button.fix').length,
+    quiet: [...JSON.parse(window.localStorage.getItem('lazyrpg.autosave') || '{}').quests]
+      .filter((one) => one.offer.length === 0).length
+  })`)
+)
+console.log('beforeFix:', JSON.stringify(beforeFix))
+console.log('afterFix:', JSON.stringify(afterFix))
+const fixOk = beforeFix.fixes >= 1 && afterFix.fixes === beforeFix.fixes - 1 && afterFix.quiet === 0
+
 // Switch to the music view (DOM-only) to prove the tabs work on the web build.
 await page.click('#music')
 await page.waitForTimeout(500)
@@ -201,6 +238,7 @@ process.exit(
     panelVisible &&
     questOk &&
     lineOk &&
+    fixOk &&
     musicVisible
     ? 0
     : 1

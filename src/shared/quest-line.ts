@@ -426,3 +426,25 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
   quest.done = lines.done
   return { quest, problems: [], issues: validateQuest(project, quest) }
 }
+
+/**
+ * The repair a line of the checks can make by itself.
+ *
+ * Only one kind of answer qualifies: where there is a single way to mend it and
+ * nothing is lost. An errand that says nothing gets the three lines it would have
+ * been made with. The rest — a second giver, a foe with no fight in it — is a
+ * choice, and a choice made for the maker is worse than a line that asks.
+ */
+export function questRepair(
+  project: Project,
+  issue: Issue
+): { questId: string; patch: Pick<Quest, 'offer' | 'remind' | 'done'> } | null {
+  if (issue.key !== 'quest-no-lines') return null
+  const quest = project.quests.find((one) => one.id === issue.values.id)
+  if (!quest) return null
+  const lines = defaultQuestLines(project, quest)
+  return {
+    questId: quest.id,
+    patch: { offer: lines.offer, remind: lines.remind, done: lines.done }
+  }
+}
