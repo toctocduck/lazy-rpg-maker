@@ -2484,14 +2484,36 @@ export function portalExitDirection(
   return sideDirection(edgeSideOf(mapBox(place.map), portal.col, portal.row))
 }
 
+/** The hero drawn in this scene, if this scene is where they are drawn. */
 export function findHero(project: Project): Character | null {
   return here(project).characters.find((c) => c.kind === 'hero') ?? null
 }
 
-/** A name never used before, so two characters never share an id. */
+/**
+ * The one body the player moves, wherever it was drawn.
+ *
+ * A world has a single hero even though a hero card can only sit in one scene
+ * at a time: scene two shows the same person walking in, and the id on the card
+ * — which saves, errands and casts all quote — has to be that one.
+ */
+export function heroOfWorld(project: Project): Character | null {
+  for (const place of project.places) {
+    const one = place.characters.find((c) => c.kind === 'hero')
+    if (one) return one
+  }
+  return null
+}
+
+/**
+ * A name never used before in any scene, so two people never share one.
+ *
+ * The rule is about the world and not about the map: the hero, a save, an
+ * errand and a cutscene's cast all name somebody by this id, and none of them
+ * says which scene they meant.
+ */
 export function nextId(project: Project): string {
   let n = 1
-  const used = new Set(here(project).characters.map((c) => c.id))
+  const used = new Set(project.places.flatMap((place) => place.characters.map((c) => c.id)))
   while (used.has(`p${n}`)) n += 1
   return `p${n}`
 }
@@ -2640,6 +2662,10 @@ export function removeCurrency(project: Project, currencyId: string): void {
 /**
  * Places a character on a cell. Placing the hero twice moves the existing one
  * instead of creating a second: a game has one hero.
+ *
+ * Placing the hero in another scene moves the card there too. A second card
+ * would be the same person drawn twice, and the two would fight over the name
+ * the save and the errands use.
  */
 export function placeCharacter(
   project: Project,
@@ -2648,8 +2674,14 @@ export function placeCharacter(
   row: number,
   sheetId: string | null = null
 ): Character {
-  const existing = kind === 'hero' ? findHero(project) : null
+  const existing = kind === 'hero' ? heroOfWorld(project) : null
   if (existing) {
+    if (!here(project).characters.includes(existing)) {
+      for (const place of project.places) {
+        place.characters = place.characters.filter((one) => one !== existing)
+      }
+      here(project).characters.push(existing)
+    }
     existing.x = col
     existing.y = row
     if (sheetId) existing.sheetId = sheetId
@@ -4278,38 +4310,49 @@ function normalizeRide(data: unknown): Ride | null {
   }
 }
 
+/**
+ * The people one scene brings into the world, and what the scenes before it
+ * already spent: a name is used once for the whole world, and the player is one
+ * body however many scenes drew them.
+ */
+interface PeopleBorn {
+  ids: Set<string>
+  hero: Character | null
+}
+
 function normalizeCharacters(
   data: unknown,
   map: GameMap,
   sheetIds: Set<string>,
   sceneIds: Set<string>,
   gateIds: GateIds,
-  zoneIds: Set<string>
+  zoneIds: Set<string>,
+  born: PeopleBorn
 ): Character[] {
   if (!Array.isArray(data)) return []
-  const seen = new Set<string>()
   const characters: Character[] = []
-  let heroAlready = false
 
   for (const entry of data) {
     const raw = (entry ?? {}) as Partial<Character>
     if (!isCharacterKind(raw.kind)) continue
-    let kind: CharacterKind = raw.kind
-    // One hero per world: any extra one becomes a villager.
-    if (kind === 'hero') {
-      if (heroAlready) kind = 'farmer'
-      else heroAlready = true
+    const kind: CharacterKind = raw.kind
+    // One hero per world: a second drawing of the player is the same person, so
+    // it goes. The look it carried is kept, because a scene that drew the player
+    // is the scene that knows what the player looks like.
+    if (kind === 'hero' && born.hero) {
+      if (!born.hero.doll && raw.doll) born.hero.doll = normalizeDoll(raw.doll)
+      continue
     }
     let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : ''
-    if (!id || seen.has(id)) {
+    if (!id || born.ids.has(id)) {
       let n = characters.length + 1
-      while (seen.has(`p${n}`)) n += 1
+      while (born.ids.has(`p${n}`)) n += 1
       id = `p${n}`
     }
-    seen.add(id)
+    born.ids.add(id)
     const sheetId =
       typeof raw.sheetId === 'string' && sheetIds.has(raw.sheetId) ? raw.sheetId : null
-    characters.push({
+    const who: Character = {
       id,
       // A name is only a name: read if it is there, dropped if it is not.
       ...(typeof raw.name === 'string' && raw.name.trim()
@@ -4352,7 +4395,9 @@ function normalizeCharacters(
       // Kept as it was found, and read by nothing: the voice of a character is
       // a letter the files of old projects carry. A made-up letter is dropped.
       voice: DOLL_BODIES.includes(raw.voice as DollBody) ? (raw.voice as DollBody) : null
-    })
+    }
+    characters.push(who)
+    if (kind === 'hero') born.hero = who
   }
   return characters
 }
@@ -5376,6 +5421,9 @@ export function normalizeProject(data: unknown): Project {
 
   const places: Place[] = []
   const placeIds = new Set<string>()
+  // What the scenes before this one already spent: a name is used once in the
+  // whole world, and the player is one body however many scenes drew them.
+  const born: PeopleBorn = { ids: new Set<string>(), hero: null }
   sources.forEach((source, index) => {
     const map = maps[index]
     let id =
@@ -5397,7 +5445,8 @@ export function normalizeProject(data: unknown): Project {
       assetIds,
       sceneIds,
       gateIds,
-      new Set(zones.map((zone) => zone.id))
+      new Set(zones.map((zone) => zone.id)),
+      born
     )
     const portals = normalizePortals(source.portals, map, sceneIds)
     const parentId =
@@ -5442,10 +5491,11 @@ export function normalizeProject(data: unknown): Project {
   // Without a hero there is nothing to play: one appears in the middle of the
   // first place, which is where a new game begins.
   const everybody = places.flatMap((place) => place.characters)
-  if (!everybody.some((one) => one.kind === 'hero')) {
+  if (!born.hero) {
     const home = places[0]
     home.characters.unshift({
-      id: 'hero',
+      // A name nobody has: a file can already hold somebody called hero.
+      id: born.ids.has('hero') ? nextFreeId(born.ids, 'hero') : 'hero',
       kind: 'hero',
       x: Math.floor(home.map.cols / 2),
       y: Math.floor(home.map.rows / 2),

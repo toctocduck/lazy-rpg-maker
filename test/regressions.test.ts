@@ -9,12 +9,14 @@ import {
   FEET_IN_CELL,
   TILE_INDEX,
   createPlace,
+  heroOfWorld,
+  here,
   normalizeProject,
   placeCharacter,
   setTile,
   type Project
 } from '../src/shared/doc'
-import { advance, createState, talk } from '../src/shared/game'
+import { advance, createState, startTrip, talk } from '../src/shared/game'
 import { DEFAULT_DOLL } from '../src/shared/doll'
 import { applySave, captureSave, readSave } from '../src/shared/save'
 import { createProjectOfSize } from '../src/shared/starter-world'
@@ -198,5 +200,107 @@ describe('where the hero may walk', () => {
 
     // A hero who may not walk on water stops at the bank, in every scene.
     expect(state.hero.x).toBeLessThan(6)
+  })
+})
+
+describe('two people never share a name', () => {
+  // A file as the app used to write it: every scene counted its people from one,
+  // so the wardens of the second scene were handed the names the hero of the
+  // first one carried. The hero is recognised by that name in whichever scene
+  // they are drawn, so the player walked into the wood and came out a warden,
+  // while a warden stood about wearing the player's face.
+  function fileOfTwoScenes(dollInVillage = true): unknown {
+    const villageHero = dollInVillage
+      ? { id: 'p2', kind: 'hero', x: 6, y: 6, doll: { ...DEFAULT_DOLL, hair: 'long' } }
+      : { id: 'p2', kind: 'hero', x: 6, y: 6 }
+    return {
+      name: 'Two',
+      activePlaceId: 'p1',
+      places: [
+        {
+          id: 'p1',
+          name: 'The village',
+          map: { cols: 12, rows: 10 },
+          characters: [{ id: 'p3', kind: 'warden', x: 3, y: 3 }, villageHero],
+          portals: [
+            { id: 'g1', kind: 'door', col: 8, row: 8, placeId: 'p2', toCol: 6, toRow: 6, transition: 'none' }
+          ]
+        },
+        {
+          id: 'p2',
+          name: 'The wood',
+          map: { cols: 12, rows: 10 },
+          characters: [
+            { id: 'p1', kind: 'hero', x: 6, y: 6, doll: { ...DEFAULT_DOLL, hair: 'short' } },
+            { id: 'p2', kind: 'warden', x: 2, y: 2 },
+            { id: 'p3', kind: 'warden', x: 4, y: 4 }
+          ]
+        }
+      ]
+    }
+  }
+
+  it('gives the people of a second scene names of their own', () => {
+    const project = normalizeProject(fileOfTwoScenes())
+    const names = project.places.flatMap((place) => place.characters).map((one) => one.id)
+    expect(new Set(names).size).toBe(names.length)
+  })
+
+  it('keeps the hero on the name they came with, since saves and errands leave it in writing', () => {
+    const project = normalizeProject(fileOfTwoScenes())
+    expect(heroOfWorld(project)?.id).toBe('p2')
+    // One body, drawn once: the player drawn in the second scene is the same
+    // person, so it is not a second person standing about.
+    const heroes = project.places.flatMap((place) =>
+      place.characters.filter((one) => one.kind === 'hero')
+    )
+    expect(heroes).toHaveLength(1)
+  })
+
+  it('keeps the face of the player drawn in the scene that had a drawing of them', () => {
+    // The village never drew the player; the wood did. The one body keeps the
+    // look, so nothing the maker drew goes lost with the second card.
+    const project = normalizeProject(fileOfTwoScenes(false))
+    expect(heroOfWorld(project)?.doll?.hair).toBe('short')
+  })
+
+  it('walks the player through a door as the player, however many wardens wait there', () => {
+    const project = normalizeProject(fileOfTwoScenes())
+    const state = createState(project)
+    expect(state.heroId).toBe('p2')
+
+    // The wood is two wardens now: nobody there answers to the hero's name, so
+    // the player walks in as themselves.
+    const wood = project.places[1]
+    expect(wood.characters.map((one) => one.kind)).toEqual(['warden', 'warden'])
+    expect(wood.characters.some((one) => one.id === state.heroId)).toBe(false)
+  })
+
+  it('walks through the door of the village and into the wood as the player', () => {
+    const project = normalizeProject(fileOfTwoScenes())
+    const state = createState(project)
+    startTrip(state, project, here(project).portals[0])
+
+    expect(state.placeId).toBe('p2')
+    expect(here(project).characters.map((one) => one.kind)).toEqual(['warden', 'warden'])
+    // The body the player moves is the hero the world drew, still, and it is
+    // drawn with its own face in a scene that never drew it.
+    expect(heroOfWorld(project)?.id).toBe(state.heroId)
+    expect(here(project).characters.some((one) => one.id === state.heroId)).toBe(false)
+  })
+
+  it('moves the one hero instead of drawing a second when the hero is placed again', () => {
+    const project = normalizeProject(fileOfTwoScenes())
+    const before = heroOfWorld(project)
+    if (!before) throw new Error('the world has no hero')
+    project.activePlaceId = 'p2'
+    const placed = placeCharacter(project, 'hero', 5, 5)
+
+    expect(placed.id).toBe(before.id)
+    expect(project.places[0].characters.some((one) => one.kind === 'hero')).toBe(false)
+    expect(project.places[1].characters).toContain(placed)
+    expect(
+      project.places.flatMap((place) => place.characters).filter((one) => one.kind === 'hero')
+    ).toHaveLength(1)
   })
 })

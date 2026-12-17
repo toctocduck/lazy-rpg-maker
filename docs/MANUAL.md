@@ -413,6 +413,13 @@ because a field that does nothing is a lie.
 A character has no name of its own: it is called by its kind, or by the name of the
 sheet it wears, in the editor and on the story map.
 
+A world has one hero. The player is a single body wherever they walk, so placing
+the hero in another scene moves them there instead of drawing a second one, and a
+scene that does not list them still shows the same person walking in, with the
+same look, the same walk and the same bag. It follows that no two people in a
+world answer to the same name, in two different scenes either: an errand, the cast
+of a cutscene and a save all name somebody without saying which scene they meant.
+
 ### 7.2 Where a thing may walk
 
 The rule belongs to the character, not to the world:

@@ -18,6 +18,7 @@ import {
   defaultLines,
   findHero,
   findScene,
+  heroOfWorld,
   findSheet,
   inMap,
   zoneAt,
@@ -516,9 +517,13 @@ export function createState(
   store: SaveStore | null = null,
   slots: SaveSlots | null = null
 ): GameState {
-  const hero = findHero(project)
-  const x = hero ? hero.x + 0.5 : here(project).map.cols / 2
-  const y = hero ? hero.y + FEET_IN_CELL : here(project).map.rows / 2
+  // Where the hero stands is this scene's business; who the hero is, is the
+  // world's. A scene that does not draw them still knows whose walk, look and
+  // name the player carries, so the body is never mistaken for a villager.
+  const drawn = findHero(project)
+  const hero = drawn ?? heroOfWorld(project)
+  const x = drawn ? drawn.x + 0.5 : here(project).map.cols / 2
+  const y = drawn ? drawn.y + FEET_IN_CELL : here(project).map.rows / 2
   return {
     placeId: project.activePlaceId,
     hero: {
@@ -2051,7 +2056,9 @@ export const CREATOR_ROWS: CreatorRow[] = [
 
 /** The recipe a new game begins from: the hero the world drew, or the default. */
 export function creatorStart(project: Project): Doll {
-  const hero = findHero(project)
+  // The recipe is the player's, not this scene's: a scene they are not drawn
+  // in still begins from the face they already have.
+  const hero = findHero(project) ?? heroOfWorld(project)
   return { ...(hero?.doll ?? DEFAULT_DOLL) }
 }
 
