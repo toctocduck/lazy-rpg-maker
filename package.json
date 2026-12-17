@@ -20,6 +20,7 @@
     "test": "vitest run",
     "test:e2e": "npm run build && node test/e2e.mjs",
     "test:web": "npm run web && node test/web-smoke.mjs",
+    "test:five": "npm run web && node test/five-minutes.mjs",
     "test:responsive": "npm run build && node test/responsive.mjs",
     "test:cartridge": "npm run web && node test/cartridge-run.mjs",
     "test:phone": "npm run web && node test/phone-page.mjs",
