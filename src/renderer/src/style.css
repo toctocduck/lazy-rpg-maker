@@ -618,6 +618,20 @@ button.tool.active {
   border-radius: 10px;
 }
 
+/* What one line of Italian is read as, while it is being typed. */
+.quest-preview {
+  min-height: 34px;
+  margin: 0 0 14px;
+}
+
+.quest-preview p {
+  margin: 0 0 4px;
+}
+
+.quest-preview .error {
+  color: var(--danger);
+}
+
 /* The archetypes: one line of what an errand can be, and one of them is chosen. */
 .quest-kinds {
   display: flex;

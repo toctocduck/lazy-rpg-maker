@@ -123,7 +123,7 @@ import {
 import { FINISHES, finishName, type FinishId } from '../../shared/look'
 import { drawCharacterSprite, drawTextPreview } from '../../shared/render'
 import { englishOf, t } from '../../shared/i18n'
-import { defaultQuestLines, defaultQuestName } from '../../shared/quest-line'
+import { defaultQuestLines, defaultQuestName, parseQuestLine } from '../../shared/quest-line'
 import { aiLink, transitionOptions, transitionName } from './panels'
 import { closeContextMenu } from './menu'
 
@@ -3321,6 +3321,88 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
     )
   )
 
+  // One line, read as it is typed: the shortest way to the errand most worlds
+  // have. It says what it could not place instead of guessing, and what the
+  // errand it did place would become.
+  const lineInput = textInput('')
+  lineInput.placeholder = 'Porta 3 funghi a Nonna -> 10 monete'
+  const preview = make('div', 'quest-preview')
+  const makeIt = button('primary small', t('Make it'))
+
+  const readIt = (): void => {
+    preview.replaceChildren()
+    const typed = lineInput.value
+    if (!typed.trim()) {
+      preview.append(
+        make(
+          'p',
+          'muted small-text',
+          t(
+            'Porta 3 funghi a Nonna -> 10 monete. Porta, raccogli, parla con, uccidi: then what, how many, and to whom.'
+          )
+        )
+      )
+      makeIt.disabled = true
+      return
+    }
+    const read = parseQuestLine(typed, project, freeGiverId(project))
+    const built = read.quest
+    if (!built) {
+      for (const problem of read.problems) {
+        preview.append(make('p', 'error small-text', problem))
+      }
+      makeIt.disabled = true
+      return
+    }
+    const giver =
+      here(project).characters.find((one) => one.id === built.giverId) ??
+      findCharacterAnywhere(project, built.giverId)
+    preview.append(
+      make(
+        'p',
+        'small-text',
+        `${questKindName(built.kind)} · ${t('Given by')} ${
+          giver ? `${giver.id} · ${t(CHARACTERS[giver.kind].name)}` : built.giverId
+        } · ${questTargetName(project, built)}${
+          built.reward ? ` · ${t('At the end:')} ${rewardName(project, built.reward)}` : ''
+        }`
+      )
+    )
+    for (const issue of read.issues) {
+      preview.append(
+        make(
+          'p',
+          issue.level === 'error' ? 'error small-text' : 'muted small-text',
+          issueText(issue)
+        )
+      )
+    }
+    makeIt.disabled =
+      project.quests.length >= MAX_QUESTS ||
+      read.issues.some((issue) => issue.level === 'error')
+  }
+
+  const makeFromLine = (): void => {
+    if (makeIt.disabled) return
+    const read = parseQuestLine(lineInput.value, project, freeGiverId(project))
+    if (!read.quest) return
+    lineInput.value = ''
+    handlers.create(read.quest)
+  }
+
+  lineInput.addEventListener('input', readIt)
+  lineInput.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    makeFromLine()
+  })
+  makeIt.addEventListener('click', makeFromLine)
+
+  const lineRow = make('div', 'triple')
+  lineRow.append(field(t('An errand in one line'), lineInput), makeIt)
+  body.append(lineRow, preview)
+  readIt()
+
   if (!project.quests.length) {
     body.append(make('p', 'muted', t('No quests yet.')))
   }
@@ -3433,6 +3515,16 @@ function giversOf(project: Project): Array<{ value: string; label: string }> {
 
 export function closeQuestWizard(): void {
   questDraft = null
+}
+
+/** Who would give the next errand: the first person with none of their own. */
+function freeGiverId(project: Project): string {
+  const givers = giversOf(project)
+  return (
+    givers.find((one) => !project.quests.some((quest) => quest.giverId === one.value))?.value ??
+    givers[0]?.value ??
+    ''
+  )
 }
 
 /** What the panel would make right now, for the lines and the name as it is typed. */

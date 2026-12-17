@@ -137,6 +137,50 @@ const questOk =
   JSON.parse(afterQuest).cards === 2 &&
   JSON.parse(afterQuest).saved === 2
 
+// The shortest way: one line, read as it is typed, made with Enter.
+const lineSel = '#quest-body .triple input'
+await page.fill(lineSel, 'Bring 1 Potion to Mage -> 3 Gold')
+await page.waitForTimeout(300)
+const lineState = JSON.parse(
+  await page.evaluate(`JSON.stringify({
+    preview: document.querySelector('#quest-body .quest-preview')?.textContent ?? '',
+    errors: document.querySelectorAll('#quest-body .quest-preview .error').length,
+    ready: !document.querySelector('#quest-body .triple button').disabled
+  })`)
+)
+await page.evaluate(`(() => {
+  const input = document.querySelector('#quest-body .triple input')
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+})()`)
+await page.waitForTimeout(800)
+const afterLine = JSON.parse(
+  await page.evaluate(`JSON.stringify({
+    cards: document.querySelectorAll('#quest-body .quest-card').length,
+    saved: JSON.parse(window.localStorage.getItem('lazyrpg.autosave') || '{}').quests?.length ?? 0
+  })`)
+)
+// A line that names nothing this world has is refused, and says why.
+await page.fill(lineSel, 'Compra il pane')
+await page.waitForTimeout(300)
+const refused = JSON.parse(
+  await page.evaluate(`JSON.stringify({
+    errors: [...document.querySelectorAll('#quest-body .quest-preview .error')].map((one) => one.textContent),
+    ready: !document.querySelector('#quest-body .triple button').disabled
+  })`)
+)
+console.log('lineState:', JSON.stringify(lineState, null, 2))
+console.log('afterLine:', JSON.stringify(afterLine))
+console.log('refused:', JSON.stringify(refused))
+const lineOk =
+  lineState.ready &&
+  lineState.errors === 0 &&
+  /Given by/.test(lineState.preview) &&
+  /3 G/.test(lineState.preview) &&
+  afterLine.cards === 3 &&
+  afterLine.saved === 3 &&
+  refused.ready === false &&
+  refused.errors.length === 1
+
 // Switch to the music view (DOM-only) to prove the tabs work on the web build.
 await page.click('#music')
 await page.waitForTimeout(500)
@@ -156,6 +200,7 @@ process.exit(
     report.webMenuVisible &&
     panelVisible &&
     questOk &&
+    lineOk &&
     musicVisible
     ? 0
     : 1

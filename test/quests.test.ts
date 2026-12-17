@@ -273,6 +273,28 @@ describe('one line of Italian', () => {
     expect(read.quest?.giverId).toBe(nonna)
   })
 
+  it('understands the same errand in the language the workshop speaks', () => {
+    const { project, nonna, cat } = kitchen()
+    const bring = parseQuestLine('Bring 2 Funghi to Nonna -> 1 Anello', project, cat)
+    expect(bring.problems).toEqual([])
+    expect(bring.quest?.kind).toBe('fetch')
+    expect(bring.quest?.count).toBe(2)
+    expect(bring.quest?.giverId).toBe(nonna)
+    expect(bring.quest?.reward?.itemId).toBe('anello')
+
+    const find = parseQuestLine('Find 2 Funghi', project, cat)
+    expect(find.problems).toEqual([])
+    expect(find.quest?.kind).toBe('find')
+
+    const talk = parseQuestLine('Talk to Nonna', project, nonna)
+    expect(talk.problems).toEqual([])
+    expect(talk.quest?.targetId).toBe(nonna)
+
+    const fight = parseQuestLine('Beat the Gatto', project, nonna)
+    expect(fight.problems).toEqual([])
+    expect(fight.quest?.targetId).toBe(cat)
+  })
+
   it('reads the same line the same way twice', () => {
     const { project, nonna } = kitchen()
     const once = parseQuestLine('Porta 3 funghi a Nonna', project, nonna).quest

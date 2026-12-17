@@ -63,13 +63,29 @@ const VERBS: Array<{ kind: QuestKind; word: string }> = ([
   { kind: 'find', word: 'raccogliere' },
   { kind: 'find', word: 'raccogli' },
   { kind: 'find', word: 'trovare' },
-  { kind: 'find', word: 'trova' }
+  { kind: 'find', word: 'trova' },
+  // The workshop speaks English, so the line understands it too. The errands it
+  // makes are the same ones.
+  { kind: 'talk', word: 'talk to' },
+  { kind: 'talk', word: 'speak to' },
+  { kind: 'fight', word: 'defeat' },
+  { kind: 'fight', word: 'beat' },
+  { kind: 'fight', word: 'kill' },
+  { kind: 'fetch', word: 'deliver' },
+  { kind: 'fetch', word: 'bring' },
+  { kind: 'fetch', word: 'take' },
+  { kind: 'find', word: 'gather' },
+  { kind: 'find', word: 'collect' },
+  { kind: 'find', word: 'find' }
 ] as Array<{ kind: QuestKind; word: string }>).sort((a, b) => b.word.length - a.word.length)
 
 /** The words that hand something over to somebody, and where they end. */
-const TO_SOMEONE = [' a ', ' al ', ' alla ', ' allo ', ' ai ', ' alle ', ' per ']
+const TO_SOMEONE = [' a ', ' al ', ' alla ', ' allo ', ' ai ', ' alle ', ' per ', ' to ', ' for ']
 
 const ARTICLES = [
+  'the ',
+  'a ',
+  'an ',
   'il ',
   'lo ',
   'la ',
@@ -170,7 +186,7 @@ function findCurrency(project: Project, text: string) {
 function leadingCount(text: string): { count: number; rest: string } {
   const digits = /^(\d+)\s+(.+)$/.exec(text)
   if (digits) return { count: Math.max(1, Number(digits[1])), rest: digits[2].trim() }
-  const one = /^(un|uno|una)\s+(.+)$/i.exec(text)
+  const one = /^(un|uno|una|one|a|an)\s+(.+)$/i.exec(text)
   if (one) return { count: 1, rest: one[2].trim() }
   return { count: 1, rest: text.trim() }
 }
@@ -254,7 +270,9 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
   if (!text) {
     return {
       quest: null,
-      problems: [t('Write the errand first, as in “Porta 3 funghi a Nonna -> 10 monete”.')],
+      problems: [
+        t('Write the errand first, as in “Porta 3 funghi a Nonna -> 10 monete”.')
+      ],
       issues: []
     }
   }
@@ -275,7 +293,9 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
   if (!verb) {
     return {
       quest: null,
-      problems: [t('Start with the kind of errand: porta, raccogli, parla con, uccidi.')],
+      problems: [
+        t('Start with the kind of errand: porta (bring), raccogli (find), parla con (talk to), uccidi (beat).')
+      ],
       issues: []
     }
   }
