@@ -9,6 +9,12 @@ export interface MenuItem {
   /** One short line under the label: what the command does. */
   hint?: string
   disabled?: boolean
+  /**
+   * What the command is, when something outside the menu has to press it without
+   * reading its label: a test drives the menu the way a hand does, by the name of
+   * the view and not by the words on it.
+   */
+  action?: string
   run(): void
 }
 
@@ -77,6 +83,7 @@ export function openContextMenu(
     node.className = 'context-item'
     node.type = 'button'
     node.setAttribute('role', 'menuitem')
+    if (item.action) node.dataset.action = item.action
     node.textContent = item.label
     if (item.disabled) node.disabled = true
     if (item.hint) {

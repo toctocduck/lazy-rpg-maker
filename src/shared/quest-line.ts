@@ -297,7 +297,6 @@ export function sentenceOf(kind: QuestKind, rest: string): string {
  * One place reads the verbs, so the line that writes an errand and the line that
  * writes a chapter always agree on what "bring" and "raccogli" are.
  */
-/** The verb a sentence opens with, in either language. */
 function verbOf(text: string): { kind: QuestKind; word: string } | null {
   const low = text.trim().toLowerCase()
   return VERBS.find((one) => low === one.word || low.startsWith(`${one.word} `)) ?? null
@@ -485,6 +484,7 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
     targetId: target ? target.id : giver,
     itemId,
     count,
+    placeId: null,
     col: 0,
     row: 0,
     offer: [],

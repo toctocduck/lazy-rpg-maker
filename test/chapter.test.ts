@@ -21,6 +21,7 @@ import {
   type Project
 } from '../src/shared/doc'
 import { parseChapterLine } from '../src/shared/chapter'
+import { createState, openChapter } from '../src/shared/game'
 import { errandVerbOf } from '../src/shared/quest-line'
 import { createProjectOfSize } from '../src/shared/starter-world'
 
@@ -192,7 +193,26 @@ describe('the chapter in the file', () => {
   it('keeps the place, the goal, the people and the gate across a save', () => {
     const { project, nonna } = farm()
     const placeId = here(project).id
-    project.quests.push({ id: 'q9', name: 'Three mushrooms', lines: [] } as never)
+    // A real errand, so the gate it names survives the reading of the file: one
+    // that points at nothing is dropped, and the test below says so.
+    const hero = here(project).characters.find((one) => one.kind === 'hero')
+    project.quests.push({
+      id: 'q9',
+      name: 'Three mushrooms',
+      kind: 'talk',
+      giverId: nonna,
+      targetId: hero ? hero.id : nonna,
+      itemId: null,
+      count: 1,
+      placeId: null,
+      col: 0,
+      row: 0,
+      offer: ['Mushrooms?'],
+      remind: ['Still mushrooms.'],
+      done: ['Thank you.'],
+      reward: null,
+      chainId: null
+    })
     project.chains.push({
       id: 'k1',
       name: 'The old key',
@@ -211,6 +231,23 @@ describe('the chapter in the file', () => {
     // A person who is not in this world is not part of the chapter that names them.
     expect(one.cast).toEqual([nonna])
     expect(one.done?.tests).toEqual([{ kind: 'quest', questId: 'q9', state: 'done' }])
+  })
+
+  it('drops the gate of a chapter that waits for an errand the file does not have', () => {
+    const { project } = farm()
+    project.chains.push({
+      id: 'k1',
+      name: 'The old key',
+      colour: CHAIN_COLOURS[0],
+      placeId: null,
+      goal: '',
+      cast: [],
+      done: endsOn('q-that-is-gone')
+    })
+
+    const kept = normalizeProject(JSON.parse(JSON.stringify(project)) as Project)
+
+    expect(kept.chains[0].done?.tests).toEqual([])
   })
 
   it('opens a file written before chapters existed as the threads it had', () => {
@@ -326,5 +363,83 @@ describe('a chapter read back into its line', () => {
 
     expect(chapterNumber(project, chapterFacts(project.chains[1]))).toBe(2)
     expect(chapterNumber(project, draft)).toBe(3)
+  })
+})
+
+describe('the chapter the player is in', () => {
+  /** A world of three chapters: the first ends on an errand, the others on nothing. */
+  function story(): { project: Project; nonna: string } {
+    const { project, nonna } = farm()
+    const hero = here(project).characters.find((one) => one.kind === 'hero')
+    project.quests.push({
+      id: 'q9',
+      name: 'Three mushrooms',
+      kind: 'talk',
+      giverId: nonna,
+      targetId: hero ? hero.id : nonna,
+      itemId: null,
+      count: 1,
+      placeId: null,
+      col: 0,
+      row: 0,
+      offer: ['Mushrooms?'],
+      remind: ['Still mushrooms.'],
+      done: ['Thank you.'],
+      reward: null,
+      chainId: 'k1'
+    })
+    project.chains.push(
+      {
+        id: 'k1',
+        name: 'The key',
+        colour: CHAIN_COLOURS[0],
+        placeId: null,
+        goal: '',
+        cast: [],
+        done: endsOn('q9')
+      },
+      {
+        id: 'k2',
+        name: 'The door',
+        colour: CHAIN_COLOURS[1],
+        placeId: null,
+        goal: '',
+        cast: [],
+        done: { mode: 'all', tests: [] }
+      },
+      {
+        id: 'k3',
+        name: 'The far shore',
+        colour: CHAIN_COLOURS[2],
+        placeId: null,
+        goal: '',
+        cast: [],
+        done: { mode: 'all', tests: [] }
+      }
+    )
+    return { project, nonna }
+  }
+
+  it('is the first one while the first one has not ended', () => {
+    const { project } = story()
+    const state = createState(project)
+
+    expect(openChapter(state, project)?.id).toBe('k1')
+  })
+
+  it('moves on when the chapter before it ends', () => {
+    const { project } = story()
+    const state = createState(project)
+    state.quests.q9 = 'done'
+
+    // The second and the third end on nothing, so the story is as far as it goes.
+    expect(openChapter(state, project)?.id).toBe('k3')
+  })
+
+  it('answers nothing in a world with no chapters', () => {
+    const { project } = farm()
+    const state = createState(project)
+
+    expect(openChapter(state, project)).toBeNull()
   })
 })

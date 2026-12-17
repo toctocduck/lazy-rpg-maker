@@ -1866,6 +1866,20 @@ export function issueText(issue: Issue): string {
       return t('Line {n} of {name} cannot be reached: nothing leads to it.', issue.values)
     case 'quest-nowhere':
       return t('Nothing gives {item}, so the quest {name} cannot be finished.', issue.values)
+    case 'quest-visit-anywhere':
+      return t(
+        'The quest {name} is a walk to a cell in no scene: it ends in whichever scene the player is in.',
+        issue.values
+      )
+    case 'quest-visit-nowhere':
+      return t('The quest {name} is a walk in a scene that is no longer in this world.', issue.values)
+    case 'quest-visit-outside':
+      return t('The quest {name} ends on a cell that {scene} does not have.', issue.values)
+    case 'quest-reward-gone':
+      return t(
+        'The reward of the quest {name} is no longer in this world: the player would be paid nothing.',
+        issue.values
+      )
     case 'farm-seed-empty':
       return t(
         'The seed {name} does not say what it grows into, or what it names is not in the bag list.',
@@ -3655,6 +3669,8 @@ interface QuestDraft {
   targetId: string
   itemId: string
   count: number
+  /** The scene a walk happens in: the one in hand until the maker says otherwise. */
+  placeId: string
   col: number
   row: number
   offer: string
@@ -3715,6 +3731,7 @@ function draftQuest(draft: QuestDraft): Quest {
     targetId: info.target === 'character' ? draft.targetId : draft.giverId,
     itemId: info.target === 'item' ? draft.itemId || null : null,
     count: Math.max(1, draft.count),
+    placeId: info.target === 'cell' ? draft.placeId : null,
     col: draft.col,
     row: draft.row,
     offer: [],
@@ -3763,6 +3780,7 @@ export function openQuestWizard(project: Project, handlers: QuestHandlers, giver
     targetId: '',
     itemId: project.items[0]?.id ?? '',
     count: 1,
+    placeId: here(project).id,
     col: 0,
     row: 0,
     offer: '',
@@ -3856,8 +3874,23 @@ function drawQuestPanel(project: Project, handlers: QuestHandlers): void {
       body.append(field(t('Who it is about'), who))
     }
   } else {
-    const col = numberInput(draft.col, 0, here(project).map.cols - 1)
-    const row = numberInput(draft.row, 0, here(project).map.rows - 1)
+    // A walk happens somewhere: the scene comes first, and the two numbers are
+    // cells of that scene, so the same cell of another map completes nothing.
+    const placeOptions = project.places.map((one) => ({ value: one.id, label: one.name }))
+    const scene = selectOf(placeOptions, draft.placeId)
+    scene.addEventListener('change', () => {
+      if (!questDraft) return
+      questDraft.placeId = scene.value
+      const chosen = placeById(project, questDraft.placeId)
+      questDraft.col = Math.min(questDraft.col, chosen.map.cols - 1)
+      questDraft.row = Math.min(questDraft.row, chosen.map.rows - 1)
+      fillDraft(project, questDraft)
+      redraw()
+    })
+    body.append(field(t('Where the walk happens'), scene))
+    const where = placeById(project, draft.placeId)
+    const col = numberInput(draft.col, 0, where.map.cols - 1)
+    const row = numberInput(draft.row, 0, where.map.rows - 1)
     col.addEventListener('change', () => {
       if (!questDraft) return
       questDraft.col = Math.max(0, Math.round(Number(col.value) || 0))
@@ -3874,9 +3907,9 @@ function drawQuestPanel(project: Project, handlers: QuestHandlers): void {
       make(
         'p',
         'muted',
-        t('Destination cell. The map is {cols} × {rows} cells.', {
-          cols: here(project).map.cols,
-          rows: here(project).map.rows
+        t('Destination cell. The scene is {cols} × {rows} cells.', {
+          cols: where.map.cols,
+          rows: where.map.rows
         })
       ),
       field(t('Column'), col),

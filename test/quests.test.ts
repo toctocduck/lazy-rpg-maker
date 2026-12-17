@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   checkProject,
+  createPlace,
   nameOf,
   nextQuestId,
   placeCharacter,
@@ -16,6 +17,7 @@ import {
   type Project,
   type Quest
 } from '../src/shared/doc'
+import { createState, refreshQuests } from '../src/shared/game'
 import { parseQuestLine, questRepair, sentenceOf } from '../src/shared/quest-line'
 import { createProjectOfSize } from '../src/shared/starter-world'
 
@@ -48,6 +50,7 @@ function quest(project: Project, patch: Partial<Quest>): Quest {
     targetId: project.places[0].characters[0]?.id ?? '',
     itemId: null,
     count: 1,
+    placeId: null,
     col: 0,
     row: 0,
     offer: ['One line'],
@@ -437,5 +440,79 @@ describe('one line, read as an errand', () => {
     const once = parseQuestLine('Porta 3 funghi a Nonna', project, nonna).quest
     const twice = parseQuestLine('Porta 3 funghi a Nonna', project, nonna).quest
     expect(once).toEqual(twice)
+  })
+})
+
+describe('a walk that happens in a scene', () => {
+  /** A world of two scenes, and a walk to the cell 4, 4 of the second one. */
+  function twoScenes(): { project: Project; errand: Quest } {
+    const project = world()
+    const cave = createPlace('A cave', 12, 10)
+    cave.id = 'p2'
+    project.places.push(cave)
+    const giver = project.places[0].characters.find((one) => one.kind !== 'hero')
+    const errand: Quest = {
+      id: 'q-walk',
+      name: 'See the cave',
+      kind: 'visit',
+      giverId: giver ? giver.id : '',
+      targetId: '',
+      itemId: null,
+      count: 1,
+      placeId: 'p2',
+      col: 4,
+      row: 4,
+      offer: ['Go and look.'],
+      remind: ['Still there?'],
+      done: ['Thank you.'],
+      reward: null,
+      chainId: null
+    }
+    project.quests = [errand]
+    return { project, errand }
+  }
+
+  it('is finished on the cell of its own scene, and nowhere else', () => {
+    const { project, errand } = twoScenes()
+    const state = createState(project)
+    state.quests[errand.id] = 'active'
+    // The same cell of the scene the player starts in.
+    state.hero.x = 4.5
+    state.hero.y = 4.5
+
+    refreshQuests(state, project)
+    expect(state.quests[errand.id]).toBe('active')
+
+    state.placeId = 'p2'
+    refreshQuests(state, project)
+    expect(state.quests[errand.id]).toBe('ready')
+  })
+
+  it('is finished anywhere when it names no scene, as a file written before the field', () => {
+    const { project, errand } = twoScenes()
+    errand.placeId = null
+    const state = createState(project)
+    state.quests[errand.id] = 'active'
+    state.hero.x = 4.5
+    state.hero.y = 4.5
+
+    refreshQuests(state, project)
+    expect(state.quests[errand.id]).toBe('ready')
+  })
+
+  it('says so in the checks when it names no scene', () => {
+    const { project, errand } = twoScenes()
+    errand.placeId = null
+
+    const keys = validateQuest(project, errand).map((issue) => issue.key)
+    expect(keys).toContain('quest-visit-anywhere')
+  })
+
+  it('says so when the cell is not in the scene it names', () => {
+    const { project, errand } = twoScenes()
+    errand.col = 40
+
+    const keys = validateQuest(project, errand).map((issue) => issue.key)
+    expect(keys).toContain('quest-visit-outside')
   })
 })

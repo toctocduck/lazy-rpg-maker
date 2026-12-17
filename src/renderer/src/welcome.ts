@@ -19,7 +19,7 @@ export interface PlaceSize {
   rows: number
 }
 
-export const PLACE_SIZES: PlaceSize[] = [
+const PLACE_SIZES: PlaceSize[] = [
   { id: 'small', cols: 20, rows: 15 },
   { id: 'classic', cols: 32, rows: 22 },
   { id: 'large', cols: 60, rows: 40 }

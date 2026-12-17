@@ -398,6 +398,7 @@ because a field that does nothing is a lie.
 
 | Field | What it decides |
 | --- | --- |
+| **Name** | what the card, the errands and the story map call them; empty means the name of the sprite sheet, or of the kind |
 | **Sprite** | the built-in drawing, an imported sheet, or a doll you shape here |
 | **What they say** | what it says when the hero talks to it |
 | **Where it can walk** | only on land, only in the water, wherever the world allows, or *it never moves* |
@@ -410,8 +411,10 @@ because a field that does nothing is a lie.
 | **Write the conversation** | the branching dialogue; the button says *The conversation* once one exists |
 | **How this one looks** | the doll (see [Dolls](#22-dolls-the-hero-the-player-makes)) |
 
-A character has no name of its own: it is called by its kind, or by the name of the
-sheet it wears, in the editor and on the story map.
+A name is worth giving to anybody an errand or a chapter names: a sentence of the
+errand grammar finds a person by it, and the box of a dialogue shows it over the
+words. A character left without one is called by the name of the sheet it wears, and
+then by the name of its kind.
 
 A world has one hero. The player is a single body wherever they walk, so placing
 the hero in another scene moves them there instead of drawing a second one, and a
@@ -734,7 +737,7 @@ errand*, and the panel opens already knowing who asks.
 | **Talk to somebody** | a word with a chosen character |
 | **Bring something to somebody** | a number of an item in the bag, handed over at the end — it leaves the bag |
 | **Find something** | the thing is in the bag; no errand and no handing back |
-| **Reach a place** | walking onto a chosen cell of the map |
+| **Reach a place** | walking onto a chosen cell of a chosen scene |
 | **Beat somebody** | the fight is over: their battle scene has played out, or they fell in the open |
 
 ### 10.2 The three speeches
@@ -753,11 +756,18 @@ full the reward waits and the errand stays open, with a notice saying why; the
 things a *Bring something* errand asked for are spent all the same, since they were
 handed over.
 
+*Reach a place* asks for a scene and a cell of it: the same cell of another map
+finishes nothing. An errand written before the scene was a field names none, and is
+finished by that cell in whichever scene the player is in, as it always was — the
+checks say so, and choosing a scene is one click.
+
 The checks say when an errand cannot be finished — nothing in the world gives the
 thing it asks for — when it has nothing to say, when two errands start from the
 same person, and when a fight is asked of somebody who is neither a battle scene
 nor a fighter. They also say when an errand names a person or a thing that is not
-there any more, which is what a file written elsewhere can bring in.
+there any more, which is what a file written elsewhere can bring in, when a reward
+is something the world no longer has, and when a walk names a scene or a cell that
+is not there.
 
 One of those lines carries a button. An errand with no dialogue gets *Fix it*,
 which writes the three speeches it would have been made with; nothing else has a
@@ -922,6 +932,11 @@ The **journal** is off by default. When it is on, **J** opens a page over the ga
 the errands taken on and waiting to be closed come first, then the ones behind,
 each with its state in one word. What has not been offered yet is not the player's
 business. It is a list of what you promised, with no compass and no markers.
+
+When the story has chapters, the page also says which chapter is open — *Chapter 2:
+The old key* — under the title. A chapter is open when the ones before it have
+ended, and a chapter ends on what its gate asks: an errand, a flag. A thread that
+asks nothing ends at once, and the chapter after it is open from the first minute.
 
 The hour travels in the save when the game keeps it itself; with the clock of the
 machine a save means *now*.

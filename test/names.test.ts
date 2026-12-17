@@ -43,6 +43,7 @@ function errand(project: Project, patch: Partial<Quest>): Quest {
     targetId: giver,
     itemId: null,
     count: 1,
+    placeId: null,
     col: 0,
     row: 0,
     offer: ['One line'],

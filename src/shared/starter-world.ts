@@ -355,6 +355,7 @@ export function createStarterProject(): Project {
       targetId: '',
       itemId: 'i2',
       count: 1,
+      placeId: null,
       col: 0,
       row: 0,
       offer: [

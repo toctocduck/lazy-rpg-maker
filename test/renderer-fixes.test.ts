@@ -8,7 +8,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
+  CHAIN_COLOURS,
   createPlace,
+  endsOn,
   here,
   normalizeProject,
   resizeMap,
@@ -160,6 +162,41 @@ describe('deleting something the world names elsewhere', () => {
     expect(farmer.visibleIf.tests).toEqual([])
   })
 
+  it('an errand takes the gate of a chapter with it', () => {
+    const project = twoSceneWorld()
+    project.chains.push({
+      id: 'k1',
+      name: 'The key',
+      colour: CHAIN_COLOURS[0],
+      placeId: null,
+      goal: '',
+      cast: [],
+      done: endsOn('q1')
+    })
+
+    removeQuest(project, 'q1')
+
+    // A chapter waiting for an errand nobody can take never opens again.
+    expect(project.chains[0].done?.tests).toEqual([])
+  })
+
+  it('a flag takes the gate of a chapter with it', () => {
+    const project = twoSceneWorld()
+    project.chains.push({
+      id: 'k1',
+      name: 'The key',
+      colour: CHAIN_COLOURS[0],
+      placeId: null,
+      goal: '',
+      cast: [],
+      done: { mode: 'all', tests: [{ kind: 'flag', flagId: 'f1', op: 'is', value: true }] }
+    })
+
+    removeFlag(project, 'f1')
+
+    expect(project.chains[0].done?.tests).toEqual([])
+  })
+
   it('an item or a coin leaves a container of another scene with nothing to give', () => {
     const project = twoSceneWorld()
     const chest = project.places[1].characters[1]
@@ -176,6 +213,57 @@ describe('deleting something the world names elsewhere', () => {
     removeCurrency(project, 'gold')
     expect(project.coins.currencies).toEqual([])
     expect(crate.gives).toBeNull()
+  })
+})
+
+describe('a gate that names something the file does not have', () => {
+  /**
+   * The errand is declared in the file, so the reader of the gates believes it, and
+   * then it is dropped because the one who gives it is not in the world: the gate
+   * is the one thing left naming it, and it has to go wherever it was asked.
+   */
+  function dangling(): Project {
+    return normalizeProject({
+      name: 'Dangling',
+      activePlaceId: 'p1',
+      places: [
+        { id: 'p1', name: 'Meadow', map: { cols: 12, rows: 10 }, characters: [] },
+        {
+          id: 'p2',
+          name: 'Cave',
+          map: { cols: 12, rows: 10 },
+          characters: [
+            {
+              id: 'farmer',
+              kind: 'farmer',
+              x: 2,
+              y: 2,
+              visibleIf: { mode: 'all', tests: [{ kind: 'quest', questId: 'q1', state: 'done' }] }
+            }
+          ]
+        }
+      ],
+      quests: [{ id: 'q1', kind: 'talk', giverId: 'nobody', targetId: 'nobody' }],
+      chains: [
+        {
+          id: 'k1',
+          name: 'The key',
+          colour: CHAIN_COLOURS[0],
+          done: { mode: 'all', tests: [{ kind: 'quest', questId: 'q1', state: 'done' }] }
+        }
+      ]
+    })
+  }
+
+  it('loses the gate in a scene that is not the one in hand', () => {
+    const project = dangling()
+
+    expect(project.quests).toEqual([])
+    expect(project.places[1].characters[0].visibleIf.tests).toEqual([])
+  })
+
+  it('loses the gate of a chapter too', () => {
+    expect(dangling().chains[0].done?.tests).toEqual([])
   })
 })
 

@@ -967,22 +967,6 @@ button.danger.small {
   margin: 0;
 }
 
-/* A red dot on the Rules button when something would break. */
-#rules {
-  position: relative;
-}
-
-#rules.has-errors::after {
-  content: '';
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--danger);
-}
-
 /* ------------------------------- world and scenes ------------------------------- */
 
 .dialog {
@@ -3630,6 +3614,13 @@ input[type='search']::-webkit-search-cancel-button {
   .body {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(132px, 30vh) minmax(132px, 28vh);
+  }
+
+  /* One column: the grip would float over the map at the width of a column that
+     is not there any more, and swallow the strokes that start on it. The width of
+     the palette is a preference of a window with three columns. */
+  .palette-grip {
+    display: none;
   }
 
   .stage {

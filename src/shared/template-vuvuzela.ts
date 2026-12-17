@@ -473,6 +473,7 @@ export function createCardtellerProject(): Project {
       targetId: '',
       itemId: 'i1',
       count: 1,
+      placeId: null,
       col: 0,
       row: 0,
       offer: [
@@ -494,6 +495,7 @@ export function createCardtellerProject(): Project {
       targetId: golem.id,
       itemId: null,
       count: 1,
+      placeId: null,
       col: 0,
       row: 0,
       offer: [t('A golem walks the east road in the past. It should not walk there.')],

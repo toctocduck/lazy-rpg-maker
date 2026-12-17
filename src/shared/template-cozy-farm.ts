@@ -499,6 +499,7 @@ export function createCozyFarmProject(): Project {
       targetId: '',
       itemId: 'i1',
       count: 3,
+      placeId: null,
       col: 0,
       row: 0,
       offer: [
@@ -522,6 +523,7 @@ export function createCozyFarmProject(): Project {
       targetId: '',
       itemId: null,
       count: 1,
+      placeId: 'p1',
       col: 9,
       row: 17,
       offer: [t('I sell my turnips by the road, but I have never seen the pond.'), t('Walk down to the water and tell me what it looks like.')],

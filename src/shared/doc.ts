@@ -1255,7 +1255,13 @@ export interface Quest {
   itemId: string | null
   /** How many of it. */
   count: number
-  /** The place the errand is about (visit), in cells. */
+  /**
+   * The scene a walk to a cell happens in, by id, or null for a file written
+   * before the field: such an errand is finished by standing on the cell in
+   * whichever scene the player is in, and the checks say so.
+   */
+  placeId: string | null
+  /** The cell of that scene the errand is about (visit). */
   col: number
   row: number
   /** What the giver says: before, during, and when it is done. */
@@ -2309,6 +2315,22 @@ export function forEachCharacter(project: Project, visit: (who: Character) => vo
   }
 }
 
+/**
+ * Visits every gate of the world: what a thing appears on, what an answer is
+ * offered on, and what a chapter waits for. A flag or an errand that goes takes
+ * its questions with it wherever they were asked, so a rule that says "everything
+ * that named it goes" walks this and not the scene that happens to be open.
+ */
+export function forEachGate(project: Project, visit: (gate: Condition) => void): void {
+  for (const place of project.places) {
+    for (const who of place.characters) visit(who.visibleIf)
+  }
+  forEveryChoice(project, (choice) => visit(choice.when))
+  for (const chain of project.chains) {
+    if (chain.done) visit(chain.done)
+  }
+}
+
 /** Visits every answer of every talk, so a rule can clean them all at once. */
 function forEveryChoice(project: Project, visit: (choice: Choice) => void): void {
   for (const talk of project.conversations) {
@@ -2610,15 +2632,10 @@ export function removeSheet(project: Project, sheetId: string): void {
  */
 export function removeFlag(project: Project, flagId: string): void {
   project.flags = project.flags.filter((flag) => flag.id !== flagId)
-  forEachCharacter(project, (who) => {
-    who.visibleIf.tests = who.visibleIf.tests.filter(
-      (test) => !(test.kind === 'flag' && test.flagId === flagId)
-    )
+  forEachGate(project, (gate) => {
+    gate.tests = gate.tests.filter((test) => !(test.kind === 'flag' && test.flagId === flagId))
   })
   forEveryChoice(project, (choice) => {
-    choice.when.tests = choice.when.tests.filter(
-      (test) => !(test.kind === 'flag' && test.flagId === flagId)
-    )
     choice.effects = choice.effects.filter(
       (effect) => !(effect.kind === 'flag' && effect.flagId === flagId)
     )
@@ -2628,15 +2645,10 @@ export function removeFlag(project: Project, flagId: string): void {
 /** Deletes an errand, and the gates and effects that named it. */
 export function removeQuest(project: Project, questId: string): void {
   project.quests = project.quests.filter((quest) => quest.id !== questId)
-  forEachCharacter(project, (who) => {
-    who.visibleIf.tests = who.visibleIf.tests.filter(
-      (test) => !(test.kind === 'quest' && test.questId === questId)
-    )
+  forEachGate(project, (gate) => {
+    gate.tests = gate.tests.filter((test) => !(test.kind === 'quest' && test.questId === questId))
   })
   forEveryChoice(project, (choice) => {
-    choice.when.tests = choice.when.tests.filter(
-      (test) => !(test.kind === 'quest' && test.questId === questId)
-    )
     choice.effects = choice.effects.filter(
       (effect) => !(effect.kind === 'quest' && effect.questId === questId)
     )
@@ -3447,6 +3459,10 @@ export type IssueKey =
   | 'quest-same-giver'
   | 'quest-no-fight'
   | 'quest-nowhere'
+  | 'quest-visit-anywhere'
+  | 'quest-visit-nowhere'
+  | 'quest-visit-outside'
+  | 'quest-reward-gone'
   | 'picture-missing'
   | 'title-logo-missing'
   | 'ride-gives'
@@ -3579,10 +3595,44 @@ export function validateQuest(project: Project, quest: Quest): Issue[] {
       })
     }
   }
+  // A walk to a cell is a walk in a scene: without one, the same cell of another
+  // map closes it, which is not what the sentence said.
+  if (quest.kind === 'visit') {
+    const place = quest.placeId
+      ? project.places.find((one) => one.id === quest.placeId) ?? null
+      : null
+    if (!quest.placeId) {
+      issues.push({ level: 'info', key: 'quest-visit-anywhere', values: { name: quest.name } })
+    } else if (!place) {
+      issues.push({ level: 'error', key: 'quest-visit-nowhere', values: { name: quest.name } })
+    } else if (
+      quest.col < 0 ||
+      quest.row < 0 ||
+      quest.col >= place.map.cols ||
+      quest.row >= place.map.rows
+    ) {
+      issues.push({
+        level: 'error',
+        key: 'quest-visit-outside',
+        values: { name: quest.name, scene: place.name }
+      })
+    }
+  }
+  // A reward that is no longer in the world is a hand that gives nothing, and the
+  // game says so in silence. The check says it out loud.
+  if (quest.reward) {
+    const paid = quest.reward.itemId
+      ? project.items.some((one) => one.id === quest.reward?.itemId)
+      : quest.reward.currencyId
+        ? project.coins.currencies.some((one) => one.id === quest.reward?.currencyId)
+        : true
+    if (!paid) {
+      issues.push({ level: 'error', key: 'quest-reward-gone', values: { name: quest.name } })
+    }
+  }
   return issues
 }
 
-/** Everything that could quietly produce a broken or pointless game. */
 /**
  * A phrase as the eye reads it: lowercase, one space, no accents. Two names are
  * the same name when they read the same, and a place a maker typed in a line is
@@ -4524,20 +4574,19 @@ export function retuneFlag(project: Project, flagId: string): void {
     return value !== '' && value !== 'no' && value !== 'off'
   }
   flag.start = retune(flag.start)
-  for (const talk of project.conversations) {
-    for (const node of talk.nodes) {
-      for (const choice of node.choices) {
-        for (const test of choice.when.tests) {
-          if (test.kind === 'flag' && test.flagId === flagId) test.value = retune(test.value)
-        }
-        for (const effect of choice.effects) {
-          if (effect.kind === 'flag' && effect.flagId === flagId) {
-            effect.value = retune(effect.value)
-          }
-        }
+  // Every question asked about it, wherever it is asked.
+  forEachGate(project, (gate) => {
+    for (const test of gate.tests) {
+      if (test.kind === 'flag' && test.flagId === flagId) test.value = retune(test.value)
+    }
+  })
+  forEveryChoice(project, (choice) => {
+    for (const effect of choice.effects) {
+      if (effect.kind === 'flag' && effect.flagId === flagId) {
+        effect.value = retune(effect.value)
       }
     }
-  }
+  })
 }
 
 /**
@@ -4550,12 +4599,12 @@ function pruneGates(project: Project): void {
   const quests = new Set(project.quests.map((one) => one.id))
   const keep = (test: Test): boolean =>
     test.kind === 'quest' ? quests.has(test.questId) : flags.has(test.flagId)
-  for (const who of here(project).characters) who.visibleIf.tests = who.visibleIf.tests.filter(keep)
-  for (const talk of project.conversations) {
-    for (const node of talk.nodes) {
-      for (const choice of node.choices) choice.when.tests = choice.when.tests.filter(keep)
-    }
-  }
+  // Wherever a gate is asked: every scene, every answer and every chapter. A file
+  // that named a flag in a scene nobody had open used to keep the promise, and
+  // then the person it held back never appeared in the game.
+  forEachGate(project, (gate) => {
+    gate.tests = gate.tests.filter(keep)
+  })
 }
 
 function normalizeTest(data: unknown, ids: GateIds): Test | null {
@@ -5064,6 +5113,7 @@ function normalizeQuests(
   characters: Character[],
   items: Item[],
   coins: Coins,
+  places: Place[],
   chains: Chain[]
 ): Quest[] {
   if (!Array.isArray(data)) return []
@@ -5094,6 +5144,12 @@ function normalizeQuests(
     if (info.target === 'cell' && (typeof raw.col !== 'number' || typeof raw.row !== 'number')) {
       continue
     }
+    // The scene a walk happens in. A file that does not name one keeps the cell
+    // as it is and the errand stays open to any map, which the checks say.
+    const place =
+      typeof raw.placeId === 'string'
+        ? places.find((one) => one.id === raw.placeId) ?? null
+        : null
 
     let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : ''
     if (!id || seen.has(id)) {
@@ -5132,8 +5188,9 @@ function normalizeQuests(
       targetId,
       itemId,
       count: wholeNumber(raw.count, 1, 1, 99),
-      col: wholeNumber(raw.col, 0, 0, MAX_SIDE - 1),
-      row: wholeNumber(raw.row, 0, 0, MAX_SIDE - 1),
+      placeId: place ? place.id : null,
+      col: wholeNumber(raw.col, 0, 0, (place ? place.map.cols : MAX_SIDE) - 1),
+      row: wholeNumber(raw.row, 0, 0, (place ? place.map.rows : MAX_SIDE) - 1),
       offer: normalizeLines(raw.offer),
       remind: normalizeLines(raw.remind),
       done: normalizeLines(raw.done),
@@ -5526,7 +5583,7 @@ export function normalizeProject(data: unknown): Project {
   // The story comes last, because a choice can name anything at all: a quest, a
   // scene, an item, a coin. The lists are known only here, and the people of
   // every place count: a giver can live in another scene.
-  const quests = normalizeQuests(raw.quests, everybody, items, coins, chains)
+  const quests = normalizeQuests(raw.quests, everybody, items, coins, places, chains)
   const flags = normalizeFlags(raw.flags, chains)
   const conversations = normalizeConversations(raw.conversations, everybody, chains, {
     flags: new Set(flags.map((flag) => flag.id)),

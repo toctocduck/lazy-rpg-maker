@@ -134,6 +134,7 @@ describe('the fight in the open', () => {
         targetId: slime.id,
         itemId: null,
         count: 1,
+        placeId: null,
         col: 0,
         row: 0,
         offer: [],

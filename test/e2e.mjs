@@ -305,6 +305,19 @@ function writeGameFile(userData) {
   return file
 }
 
+/**
+ * The views behind *More* are opened the way a hand opens them: the button, then
+ * the row of the menu. Nothing reaches into the program to set a view.
+ */
+function openView(action) {
+  return `(() => {
+    document.getElementById('more-views').click()
+    const item = document.querySelector('.context-menu [data-action="${action}"]')
+    if (!item) throw new Error('no view called ${action}')
+    item.click()
+  })()`
+}
+
 async function run(language, port, expected) {
   console.log(`\n== ${language} ==`)
   const app = await launch(port, language)
@@ -467,7 +480,7 @@ async function run(language, port, expected) {
     )
 
     // --- The rules window: tabs, the fonts, the text size, the live preview
-    await page.evaluate('document.getElementById("rules").click()')
+    await page.evaluate(openView('rules'))
     await sleep(250)
     check(
       `${expected.lang}: the rules window has eleven tabs`,
@@ -773,7 +786,7 @@ async function run(language, port, expected) {
     )
 
     // --- What is wrong: a rule that makes the world impossible is reported.
-    await page.evaluate('document.querySelector(`.view-tab[data-view=rules]`).click()')
+    await page.evaluate(openView('rules'))
     await sleep(700)
     const waterWas = await page.evaluate(
       '[...document.querySelectorAll("#rules-body select")].find((one) => one.dataset.field === "When the hero walks into water").value'
@@ -1276,7 +1289,7 @@ async function run(language, port, expected) {
     )
 
     // --- The map of the story: the whole village at a glance
-    await page.evaluate('document.getElementById("trame").click()')
+    await page.evaluate(openView('story'))
     await sleep(600)
     check(
       `${expected.lang}: the story map opens`,
@@ -1321,11 +1334,11 @@ async function run(language, port, expected) {
     )
     await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`)
     await sleep(300)
-    await page.evaluate('document.getElementById("trame").click()')
+    await page.evaluate(openView('story'))
     await sleep(500)
     // A prop has no window of its own: opening it brings the map to the thing
     // and shows the card where it is written.
-    await page.evaluate('document.getElementById("trame").click()')
+    await page.evaluate(openView('story'))
     await sleep(500)
     check(
       `${expected.lang}: the map draws the props of the world`,
@@ -1346,7 +1359,7 @@ async function run(language, port, expected) {
       propCard.length > 0,
       `card says ${propCard}`
     )
-    await page.evaluate('document.getElementById("trame").click()')
+    await page.evaluate(openView('story'))
     await sleep(500)
 
     // Only what changes something, and the flags that could have been.
@@ -1594,7 +1607,7 @@ async function run(language, port, expected) {
     await sleep(700)
 
     // --- The scenes window: a cutscene is a list of steps
-    await page.evaluate('document.getElementById("scenes").click()')
+    await page.evaluate(openView('scenes'))
     await sleep(400)
     check(
       `${expected.lang}: the scenes window opens`,
@@ -1732,7 +1745,7 @@ async function run(language, port, expected) {
     // The same picture becomes the logo of the menu, instead of the typed name.
     await page.evaluate('document.querySelector(`.view[data-view=scenes] .view-back`).click()')
     await sleep(200)
-    await page.evaluate('document.getElementById("rules").click()')
+    await page.evaluate(openView('rules'))
     await sleep(250)
     await page.evaluate('document.querySelector(".rules-tabs .tab-opening").click()')
     await sleep(250)
@@ -1758,7 +1771,7 @@ async function run(language, port, expected) {
     )
     await page.evaluate('document.querySelector(`.view[data-view=rules] .view-back`).click()')
     await sleep(300)
-    await page.evaluate('document.getElementById("scenes").click()')
+    await page.evaluate(openView('scenes'))
     await sleep(350)
     await page.screenshot(`${language}-scenes.png`)
     await page.evaluate('document.querySelector(`.view[data-view=scenes] .view-back`).click()')
@@ -1831,7 +1844,7 @@ async function run(language, port, expected) {
     )
 
     // --- The world window: size and transitions, and no rooms at all
-    await page.evaluate('document.getElementById("world").click()')
+    await page.evaluate(openView('world'))
     await sleep(400)
     check(
       `${expected.lang}: the world window opens`,
@@ -2024,7 +2037,7 @@ async function run(language, port, expected) {
     )
 
     // --- The bag: what the hero can carry, and the money of the world
-    await page.evaluate('document.getElementById("bag").click()')
+    await page.evaluate(openView('bag'))
     await sleep(400)
     check(
       `${expected.lang}: the bag window opens`,
@@ -2129,7 +2142,7 @@ async function run(language, port, expected) {
     await sleep(200)
 
     // --- The rules window: water, hearts, the look of the words, and checks
-    await page.evaluate('document.getElementById("rules").click()')
+    await page.evaluate(openView('rules'))
     await sleep(400)
     check(
       `${expected.lang}: the rules window opens`,
@@ -3236,7 +3249,7 @@ async function run(language, port, expected) {
     )
 
     // --- Music: four tracks that keep their own time, and the notes in them
-    await page.evaluate('document.getElementById("music").click()')
+    await page.evaluate(openView('music'))
     await sleep(500)
     check(
       `${expected.lang}: the music window opens`,
@@ -3609,7 +3622,7 @@ async function run(language, port, expected) {
     )
 
     // The rule: a world either has music or it does not.
-    await page.evaluate('document.getElementById("rules").click()')
+    await page.evaluate(openView('rules'))
     await sleep(350)
     await page.evaluate('document.querySelector(".rules-tabs .tab-music").click()')
     await sleep(350)
@@ -3661,7 +3674,7 @@ async function run(language, port, expected) {
     await sleep(250)
 
     // A scene can change the song, with a step of its own.
-    await page.evaluate('document.getElementById("scenes").click()')
+    await page.evaluate(openView('scenes'))
     await sleep(400)
     await page.evaluate('document.querySelector(\'.add-step\').click()')
     await sleep(450)
@@ -3862,7 +3875,7 @@ async function runBeasts(port) {
     )
 
     // The scene index in the World view: codes, and the lab nested under the town.
-    await page.evaluate('document.getElementById("world").click()')
+    await page.evaluate(openView('world'))
     await sleep(600)
     const codes = await page.evaluate(
       '[...document.querySelectorAll(".scene-row .code")].map((node) => node.textContent).join(",")'
@@ -3872,7 +3885,7 @@ async function runBeasts(port) {
     await sleep(400)
 
     // Rules: the world fights in turns, and the Checks tab has nothing to say.
-    await page.evaluate('document.getElementById("rules").click()')
+    await page.evaluate(openView('rules'))
     await sleep(500)
     const combatValue = await page.evaluate(
       '([ ...document.querySelectorAll(".view[data-view=rules] select")].find((s) => [...s.options].some((o) => o.value === "turn-types")) ?? { value: "" }).value'
@@ -3909,7 +3922,7 @@ async function runBeasts(port) {
     )
 
     // Wild encounters: set the chance to 100 so the walk below is deterministic.
-    await page.evaluate('document.getElementById("rules").click()')
+    await page.evaluate(openView('rules'))
     await sleep(400)
     await page.evaluate('document.querySelector(".view[data-view=rules] .rules-tabs [data-tab=combat]").click()')
     await sleep(300)
@@ -4084,7 +4097,7 @@ async function runCozyFarm(port) {
     )
 
     // The scene index: the farmhouse nested under the farm.
-    await page.evaluate('document.getElementById("world").click()')
+    await page.evaluate(openView('world'))
     await sleep(600)
     const codes = await page.evaluate(
       '[...document.querySelectorAll(".scene-row .code")].map((node) => node.textContent).join(",")'
@@ -4094,7 +4107,7 @@ async function runCozyFarm(port) {
     await sleep(400)
 
     // Rules: no fighting, and the Checks tab has nothing to say.
-    await page.evaluate('document.getElementById("rules").click()')
+    await page.evaluate(openView('rules'))
     await sleep(500)
     const combatValue = await page.evaluate(
       '([ ...document.querySelectorAll(".view[data-view=rules] select")].find((s) => s.dataset.field === "Fighting style") ?? { value: "" }).value'
@@ -4282,7 +4295,7 @@ async function runCardteller(port) {
     )
 
     // The scene index: the two ages side by side, the cottage nested under the present.
-    await page.evaluate('document.getElementById("world").click()')
+    await page.evaluate(openView('world'))
     await sleep(600)
     const codes = await page.evaluate(
       '[...document.querySelectorAll(".scene-row .code")].map((node) => node.textContent).join(",")'
@@ -4296,7 +4309,7 @@ async function runCardteller(port) {
     await sleep(400)
 
     // Rules: a blade in the open, and the Checks tab has nothing to say.
-    await page.evaluate('document.getElementById("rules").click()')
+    await page.evaluate(openView('rules'))
     await sleep(500)
     await page.evaluate('document.querySelector(".view[data-view=rules] .rules-tabs [data-tab=checks]").click()')
     await sleep(400)

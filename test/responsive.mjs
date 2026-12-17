@@ -85,6 +85,15 @@ for (const size of SIZES) {
       palette: { y: Math.round(rect('.palette').y) },
       inspector: { y: Math.round(rect('.inspector').y) },
       views: Math.round(rect('.views').height),
+      // The grip of the palette is a handle between two columns. In one column it
+      // would float over the map and swallow the strokes that begin on it, so it
+      // is taken out of the grid entirely and takes no room.
+      grip: (() => {
+        const grip = document.getElementById('palette-grip')
+        if (!grip) return null
+        const box = grip.getBoundingClientRect()
+        return { shown: getComputedStyle(grip).display !== 'none', width: Math.round(box.width) }
+      })(),
       painted: painted ? Number(painted[1]) : -1,
       smallTargets: buttons
         .filter((node) => node.getBoundingClientRect().height < 32)
@@ -93,6 +102,18 @@ for (const size of SIZES) {
   })
 
   check('nothing spills sideways', layout.overflowX === 0, `${layout.overflowX}px`)
+  check(
+    size.portrait
+      ? 'portrait: the grip of the palette is out of the way'
+      : 'landscape: the grip of the palette is there, between the two columns',
+    size.portrait ? layout.grip?.shown === false : layout.grip?.shown === true,
+    JSON.stringify(layout.grip)
+  )
+  check(
+    'the grip takes no room in a window of one column',
+    size.portrait ? layout.grip?.width === 0 : (layout.grip?.width ?? 0) > 0,
+    JSON.stringify(layout.grip)
+  )
   check('the bar of the views keeps its height', layout.views >= 40, `${layout.views}px`)
   check('the map keeps the width', layout.stage.w >= size.width * (size.portrait ? 0.98 : 0.55), `${layout.stage.w}px of ${size.width}`)
   check(

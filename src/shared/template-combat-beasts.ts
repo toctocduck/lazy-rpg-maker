@@ -513,6 +513,7 @@ export function createCombatBeastsProject(): Project {
       targetId: slime1.id,
       itemId: null,
       count: 1,
+      placeId: null,
       col: 0,
       row: 0,
       offer: [

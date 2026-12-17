@@ -39,6 +39,7 @@ import {
   type Direction,
   type Portal,
   type Project,
+  type Chain,
   type Ride,
   type MovesRule,
   type Place,
@@ -830,6 +831,25 @@ export function questHasItems(state: GameState, quest: Quest): boolean {
 }
 
 /**
+ * The chapter the player is in: the last one whose chapters before it have all
+ * ended. A chapter ends on what its `done` asks — an errand, a flag — and a
+ * thread written before chapters existed ends on nothing, which opens the next
+ * at once. A world with no chapters answers null, and nothing changes.
+ *
+ * This is the whole of what a chapter does in a game: it names where the story
+ * has got to. The doors, the people and the errands are gated one by one, as
+ * they always were.
+ */
+export function openChapter(state: GameState, project: Project): Chain | null {
+  let open: Chain | null = null
+  for (const chain of project.chains) {
+    if (open && !gateHolds(state, open.done ?? { mode: 'all', tests: [] })) break
+    open = chain
+  }
+  return open
+}
+
+/**
  * Looks at the world and moves the errands that have been satisfied by walking
  * or by carrying: the ones settled by a conversation are settled there.
  */
@@ -839,7 +859,15 @@ export function refreshQuests(state: GameState, project: Project): void {
     if (quest.kind === 'find' && questHasItems(state, quest)) {
       state.quests[quest.id] = 'ready'
     } else if (quest.kind === 'visit') {
-      if (Math.floor(state.hero.x) === quest.col && Math.floor(state.hero.y) === quest.row) {
+      // A walk happens in a scene. An errand written before the field existed names
+      // none, and keeps the old reading — the cell of whichever map the player is
+      // in — because a game already in someone's hands must not change under it.
+      const rightScene = !quest.placeId || quest.placeId === state.placeId
+      if (
+        rightScene &&
+        Math.floor(state.hero.x) === quest.col &&
+        Math.floor(state.hero.y) === quest.row
+      ) {
         state.quests[quest.id] = 'ready'
       }
     }

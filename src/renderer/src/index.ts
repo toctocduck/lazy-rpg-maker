@@ -301,8 +301,8 @@ function translatePage(): void {
 // ---------------------------------- panels ----------------------------------
 
 /** A whole new project: history, panels, camera, autosave. */
-function applyProject(next: Project): void {
-  begin()
+function applyProject(next: Project, label = ''): void {
+  begin(label)
   state.project = next
   state.history.commit(next)
   state.selectedId = null
@@ -342,7 +342,7 @@ async function importPictureFile(file: File): Promise<void> {
       showToast(t('That picture is {width}×{height}. The limit is 4096 pixels per side.', { width: size.width, height: size.height }))
       return
     }
-    begin()
+    begin(t('Imported a picture'))
     const picture: Picture = {
       id: nextPictureId(state.project),
       name: file.name.replace(/\.png$/i, '').slice(0, 40) || t('Imported picture'),
@@ -383,7 +383,7 @@ async function importSpriteFile(file: File): Promise<void> {
       showToast(sheetProblemText(result.problem))
       return
     }
-    begin()
+    begin(t('Imported a sprite sheet'))
     const sheet = {
       id: nextSheetId(state.project),
       name: file.name.replace(/\.png$/i, '').slice(0, 40) || t('Imported sprite'),
@@ -410,7 +410,7 @@ async function importSpriteFile(file: File): Promise<void> {
 
 const bagHandlers: BagHandlers = {
   addItem() {
-    begin()
+    begin(t('Changed the bag'))
     const project = state.project
     let n = project.items.length + 1
     while (project.items.some((item) => item.id === `i${n}`)) n += 1
@@ -428,16 +428,18 @@ const bagHandlers: BagHandlers = {
       price: 0
     })
     state.history.commit(state.project)
+    syncPanels()
     buildBag(project, bagHandlers)
     renderCardNow()
     scheduleSave()
   },
   removeItem(id) {
-    begin()
+    begin(t('Changed the bag'))
     // A chest that held it must not point into the void, in this scene or any
     // other: the rule lives with the document.
     removeItem(state.project, id)
     state.history.commit(state.project)
+    syncPanels()
     buildBag(state.project, bagHandlers)
     renderCardNow()
     scheduleSave()
@@ -445,24 +447,27 @@ const bagHandlers: BagHandlers = {
   changeItem(id, patch) {
     const item = state.project.items.find((entry) => entry.id === id)
     if (!item) return
-    begin()
+    begin(t('Changed the bag'))
     Object.assign(item, patch)
     state.history.commit(state.project)
+    syncPanels()
     buildBag(state.project, bagHandlers)
     renderCardNow()
     scheduleSave()
   },
   changeBag(patch) {
-    begin()
+    begin(t('Changed the bag'))
     Object.assign(state.project.bag, patch)
     state.history.commit(state.project)
+    syncPanels()
     buildBag(state.project, bagHandlers)
     scheduleSave()
   },
   toggleCoins(enabled) {
-    begin()
+    begin(t('Changed the bag'))
     state.project.coins.enabled = enabled
     state.history.commit(state.project)
+    syncPanels()
     buildBag(state.project, bagHandlers)
     renderCardNow()
     scheduleSave()
@@ -471,7 +476,7 @@ const bagHandlers: BagHandlers = {
     const project = state.project
     let n = project.coins.currencies.length + 1
     while (project.coins.currencies.some((entry) => entry.id === `c${n}`)) n += 1
-    begin()
+    begin(t('Changed the bag'))
     project.coins.currencies.push({
       id: `c${n}`,
       name: t('Coin {n}', { n }),
@@ -479,13 +484,15 @@ const bagHandlers: BagHandlers = {
       start: 0
     })
     state.history.commit(state.project)
+    syncPanels()
     buildBag(project, bagHandlers)
     scheduleSave()
   },
   removeCurrency(id) {
-    begin()
+    begin(t('Changed the bag'))
     removeCurrency(state.project, id)
     state.history.commit(state.project)
+    syncPanels()
     buildBag(state.project, bagHandlers)
     renderCardNow()
     scheduleSave()
@@ -493,9 +500,10 @@ const bagHandlers: BagHandlers = {
   changeCurrency(id, patch) {
     const currency = state.project.coins.currencies.find((entry) => entry.id === id)
     if (!currency) return
-    begin()
+    begin(t('Changed the bag'))
     Object.assign(currency, patch)
     state.history.commit(state.project)
+    syncPanels()
     buildBag(state.project, bagHandlers)
     renderCardNow()
     scheduleSave()
@@ -509,9 +517,10 @@ function openBagWindow(): void {
 
 const questHandlers: QuestHandlers = {
   create(quest) {
-    begin()
+    begin(t('Changed an errand'))
     state.project.quests.push(quest)
     state.history.commit(state.project)
+    syncPanels()
     buildQuests(state.project, questHandlers)
     scheduleSave()
     showToast(t('{name} is saved in the Quests window.', { name: quest.name }))
@@ -527,9 +536,10 @@ const questHandlers: QuestHandlers = {
   change(id, patch) {
     const quest = state.project.quests.find((entry) => entry.id === id)
     if (!quest) return
-    begin()
+    begin(t('Changed an errand'))
     Object.assign(quest, patch)
     state.history.commit(state.project)
+    syncPanels()
     scheduleSave()
   },
   openWizard() {
@@ -606,7 +616,7 @@ const questHandlers: QuestHandlers = {
 
 const musicHandlers: MusicHandlers = {
   begin() {
-    begin()
+    begin(t('Changed the music'))
   },
   commit() {
     if (state.history.commit(state.project)) scheduleSave()
@@ -664,10 +674,11 @@ const musicHandlers: MusicHandlers = {
  */
 const trameHandlers: TrameHandlers = {
   begin() {
-    begin()
+    begin(t('Changed the story'))
   },
   commit() {
     state.history.commit(state.project)
+    syncPanels()
     scheduleSave()
   },
   open(place) {
@@ -677,7 +688,7 @@ const trameHandlers: TrameHandlers = {
 
 const talkHandlers: TalkHandlers = {
   begin() {
-    begin()
+    begin(t('Changed a conversation'))
   },
   commit() {
     state.history.commit(state.project)
@@ -737,7 +748,7 @@ const handlers: PanelHandlers = {
   setGives(id, gives) {
     const character = here(state.project).characters.find((entry) => entry.id === id)
     if (!character) return
-    begin()
+    begin(t('Changed the card'))
     character.gives = gives
     state.history.commit(state.project)
     renderCardNow()
@@ -746,7 +757,7 @@ const handlers: PanelHandlers = {
   setRegrow(id, hours) {
     const character = here(state.project).characters.find((entry) => entry.id === id)
     if (!character) return
-    begin()
+    begin(t('Changed the card'))
     character.regrow = hours
     state.history.commit(state.project)
     renderCardNow()
@@ -755,7 +766,7 @@ const handlers: PanelHandlers = {
   setRide(id, ride) {
     const character = here(state.project).characters.find((entry) => entry.id === id)
     if (!character) return
-    begin()
+    begin(t('Changed the card'))
     character.ride = ride
     state.history.commit(state.project)
     renderCardNow()
@@ -764,7 +775,7 @@ const handlers: PanelHandlers = {
   setMoves(id, moves) {
     const character = here(state.project).characters.find((entry) => entry.id === id)
     if (!character || character.moves === moves) return
-    begin()
+    begin(t('Changed the card'))
     character.moves = moves
     state.history.commit(state.project)
     renderCardNow()
@@ -773,7 +784,7 @@ const handlers: PanelHandlers = {
   setWalkZone(id, zoneId) {
     const character = here(state.project).characters.find((entry) => entry.id === id)
     if (!character || (character.walkZoneId ?? null) === zoneId) return
-    begin()
+    begin(t('Changed the card'))
     character.walkZoneId = zoneId
     state.history.commit(state.project)
     renderCardNow()
@@ -782,7 +793,7 @@ const handlers: PanelHandlers = {
   setVisibleIf(id, condition) {
     const character = here(state.project).characters.find((entry) => entry.id === id)
     if (!character) return
-    begin()
+    begin(t('Changed the card'))
     character.visibleIf = condition
     state.history.commit(state.project)
     renderCardNow()
@@ -818,7 +829,7 @@ const handlers: PanelHandlers = {
   renameSheet(sheetId, name) {
     const sheet = findSheet(state.project, sheetId)
     if (!sheet) return
-    begin()
+    begin(t('Changed the card'))
     sheet.name = name.slice(0, 40)
     state.history.commit(state.project)
     buildSheets(element('sheets'), state.project, state.sheet, handlers)
@@ -841,7 +852,7 @@ const handlers: PanelHandlers = {
     showToast(t('Copied: {name}.', { name: copy.name }))
   },
   removeSheet(sheetId) {
-    begin()
+    begin(t('Changed the card'))
     removeSheet(state.project, sheetId)
     state.history.commit(state.project)
     if (state.sheet === sheetId) state.sheet = null
@@ -880,7 +891,7 @@ const handlers: PanelHandlers = {
     if (!character) return
     const clean = name.trim().slice(0, 40)
     if ((character.name ?? '') === clean) return
-    begin()
+    begin(t('Changed the card'))
     // An empty name is no name at all: the drawing and the kind stand in, which
     // is what every world written before this field did.
     if (clean) character.name = clean
@@ -892,7 +903,7 @@ const handlers: PanelHandlers = {
   setLines(id, text) {
     const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
-    begin()
+    begin(t('Changed the card'))
     character.lines = text
       .split('\n')
       .map((line) => line.trim())
@@ -905,7 +916,7 @@ const handlers: PanelHandlers = {
   setFacing(id, direction) {
     const character = here(state.project).characters.find((c) => c.id === id)
     if (!character || character.direction === direction) return
-    begin()
+    begin(t('Changed the card'))
     character.direction = direction
     state.history.commit(state.project)
     editor.requestDraw()
@@ -914,7 +925,7 @@ const handlers: PanelHandlers = {
   setCharacterSheet(id, sheetId) {
     const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
-    begin()
+    begin(t('Changed the card'))
     character.sheetId = sheetId
     state.history.commit(state.project)
     renderCardNow()
@@ -924,7 +935,7 @@ const handlers: PanelHandlers = {
   setDoll(id, doll) {
     const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
-    begin()
+    begin(t('Changed the card'))
     character.doll = doll
     state.history.commit(state.project)
     renderCardNow()
@@ -934,7 +945,7 @@ const handlers: PanelHandlers = {
   setCombatSheet(id, sheetId) {
     const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
-    begin()
+    begin(t('Changed the card'))
     character.combatSheetId = sheetId
     state.history.commit(state.project)
     scheduleSave()
@@ -942,7 +953,7 @@ const handlers: PanelHandlers = {
   setBattleScene(id, sceneId) {
     const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
-    begin()
+    begin(t('Changed the card'))
     character.battleSceneId = sceneId
     state.history.commit(state.project)
     renderCardNow()
@@ -951,7 +962,7 @@ const handlers: PanelHandlers = {
   setFighter(id, value) {
     const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
-    begin()
+    begin(t('Changed the card'))
     character.fighter = value
     state.history.commit(state.project)
     renderCardNow()
@@ -973,7 +984,7 @@ const handlers: PanelHandlers = {
   },
   placeNextToHero(id) {
     const cell = freeCellBesideHero(state.project)
-    begin()
+    begin(t('Changed the card'))
     if (!moveCharacter(state.project, id, cell.col, cell.row)) return
     state.history.commit(state.project)
     renderCardNow()
@@ -988,7 +999,7 @@ const handlers: PanelHandlers = {
   renameZone(id, name) {
     const zone = findZone(state.project, id)
     if (!zone || zone.name === name) return
-    begin()
+    begin(t('Changed the card'))
     zone.name = name.slice(0, 40)
     state.history.commit(state.project)
     renderCardNow()
@@ -998,7 +1009,7 @@ const handlers: PanelHandlers = {
   setZoneInk(id, ink) {
     const zone = findZone(state.project, id)
     if (!zone || zone.ink === ink) return
-    begin()
+    begin(t('Changed the card'))
     zone.ink = ink
     state.history.commit(state.project)
     renderCardNow()
@@ -1007,7 +1018,7 @@ const handlers: PanelHandlers = {
   },
   removeZone(id) {
     if (!here(state.project).zones.some((zone) => zone.id === id)) return
-    begin()
+    begin(t('Changed the card'))
     removeZone(state.project, id)
     state.history.commit(state.project)
     state.selectedZoneId = null
@@ -1104,7 +1115,7 @@ const handlers: PanelHandlers = {
   },
   removePortal(id) {
     if (!here(state.project).portals.some((portal) => portal.id === id)) return
-    begin()
+    begin(t('Changed the card'))
     if (removePortal(state.project, id)) {
       state.history.commit(state.project)
       if (state.selectedPortalId === id) state.selectedPortalId = null
@@ -1116,7 +1127,7 @@ const handlers: PanelHandlers = {
   changePortal(id, patch) {
     const portal = here(state.project).portals.find((entry) => entry.id === id)
     if (!portal) return
-    begin()
+    begin(t('Changed the card'))
     Object.assign(portal, patch)
     // A door that changes scene lands in the middle of the new one: the cell it
     // was pointing at belongs to a map that is no longer the one it arrives in.
@@ -1146,7 +1157,7 @@ const handlers: PanelHandlers = {
 const sceneHandlers: SceneHandlers = {
   askAi: () => openAiPicker(),
   addScene() {
-    begin()
+    begin(t('Changed a cutscene'))
     state.project.scenes.push({
       id: nextSceneId(state.project),
       name: t('Cutscene {n}', { n: state.project.scenes.length + 1 }),
@@ -1161,7 +1172,7 @@ const sceneHandlers: SceneHandlers = {
     scheduleSave()
   },
   removeScene(id) {
-    begin()
+    begin(t('Changed a cutscene'))
     if (removeScene(state.project, id)) {
       state.history.commit(state.project)
       buildScenes(state.project, sceneHandlers)
@@ -1172,7 +1183,7 @@ const sceneHandlers: SceneHandlers = {
   renameScene(id, name) {
     const scene = state.project.scenes.find((entry) => entry.id === id)
     if (!scene || scene.name === name) return
-    begin()
+    begin(t('Changed a cutscene'))
     scene.name = name.slice(0, 40)
     state.history.commit(state.project)
     buildScenes(state.project, sceneHandlers)
@@ -1181,7 +1192,7 @@ const sceneHandlers: SceneHandlers = {
   setSceneSong(id, song) {
     const scene = state.project.scenes.find((entry) => entry.id === id)
     if (!scene) return
-    begin()
+    begin(t('Changed a cutscene'))
     scene.song = song
     state.history.commit(state.project)
     buildScenes(state.project, sceneHandlers)
@@ -1203,7 +1214,7 @@ const sceneHandlers: SceneHandlers = {
   setSceneTransition(id, transition) {
     const scene = state.project.scenes.find((entry) => entry.id === id)
     if (!scene) return
-    begin()
+    begin(t('Changed a cutscene'))
     scene.transition = transition
     state.history.commit(state.project)
     scheduleSave()
@@ -1211,7 +1222,7 @@ const sceneHandlers: SceneHandlers = {
   setSceneKind(id, kind) {
     const scene = state.project.scenes.find((entry) => entry.id === id)
     if (!scene || scene.kind === kind) return
-    begin()
+    begin(t('Changed a cutscene'))
     scene.kind = kind
     state.history.commit(state.project)
     renderCardNow()
@@ -1220,7 +1231,7 @@ const sceneHandlers: SceneHandlers = {
   addStep(sceneId) {
     const scene = state.project.scenes.find((entry) => entry.id === sceneId)
     if (!scene || scene.steps.length >= MAX_STEPS) return
-    begin()
+    begin(t('Changed a cutscene'))
     scene.steps.push({ kind: 'wait', duration: 0.5 })
     state.history.commit(state.project)
     showStep([scene.steps.length - 1])
@@ -1230,7 +1241,7 @@ const sceneHandlers: SceneHandlers = {
   addGroup(sceneId) {
     const scene = state.project.scenes.find((entry) => entry.id === sceneId)
     if (!scene || scene.steps.length >= MAX_STEPS) return
-    begin()
+    begin(t('Changed a cutscene'))
     scene.steps.push({ kind: 'group', name: t('New group'), steps: [] })
     state.history.commit(state.project)
     showStep([scene.steps.length - 1])
@@ -1242,7 +1253,7 @@ const sceneHandlers: SceneHandlers = {
     if (!scene) return
     const group = stepAtPath(scene.steps, groupPath)
     if (!group || group.kind !== 'group' || group.steps.length >= MAX_STEPS) return
-    begin()
+    begin(t('Changed a cutscene'))
     group.steps.push({ kind: 'wait', duration: 0.5 })
     state.history.commit(state.project)
     showStep([...groupPath, group.steps.length - 1])
@@ -1255,7 +1266,7 @@ const sceneHandlers: SceneHandlers = {
     const list = listAtPath(scene.steps, path)
     const index = path[path.length - 1]
     if (!list[index]) return
-    begin()
+    begin(t('Changed a cutscene'))
     list.splice(index, 1)
     state.history.commit(state.project)
     showStep([...path.slice(0, -1), Math.max(0, Math.min(index, list.length - 1))])
@@ -1269,7 +1280,7 @@ const sceneHandlers: SceneHandlers = {
     const index = path[path.length - 1]
     const target = index + delta
     if (!list[index] || target < 0 || target >= list.length) return
-    begin()
+    begin(t('Changed a cutscene'))
     const moved: SceneStep = list[index]
     list.splice(index, 1)
     list.splice(target, 0, moved)
@@ -1298,7 +1309,7 @@ const sceneHandlers: SceneHandlers = {
       showToast(t('Too many steps in one list: the limit is {n}.', { n: MAX_STEPS }))
       return
     }
-    begin()
+    begin(t('Changed a cutscene'))
     list.splice(at, 0, ...clip.map(cloneStep))
     state.history.commit(state.project)
     showStep([...after.slice(0, -1), at])
@@ -1321,7 +1332,7 @@ const sceneHandlers: SceneHandlers = {
     if (!scene) return
     const list = listAtPath(scene.steps, path)
     if (!list[path[path.length - 1]]) return
-    begin()
+    begin(t('Changed a cutscene'))
     list[path[path.length - 1]] = step
     state.history.commit(state.project)
     buildScenes(state.project, sceneHandlers)
@@ -1334,13 +1345,16 @@ const worldHandlers: WorldHandlers = {
     const active = here(state.project)
     if (cols === active.map.cols && rows === active.map.rows) return
     // The ground of a scene lives in that scene, not at the top of the file.
-    applyProject(normalizeProject(resizePlaceMap(state.project, active.id, cols, rows)))
+    applyProject(
+      normalizeProject(resizePlaceMap(state.project, active.id, cols, rows)),
+      t('Resized a scene')
+    )
     buildWorld(state.project, worldHandlers)
     showToast(t('The world is now {cols}×{rows} tiles.', { cols, rows }))
   },
   setTransition(id: TransitionId) {
     if (state.project.transition === id) return
-    begin()
+    begin(t('Changed the world'))
     state.project.transition = id
     state.history.commit(state.project)
     scheduleSave()
@@ -1351,7 +1365,7 @@ const worldHandlers: WorldHandlers = {
   setPlaceSong(placeId, song) {
     const place = placeById(state.project, placeId)
     if (!place || place.song === song) return
-    begin()
+    begin(t('Changed the world'))
     place.song = song
     state.history.commit(state.project)
     buildWorld(state.project, worldHandlers)
@@ -1363,7 +1377,7 @@ const rulesHandlers: RulesHandlers = {
   applyPreset(id) {
     const preset = presetById(id)
     if (!preset) return
-    begin()
+    begin(t('Changed a rule'))
     applyRulePreset(state.project, id)
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
@@ -1372,7 +1386,7 @@ const rulesHandlers: RulesHandlers = {
     showToast(t('The rules of {name} are in place.', { name: t(preset.name) }))
   },
   setRule(key, value) {
-    begin()
+    begin(t('Changed a rule'))
     state.project.rules[key] = value
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
@@ -1380,7 +1394,7 @@ const rulesHandlers: RulesHandlers = {
     scheduleSave()
   },
   setStyle(key, value) {
-    begin()
+    begin(t('Changed a rule'))
     state.project.style[key] = value
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
@@ -1388,7 +1402,7 @@ const rulesHandlers: RulesHandlers = {
   },
   setCombat(kind) {
     if (state.project.combat.kind === kind) return
-    begin()
+    begin(t('Changed a rule'))
     state.project.combat.kind = kind
     settleRules(state.project)
     state.history.commit(state.project)
@@ -1399,7 +1413,7 @@ const rulesHandlers: RulesHandlers = {
   setEncounters(chance, foes) {
     const enc = state.project.combat.encounters
     if (enc.chance === chance && enc.foes.join() === foes.join()) return
-    begin()
+    begin(t('Changed a rule'))
     state.project.combat.encounters = { chance, foes: [...foes] }
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
@@ -1408,7 +1422,7 @@ const rulesHandlers: RulesHandlers = {
   setSight(patch) {
     const sight = state.project.combat.sight
     if (Object.entries(patch).every(([key, value]) => sight[key as keyof typeof sight] === value)) return
-    begin()
+    begin(t('Changed a rule'))
     state.project.combat.sight = { ...sight, ...patch }
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
@@ -1419,14 +1433,14 @@ const rulesHandlers: RulesHandlers = {
     element<HTMLInputElement>('picture-file').click()
   },
   setTitle(key, value) {
-    begin()
+    begin(t('Changed a rule'))
     state.project.title[key] = value
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
     scheduleSave()
   },
   setTime(key, value) {
-    begin()
+    begin(t('Changed a rule'))
     state.project.time[key] = value
     // Two rules that cancel each other out are put back on their feet before the
     // change is written: see settleRules.
@@ -1436,7 +1450,7 @@ const rulesHandlers: RulesHandlers = {
     scheduleSave()
   },
   setFarm(key, value) {
-    begin()
+    begin(t('Changed a rule'))
     state.project.farm[key] = value
     settleRules(state.project)
     state.history.commit(state.project)
@@ -1444,28 +1458,28 @@ const rulesHandlers: RulesHandlers = {
     scheduleSave()
   },
   setJournal(enabled) {
-    begin()
+    begin(t('Changed a rule'))
     state.project.journal.enabled = enabled
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
     scheduleSave()
   },
   setMenu(style) {
-    begin()
+    begin(t('Changed a rule'))
     state.project.menu.style = style
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
     scheduleSave()
   },
   setMusic(enabled) {
-    begin()
+    begin(t('Changed a rule'))
     state.project.music.enabled = enabled
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
     scheduleSave()
   },
   setDefaultSong(id) {
-    begin()
+    begin(t('Changed a rule'))
     state.project.music.defaultSongId = id
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
@@ -1503,7 +1517,7 @@ const rulesHandlers: RulesHandlers = {
   changeFlag(id, patch) {
     const flag = state.project.flags.find((one) => one.id === id)
     if (!flag) return
-    begin()
+    begin(t('Changed a rule'))
     const wasKind = flag.kind
     Object.assign(flag, patch)
     // A flag that changes kind drags its old values into the new kind: a word
@@ -1528,7 +1542,7 @@ const rulesHandlers: RulesHandlers = {
     if (!repair) return
     const quest = project.quests.find((one) => one.id === repair.questId)
     if (!quest) return
-    begin()
+    begin(t('Changed a rule'))
     Object.assign(quest, repair.patch)
     state.history.commit(project)
     buildRules(project, rulesHandlers)
@@ -1937,7 +1951,6 @@ function syncPanels(): void {
   // the second is what makes the first ever get looked at.
   const issues = checkProject(state.project)
   const trouble = issues.filter((issue) => issue.level === 'error').length
-  element('rules').classList.toggle('has-errors', trouble > 0)
   // The number is everything worth reading; the colour says whether it is on
   // fire. A note that nobody sees is a note nobody acts on.
   const notes = issues.length - trouble
@@ -2118,7 +2131,7 @@ function selectPortal(id: string | null): void {
 function openPortalWizardAt(cell: { col: number; row: number }): void {
   openPortalWizard(state.project, cell, state.portalKind, {
     create(portal) {
-      begin()
+      begin(t('Added a door'))
       const created: Portal = { ...portal, id: nextPortalId(state.project) }
       here(state.project).portals.push(created)
       state.history.commit(state.project)
@@ -2285,7 +2298,7 @@ async function exportProject(): Promise<void> {
 function loadProjectText(content: string): boolean {
   try {
     const loaded = normalizeProject(JSON.parse(content))
-    begin()
+    begin(t('Opened a project'))
     state.project = loaded
     state.history.commit(loaded)
     state.history.clear()
@@ -2396,27 +2409,20 @@ function bindButtons(): void {
   element('character-new').addEventListener('click', () =>
     handlers.openSteps(state.selectedId ?? null)
   )
-  element('rules').addEventListener('click', () => openRulesWindow())
-  element('bag').addEventListener('click', () => openBagWindow())
   element('quests').addEventListener('click', () => openQuestsWindow())
-  element('world').addEventListener('click', () => openWorldWindow())
-  element('scenes').addEventListener('click', () => openScenesWindow())
-  element('music').addEventListener('click', () => openMusicWindow())
-  element('trame').addEventListener('click', () => openStoryMap())
-  // The views that are not part of making a world and playing it keep their
-  // buttons — hidden, and still wired — and this is the one button that reaches
-  // them. Nothing is removed, only put away.
+  // The views that are not part of making a world and playing it are behind one
+  // button, and the menu it opens calls them: there are no hidden tabs to click.
   element('more-views').addEventListener('click', (event) => {
     const at = (event.currentTarget as HTMLElement).getBoundingClientRect()
     openContextMenu(
       { x: at.left, y: at.bottom + 4 },
       [
-        { label: t('The map'), run: () => element('world').click() },
-        { label: t('Cutscenes'), run: () => element('scenes').click() },
-        { label: t('Story'), run: () => element('trame').click() },
-        { label: t('Bag and money'), run: () => element('bag').click() },
-        { label: t('Rules'), run: () => element('rules').click() },
-        { label: t('Music'), run: () => element('music').click() }
+        { label: t('The map'), action: 'world', run: () => openWorldWindow() },
+        { label: t('Cutscenes'), action: 'scenes', run: () => openScenesWindow() },
+        { label: t('Story'), action: 'story', run: () => openStoryMap() },
+        { label: t('Bag and money'), action: 'bag', run: () => openBagWindow() },
+        { label: t('Rules'), action: 'rules', run: () => openRulesWindow() },
+        { label: t('Music'), action: 'music', run: () => openMusicWindow() }
       ],
       t('Everything else')
     )
@@ -2531,7 +2537,7 @@ function bindButtons(): void {
   gameName.addEventListener('input', () => {
     const name = gameName.value.trim() || 'My game'
     if (name === state.project.name) return
-    begin()
+    begin(t('Renamed the game'))
     state.project.name = name.slice(0, 60)
     state.history.commit(state.project)
     scheduleSave()
@@ -3207,7 +3213,7 @@ async function boot(): Promise<void> {
     const place = here(state.project)
     const name = placeName.value.trim().slice(0, 40) || place.name
     if (name === place.name) return
-    begin()
+    begin(t('Renamed a scene'))
     place.name = name
     state.history.commit(state.project)
     syncPlaces()

@@ -14,7 +14,7 @@ document and those files ever disagree, the files are right.
 
 ```json
 {
-  "version": 13,
+  "version": 14,
   "flags": [
     { "id": "f1", "name": "A favour from the mage", "kind": "on", "start": false },
     { "id": "f2", "name": "Coins counted", "kind": "number", "start": 0 },
@@ -71,6 +71,30 @@ The colours are a fixed palette of nine (Okabe-Ito, adapted for a dark screen):
 `#e69f00`, `#56b4e9`, `#009e73`, `#f0e442`, `#cc79a7`, `#d55e00`, `#9c8cf0`,
 `#4fd1c5`, `#c8d14b`. Anything else in `colour` becomes the next free one of the
 palette rather than a line nobody can see.
+
+An errand is one object, and the five kinds differ only in which of its fields
+mean something:
+
+```json
+"quests": [
+  {
+    "id": "q1", "name": "See the pond", "kind": "visit",
+    "giverId": "p3", "targetId": "", "itemId": null, "count": 1,
+    "placeId": "p1", "col": 9, "row": 17,
+    "offer": ["Go and look at the water."], "remind": ["Still there?"],
+    "done": ["Thank you."],
+    "reward": { "itemId": null, "currencyId": "c1", "count": 20 },
+    "chainId": "k1"
+  }
+]
+```
+
+`kind` is one of `talk`, `fetch`, `find`, `visit`, `fight`; `giverId` is who hands it
+out and takes it back. `placeId` is the scene a `visit` happens in, and it is dropped
+on load when no such scene exists. A file written before the field: the walk ends on
+`col`, `row` of whichever scene the player is in, which is what it always did, and the
+checks say so. `reward` is an item or a coin, never both, and a reward that names
+something the world no longer has is dropped on load.
 
 A conversation belongs to exactly **one** character (`ownerId`), and that
 character points back at it (`conversationId`). Two conversations for the same

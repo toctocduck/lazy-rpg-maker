@@ -41,7 +41,8 @@ The story itself is written the same way, one line per chapter: *The key in the 
 scenes and what comes after the `:` is what the chapter asks; the panel says what the
 line means before anything is written, and the name is the key, so a name the world
 already has is that chapter said differently. One more click writes the errand the
-sentence describes, and a chapter opens when the one before it ends.
+sentence describes, and a chapter opens when the one before it ends: the journal of
+the game names the chapter the player is in.
 
 ![The chapters, written in one line](screenshots/chapters.png)
 

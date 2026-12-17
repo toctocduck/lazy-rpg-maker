@@ -45,6 +45,7 @@ import {
   isVisible,
   itemById,
   journalEntries,
+  openChapter,
   menuEntries,
   pauseEntries,
   pickRows,
@@ -2268,9 +2269,23 @@ function drawJournal(
     ctx.textAlign = 'left'
   }
 
+  // The chapter the story has got to, when the world has chapters: a line under
+  // the title, and the errands below are the ones that belong to the run so far.
+  useText(ctx, project, 9)
+  let chapterHeight = 0
+  const chapter = openChapter(state, project)
+  if (chapter) {
+    const number = project.chains.indexOf(chapter) + 1
+    ctx.fillStyle = look.speaker
+    ctx.textAlign = 'left'
+    const line = t('Chapter {n}: {name}', { n: number, name: chapter.name })
+    writeText(ctx, line, x + 10, y + 30 + (hour ? titleHeight + 4 : 0), boxWidth - 20)
+    chapterHeight = lineBox(ctx) + 2
+  }
+
   useText(ctx, project, 9)
   const rowHeight = 26
-  const top = y + 30 + (hour ? titleHeight + 4 : 0)
+  const top = y + 30 + (hour ? titleHeight + 4 : 0) + chapterHeight
   const bottom = y + boxHeight - lineBox(ctx) - 14
   const visible = Math.max(2, Math.floor((bottom - top) / rowHeight))
 

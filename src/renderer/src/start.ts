@@ -10,7 +10,7 @@ import type { RecentProject } from '../../shared/recent'
 import { closeDialog, openDialog } from './dialogs'
 
 export interface StartHandlers {
-  /** Opens the panel of a new project: name, size, menu. */
+  /** Makes a new, empty project at once: the name and the size are fields of it. */
   create(): void
   /** Asks for a project file on the disk. */
   open(): void
@@ -84,7 +84,7 @@ export function openStart(handlers: StartHandlers, options: StartOptions): void 
     )
   }
   ways.append(
-    option('start-new', t('New project'), t('An empty scene, with the name and the size you choose.'), () => {
+    option('start-new', t('New project'), t('An empty scene, to paint and name as you go.'), () => {
       closeDialog('start-overlay')
       handlers.create()
     }),
