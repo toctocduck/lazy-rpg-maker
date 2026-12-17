@@ -8,6 +8,7 @@
 
 import {
   CHAIN_COLOURS,
+  nameOf,
   CHAIN_COLOUR_NAMES,
   MAX_CHAINS,
   MAX_CHAIN_NAME,
@@ -59,6 +60,8 @@ let chainsOn = new Set<string>()
 let knownChains = new Set<string>()
 let kindsOn = new Set<StoryKind>(['talk', 'node', 'flag', 'quest', 'scene', 'prop'])
 let onlyChanges = false
+/** What the field of the bar is looking for in the words of the world. */
+let findText = ''
 let whatIf = false
 const assumed: Record<string, FlagValue> = {}
 const assumedQuests: Record<string, QuestState> = {}
@@ -139,6 +142,67 @@ function shown(): StoryNode[] {
   })
 }
 
+/**
+ * Every line of the world with a word in it, and where that line is written: a
+ * person's own lines, and the nodes of the conversations. The hits are a list on
+ * the right, and each one opens where it belongs.
+ */
+function findWords(text: string): Array<{ who: string; line: string; place: StoryPlace }> {
+  if (!project) return []
+  const wanted = text.trim().toLowerCase()
+  if (wanted.length < 2) return []
+  const short = (line: string): string => (line.length > 72 ? `${line.slice(0, 70)}…` : line)
+  const hits: Array<{ who: string; line: string; place: StoryPlace }> = []
+  for (const place of project.places) {
+    for (const character of place.characters) {
+      for (const line of character.lines) {
+        if (!line.toLowerCase().includes(wanted)) continue
+        hits.push({
+          who: nameOf(project, character),
+          line: short(line),
+          place: { characterId: character.id }
+        })
+      }
+    }
+  }
+  const owners = new Map(project.places.flatMap((one) => one.characters).map((one) => [one.id, one]))
+  for (const talk of project.conversations) {
+    const owner = owners.get(talk.ownerId) ?? null
+    for (const node of talk.nodes) {
+      for (const line of node.lines) {
+        if (!line.toLowerCase().includes(wanted)) continue
+        hits.push({
+          who: owner ? nameOf(project, owner) : t('A conversation'),
+          line: short(line),
+          place: { conversationId: talk.id, characterId: talk.ownerId }
+        })
+      }
+    }
+  }
+  return hits.slice(0, 40)
+}
+
+/** The list of the words found, in place of the card in hand. */
+function drawFind(side: HTMLElement): void {
+  const hits = findWords(findText)
+  side.append(make('h3', '', t('A word in the words')))
+  side.append(make('p', 'muted small-text', t('{found} lines hold “{word}”.', { found: hits.length, word: findText.trim() })))
+  if (!hits.length) {
+    side.append(make('p', 'muted', t('No line holds that word.')))
+    return
+  }
+  const list = make('ul', 'trame-hits')
+  for (const hit of hits) {
+    const row = make('li')
+    const open = button('trame-hit', hit.line)
+    open.title = t('Go to the line')
+    open.addEventListener('click', () => handlers?.open(hit.place))
+    row.append(make('span', 'who', hit.who), open)
+    list.append(row)
+  }
+  side.append(list)
+}
+
 function draw(): void {
   if (!project) return
   el('trame-title').textContent = t('Story map')
@@ -170,6 +234,19 @@ function drawBar(): void {
     })
     bar.append(chip)
   }
+
+  const find = make('input')
+  find.type = 'search'
+  find.className = 'trame-find'
+  find.value = findText
+  find.placeholder = t('Find a word in the words')
+  find.dataset.field = 'Find a word'
+  find.addEventListener('input', () => {
+    findText = find.value
+    // Only the panel changes: rebuilding the bar would take the cursor away.
+    drawSide()
+  })
+  bar.append(find)
 
   const kinds = make('div', 'trame-kinds')
   for (const kind of Object.keys(STORY_KIND_LABEL) as StoryKind[]) {
@@ -394,6 +471,10 @@ function drawSide(): void {
   const side = el('trame-side')
   side.replaceChildren()
   if (!project) return
+  if (findText.trim().length >= 2) {
+    drawFind(side)
+    return
+  }
   const node = graph.nodes.find((one) => one.id === selected) ?? null
   if (!node) {
     side.append(chainPanel())

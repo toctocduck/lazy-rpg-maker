@@ -126,6 +126,9 @@
             <button id="tool-erase" class="tool" data-tool="erase" data-i18n-title title="Erase back to grass (E)" data-i18n>
               Erase
             </button>
+            <button id="tool-select" class="tool" data-tool="select" data-i18n-title title="Select a rectangle to copy (M)" data-i18n>
+              Select
+            </button>
           </div>
         </div>
 
@@ -171,6 +174,9 @@
             autocomplete="off"
             aria-label="The name of the scene"
           />
+          <button id="place-copy" class="ghost small" data-i18n-title title="A copy of this scene, with its people and its doors" data-i18n>
+            Copy scene
+          </button>
           <button id="place-add" class="ghost small" data-i18n-title title="A new scene" data-i18n>
             + New scene
           </button>
@@ -443,6 +449,8 @@
         </div>
       </div>
     </section>
+
+    <div id="next-steps" class="next-steps hidden" aria-live="polite"></div>
 
     <footer class="status">
       <span id="saved" class="saved"></span>

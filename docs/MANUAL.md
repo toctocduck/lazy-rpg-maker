@@ -167,10 +167,22 @@ reaches everything from anywhere, a field with the cursor in it included:
 - every scene, by its code or by its name — `0001`, or `store`;
 - everything the palette can place, and the five buildings;
 - the rules, tab by tab (`rules checks` is two words and a keystroke);
-- the commands: Play, Play from here, New character, Export, Checks.
+- the commands: Play, Play from here, Copy this scene, New character, Export,
+  Checks.
 
 Type a few letters, move with the arrows, press Enter. Escape puts it away. It is
 built when it opens, so it always shows the project as it stands.
+
+### 4.2 The line of next steps
+
+Above the status bar there is one line of what the project is missing, and a button
+for each: a scene with no way out, a world with no characters in it, music turned on
+with no song, a fight that cannot open because there is no battle scene, checks that
+do not add up. Each button does the thing it names — *Add a door* puts one beside the
+hero — so an empty project is a list of three clicks, not a search through tabs.
+
+The line disappears when there is nothing left to say, and comes back the moment
+there is. It is not a tutorial: it reads the project, not the person.
 
 A scene can also be opened in a window of its own: double-click its row in the
 scene index of *The map* view. That window shows the scene at full size — the
@@ -235,6 +247,12 @@ five seconds.
 The bar over the canvas says which scene is in hand, renames it, and adds another
 with *New scene*. A new scene is an empty place with its own ground; its people,
 its doors and its zones are added one at a time, as on any other map.
+
+*Copy scene* — or **Copy this scene** in the find box — makes a second scene with the
+same ground, the same people, the same doors and the same areas, named `<the name>
+(copy)` and placed right after the one it came from. The copy is independent: what is
+painted on one is not painted on the other. It is one step of the undo history, so
+**Ctrl+Z** takes it back.
 
 A scene is not removed from here: a portal, a zone or a quest that still names it
 would be left pointing at nothing. Empty it instead, or leave it unreachable — the
@@ -304,15 +322,42 @@ way.
 
 ### 6.4 Selecting and editing what is on the map
 
-The tools are Brush, Fill, Zone and Erase. A character is picked with any of them:
-a click on it selects it. A portal is picked with the portal tool, a zone with the
-zone tool. The card on the right shows the fields of what is selected, and
+The tools are Brush, Fill, Erase, Zone, Stamp and Select. A character is picked with
+any of them: a click on it selects it. A portal is picked with the portal tool, a zone
+with the zone tool. The card on the right shows the fields of what is selected, and
 everything it holds is edited there — no second window for a line or a speed.
 
 A selected character can be dragged to another cell. A portal can be selected and
 removed. A zone is dragged out with the zone tool, and its card renames it, colours
 it on the map and removes it. A building is placed with the stamp tool, and once
 placed it is ordinary ground and a door.
+
+**Select** — the arrow, or the key **M** — takes a rectangle of the map instead of
+one thing. Drag a corner to the opposite one, or press **Enter** on a cell and move
+the cursor with the arrows, then **Enter** again: the rectangle is the block between
+the two. Its card shows how many cells it holds and three buttons:
+
+| Button | What it does |
+| --- | --- |
+| **Copy** (**Ctrl+C**) | keeps the ground, the people and the doors of the block |
+| **Paste here** (**Ctrl+V**) | puts the copy down with the first cell of the block on the marked cell, new names for the people and the doors |
+| **Delete** | empties the block: the ground back to grass, the people and the doors gone |
+
+The hero is never part of a block: a copy of the player is not a copy of a thing.
+What falls outside the map when a block is pasted at the edge is dropped, not
+refused, and the program says how many cells it wrote.
+
+### 6.5 Undo, with names
+
+**Ctrl+Z** takes back the last change and **Ctrl+Shift+Z** puts it back. Every step
+has a name — *Painted a stroke*, *Stamped a building*, *Pasted a block*, *Opened The
+lazy village* — and the button in the header says which one it would take back when
+the cursor rests on it.
+
+A right click on the undo button lists the last ten steps from the newest down.
+Choosing a row takes that step back and every step after it, in one go: it is the
+fast way out of ten minutes of painting that went the wrong way. Steps that changed
+nothing are not kept, so the list holds work and not clicks.
 
 ## 7. Characters, vehicles and decorations
 
@@ -436,6 +481,11 @@ answers, each a card with four things.
 
 An answer marked **only once** disappears after it has been taken: that is how a
 gift is given once and a question is asked once, without writing a condition.
+
+A conversation with no nodes offers two buttons instead of an empty window — **Two
+lines** and **A question, two answers**. They write the ordinary shape of a talk, so
+the window opens with something in it to change rather than with a node to invent
+from nothing.
 
 In play the box reads the lines first, then the answers take the room under them;
 the d-pad moves the cursor and the action key takes the answer. Whatever the
@@ -646,6 +696,13 @@ where that card is written.
 errands, scenes and flags wear it, and a piece without one is grey. The nine
 colours stay apart on a dark screen and for an eye that confuses red and green.
 Threads are made, renamed, recoloured and removed in the panel.
+
+The field in the bar, **Find a word in the words**, searches every line of the world
+at once: what people say, and what is said in the nodes of every conversation. The
+panel on the right lists where the word is written — who says it, and the line — and
+a click on a line opens the window where it is written, on the scene or in the
+conversation. Two letters are enough; the search is not a filter of the picture, so
+the map stays where it is.
 
 Two filters help in a grown story: **only what changes something** hides the cards
 where nothing happens, and the chips in the bar show or hide a whole thread or a

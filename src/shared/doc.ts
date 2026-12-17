@@ -2429,6 +2429,39 @@ export function nextSheetId(project: Project): string {
 }
 
 /**
+ * A copy of a scene: its ground, its people, its doors and its areas, with new
+ * ids so that changing one of the two never changes the other. The copy lands
+ * right after the scene it came from, and its doors still lead where the doors of
+ * the original lead — a second house on the same street opens into a house.
+ */
+export function duplicatePlace(project: Project, id: string): Place | null {
+  const source = project.places.find((one) => one.id === id)
+  if (!source) return null
+  const copy = clonePlace(source)
+  copy.id = nextPlaceId(project)
+  copy.name = `${source.name} ${t('(copy)')}`.slice(0, 40)
+  // Identifiers that are free across the whole project, not just in one scene.
+  const people = new Set(project.places.flatMap((place) => place.characters.map((one) => one.id)))
+  let n = 1
+  for (const character of copy.characters) {
+    while (people.has(`p${n}`)) n += 1
+    character.id = `p${n}`
+    people.add(character.id)
+  }
+  const doors = new Set(project.places.flatMap((place) => place.portals.map((one) => one.id)))
+  let g = 1
+  for (const portal of copy.portals) {
+    while (doors.has(`g${g}`)) g += 1
+    portal.id = `g${g}`
+    doors.add(portal.id)
+  }
+  for (const zone of copy.zones) zone.id = `${copy.id}-${zone.id}`.slice(0, 12)
+  const at = project.places.indexOf(source)
+  project.places.splice(at + 1, 0, copy)
+  return copy
+}
+
+/**
  * A copy of a sprite sheet, with a new id and a new name, so the author can
  * retouch one version and keep the other. Returns null when the project is
  * already at the asset limit: a copy nobody can keep is not a copy.
@@ -3067,16 +3100,26 @@ export function clonePlace(place: Place): Place {
     parentId: place.parentId,
     song: place.song,
     map: { cols: place.map.cols, rows: place.map.rows, ground: [...place.map.ground] },
-    characters: place.characters.map((c) => ({
-      ...c,
-      lines: [...c.lines],
-      gives: c.gives ? { ...c.gives } : null,
-      ride: c.ride ? { ...c.ride } : null,
-      visibleIf: cloneCondition(c.visibleIf)
-    })),
+    characters: place.characters.map((c) => cloneCharacter(c)),
     zones: place.zones.map((zone) => ({ ...zone })),
-    portals: place.portals.map((portal) => ({ ...portal }))
+    portals: place.portals.map((portal) => clonePortal(portal))
   }
+}
+
+/** An independent copy of one character: a card carries objects inside it. */
+export function cloneCharacter(character: Character): Character {
+  return {
+    ...character,
+    lines: [...character.lines],
+    gives: character.gives ? { ...character.gives } : null,
+    ride: character.ride ? { ...character.ride } : null,
+    visibleIf: cloneCondition(character.visibleIf)
+  }
+}
+
+/** An independent copy of one door. */
+export function clonePortal(portal: Portal): Portal {
+  return { ...portal }
 }
 
 /** An independent copy of a gate: a test carries a value, and values are shared. */
@@ -3790,7 +3833,8 @@ export function checkProject(project: Project): Issue[] {
 }
 
 /** The name a character is known by, for a message. */
-function nameOf(project: Project, character: Character): string {
+/** What a character is called on screen: its sheet's name, or its kind's. */
+export function nameOf(project: Project, character: Character): string {
   const sheet = character.sheetId ? findSheet(project, character.sheetId) : null
   return sheet ? sheet.name : t(CHARACTERS[character.kind].name)
 }

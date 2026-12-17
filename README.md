@@ -22,9 +22,10 @@ ships with their own deck. A portal asks for the scene and the cell it comes out
 on a map of that scene.
 
 The editor is one window with eight views of the same game, a palette you can
-filter, a number in the header that counts what the checks found — and Ctrl+K, one
-field that reaches a scene, a thing to place, a rule or a command without leaving
-the one you are on.
+filter, a number in the header that counts what the checks found, a rectangle tool
+that copies a block of the map with its people and its doors, an undo that says what
+it is about to take back — and Ctrl+K, one field that reaches a scene, a thing to
+place, a rule or a command without leaving the one you are on.
 
 A character has lines, or a whole **conversation** with answers, gates and
 consequences. The world can hold **flags**, **quests** with their three speeches

@@ -6,6 +6,7 @@
 import {
   here,
   placeById,
+  nameOf,
   CHARACTERS,
   canPlaceCharacter,
   characterAt,
@@ -44,6 +45,7 @@ import {
   resizeMap,
   retuneFlag,
   cloneStep,
+  duplicatePlace,
   listAtPath,
   stepAtPath,
   MAX_STEPS,
@@ -60,6 +62,8 @@ import {
 } from '../../shared/doc'
 import { applyPreset as applyRulePreset, presetById } from '../../shared/presets'
 import { BUILDING_PRESETS } from '../../shared/buildings'
+import { clearRegion, copyRegion, pasteRegion, type Region } from '../../shared/region'
+import { playableFight } from '../../shared/game'
 import {
   MAX_SONGS,
   cloneSong,
@@ -97,6 +101,7 @@ import {
   markTiles,
   markTools,
   renderCard,
+  renderSelection,
   renderZones,
   type PanelHandlers
 } from './panels'
@@ -172,7 +177,35 @@ interface AppState {
   assetFilter: string
   /** The last things put down, newest first: four at most. */
   recent: CharacterKind[]
+  /** The block of map the Select tool has copied, ready to paste anywhere. */
+  clipboard: Region | null
   history: History
+}
+
+/** The words a stroke is remembered by, from the tool that made it. */
+function toolLabel(tool: Tool): string {
+  switch (tool) {
+    case 'fill':
+      return t('Filled an area')
+    case 'erase':
+      return t('Erased a stroke')
+    case 'character':
+      return t('Moved a thing')
+    case 'stamp':
+      return t('Stamped a building')
+    case 'select':
+      return t('Selected cells')
+    default:
+      return t('Painted a stroke')
+  }
+}
+
+/**
+ * Opens a step of the undo history, with the words the list will show it by. A
+ * change with no label is still undoable; it is simply called a change.
+ */
+function begin(label = ''): void {
+  state.history.begin(state.project, label)
 }
 
 /**
@@ -247,7 +280,7 @@ function translatePage(): void {
 
 /** A whole new project: history, panels, camera, autosave. */
 function applyProject(next: Project): void {
-  state.history.begin(state.project)
+  begin()
   state.project = next
   state.history.commit(next)
   state.selectedId = null
@@ -298,7 +331,7 @@ async function importPictureFile(file: File): Promise<void> {
       showToast(t('That picture is {width}×{height}. The limit is 4096 pixels per side.', { width: size.width, height: size.height }))
       return
     }
-    state.history.begin(state.project)
+    begin()
     const picture: Picture = {
       id: nextPictureId(state.project),
       name: file.name.replace(/\.png$/i, '').slice(0, 40) || t('Imported picture'),
@@ -339,7 +372,7 @@ async function importSpriteFile(file: File): Promise<void> {
       showToast(sheetProblemText(result.problem))
       return
     }
-    state.history.begin(state.project)
+    begin()
     const sheet = {
       id: nextSheetId(state.project),
       name: file.name.replace(/\.png$/i, '').slice(0, 40) || t('Imported sprite'),
@@ -366,7 +399,7 @@ async function importSpriteFile(file: File): Promise<void> {
 
 const bagHandlers: BagHandlers = {
   addItem() {
-    state.history.begin(state.project)
+    begin()
     const project = state.project
     let n = project.items.length + 1
     while (project.items.some((item) => item.id === `i${n}`)) n += 1
@@ -389,7 +422,7 @@ const bagHandlers: BagHandlers = {
     scheduleSave()
   },
   removeItem(id) {
-    state.history.begin(state.project)
+    begin()
     state.project.items = state.project.items.filter((item) => item.id !== id)
     // A chest that held it must not point into the void, in this scene or any
     // other.
@@ -404,7 +437,7 @@ const bagHandlers: BagHandlers = {
   changeItem(id, patch) {
     const item = state.project.items.find((entry) => entry.id === id)
     if (!item) return
-    state.history.begin(state.project)
+    begin()
     Object.assign(item, patch)
     state.history.commit(state.project)
     buildBag(state.project, bagHandlers)
@@ -412,14 +445,14 @@ const bagHandlers: BagHandlers = {
     scheduleSave()
   },
   changeBag(patch) {
-    state.history.begin(state.project)
+    begin()
     Object.assign(state.project.bag, patch)
     state.history.commit(state.project)
     buildBag(state.project, bagHandlers)
     scheduleSave()
   },
   toggleCoins(enabled) {
-    state.history.begin(state.project)
+    begin()
     state.project.coins.enabled = enabled
     state.history.commit(state.project)
     buildBag(state.project, bagHandlers)
@@ -430,7 +463,7 @@ const bagHandlers: BagHandlers = {
     const project = state.project
     let n = project.coins.currencies.length + 1
     while (project.coins.currencies.some((entry) => entry.id === `c${n}`)) n += 1
-    state.history.begin(state.project)
+    begin()
     project.coins.currencies.push({
       id: `c${n}`,
       name: t('Coin {n}', { n }),
@@ -442,7 +475,7 @@ const bagHandlers: BagHandlers = {
     scheduleSave()
   },
   removeCurrency(id) {
-    state.history.begin(state.project)
+    begin()
     state.project.coins.currencies = state.project.coins.currencies.filter(
       (entry) => entry.id !== id
     )
@@ -457,7 +490,7 @@ const bagHandlers: BagHandlers = {
   changeCurrency(id, patch) {
     const currency = state.project.coins.currencies.find((entry) => entry.id === id)
     if (!currency) return
-    state.history.begin(state.project)
+    begin()
     Object.assign(currency, patch)
     state.history.commit(state.project)
     buildBag(state.project, bagHandlers)
@@ -473,7 +506,7 @@ function openBagWindow(): void {
 
 const questHandlers: QuestHandlers = {
   create(quest) {
-    state.history.begin(state.project)
+    begin()
     state.project.quests.push(quest)
     state.history.commit(state.project)
     buildQuests(state.project, questHandlers)
@@ -510,7 +543,7 @@ const questHandlers: QuestHandlers = {
   change(id, patch) {
     const quest = state.project.quests.find((entry) => entry.id === id)
     if (!quest) return
-    state.history.begin(state.project)
+    begin()
     Object.assign(quest, patch)
     state.history.commit(state.project)
     scheduleSave()
@@ -522,7 +555,7 @@ const questHandlers: QuestHandlers = {
 
 const musicHandlers: MusicHandlers = {
   begin() {
-    state.history.begin(state.project)
+    begin()
   },
   commit() {
     if (state.history.commit(state.project)) scheduleSave()
@@ -580,7 +613,7 @@ const musicHandlers: MusicHandlers = {
  */
 const trameHandlers: TrameHandlers = {
   begin() {
-    state.history.begin(state.project)
+    begin()
   },
   commit() {
     state.history.commit(state.project)
@@ -593,7 +626,7 @@ const trameHandlers: TrameHandlers = {
 
 const talkHandlers: TalkHandlers = {
   begin() {
-    state.history.begin(state.project)
+    begin()
   },
   commit() {
     state.history.commit(state.project)
@@ -653,7 +686,7 @@ const handlers: PanelHandlers = {
   setGives(id, gives) {
     const character = here(state.project).characters.find((entry) => entry.id === id)
     if (!character) return
-    state.history.begin(state.project)
+    begin()
     character.gives = gives
     state.history.commit(state.project)
     renderCardNow()
@@ -662,7 +695,7 @@ const handlers: PanelHandlers = {
   setRegrow(id, hours) {
     const character = here(state.project).characters.find((entry) => entry.id === id)
     if (!character) return
-    state.history.begin(state.project)
+    begin()
     character.regrow = hours
     state.history.commit(state.project)
     renderCardNow()
@@ -671,7 +704,7 @@ const handlers: PanelHandlers = {
   setRide(id, ride) {
     const character = here(state.project).characters.find((entry) => entry.id === id)
     if (!character) return
-    state.history.begin(state.project)
+    begin()
     character.ride = ride
     state.history.commit(state.project)
     renderCardNow()
@@ -680,7 +713,7 @@ const handlers: PanelHandlers = {
   setMoves(id, moves) {
     const character = here(state.project).characters.find((entry) => entry.id === id)
     if (!character || character.moves === moves) return
-    state.history.begin(state.project)
+    begin()
     character.moves = moves
     state.history.commit(state.project)
     renderCardNow()
@@ -689,7 +722,7 @@ const handlers: PanelHandlers = {
   setVisibleIf(id, condition) {
     const character = here(state.project).characters.find((entry) => entry.id === id)
     if (!character) return
-    state.history.begin(state.project)
+    begin()
     character.visibleIf = condition
     state.history.commit(state.project)
     renderCardNow()
@@ -725,7 +758,7 @@ const handlers: PanelHandlers = {
   renameSheet(sheetId, name) {
     const sheet = findSheet(state.project, sheetId)
     if (!sheet) return
-    state.history.begin(state.project)
+    begin()
     sheet.name = name.slice(0, 40)
     state.history.commit(state.project)
     buildSheets(element('sheets'), state.project, state.sheet, handlers)
@@ -733,7 +766,7 @@ const handlers: PanelHandlers = {
     scheduleSave()
   },
   duplicateSheet(sheetId) {
-    state.history.begin(state.project)
+    begin(t('Duplicated a sprite sheet'))
     const copy = duplicateSheet(state.project, sheetId)
     state.history.commit(state.project)
     if (!copy) {
@@ -748,7 +781,7 @@ const handlers: PanelHandlers = {
     showToast(t('Copied: {name}.', { name: copy.name }))
   },
   removeSheet(sheetId) {
-    state.history.begin(state.project)
+    begin()
     removeSheet(state.project, sheetId)
     state.history.commit(state.project)
     if (state.sheet === sheetId) state.sheet = null
@@ -785,7 +818,7 @@ const handlers: PanelHandlers = {
   setLines(id, text) {
     const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
-    state.history.begin(state.project)
+    begin()
     character.lines = text
       .split('\n')
       .map((line) => line.trim())
@@ -798,7 +831,7 @@ const handlers: PanelHandlers = {
   setFacing(id, direction) {
     const character = here(state.project).characters.find((c) => c.id === id)
     if (!character || character.direction === direction) return
-    state.history.begin(state.project)
+    begin()
     character.direction = direction
     state.history.commit(state.project)
     editor.requestDraw()
@@ -807,7 +840,7 @@ const handlers: PanelHandlers = {
   setCharacterSheet(id, sheetId) {
     const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
-    state.history.begin(state.project)
+    begin()
     character.sheetId = sheetId
     state.history.commit(state.project)
     renderCardNow()
@@ -817,7 +850,7 @@ const handlers: PanelHandlers = {
   setDoll(id, doll) {
     const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
-    state.history.begin(state.project)
+    begin()
     character.doll = doll
     state.history.commit(state.project)
     renderCardNow()
@@ -827,7 +860,7 @@ const handlers: PanelHandlers = {
   setCombatSheet(id, sheetId) {
     const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
-    state.history.begin(state.project)
+    begin()
     character.combatSheetId = sheetId
     state.history.commit(state.project)
     scheduleSave()
@@ -835,7 +868,7 @@ const handlers: PanelHandlers = {
   setBattleScene(id, sceneId) {
     const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
-    state.history.begin(state.project)
+    begin()
     character.battleSceneId = sceneId
     state.history.commit(state.project)
     renderCardNow()
@@ -844,14 +877,14 @@ const handlers: PanelHandlers = {
   setFighter(id, value) {
     const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
-    state.history.begin(state.project)
+    begin()
     character.fighter = value
     state.history.commit(state.project)
     renderCardNow()
     scheduleSave()
   },
   createCharacter(kind) {
-    state.history.begin(state.project)
+    begin(t('Added {name}', { name: t(CHARACTERS[kind].name) }))
     const cell = freeCellBesideHero(state.project)
     const created = placeCharacter(state.project, kind, cell.col, cell.row)
     state.history.commit(state.project)
@@ -866,7 +899,7 @@ const handlers: PanelHandlers = {
   },
   placeNextToHero(id) {
     const cell = freeCellBesideHero(state.project)
-    state.history.begin(state.project)
+    begin()
     if (!moveCharacter(state.project, id, cell.col, cell.row)) return
     state.history.commit(state.project)
     renderCardNow()
@@ -881,7 +914,7 @@ const handlers: PanelHandlers = {
   renameZone(id, name) {
     const zone = findZone(state.project, id)
     if (!zone || zone.name === name) return
-    state.history.begin(state.project)
+    begin()
     zone.name = name.slice(0, 40)
     state.history.commit(state.project)
     renderCardNow()
@@ -891,7 +924,7 @@ const handlers: PanelHandlers = {
   setZoneInk(id, ink) {
     const zone = findZone(state.project, id)
     if (!zone || zone.ink === ink) return
-    state.history.begin(state.project)
+    begin()
     zone.ink = ink
     state.history.commit(state.project)
     renderCardNow()
@@ -900,7 +933,7 @@ const handlers: PanelHandlers = {
   },
   removeZone(id) {
     if (!here(state.project).zones.some((zone) => zone.id === id)) return
-    state.history.begin(state.project)
+    begin()
     removeZone(state.project, id)
     state.history.commit(state.project)
     state.selectedZoneId = null
@@ -914,7 +947,7 @@ const handlers: PanelHandlers = {
     renderCharacterSteps()
   },
   duplicateCharacter(id) {
-    state.history.begin(state.project)
+    begin(t('Duplicated a character'))
     const copy = duplicateCharacter(state.project, id)
     if (!copy) return
     state.history.commit(state.project)
@@ -928,8 +961,15 @@ const handlers: PanelHandlers = {
       handlers.removeZone(state.selectedZoneId)
       return
     }
+    // With a rectangle in hand, Delete empties the rectangle rather than the one
+    // thing that happens to be selected.
+    if (state.tool === 'select' && editor.selection) {
+      handlers.clearSelection()
+      return
+    }
     if (!state.selectedId) return
-    state.history.begin(state.project)
+    const going = here(state.project).characters.find((one) => one.id === state.selectedId)
+    begin(going ? t('Removed {name}', { name: nameOf(state.project, going) }) : t('Removed a thing'))
     if (removeCharacter(state.project, state.selectedId)) {
       state.history.commit(state.project)
       select(null)
@@ -939,9 +979,58 @@ const handlers: PanelHandlers = {
       scheduleSave()
     }
   },
+  copySelection() {
+    const box = editor.selection
+    if (!box) {
+      showToast(t('Mark a rectangle on the map first.'))
+      return
+    }
+    state.clipboard = copyRegion(here(state.project), box)
+    renderCardNow()
+    showToast(
+      box.cols === 1 && box.rows === 1
+        ? t('Copied the cell.')
+        : t('Copied {cols} × {rows} cells.', { cols: box.cols, rows: box.rows })
+    )
+  },
+  pasteSelection() {
+    const region = state.clipboard
+    if (!region) {
+      showToast(t('Nothing is copied yet.'))
+      return
+    }
+    const box = editor.selection
+    const col = box ? box.col : 0
+    const row = box ? box.row : 0
+    begin(t('Pasted a block'))
+    const written = pasteRegion(state.project, region, col, row)
+    state.history.commit(state.project)
+    state.selectedId = null
+    syncPanels()
+    syncStatus()
+    renderCardNow()
+    scheduleSave()
+    editor.requestDraw()
+    showToast(t('Pasted {count} cells.', { count: written }))
+  },
+  clearSelection() {
+    const box = editor.selection
+    if (!box) return
+    begin(t('Emptied a block'))
+    clearRegion(state.project, box)
+    state.history.commit(state.project)
+    state.selectedId = null
+    state.selectedPortalId = null
+    syncPanels()
+    syncStatus()
+    renderCardNow()
+    scheduleSave()
+    editor.requestDraw()
+    showToast(t('{count} cells back to grass.', { count: box.cols * box.rows }))
+  },
   removePortal(id) {
     if (!here(state.project).portals.some((portal) => portal.id === id)) return
-    state.history.begin(state.project)
+    begin()
     if (removePortal(state.project, id)) {
       state.history.commit(state.project)
       if (state.selectedPortalId === id) state.selectedPortalId = null
@@ -953,7 +1042,7 @@ const handlers: PanelHandlers = {
   changePortal(id, patch) {
     const portal = here(state.project).portals.find((entry) => entry.id === id)
     if (!portal) return
-    state.history.begin(state.project)
+    begin()
     Object.assign(portal, patch)
     // A door that changes scene lands in the middle of the new one: the cell it
     // was pointing at belongs to a map that is no longer the one it arrives in.
@@ -971,11 +1060,11 @@ const handlers: PanelHandlers = {
     openScenesWindow()
   },
   newWorld() {
-    replaceProject(createEmptyProject())
+    replaceProject(createEmptyProject(), t('Emptied the world'))
     showToast(t('New empty world. Undo restores the previous one.'))
   },
   starterWorld() {
-    replaceProject(createStarterProject())
+    replaceProject(createStarterProject(), t('Opened the lazy village'))
     showToast(t('The starter village is back.'))
   }
 }
@@ -983,7 +1072,7 @@ const handlers: PanelHandlers = {
 const sceneHandlers: SceneHandlers = {
   askAi: () => openAiPicker(),
   addScene() {
-    state.history.begin(state.project)
+    begin()
     state.project.scenes.push({
       id: nextSceneId(state.project),
       name: t('Scene {n}', { n: state.project.scenes.length + 1 }),
@@ -998,7 +1087,7 @@ const sceneHandlers: SceneHandlers = {
     scheduleSave()
   },
   removeScene(id) {
-    state.history.begin(state.project)
+    begin()
     if (removeScene(state.project, id)) {
       state.history.commit(state.project)
       buildScenes(state.project, sceneHandlers)
@@ -1009,7 +1098,7 @@ const sceneHandlers: SceneHandlers = {
   renameScene(id, name) {
     const scene = state.project.scenes.find((entry) => entry.id === id)
     if (!scene || scene.name === name) return
-    state.history.begin(state.project)
+    begin()
     scene.name = name.slice(0, 40)
     state.history.commit(state.project)
     buildScenes(state.project, sceneHandlers)
@@ -1018,7 +1107,7 @@ const sceneHandlers: SceneHandlers = {
   setSceneSong(id, song) {
     const scene = state.project.scenes.find((entry) => entry.id === id)
     if (!scene) return
-    state.history.begin(state.project)
+    begin()
     scene.song = song
     state.history.commit(state.project)
     buildScenes(state.project, sceneHandlers)
@@ -1040,7 +1129,7 @@ const sceneHandlers: SceneHandlers = {
   setSceneTransition(id, transition) {
     const scene = state.project.scenes.find((entry) => entry.id === id)
     if (!scene) return
-    state.history.begin(state.project)
+    begin()
     scene.transition = transition
     state.history.commit(state.project)
     scheduleSave()
@@ -1048,7 +1137,7 @@ const sceneHandlers: SceneHandlers = {
   setSceneKind(id, kind) {
     const scene = state.project.scenes.find((entry) => entry.id === id)
     if (!scene || scene.kind === kind) return
-    state.history.begin(state.project)
+    begin()
     scene.kind = kind
     state.history.commit(state.project)
     renderCardNow()
@@ -1057,7 +1146,7 @@ const sceneHandlers: SceneHandlers = {
   addStep(sceneId) {
     const scene = state.project.scenes.find((entry) => entry.id === sceneId)
     if (!scene || scene.steps.length >= MAX_STEPS) return
-    state.history.begin(state.project)
+    begin()
     scene.steps.push({ kind: 'wait', duration: 0.5 })
     state.history.commit(state.project)
     showStep([scene.steps.length - 1])
@@ -1067,7 +1156,7 @@ const sceneHandlers: SceneHandlers = {
   addGroup(sceneId) {
     const scene = state.project.scenes.find((entry) => entry.id === sceneId)
     if (!scene || scene.steps.length >= MAX_STEPS) return
-    state.history.begin(state.project)
+    begin()
     scene.steps.push({ kind: 'group', name: t('New group'), steps: [] })
     state.history.commit(state.project)
     showStep([scene.steps.length - 1])
@@ -1079,7 +1168,7 @@ const sceneHandlers: SceneHandlers = {
     if (!scene) return
     const group = stepAtPath(scene.steps, groupPath)
     if (!group || group.kind !== 'group' || group.steps.length >= MAX_STEPS) return
-    state.history.begin(state.project)
+    begin()
     group.steps.push({ kind: 'wait', duration: 0.5 })
     state.history.commit(state.project)
     showStep([...groupPath, group.steps.length - 1])
@@ -1092,7 +1181,7 @@ const sceneHandlers: SceneHandlers = {
     const list = listAtPath(scene.steps, path)
     const index = path[path.length - 1]
     if (!list[index]) return
-    state.history.begin(state.project)
+    begin()
     list.splice(index, 1)
     state.history.commit(state.project)
     showStep([...path.slice(0, -1), Math.max(0, Math.min(index, list.length - 1))])
@@ -1106,7 +1195,7 @@ const sceneHandlers: SceneHandlers = {
     const index = path[path.length - 1]
     const target = index + delta
     if (!list[index] || target < 0 || target >= list.length) return
-    state.history.begin(state.project)
+    begin()
     const moved: SceneStep = list[index]
     list.splice(index, 1)
     list.splice(target, 0, moved)
@@ -1135,7 +1224,7 @@ const sceneHandlers: SceneHandlers = {
       showToast(t('Too many steps in one list: the limit is {n}.', { n: MAX_STEPS }))
       return
     }
-    state.history.begin(state.project)
+    begin()
     list.splice(at, 0, ...clip.map(cloneStep))
     state.history.commit(state.project)
     showStep([...after.slice(0, -1), at])
@@ -1158,7 +1247,7 @@ const sceneHandlers: SceneHandlers = {
     if (!scene) return
     const list = listAtPath(scene.steps, path)
     if (!list[path[path.length - 1]]) return
-    state.history.begin(state.project)
+    begin()
     list[path[path.length - 1]] = step
     state.history.commit(state.project)
     buildScenes(state.project, sceneHandlers)
@@ -1182,7 +1271,7 @@ const worldHandlers: WorldHandlers = {
   },
   setTransition(id: TransitionId) {
     if (state.project.transition === id) return
-    state.history.begin(state.project)
+    begin()
     state.project.transition = id
     state.history.commit(state.project)
     scheduleSave()
@@ -1193,7 +1282,7 @@ const worldHandlers: WorldHandlers = {
   setPlaceSong(placeId, song) {
     const place = placeById(state.project, placeId)
     if (!place || place.song === song) return
-    state.history.begin(state.project)
+    begin()
     place.song = song
     state.history.commit(state.project)
     buildWorld(state.project, worldHandlers)
@@ -1205,7 +1294,7 @@ const rulesHandlers: RulesHandlers = {
   applyPreset(id) {
     const preset = presetById(id)
     if (!preset) return
-    state.history.begin(state.project)
+    begin()
     applyRulePreset(state.project, id)
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
@@ -1214,7 +1303,7 @@ const rulesHandlers: RulesHandlers = {
     showToast(t('The rules of {name} are in place.', { name: t(preset.name) }))
   },
   setRule(key, value) {
-    state.history.begin(state.project)
+    begin()
     state.project.rules[key] = value
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
@@ -1222,7 +1311,7 @@ const rulesHandlers: RulesHandlers = {
     scheduleSave()
   },
   setStyle(key, value) {
-    state.history.begin(state.project)
+    begin()
     state.project.style[key] = value
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
@@ -1230,7 +1319,7 @@ const rulesHandlers: RulesHandlers = {
   },
   setCombat(kind) {
     if (state.project.combat.kind === kind) return
-    state.history.begin(state.project)
+    begin()
     state.project.combat.kind = kind
     settleRules(state.project)
     state.history.commit(state.project)
@@ -1241,7 +1330,7 @@ const rulesHandlers: RulesHandlers = {
   setEncounters(chance, foes) {
     const enc = state.project.combat.encounters
     if (enc.chance === chance && enc.foes.join() === foes.join()) return
-    state.history.begin(state.project)
+    begin()
     state.project.combat.encounters = { chance, foes: [...foes] }
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
@@ -1250,7 +1339,7 @@ const rulesHandlers: RulesHandlers = {
   setSight(patch) {
     const sight = state.project.combat.sight
     if (Object.entries(patch).every(([key, value]) => sight[key as keyof typeof sight] === value)) return
-    state.history.begin(state.project)
+    begin()
     state.project.combat.sight = { ...sight, ...patch }
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
@@ -1261,14 +1350,14 @@ const rulesHandlers: RulesHandlers = {
     element<HTMLInputElement>('picture-file').click()
   },
   setTitle(key, value) {
-    state.history.begin(state.project)
+    begin()
     state.project.title[key] = value
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
     scheduleSave()
   },
   setTime(key, value) {
-    state.history.begin(state.project)
+    begin()
     state.project.time[key] = value
     // Two rules that cancel each other out are put back on their feet before the
     // change is written: see settleRules.
@@ -1278,7 +1367,7 @@ const rulesHandlers: RulesHandlers = {
     scheduleSave()
   },
   setFarm(key, value) {
-    state.history.begin(state.project)
+    begin()
     state.project.farm[key] = value
     settleRules(state.project)
     state.history.commit(state.project)
@@ -1286,28 +1375,28 @@ const rulesHandlers: RulesHandlers = {
     scheduleSave()
   },
   setJournal(enabled) {
-    state.history.begin(state.project)
+    begin()
     state.project.journal.enabled = enabled
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
     scheduleSave()
   },
   setMenu(style) {
-    state.history.begin(state.project)
+    begin()
     state.project.menu.style = style
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
     scheduleSave()
   },
   setMusic(enabled) {
-    state.history.begin(state.project)
+    begin()
     state.project.music.enabled = enabled
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
     scheduleSave()
   },
   setDefaultSong(id) {
-    state.history.begin(state.project)
+    begin()
     state.project.music.defaultSongId = id
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
@@ -1345,7 +1434,7 @@ const rulesHandlers: RulesHandlers = {
   changeFlag(id, patch) {
     const flag = state.project.flags.find((one) => one.id === id)
     if (!flag) return
-    state.history.begin(state.project)
+    begin()
     const wasKind = flag.kind
     Object.assign(flag, patch)
     // A flag that changes kind drags its old values into the new kind: a word
@@ -1537,6 +1626,12 @@ function paletteEntries(): PaletteEntry[] {
     run: () => playFromHere()
   })
   entries.push({
+    label: t('Copy this scene'),
+    group: t('Command'),
+    hint: t('With its people, its doors and its areas'),
+    run: () => duplicateCurrentPlace()
+  })
+  entries.push({
     label: t('New character'),
     group: t('Command'),
     hint: t('The list, the look, the talk, the cell'),
@@ -1584,10 +1679,24 @@ function openStoryPlace(place: StoryPlace): void {
     return
   }
   // A prop has no window of its own: it is a thing on the map, and its card is
-  // where it is written. So the map is brought to it and the card opened.
+  // where it is written. So the map is brought to it and the card opened —
+  // including when the line was found in a scene the maker was not looking at.
   if (place.characterId) {
-    const character = here(state.project).characters.find((one) => one.id === place.characterId)
+    let home = here(state.project)
+    let character = home.characters.find((one) => one.id === place.characterId) ?? null
+    if (!character) {
+      const elsewhere = state.project.places.find((one) =>
+        one.characters.some((c) => c.id === place.characterId)
+      )
+      if (elsewhere) {
+        showView('scene')
+        switchPlace(elsewhere.id)
+        home = here(state.project)
+        character = home.characters.find((one) => one.id === place.characterId) ?? null
+      }
+    }
     if (character) {
+      showView('scene')
       select(character.id)
       editor.focusCell(character.x, character.y)
       return
@@ -1702,11 +1811,14 @@ function syncPlaces(): void {
 }
 
 function switchPlace(id: string): void {
+  // A rectangle belongs to the scene it was drawn on; the copy travels.
+  editor.clearSelection()
   if (!state.project.places.some((place) => place.id === id)) return
   if (state.project.activePlaceId === id) return
-  state.history.begin(state.project)
+  // Looking at another scene is not an edit: it is where the maker is standing.
+  // Recording it would put a step called "a change" in the list of every undo,
+  // and Ctrl+Z would walk back through doors instead of through work.
   state.project.activePlaceId = id
-  state.history.commit(state.project)
   // The card in hand belongs to the scene that is no longer open.
   state.selectedId = null
   state.selectedPortalId = null
@@ -1728,6 +1840,27 @@ function addPlace(): void {
   projectReplaced()
   element<HTMLSelectElement>('places').focus()
   showToast(t('{name} is a new scene. Paint it, then add a door.', { name: place.name }))
+}
+
+/**
+ * The scene in hand, copied with its ground, its people, its doors and its
+ * areas: the second house of a street is the first one with two things changed.
+ */
+function duplicateCurrentPlace(): void {
+  const project = state.project
+  const source = here(project)
+  begin(t('Copied {name}', { name: source.name }))
+  const copy = duplicatePlace(project, source.id)
+  if (!copy) {
+    state.history.commit(project)
+    return
+  }
+  project.activePlaceId = copy.id
+  state.history.commit(project)
+  state.selectedId = null
+  state.selectedPortalId = null
+  projectReplaced()
+  showToast(t('{name} is a copy of {from}.', { name: copy.name, from: source.name }))
 }
 
 function syncPanels(): void {
@@ -1756,8 +1889,8 @@ function syncPanels(): void {
       : notes > 0
         ? t('{count} notes to read', { count: notes })
         : t('No problems found')
-  undoButton.disabled = !state.history.canUndo
-  redoButton.disabled = !state.history.canRedo
+  syncHistoryButtons()
+  syncNextSteps()
 }
 
 function syncStatus(): void {
@@ -1776,8 +1909,110 @@ function syncStatus(): void {
       scenes
     }
   )
+  syncHistoryButtons()
+}
+
+/**
+ * The three things the program can see are missing, each with the button that
+ * does it. Not a mascot and not a tour: one line above the status bar, and only
+ * what the project itself says is missing.
+ */
+function nextSteps(): Array<{ label: string; action: string; run: () => void }> {
+  const project = state.project
+  const steps: Array<{ label: string; action: string; run: () => void }> = []
+  const trouble = checkProject(project).filter((issue) => issue.level === 'error').length
+  if (trouble > 0) {
+    steps.push({
+      label: t('{count} things do not add up.', { count: trouble }),
+      action: t('Open the checks'),
+      run: () => {
+        showRulesTab('checks')
+        openRulesWindow()
+      }
+    })
+  }
+  if (!here(project).portals.length) {
+    steps.push({
+      label: t('This scene has no way out.'),
+      action: t('Add a door'),
+      run: () => addDoorNearTheHero()
+    })
+  }
+  if (project.music.enabled && !project.music.songs.length) {
+    steps.push({
+      label: t('The music is on and there is no song.'),
+      action: t('Open the music'),
+      run: () => openMusicWindow()
+    })
+  }
+  const playable = playableFight(project.combat.kind)
+  if (playable && !project.scenes.some((scene) => scene.kind === 'battle')) {
+    steps.push({
+      label: t('A fight cannot open: there is no battle scene.'),
+      action: t('Make one'),
+      run: () => {
+        showRulesTab('combat')
+        openRulesWindow()
+      }
+    })
+  }
+  const people = project.places.flatMap((place) => place.characters).filter((one) => one.kind !== 'hero')
+  if (!people.length) {
+    steps.push({
+      label: t('Nobody lives in this world yet.'),
+      action: t('New character'),
+      run: () => handlers.openSteps(null)
+    })
+  }
+  if (!steps.length) {
+    steps.push({
+      label: t('Nothing is missing.'),
+      action: t('Play'),
+      run: () => {
+        hideToast()
+        play.start(state.project)
+      }
+    })
+  }
+  return steps.slice(0, 3)
+}
+
+/** Opens the wizard of a door on the first free cell beside the hero. */
+function addDoorNearTheHero(): void {
+  handlers.pickPortal('door')
+  openPortalWizardAt(freeCellBesideHero(state.project))
+}
+
+/** Draws the line of the next steps, above the status bar. */
+function syncNextSteps(): void {
+  const bar = element('next-steps')
+  const steps = nextSteps()
+  bar.replaceChildren()
+  bar.classList.toggle('hidden', steps.length === 0)
+  for (const step of steps) {
+    const row = document.createElement('div')
+    row.className = 'next-step'
+    const label = document.createElement('span')
+    label.className = 'next-label'
+    label.textContent = step.label
+    const go = document.createElement('button')
+    go.type = 'button'
+    go.className = 'ghost small'
+    go.textContent = step.action
+    go.addEventListener('click', () => step.run())
+    row.append(label, go)
+    bar.append(row)
+  }
+}
+
+/** The two arrows, with the name of the step they would take. */
+function syncHistoryButtons(): void {
   undoButton.disabled = !state.history.canUndo
   redoButton.disabled = !state.history.canRedo
+  const back = state.history.undoLabel
+  const again = state.history.redoLabel
+  undoButton.title = back ? t('Undo {what} (Ctrl+Z)', { what: back }) : t('Undo (Ctrl+Z)')
+  redoButton.title = again ? t('Redo {what} (Ctrl+Shift+Z)', { what: again }) : t('Redo (Ctrl+Shift+Z)')
 }
 
 function renderCardNow(): void {
@@ -1785,6 +2020,10 @@ function renderCardNow(): void {
   // import hands the editor a new object: it is pointed at the one in hand, so
   // the two windows never tell different stories.
   setCharacterStepsProject(state.project)
+  if (state.tool === 'select') {
+    renderSelection(element('card'), editor.selection, state.clipboard, handlers)
+    return
+  }
   if (state.tool === 'zone') {
     renderZones(element('card'), state.project, state.selectedZoneId, handlers)
     renderCharacterSteps()
@@ -1813,6 +2052,49 @@ function selectPortal(id: string | null): void {
  * What can be done to this character, right where it stands: the same commands
  * the card offers, without going to the card to find them.
  */
+/** The wizard of a door: the one place that knows where a portal is written. */
+function openPortalWizardAt(cell: { col: number; row: number }): void {
+  openPortalWizard(state.project, cell, state.portalKind, {
+    create(portal) {
+      begin()
+      const created: Portal = { ...portal, id: nextPortalId(state.project) }
+      here(state.project).portals.push(created)
+      state.history.commit(state.project)
+      state.selectedPortalId = created.id
+      state.selectedId = null
+      state.portalStart = null
+      closePortalWizard()
+      closeDialog('portal-overlay')
+      renderCardNow()
+      syncPanels()
+      scheduleSave()
+      editor.requestDraw()
+    },
+    cancel() {
+      state.portalStart = null
+      closePortalWizard()
+      closeDialog('portal-overlay')
+      editor.requestDraw()
+    },
+    buildInside() {
+      const project = state.project
+      state.history.begin(project)
+      const spot = buildInsideScene(
+        project,
+        state.portalStart ?? { col: 0, row: 0 },
+        t('The deck')
+      )
+      if (!spot) return null
+      state.history.commit(project)
+      buildWorld(state.project, worldHandlers)
+      syncPanels()
+      scheduleSave()
+      editor.requestDraw()
+      return spot
+    }
+  })
+}
+
 function openCharacterMenu(who: Character, at: { x: number; y: number }): void {
   const sheet = state.project.assets.find((one) => one.id === who.sheetId)
   const title = sheet ? sheet.name : t(CHARACTERS[who.kind].name)
@@ -1863,8 +2145,8 @@ function projectReplaced(): void {
   scheduleSave()
 }
 
-function replaceProject(project: Project): void {
-  state.history.begin(state.project)
+function replaceProject(project: Project, label = ''): void {
+  begin(label)
   state.project = project
   state.history.commit(project)
   projectReplaced()
@@ -1932,7 +2214,7 @@ async function exportProject(): Promise<void> {
 function loadProjectText(content: string): boolean {
   try {
     const loaded = normalizeProject(JSON.parse(content))
-    state.history.begin(state.project)
+    begin()
     state.project = loaded
     state.history.commit(loaded)
     state.history.clear()
@@ -2100,6 +2382,26 @@ function bindButtons(): void {
   element('play-exit').addEventListener('click', () => play.stop())
   undoButton.addEventListener('click', () => undo())
   redoButton.addEventListener('click', () => redo())
+  // The list of steps, on the arrow that undoes them: a right click opens it and
+  // any line takes that step and the ones after it back.
+  undoButton.addEventListener('contextmenu', (event) => {
+    event.preventDefault()
+    const steps = state.history.list
+    if (!steps.length) return
+    const items: MenuItem[] = steps
+      .map((step, index) => ({ step, index }))
+      .slice(-10)
+      .reverse()
+      .map(({ step, index }) => ({
+        label: step.label || t('A change'),
+        hint:
+          index === steps.length - 1
+            ? t('Take this one back')
+            : t('Take this one and the ones after it back'),
+        run: () => undoTo(index)
+      }))
+    openContextMenu({ x: event.clientX, y: event.clientY }, items, t('The last steps'))
+  })
 
   // On the web there is no application menu: the hamburger holds the actions
   // Electron sends through lazyMenu. In Electron the button stays hidden.
@@ -2137,14 +2439,16 @@ function bindButtons(): void {
   gameName.addEventListener('input', () => {
     const name = gameName.value.trim() || 'My game'
     if (name === state.project.name) return
-    state.history.begin(state.project)
+    begin()
     state.project.name = name.slice(0, 60)
     state.history.commit(state.project)
     scheduleSave()
   })
 }
 
-function undo(): void {
+/** Puts the maker back to a step of the history, whatever it was. */
+function undo(quiet = false): void {
+  const what = state.history.undoLabel
   const previous = state.history.undo(state.project)
   if (!previous) return
   state.project = previous
@@ -2160,9 +2464,24 @@ function undo(): void {
   if (isDialogOpen('talk-overlay')) buildTalk(state.project, talkHandlers)
   if (isDialogOpen('trame-overlay')) buildTrame(state.project)
   scheduleSave()
+  // The program says what it took back, so the step is not a leap of faith.
+  if (!quiet) showToast(what ? t('Undone: {what}', { what }) : t('Undone.'))
+}
+
+/** Takes back several steps at once, from the list of the undo button. */
+function undoTo(index: number): void {
+  const target = Math.max(0, Math.min(index, state.history.steps - 1))
+  const what = state.history.list[target]?.label ?? ''
+  let left = state.history.steps - target
+  while (left > 0 && state.history.canUndo) {
+    left -= 1
+    undo(true)
+  }
+  showToast(what ? t('Back to before: {what}', { what }) : t('Steps taken back.'))
 }
 
 function redo(): void {
+  const what = state.history.redoLabel
   const next = state.history.redo(state.project)
   if (!next) return
   state.project = next
@@ -2178,13 +2497,14 @@ function redo(): void {
   if (isDialogOpen('talk-overlay')) buildTalk(state.project, talkHandlers)
   if (isDialogOpen('trame-overlay')) buildTrame(state.project)
   scheduleSave()
+  showToast(what ? t('Redone: {what}', { what }) : t('Redone.'))
 }
 
 /** What the panel of the first project does when it is answered. */
 function firstRunHandlers(): WelcomeHandlers {
   return {
     create(project) {
-      replaceProject(project)
+      replaceProject(project, t('Opened {name}', { name: project.name }))
       showToast(t('{name} is a new project.', { name: project.name }))
     },
     template(templateId, name) {
@@ -2195,7 +2515,7 @@ function firstRunHandlers(): WelcomeHandlers {
       // the template keeps its own name.
       const typed = name.trim()
       if (typed && typed !== createEmptyProject().name) project.name = typed
-      replaceProject(project)
+      replaceProject(project, t('Opened {name}', { name: project.name }))
       showToast(t('{name} is open.', { name: project.name }))
     }
   }
@@ -2221,7 +2541,7 @@ function onMenu(action: MenuAction): void {
   else if (action === 'import-project') void importProject()
   else if (action === 'new-project') openFirstPanel(false)
   else if (action === 'example-village') {
-    replaceProject(createStarterProject())
+    replaceProject(createStarterProject(), t('Opened the lazy village'))
     showToast(t('The lazy village is open.'))
   }
   else if (action === 'about') void showAbout()
@@ -2311,6 +2631,16 @@ function bindKeys(): void {
     if (control && event.key.toLowerCase() === 'y') {
       event.preventDefault()
       redo()
+      return
+    }
+    if (control && event.key.toLowerCase() === 'c') {
+      event.preventDefault()
+      handlers.copySelection()
+      return
+    }
+    if (control && event.key.toLowerCase() === 'v') {
+      event.preventDefault()
+      handlers.pasteSelection()
       return
     }
     if (control && event.key === '0') {
@@ -2405,6 +2735,7 @@ function bindKeys(): void {
     else if (event.key === 'p' || event.key === 'P') handlers.pickPortal(state.portalKind)
     else if (event.key === 'z' || event.key === 'Z') handlers.setTool('zone')
     else if (event.key === 'e' || event.key === 'E') handlers.setTool('erase')
+    else if (event.key === 'm' || event.key === 'M') handlers.setTool('select')
     else if (event.key === 'Escape') {
       if (isDialogOpen('steps-overlay')) closeCharacterSteps()
       else if (isDialogOpen('trame-overlay')) closeStoryMap()
@@ -2514,6 +2845,7 @@ async function boot(): Promise<void> {
     selectedZoneId: null,
     assetFilter: '',
     recent: [],
+    clipboard: null,
     history: new History()
   }
 
@@ -2562,7 +2894,7 @@ async function boot(): Promise<void> {
         editor.requestDraw()
         return
       }
-      state.history.begin(state.project)
+      begin(t('Placed {name}', { name: t(CHARACTERS[kind].name) }))
       const created = placeCharacter(state.project, kind, cell.col, cell.row, state.sheet)
       select(created.id)
       state.history.commit(state.project)
@@ -2586,7 +2918,7 @@ async function boot(): Promise<void> {
         editor.requestDraw()
         return
       }
-      state.history.begin(state.project)
+      begin(t('Stamped a building'))
       stampBuilding(state.project, presetId, cell.col, cell.row)
       state.history.commit(state.project)
       state.selectedId = null
@@ -2602,47 +2934,7 @@ async function boot(): Promise<void> {
       state.portalStart = cell
       editor.requestDraw()
     },
-    openPortalWizard: (cell) => {
-      openPortalWizard(state.project, cell, state.portalKind, {
-        create(portal) {
-          state.history.begin(state.project)
-          const created: Portal = { ...portal, id: nextPortalId(state.project) }
-          here(state.project).portals.push(created)
-          state.history.commit(state.project)
-          state.selectedPortalId = created.id
-          state.selectedId = null
-          state.portalStart = null
-          closePortalWizard()
-          closeDialog('portal-overlay')
-          renderCardNow()
-          syncPanels()
-          scheduleSave()
-          editor.requestDraw()
-        },
-        cancel() {
-          state.portalStart = null
-          closePortalWizard()
-          closeDialog('portal-overlay')
-          editor.requestDraw()
-        },
-        buildInside() {
-          const project = state.project
-          state.history.begin(project)
-          const spot = buildInsideScene(
-            project,
-            state.portalStart ?? { col: 0, row: 0 },
-            t('The deck')
-          )
-          if (!spot) return null
-          state.history.commit(project)
-          buildWorld(state.project, worldHandlers)
-          syncPanels()
-          scheduleSave()
-          editor.requestDraw()
-          return spot
-        }
-      })
-    },
+    openPortalWizard: (cell) => openPortalWizardAt(cell),
     selectedPortalId: () => state.selectedPortalId,
     selectPortal: (id) => selectPortal(id),
     selectedId: () => state.selectedId,
@@ -2660,7 +2952,7 @@ async function boot(): Promise<void> {
         showToast(t('{count} zones is the most a scene holds.', { count: MAX_ZONES }))
         return
       }
-      state.history.begin(state.project)
+      begin(t('Marked a zone'))
       const created = addZone(state.project, from, to)
       if (!created) {
         state.history.commit(state.project)
@@ -2701,7 +2993,7 @@ async function boot(): Promise<void> {
         t('The map')
       )
     },
-    begin: () => state.history.begin(state.project),
+    begin: () => begin(toolLabel(state.tool)),
     end: () => {
       if (state.history.commit(state.project)) {
         syncPanels()
@@ -2711,6 +3003,10 @@ async function boot(): Promise<void> {
     },
     changed: () => {
       syncStatus()
+      // The card of a rectangle grows as the rectangle does. The card of a
+      // character is not rebuilt on every painted cell: it has nothing to say
+      // about paint.
+      if (state.tool === 'select') renderCardNow()
       scheduleSave()
     },
     cursor: (col, row) => {
@@ -2752,12 +3048,13 @@ async function boot(): Promise<void> {
   placesSelect.addEventListener('change', () => switchPlace(placesSelect.value))
   element('scene-window-close').addEventListener('click', () => closeDialog('scene-overlay'))
   element('place-add').addEventListener('click', () => addPlace())
+  element('place-copy').addEventListener('click', () => duplicateCurrentPlace())
   const placeName = element<HTMLInputElement>('place-name')
   placeName.addEventListener('change', () => {
     const place = here(state.project)
     const name = placeName.value.trim().slice(0, 40) || place.name
     if (name === place.name) return
-    state.history.begin(state.project)
+    begin()
     place.name = name
     state.history.commit(state.project)
     syncPlaces()

@@ -3193,6 +3193,77 @@ button.start-row:focus-visible {
   display: none;
 }
 
+/* --------------------------- a word in the words --------------------------- */
+/*
+ * The field of the story map, and the list of the lines it finds: a maker who
+ * wants to change what the mage says about the key should not have to open every
+ * conversation in the world.
+ */
+.trame-find {
+  flex: 1 1 220px;
+  min-width: 160px;
+}
+
+.trame-hits {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trame-hits li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.trame-hits .who {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.trame-hit {
+  padding: 4px 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  text-align: left;
+}
+
+.trame-hit:hover {
+  border-color: var(--mint);
+}
+
+/* ------------------------------- next steps -------------------------------- */
+/*
+ * One line above the status bar: what the project itself says is missing, with
+ * the button that fixes it. Nothing here is a tour or a character; it is the
+ * shortest path between "I opened the program" and "something happens".
+ */
+.next-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  align-items: center;
+  padding: 6px 14px;
+  background: var(--panel-2);
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.next-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.next-label {
+  color: var(--muted);
+}
+
 /* ------------------------------ the checks badge --------------------------- */
 /*
  * A number in the header, where the eye already is: a problem found by the
@@ -3372,6 +3443,33 @@ input[type='search']::-webkit-search-cancel-button {
      which a finger has. */
   .hint {
     display: none;
+  }
+
+  /* A finger is not a pointer: the shelves are a grid of targets with room
+     between them, not eight-pixel faces to aim at. */
+  .characters {
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 8px;
+  }
+
+  .characters .character canvas,
+  .characters .character img {
+    width: 44px;
+    height: 58px;
+  }
+
+  .tiles {
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  }
+
+  /* The card of a thing scrolls; the name of the thing stays where the eye is. */
+  .inspector #card > h2,
+  .inspector #card > h3 {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 4px 0;
+    background: var(--panel);
   }
 }
 

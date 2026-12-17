@@ -25,9 +25,10 @@ import {
 import { portalImage, tileImage, tileVariantAt } from '../../shared/art'
 import { canStamp, doorOffset, findBuilding } from '../../shared/buildings'
 import { gateHolds, type Gate } from '../../shared/game'
+import { boxOf, type Box } from '../../shared/region'
 import { drawCharacterSprite } from '../../shared/render'
 
-export type Tool = 'brush' | 'fill' | 'character' | 'portal' | 'zone' | 'stamp' | 'erase'
+export type Tool = 'brush' | 'fill' | 'character' | 'portal' | 'zone' | 'stamp' | 'erase' | 'select'
 
 /** Everything the canvas needs to ask the rest of the app. */
 export interface EditorHost {
@@ -84,7 +85,10 @@ export class MapEditor {
   private offsetX = 0
   private offsetY = 0
   private hover: Cell | null = null
-  private dragging: 'paint' | 'pan' | 'character' | 'zone' | 'pinch' | null = null
+  private dragging: 'paint' | 'pan' | 'character' | 'zone' | 'pinch' | 'select' | null = null
+  /** The two corners of the selection in hand: the block copy and paste works on. */
+  private selectionFrom: Cell | null = null
+  private selectionTo: Cell | null = null
   /** The two corners of the area being dragged on the map, if any. */
   private zoneFrom: Cell | null = null
   private zoneTo: Cell | null = null
@@ -366,6 +370,22 @@ export class MapEditor {
       ctx.strokeRect(col * TILE_SIZE, row * TILE_SIZE, cols * TILE_SIZE, rows * TILE_SIZE)
     }
 
+    const box = this.selection
+    if (box) {
+      ctx.fillStyle = 'rgba(126, 200, 160, 0.14)'
+      ctx.fillRect(box.col * TILE_SIZE, box.row * TILE_SIZE, box.cols * TILE_SIZE, box.rows * TILE_SIZE)
+      ctx.strokeStyle = '#7ec8a0'
+      ctx.lineWidth = 2 / this.zoom
+      ctx.setLineDash([6 / this.zoom, 4 / this.zoom])
+      ctx.strokeRect(
+        box.col * TILE_SIZE,
+        box.row * TILE_SIZE,
+        box.cols * TILE_SIZE,
+        box.rows * TILE_SIZE
+      )
+      ctx.setLineDash([])
+    }
+
     // The first click of a portal: where you go in.
     const start = this.host.portalStart()
     if (start) {
@@ -558,6 +578,18 @@ export class MapEditor {
       return
     }
 
+    // The rectangle of cells a copy works on. A single click marks one cell,
+    // which is also the corner a block is pasted at.
+    if (this.host.tool() === 'select') {
+      if (event.button !== 0) return
+      this.selectionFrom = cell
+      this.selectionTo = cell
+      this.dragging = 'select'
+      this.host.changed()
+      this.requestDraw()
+      return
+    }
+
     // The eraser tool: the same stroke the right button makes, for the fingers
     // that have no right button.
     if (this.host.tool() === 'erase') {
@@ -669,6 +701,15 @@ export class MapEditor {
       return
     }
 
+    if (this.dragging === 'select' && this.selectionFrom) {
+      if (inMap(here(project).map, this.hover.col, this.hover.row)) {
+        this.selectionTo = { col: this.hover.col, row: this.hover.row }
+        this.host.changed()
+        this.requestDraw()
+      }
+      return
+    }
+
     if (this.dragging === 'character' && this.draggingId) {
       if (inMap(here(project).map, this.hover.col, this.hover.row)) {
         if (moveCharacter(project, this.draggingId, this.hover.col, this.hover.row)) {
@@ -772,6 +813,27 @@ export class MapEditor {
 
   // ------------------------------ keyboard cursor ------------------------------
 
+  /** The rectangle of cells in hand, or null when nothing is selected. */
+  get selection(): Box | null {
+    if (!this.selectionFrom || !this.selectionTo) return null
+    const box = boxOf(here(this.host.project()), this.selectionFrom, this.selectionTo)
+    return box.cols > 0 && box.rows > 0 ? box : null
+  }
+
+  /** Forgets the selection: another scene, or a paste that is done with it. */
+  clearSelection(): void {
+    this.selectionFrom = null
+    this.selectionTo = null
+    this.requestDraw()
+  }
+
+  /** Puts a selection on the map from outside, e.g. right after a paste. */
+  setSelection(from: Cell, to: Cell): void {
+    this.selectionFrom = from
+    this.selectionTo = to
+    this.requestDraw()
+  }
+
   get cursor(): Cell | null {
     return this.keyboardCell
   }
@@ -841,6 +903,19 @@ export class MapEditor {
   /** Places the picked character, or picks the one already standing there. */
   placeOrSelect(col: number, row: number): void {
     const project = this.host.project()
+    // The Select tool from the keyboard: Enter marks the corner of a block, and
+    // the arrows can then carry the rectangle to its opposite corner.
+    if (this.host.tool() === 'select') {
+      if (!this.selectionFrom) {
+        this.selectionFrom = { col, row }
+        this.selectionTo = { col, row }
+      } else {
+        this.selectionTo = { col, row }
+      }
+      this.host.changed()
+      this.requestDraw()
+      return
+    }
     if (this.host.tool() === 'zone') {
       const zone = zoneAt(project, col, row)
       if (zone) {

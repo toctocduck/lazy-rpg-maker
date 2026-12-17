@@ -198,31 +198,61 @@ function emptyState(who: Character): HTMLElement {
   )
   const start = button('primary', t('Write the conversation'))
   start.dataset.act = 'new-talk'
-  start.addEventListener('click', () => {
-    change(() => {
-      const project = current()
-      if (!project) return
-      const id = nextTalkId(project)
-      who.conversationId = id
-      const lines = who.lines.slice(0, MAX_NODE_LINES)
-      project.conversations.push({
-        id,
-        ownerId: who.id,
-        chainId: null,
-        nodes: [
-          {
-            id: 'n1',
-            lines: lines.length ? [...lines] : [''],
-            choices: [],
-            next: null
-          }
-        ]
-      })
-      openNode = 'n1'
-    })
-  })
+  start.addEventListener('click', () => startTalk(who, 'lines'))
   box.append(start)
+
+  // Two shapes to start from: the one a person reads, and the one where the
+  // player answers. They are structure, not story: every line is still written
+  // by the maker.
+  box.append(make('p', 'muted small-text', t('Or start from a shape:')))
+  const shapes = make('div', 'row')
+  const twoLines = button('ghost small', t('Two lines'))
+  twoLines.dataset.act = 'talk-two-lines'
+  twoLines.title = t('One node, two lines, no answers.')
+  twoLines.addEventListener('click', () => startTalk(who, 'lines'))
+  const question = button('ghost small', t('A question, two answers'))
+  question.dataset.act = 'talk-question'
+  question.title = t('One question, two answers, and a line under each answer.')
+  question.addEventListener('click', () => startTalk(who, 'question'))
+  shapes.append(twoLines, question)
+  box.append(shapes)
   return box
+}
+
+/** Writes the first version of a conversation: plain lines, or a question. */
+function startTalk(who: Character, shape: 'lines' | 'question'): void {
+  change(() => {
+    const project = current()
+    if (!project) return
+    const id = nextTalkId(project)
+    who.conversationId = id
+    const lines = who.lines.slice(0, MAX_NODE_LINES)
+    const first: DialogueNode = {
+      id: 'n1',
+      lines: lines.length ? [...lines] : [''],
+      choices: [],
+      next: null
+    }
+    if (shape === 'question') {
+      first.choices = [
+        { id: 'c1', text: t('Yes.'), when: { mode: 'all', tests: [] }, effects: [], to: 'n2', once: false },
+        { id: 'c2', text: t('No.'), when: { mode: 'all', tests: [] }, effects: [], to: 'n3', once: false }
+      ]
+    }
+    const nodes: DialogueNode[] = [first]
+    if (shape === 'question') {
+      for (const [index, nodeId] of ['n2', 'n3'].entries()) {
+        nodes.push({
+          id: nodeId,
+          lines: [index === 0 ? t('Good.') : t('As you like.')],
+          choices: [],
+          next: null
+        })
+      }
+    }
+    project.conversations.push({ id, ownerId: who.id, chainId: null, nodes })
+    openNode = 'n1'
+  })
 }
 
 function nextTalkId(project: Project): string {

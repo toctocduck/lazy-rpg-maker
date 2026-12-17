@@ -45,6 +45,7 @@ import { gateEditor } from './conditions'
 import { canWearDoll, type Doll } from '../../shared/doll'
 import { t } from '../../shared/i18n'
 import { buildDollEditor } from './doll-editor'
+import type { Box, Region } from '../../shared/region'
 import type { Tool } from './editor'
 
 export interface PanelHandlers {
@@ -72,6 +73,12 @@ export interface PanelHandlers {
   setBattleScene(id: string, sceneId: string | null): void
   setFighter(id: string, value: boolean): void
   removeSelected(): void
+  /** Keeps a copy of the rectangle the Select tool has marked. */
+  copySelection(): void
+  /** Puts the copy down with its corner on the marked cell. */
+  pasteSelection(): void
+  /** Empties the rectangle: grass, and nobody standing on it. */
+  clearSelection(): void
   /** What a chest, a crate or a gem gives the first time it is opened. */
   setGives(id: string, gives: Gift | null): void
   /** The hours a gift takes to come back: zero for a thing that gives once. */
@@ -1185,6 +1192,61 @@ export function renderSheetCard(
   remove.addEventListener('click', () => handlers.removeSheet(sheet.id))
   row.append(copy, remove)
   container.append(row)
+}
+
+/**
+ * The card of a rectangle of cells: how big it is, the three things a block of
+ * map is for, and what the copy holds. It stands in place of the card of a
+ * character while the Select tool is the one in hand.
+ */
+export function renderSelection(
+  container: HTMLElement,
+  box: Box | null,
+  clipboard: Region | null,
+  handlers: PanelHandlers
+): void {
+  container.replaceChildren()
+  const title = document.createElement('h2')
+  title.className = 'card-title'
+  title.textContent = t('Selection')
+  container.append(title)
+
+  if (!box) {
+    note(container, t('Drag a rectangle on the map, or click a cell to mark the corner a block goes to.'))
+  } else {
+    note(
+      container,
+      box.cols === 1 && box.rows === 1
+        ? t('One cell, at {col}, {row}.', { col: box.col, row: box.row })
+        : t('{cols} × {rows} cells, from {col}, {row}.', {
+            cols: box.cols,
+            rows: box.rows,
+            col: box.col,
+            row: box.row
+          })
+    )
+    const row = document.createElement('div')
+    row.className = 'row'
+    const copy = button('ghost small', t('Copy'))
+    copy.dataset.act = 'copy-selection'
+    copy.addEventListener('click', () => handlers.copySelection())
+    const paste = button('ghost small', t('Paste here'))
+    paste.dataset.act = 'paste-selection'
+    paste.disabled = clipboard === null
+    paste.addEventListener('click', () => handlers.pasteSelection())
+    const clear = button('ghost small danger', t('Delete'))
+    clear.dataset.act = 'clear-selection'
+    clear.addEventListener('click', () => handlers.clearSelection())
+    row.append(copy, paste, clear)
+    container.append(row)
+  }
+
+  note(
+    container,
+    clipboard
+      ? t('The copy holds {cols} × {rows} cells.', { cols: clipboard.cols, rows: clipboard.rows })
+      : t('Nothing copied yet. Ctrl+C copies, Ctrl+V pastes, Delete empties the rectangle.')
+  )
 }
 
 export function renderCard(
