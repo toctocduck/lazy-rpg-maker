@@ -16,7 +16,7 @@ import {
   type Project,
   type Quest
 } from '../src/shared/doc'
-import { parseQuestLine, questRepair } from '../src/shared/quest-line'
+import { parseQuestLine, questRepair, sentenceOf } from '../src/shared/quest-line'
 import { createProjectOfSize } from '../src/shared/starter-world'
 
 function world(): Project {
@@ -270,6 +270,32 @@ describe('one line, read as an errand', () => {
     expect(ask('Porta 3 funghi a Nonna -> 1 anello -> 2 monete').problems.length).toBe(1)
     // A line with a problem makes no errand at all: half a quest is worse.
     expect(ask('Porta 3 sassi a Nonna').quest).toBeNull()
+  })
+
+  it('makes one sentence of the kind picked and the words after it', () => {
+    // The list of errands and the field beside it are one thing: what comes out
+    // is the sentence the parser already reads.
+    expect(sentenceOf('find', '3 mushrooms')).toBe('Find 3 mushrooms')
+    expect(sentenceOf('fetch', '3 mushrooms to Nonna -> 10 coins')).toBe(
+      'Bring 3 mushrooms to Nonna -> 10 coins'
+    )
+    expect(sentenceOf('talk', 'Nonna')).toBe('Talk to Nonna')
+    // A sentence that brings its own verb keeps it: a pasted line, or one typed
+    // in Italian, is read and not corrected.
+    expect(sentenceOf('fetch', 'Bring 1 Old key to Mage')).toBe('Bring 1 Old key to Mage')
+    expect(sentenceOf('fetch', 'Porta 3 funghi a Nonna -> 10 monete')).toBe(
+      'Porta 3 funghi a Nonna -> 10 monete'
+    )
+    expect(sentenceOf('find', 'Raccogli 3 funghi')).toBe('Raccogli 3 funghi')
+    // Nothing typed is nothing to read.
+    expect(sentenceOf('find', '   ')).toBe('')
+  })
+
+  it('reads the sentence the list and the field make into the kind picked', () => {
+    const { project, cat } = kitchen()
+    const find = parseQuestLine(sentenceOf('find', '2 Funghi'), project, cat)
+    expect(find.quest?.kind).toBe('find')
+    expect(find.quest?.count).toBe(2)
   })
 
   it('says it in the language of the workshop, and shows a line it reads', () => {

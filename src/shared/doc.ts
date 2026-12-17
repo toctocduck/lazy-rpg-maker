@@ -1168,6 +1168,11 @@ export type QuestTarget = 'character' | 'item' | 'cell'
 
 export interface QuestKindInfo {
   name: string
+  /**
+   * The one word the list of errands offers, which is also the verb the line
+   * understands: the shortest name for the kind, not the sentence about it.
+   */
+  verb: string
   pitch: string
   target: QuestTarget
   /** True when the things are handed over at the end (fetch). */
@@ -1181,30 +1186,35 @@ export interface QuestKindInfo {
 export const QUEST_KINDS: Record<QuestKind, QuestKindInfo> = {
   talk: {
     name: 'Talk to somebody',
+    verb: 'Talk to',
     pitch: 'Find a person and speak to them, then come back and say so.',
     target: 'character',
     handsOver: false
   },
   fetch: {
     name: 'Bring something to somebody',
+    verb: 'Bring',
     pitch: 'Collect a number of things and hand them over, and they leave the bag.',
     target: 'item',
     handsOver: true
   },
   find: {
     name: 'Find something',
+    verb: 'Find',
     pitch: 'The hero only has to have it: no errand, no handing back.',
     target: 'item',
     handsOver: false
   },
   visit: {
     name: 'Reach a place',
+    verb: 'Reach',
     pitch: 'Walk to a cell of the map, then come back and tell them.',
     target: 'cell',
     handsOver: false
   },
   fight: {
     name: 'Beat somebody',
+    verb: 'Beat',
     pitch: 'A foe with a battle scene: play the scene, then report back.',
     target: 'character',
     handsOver: false

@@ -29,9 +29,10 @@ people and its doors, an undo that says what it is about to take back — and Ct
 one field that reaches a scene, a thing to place, a rule or a command without
 leaving the one you are on.
 
-An errand is a sentence: *Bring 3 mushrooms to Nonna -> 10 coins*. The line is read
-as it is typed — whatever it cannot find, it offers to make on the spot — and the
-same checks the **Checks** button runs say whether the errand can be finished.
+An errand is a list and a sentence: pick *Bring*, write *3 mushrooms to Nonna -> 10
+coins*. The line is read as it is typed — whatever it cannot find, it offers to make
+on the spot — and the same checks the **Checks** button runs say whether the errand
+can be finished.
 
 ![The errands, written in one line](screenshots/quests.png)
 

@@ -153,6 +153,28 @@ const questOk =
   JSON.parse(afterQuest).cards === 2 &&
   JSON.parse(afterQuest).saved === 2
 
+// The list of errands: five kinds, the delivery first, and the words after it
+// make the sentence of that kind.
+const kinds = await page.evaluate(() =>
+  [...document.querySelectorAll('#quest-body .triple select option')].map((one) => one.textContent)
+)
+console.log('kinds:', JSON.stringify(kinds))
+await page.selectOption('#quest-body .triple select', 'find')
+await page.fill('#quest-body .triple input', '1 Potion -> 3 Gold')
+await page.waitForTimeout(300)
+const findState = await page.evaluate(() =>
+  document.querySelector('#quest-body .quest-preview .small-text:not(.error):not(.muted)')
+    ?.textContent ?? ''
+)
+console.log('findState:', findState)
+const kindsOk =
+  kinds.length === 5 &&
+  kinds[0] === 'Bring' &&
+  kinds.includes('Find') &&
+  /^Find something/.test(findState) &&
+  /3 G/.test(findState)
+await page.selectOption('#quest-body .triple select', 'fetch')
+
 // The shortest way: one line, read as it is typed, made with Enter.
 const lineSel = '#quest-body .triple input'
 await page.fill(lineSel, 'Bring 1 Potion to Mage -> 3 Gold')
@@ -188,6 +210,7 @@ console.log('lineState:', JSON.stringify(lineState, null, 2))
 console.log('afterLine:', JSON.stringify(afterLine))
 console.log('refused:', JSON.stringify(refused))
 const lineOk =
+  kindsOk &&
   lineHasFocus &&
   speaksEnglish &&
   lineState.ready &&

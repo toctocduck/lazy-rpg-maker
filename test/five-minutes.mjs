@@ -94,7 +94,7 @@ await click('#start-new', 'New project')
 // The errand, in one line: the mushrooms, the coins and Nonna are made from the
 // sentence itself, where the words are, so the Bag tab is never opened.
 await click('#quests', 'the Quests tab')
-await typeInto('#quest-body .triple input', 'Porta 3 funghi a Nonna -> 10 monete', 'the errand line')
+await typeInto('#quest-body .triple input', '3 mushrooms to Nonna -> 10 coins', 'the rest of the errand')
 const lineProblems = await page.evaluate(() =>
   [...document.querySelectorAll('#quest-body .quest-preview .error')].map((one) => one.textContent)
 )

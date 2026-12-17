@@ -128,7 +128,8 @@ import {
   defaultQuestLines,
   defaultQuestName,
   parseQuestLine,
-  questRepair
+  questRepair,
+  sentenceOf
 } from '../../shared/quest-line'
 import { aiLink, transitionOptions, transitionName } from './panels'
 import { closeContextMenu } from './menu'
@@ -3386,6 +3387,31 @@ function rewardName(project: Project, reward: QuestReward | null): string {
  */
 let questLineText = ''
 
+/** The kind the list of errands shows, remembered across the rebuilds. */
+let questVerb: QuestKind = 'fetch'
+
+/**
+ * The kinds in the order the list offers them: the delivery first, because that
+ * is the errand most worlds have, then the rest of the catalogue.
+ */
+const QUEST_VERB_ORDER: QuestKind[] = ['fetch', 'find', 'talk', 'fight', 'visit']
+
+/** The example the field shows, in the words of the kind chosen. */
+function restExample(kind: QuestKind): string {
+  switch (kind) {
+    case 'fetch':
+      return t('3 mushrooms to Nonna -> 10 coins')
+    case 'find':
+      return t('3 mushrooms -> 10 coins')
+    case 'talk':
+      return t('Nonna -> 10 coins')
+    case 'fight':
+      return t('the goblin -> 10 coins')
+    default:
+      return t('4, 7 -> 10 coins')
+  }
+}
+
 export function buildQuests(project: Project, handlers: QuestHandlers): void {
   const body = el('quest-body')
   body.replaceChildren()
@@ -3401,24 +3427,39 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
     )
   )
 
-  // One line, read as it is typed: the shortest way to the errand most worlds
-  // have. It says what it could not place instead of guessing, and what the
-  // errand it did place would become.
+  // The kind is a list and the rest is a sentence: nobody has to remember that
+  // "find" and "raccogli" are errands, and the two together are the line the
+  // parser reads — it says what it could not place instead of guessing, and what
+  // the errand it did place would become.
+  const verbPick = selectOf(
+    QUEST_VERB_ORDER.map((kind) => ({ value: kind, label: t(QUEST_KINDS[kind].verb) })),
+    questVerb
+  )
+  verbPick.id = 'quest-verb'
+  verbPick.addEventListener('change', () => {
+    questVerb = verbPick.value as QuestKind
+    lineInput.placeholder = restExample(questVerb)
+    readIt()
+    lineInput.focus()
+  })
   const lineInput = textInput(questLineText)
-  lineInput.placeholder = t('Bring 3 mushrooms to Nonna -> 10 coins')
+  lineInput.id = 'quest-line'
+  lineInput.placeholder = restExample(questVerb)
   const preview = make('div', 'quest-preview')
   const makeIt = button('primary small', t('Make it'))
 
+  const sentence = (): string => sentenceOf(questVerb, lineInput.value)
+
   const readIt = (): void => {
     preview.replaceChildren()
-    const typed = lineInput.value
-    if (!typed.trim()) {
+    const typed = sentence()
+    if (!typed) {
       preview.append(
         make(
           'p',
           'muted small-text',
           t(
-            'Bring 3 mushrooms to Nonna -> 10 coins. Bring, find, talk to, beat: then what, how many, and to whom.'
+            'Pick the kind, then write the rest: how many, what, and to whom. After -> what the hero walks away with.'
           )
         )
       )
@@ -3484,7 +3525,7 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
 
   const makeFromLine = (): void => {
     if (makeIt.disabled) return
-    const read = parseQuestLine(lineInput.value, project, freeGiverId(project))
+    const read = parseQuestLine(sentence(), project, freeGiverId(project))
     if (!read.quest) return
     questLineText = ''
     lineInput.value = ''
@@ -3502,8 +3543,10 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
   })
   makeIt.addEventListener('click', makeFromLine)
 
+  const verbField = field(t('An errand'), verbPick)
+  verbField.classList.add('narrow')
   const lineRow = make('div', 'triple')
-  lineRow.append(field(t('An errand in one line'), lineInput), makeIt)
+  lineRow.append(verbField, field(t('The rest of the sentence'), lineInput), makeIt)
   body.append(lineRow, preview)
   readIt()
 

@@ -147,7 +147,7 @@ it needs two of them, and those are the two on the bar under the title:
 | On the bar | What it is for |
 | --- | --- |
 | **Scene** | the map in hand: the canvas, the palette of grounds and assets, the card of what is selected |
-| **Quests** | the errands of the world, the line that writes one — with the cursor already in it — and the panel behind it |
+| **Quests** | the errands of the world, the list and the line that write one — with the cursor already in the line — and the panel behind it |
 | **More** | one button that opens the rest |
 
 Everything else lives behind **More**, unchanged and reachable in two clicks:
@@ -653,23 +653,27 @@ cannot end up in every autosave.
 *Quests* lists the errands of the world with their three speeches, editable in
 place. A new one is made in two ways, and both of them end with the same errand.
 
-**In one line.** The field at the top of the tab reads a sentence as it is typed:
+**In one line.** The top of the tab is a list and a field that together read one
+sentence as it is typed: the list is the verb, the field is everything after it.
 
 ```
-Bring 3 mushrooms to Nonna -> 10 coins
+Bring    |  3 mushrooms to Nonna -> 10 coins
 ```
 
-The verb is the kind — *bring*, *find*, *talk to*, *beat* — the number is how
-many, and what follows the arrow is what the hero walks away with: some coins, or
-an item. The line under it says what the sentence means before Enter makes it, and
-every word it could not place is said in plain words: an item this world does not
-have, a person who does not live here, two people with the same name, money turned
-off. Nothing is guessed.
+The list is the kind — *Bring*, *Find*, *Talk to*, *Beat*, *Reach* — and it writes
+the first word for you. The field is the rest: how many, what, and to whom, then
+the arrow and what the hero walks away with, some coins or an item. The line under
+them says what the sentence means before Enter makes it, and every word it could
+not place is said in plain words: an item this world does not have, a person who
+does not live here, two people with the same name, money turned off. Nothing is
+guessed.
 
-The same sentence in Italian is read the same way and makes the same errand:
-*porta*, *raccogli*, *parla con*, *uccidi*, with *a* or *al* before the person. That
-is a tolerance of the parser, not a second way of working: every window says
-*bring*.
+What you write wins over what you pick: a field that already opens with a verb is
+read as it stands and the list is left alone, so a finished sentence pasted from
+somewhere else makes the errand all the same. That is also how the same errand in
+Italian is read: *porta*, *raccogli*, *parla con*, *uccidi*, with *a* or *al*
+before the person. That is a tolerance of the parser, not a second way of working:
+every window says *bring*.
 
 **In the panel.** `+ New quest` opens one screen: the five archetypes are buttons
 at the top, who gives it and what it is about are the two answers it waits for,

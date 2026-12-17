@@ -14,6 +14,7 @@
 
 import {
   CHARACTERS,
+  QUEST_KINDS,
   nameOf,
   nextQuestId,
   validateQuest,
@@ -281,6 +282,23 @@ export function defaultQuestLines(project: Project, quest: Quest): QuestLines {
         done: [thanks]
       }
   }
+}
+
+/**
+ * The sentence a verb and the words after it make: what the list of errands and
+ * the field beside it hand to the parser.
+ *
+ * What the maker typed wins over what the list says. A pasted sentence keeps the
+ * verb it was written with, and so does an Italian one — the line is read, not
+ * corrected.
+ */
+export function sentenceOf(kind: QuestKind, rest: string): string {
+  const text = rest.replace(/\s+/g, ' ').trim()
+  if (!text) return ''
+  const low = text.toLowerCase()
+  const spelled = VERBS.some((one) => low === one.word || low.startsWith(`${one.word} `))
+  if (spelled) return text
+  return `${t(QUEST_KINDS[kind].verb)} ${text}`
 }
 
 /**

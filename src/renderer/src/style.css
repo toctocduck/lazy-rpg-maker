@@ -1030,6 +1030,12 @@ button.danger.small {
   align-items: flex-end;
 }
 
+/* The box that only holds a list of few words: it takes what it needs and
+   leaves the room to the field beside it. */
+.field.narrow {
+  flex: 0 0 140px;
+}
+
 .scene-body {
   display: grid;
   grid-template-columns: 190px minmax(0, 1fr);

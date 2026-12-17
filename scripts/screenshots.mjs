@@ -77,9 +77,10 @@ const editor = await shot('editor.png')
 // The errands: one line, and the errand it already says it will make. The line
 // names things this village has — the key the chest gives, the mage, gold — so
 // the picture shows a sentence the program agreed with, not a complaint.
-const line = 'Bring 1 Old key to Mage -> 20 Gold'
+const line = '1 Old key to Mage -> 20 Gold'
 await page.click('#quests')
 await page.waitForTimeout(500)
+await page.selectOption('#quest-body .triple select', 'fetch')
 await page.fill('#quest-body .triple input', line)
 await page.evaluate(() =>
   document
