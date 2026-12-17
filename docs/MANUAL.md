@@ -564,7 +564,7 @@ Thirteen, and they are not all the same sort of thing:
 | **Cave**, **tunnel** | a way in, with its own art and timing |
 | **Elevator** | a way in, slower, with a fade |
 | **Teleport circle** | a way in; the only kind that may land in the map it stands in |
-| **Edge of the map** | a path into another scene: it leaves at the border and comes back in through the opposite border, at the same distance along it |
+| **Edge of the map** | a path into another scene: it leaves at the border and comes back in through the opposite border, at the same distance along it. It is drawn as an arrow and nothing else, so the ground shows through |
 | **Train**, **ferry**, **bus**, **taxi** | transport only: you step in, the trip happens as a line on the black, you step out |
 | **Ship** | a place as well as a way in: it opens into a scene of its own, with the cabins as doors inside it |
 
@@ -603,6 +603,12 @@ facing inwards, whatever the two scenes' sizes are.
 The wizard writes that end for you and offers the scenes of the project. If the
 cell is a wall or a lake, the end slides along the same border to the nearest cell
 the hero can stand on.
+
+A path is not painted on the ground: the cell keeps the grass, the road or the
+water it already had, and on top of it sits an arrow pointing off the map — up,
+down, left or right, whichever border is nearest. So the same portal reads right
+on sand and on grass, and there is no colour to choose and no direction to set:
+put it down and the arrow already points the way out.
 
 While the hero is a few pixels from an edge portal, a small blinking arrow shows
 which border is a way out.

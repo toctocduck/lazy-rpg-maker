@@ -1759,7 +1759,7 @@ export function characterImage(
 // One drawing per way of leaving a place. They are floor pieces: the hero walks
 // over them, so they cannot be tall or they would cover the hero's head.
 
-type PortalDrawing = (ctx: Ctx, frame: number) => void
+type PortalDrawing = (ctx: Ctx, frame: number, direction: Direction) => void
 
 /** A dark threshold with a timber frame: the bottom of a doorway. */
 function drawDoorPortal(ctx: Ctx, frame: number): void {
@@ -1837,25 +1837,48 @@ function drawTeleportPortal(ctx: Ctx, frame: number): void {
 }
 
 /** A worn path that runs off the edge of the picture. */
-function drawEdgePortal(ctx: Ctx, _frame: number): void {
-  // A trail on the ground. It does not point anywhere by itself, on purpose:
-  // an edge can be on any side, so the blinking arrow says which way is out.
-  // The middle stays plain, because the arrow is drawn on top of it.
-  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.sand)
-  for (const [x, y] of [
-    [2, 2],
-    [6, 1],
-    [12, 2],
-    [14, 6],
-    [1, 7],
-    [13, 12],
-    [3, 14],
-    [9, 14]
-  ]) {
-    px(ctx, x, y, P.sandDark)
+/**
+ * The edge of the map: an arrow, and nothing under it. A way out of a scene is the
+ * edge of the scene, so painting sand under it said something false about the
+ * ground the maker painted — the lawn, the road, the shore stay what they are, and
+ * the arrow is the only thing drawn. It points the way the hero leaves, which is
+ * decided by the side the portal sits on.
+ */
+function drawEdgePortal(ctx: Ctx, _frame: number, direction: Direction): void {
+  drawEdgeArrow(ctx, direction)
+}
+
+/** One row of the arrow, laid across the direction it points at. */
+function arrowRow(
+  ctx: Ctx,
+  direction: Direction,
+  along: number,
+  width: number,
+  colour: string
+): void {
+  const across = Math.round(ART_TILE / 2 - width / 2)
+  const far = ART_TILE - 1 - along
+  if (direction === 'up') rect(ctx, across, along, width, 1, colour)
+  else if (direction === 'down') rect(ctx, across, far, width, 1, colour)
+  else if (direction === 'left') rect(ctx, along, across, 1, width, colour)
+  else rect(ctx, far, across, 1, width, colour)
+}
+
+/**
+ * The arrow of a way out, in ink with a cream body: the rim is what makes it read
+ * on grass, sand, stone and water alike, and the four sides are four drawings so
+ * the pixels stay square instead of being turned by the canvas.
+ */
+function drawEdgeArrow(ctx: Ctx, direction: Direction): void {
+  const head = [2, 4, 6, 8]
+  for (const [step, width] of head.entries()) {
+    arrowRow(ctx, direction, 3 + step, width, P.ink)
+    if (width > 2) arrowRow(ctx, direction, 3 + step, width - 2, P.cream)
   }
-  px(ctx, 4, 3, P.sandLit)
-  px(ctx, 11, 13, P.sandLit)
+  for (let along = 3 + head.length; along < ART_TILE - 3; along++) {
+    arrowRow(ctx, direction, along, 4, P.ink)
+    arrowRow(ctx, direction, along, 2, P.cream)
+  }
 }
 
 /** A carriage waiting at the platform, its wheels turning. */
@@ -1959,15 +1982,22 @@ export function portalFrame(kind: PortalKind, now: number): number {
 }
 
 /** The drawing of a portal on the floor. */
-export function portalImage(kind: PortalKind, frame = 0): HTMLCanvasElement {
+export function portalImage(
+  kind: PortalKind,
+  frame = 0,
+  direction: Direction = 'up'
+): HTMLCanvasElement {
   const count = PORTAL_FRAMES[kind] ?? 1
   const safe = count <= 1 ? 0 : frame % count
-  const key = `${kind}-${safe}`
+  // The edge of the map is the one drawing that turns: the arrow says which side
+  // the way out is on, so the cache keeps the four of them apart. Every other way
+  // out is the same drawing whatever the portal does.
+  const key = kind === 'edge' ? `${kind}-${safe}-${direction}` : `${kind}-${safe}`
   const cached = portalCache.get(key)
   if (cached) return cached
   const { canvas, ctx } = canvasOf(ART_TILE, ART_TILE)
   const draw = PORTAL_DRAWINGS[kind] ?? drawDoorPortal
-  draw(ctx, safe)
+  draw(ctx, safe, direction)
   portalCache.set(key, canvas)
   return canvas
 }

@@ -14,6 +14,7 @@ import {
   isAnimated,
   moveCharacter,
   portalAt,
+  portalExitDirection,
   removePortal,
   setTile,
   tileAt,
@@ -267,7 +268,10 @@ export class MapEditor {
     }
 
     for (const portal of here(project).portals) {
-      ctx.drawImage(portalImage(portal.kind, 0), portal.col * TILE_SIZE, portal.row * TILE_SIZE)
+      // A way out of the picture is an arrow over the ground the maker painted, and
+      // it points out of the scene: the side it sits on is what aims it.
+      const image = portalImage(portal.kind, 0, portalExitDirection(project, portal))
+      ctx.drawImage(image, portal.col * TILE_SIZE, portal.row * TILE_SIZE)
     }
 
     const ordered = [...here(project).characters].sort((a, b) => a.y - b.y)

@@ -37,6 +37,7 @@ import {
   type Zone,
   ZONE_INKS
 } from '../../shared/doc'
+import { portalExitDirection } from '../../shared/doc'
 import { BUILDING_PRESETS } from '../../shared/buildings'
 import { ART_TILE, CHARACTER_HEIGHT, characterImage, portalImage, tileImage } from '../../shared/art'
 import { shapeFor } from '../../shared/assets'
@@ -1101,7 +1102,8 @@ function renderPortalCard(
     container,
     (() => {
       const canvas = smallCanvas(ART_TILE, ART_TILE)
-      canvas.getContext('2d')?.drawImage(portalImage(portal.kind, 0), 0, 0)
+      const arrow = portalExitDirection(project, portal)
+      canvas.getContext('2d')?.drawImage(portalImage(portal.kind, 0, arrow), 0, 0)
       return canvas
     })(),
     t(PORTALS[portal.kind].name)

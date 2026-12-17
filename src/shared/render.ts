@@ -651,6 +651,10 @@ function drawPortals(
     ) {
       continue
     }
+    // A way out of the picture is the picture itself: the ground the maker painted
+    // stays under the hero's feet, and the arrow that blinks when the hero comes
+    // near says there is somewhere else this way. Nothing to draw here.
+    if (portal.kind === 'edge') continue
     const frame = portalFrame(portal.kind, now)
     const image = portalImage(portal.kind, frame)
     ctx.drawImage(image, portal.col * TILE_SIZE, portal.row * TILE_SIZE)

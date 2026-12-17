@@ -2470,9 +2470,18 @@ export function isWaterAt(
   return TILES[tileAt(place.map, col, row)]?.name === 'Water'
 }
 
-/** Which way a path leaves the picture, at an edge portal: out of the scene. */
-export function portalExitDirection(project: Project, portal: Portal): Direction {
-  return sideDirection(edgeSideOf(mapBox(here(project).map), portal.col, portal.row))
+/**
+ * Which way a path leaves the picture, at an edge portal: out of the scene, on the
+ * side the portal sits nearest to. The place is the scene in hand, or the one the
+ * portal is being read in — the map of a place nobody is standing in has an edge
+ * of its own.
+ */
+export function portalExitDirection(
+  project: Project,
+  portal: Portal,
+  place: Place = here(project)
+): Direction {
+  return sideDirection(edgeSideOf(mapBox(place.map), portal.col, portal.row))
 }
 
 export function findHero(project: Project): Character | null {

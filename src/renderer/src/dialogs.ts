@@ -111,6 +111,7 @@ import {
   type LockField,
   type RuleLock
 } from '../../shared/doc'
+import { portalExitDirection } from '../../shared/doc'
 import { RULE_PRESETS } from '../../shared/presets'
 import { AI_SITES, DEFAULT_AI } from '../../shared/ai'
 import { combatDemo } from './combat-demo'
@@ -523,7 +524,10 @@ function mapView(project: Project, place: Place): HTMLCanvasElement {
     }
   }
   for (const portal of place.portals) {
-    ctx.drawImage(portalImage(portal.kind, 0), portal.col * ART_TILE, head + portal.row * ART_TILE)
+    // The arrow of a way out points out of the scene, so the picture of the place
+    // shows which side of it the road leaves from.
+    const image = portalImage(portal.kind, 0, portalExitDirection(project, portal, place))
+    ctx.drawImage(image, portal.col * ART_TILE, head + portal.row * ART_TILE)
   }
   // Lower people last, the way the game itself stacks them.
   const standing = [...place.characters].sort((a, b) => a.y - b.y)

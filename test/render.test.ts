@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_DOLL } from '../src/shared/doll'
-import { FONT_STYLES, TEXT_SIZES, type Project } from '../src/shared/doc'
+import { FONT_STYLES, TEXT_SIZES, here, type Project } from '../src/shared/doc'
 import { HERO_MOVES, type Fight } from '../src/shared/fight'
 import { createState, type GameState } from '../src/shared/game'
 import {
@@ -47,6 +47,8 @@ interface Sheet {
   boxes: Box[]
   images: Box[]
   lines: Mark[]
+  /** The pictures drawn inside a clip: the world, which the frame crops. */
+  world: Box[]
 }
 
 interface Draft {
@@ -61,7 +63,7 @@ interface Draft {
  * because the world runs on past the edges of the frame and the canvas cuts it.
  */
 function draft(width = 0, height = 0): { canvas: Draft; sheet: Sheet } {
-  const sheet: Sheet = { boxes: [], images: [], lines: [] }
+  const sheet: Sheet = { boxes: [], images: [], lines: [], world: [] }
   const target: Record<string, unknown> = {}
   const canvas: Draft = { width, height, getContext: () => ctx }
   let tx = 0
@@ -124,9 +126,11 @@ function draft(width = 0, height = 0): { canvas: Draft; sheet: Sheet } {
       })
     },
     drawImage: (_image: unknown, ...rest: number[]) => {
-      if (clipped) return
       const [x, y, w, h] = rest.length === 4 ? rest : rest.slice(4)
-      sheet.images.push(at(x, y, w, h))
+      // What is drawn inside the clip is the world, cropped by the frame: kept
+      // apart, because a box outside the frame says nothing about the picture.
+      if (clipped) sheet.world.push(at(x, y, w, h))
+      else sheet.images.push(at(x, y, w, h))
     },
     getImageData: (_x: number, _y: number, w: number, h: number) => ({
       width: Math.max(1, Math.round(w)),
@@ -304,6 +308,39 @@ const SCREENS: { name: string; open: (state: GameState, project: Project) => voi
     }
   }
 ]
+
+/**
+ * How many pictures the frame holds with one portal standing on a cell of this
+ * scene: a door is a drawing on the floor, and the edge of the map is not.
+ */
+function picturesWith(kind: 'door' | 'edge'): number {
+  const { project, state } = world()
+  here(project).portals.push({
+    id: 'g9',
+    kind,
+    col: 5,
+    row: 5,
+    toCol: 0,
+    toRow: 0,
+    toDirection: 'down',
+    transition: 'fade-black',
+    sceneId: null,
+    placeId: null
+  })
+  const options = { cols: FRAME_COLS, rows: FRAME_ROWS, scale: 1, now: 0 }
+  const { canvas, sheet } = draft(sceneWidth(options), sceneHeight(options))
+  drawScene(canvas.getContext(), project, state, options)
+  // What is drawn inside the cut of the map is the world: it counts too.
+  return sheet.images.length + sheet.world.length
+}
+
+describe('a way out of the picture', () => {
+  it('is not painted in the game: the ground stays the ground', () => {
+    // The arrow the hero sees comes when the hero is near, and the cell keeps the
+    // lawn, the road or the shore the maker painted on it.
+    expect(picturesWith('door')).toBe(picturesWith('edge') + 1)
+  })
+})
 
 /** The scene of one screen, drawn at one zoom, with everything it painted. */
 function paint(open: (state: GameState, project: Project) => void, scale: number): Sheet {

@@ -72,12 +72,20 @@ type CharacterImage = (
   step?: number
 ) => Recorded
 
+type PortalImage = (
+  kind: string,
+  frame?: number,
+  direction?: 'down' | 'left' | 'right' | 'up'
+) => Recorded
+
 let characterImage: CharacterImage
+let portalImage: PortalImage
 
 beforeAll(async () => {
   installRecordingCanvas()
   const art = await import('../src/shared/art')
   characterImage = art.characterImage as unknown as CharacterImage
+  portalImage = art.portalImage as unknown as PortalImage
 })
 
 /** The key of a box in one list, and the key the mirrored box takes in the other. */
@@ -114,6 +122,47 @@ describe('a character seen from the two sides', () => {
       // A second call is the same frame, from the cache of the drawings.
       expect(characterImage(kind, 'left', 1)).toBe(first)
     }
+  })
+})
+
+/** How much of the cell a drawing paints, in pixels. */
+function painted(ops: Op[]): number {
+  return ops.reduce((sum, op) => sum + op.w * op.h, 0)
+}
+
+/** The widest box of a drawing: the head of an arrow, on the side it points to. */
+function widest(ops: Op[]): Op {
+  return ops.reduce((one, other) => (other.w * other.h > one.w * one.h ? other : one))
+}
+
+describe('the way out of the picture', () => {
+  it('paints an arrow and no ground under it', () => {
+    const arrow = portalImage('edge')
+    // The ground the maker painted stays visible: a tile of sand under the hero's
+    // feet said something false about the scene.
+    expect(painted(arrow.ops)).toBeLessThan((16 * 16) / 2)
+    expect(arrow.ops.some((one) => one.w >= 16 && one.h >= 16)).toBe(false)
+  })
+
+  it('points out of the map, on the side the portal sits on', () => {
+    const up = widest(portalImage('edge', 0, 'up').ops)
+    const down = widest(portalImage('edge', 0, 'down').ops)
+    const left = widest(portalImage('edge', 0, 'left').ops)
+    const right = widest(portalImage('edge', 0, 'right').ops)
+    expect(up.y).toBeLessThan(8)
+    expect(down.y).toBeGreaterThan(8)
+    expect(left.x).toBeLessThan(8)
+    expect(right.x).toBeGreaterThan(8)
+    // And it stays in the middle of the cell across the way it points.
+    expect(Math.abs(up.x + up.w / 2 - 8)).toBeLessThan(1)
+    expect(Math.abs(left.y + left.h / 2 - 8)).toBeLessThan(1)
+  })
+
+  it('keeps the four arrows apart, and gives the same door back', () => {
+    expect(portalImage('edge', 0, 'up')).not.toBe(portalImage('edge', 0, 'down'))
+    expect(portalImage('edge', 0, 'up')).toBe(portalImage('edge', 0, 'up'))
+    // A door is the same drawing whichever way it is walked through.
+    expect(portalImage('door', 0, 'up')).toBe(portalImage('door', 0, 'left'))
   })
 })
 
