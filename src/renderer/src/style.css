@@ -2615,6 +2615,45 @@ button.start-row:focus-visible {
   background: var(--panel-2);
 }
 
+/* One chapter of the list: a number, a name, and what it says, in that order. */
+.trame-chapter-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.trame-chapter-head input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.trame-number {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* The facts of a chapter are a button: they open the line that wrote them. */
+button.trame-facts {
+  padding: 2px 4px;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.trame-gates {
+  margin: 0;
+  line-height: 1.45;
+}
+
 .trame-colours {
   display: flex;
   gap: 5px;

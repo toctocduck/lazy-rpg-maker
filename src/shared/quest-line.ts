@@ -15,6 +15,7 @@
 import {
   CHARACTERS,
   QUEST_KINDS,
+  loose,
   nameOf,
   nextQuestId,
   validateQuest,
@@ -115,16 +116,6 @@ const ARTICLES = [
   'dei ',
   'delle '
 ]
-
-/** A phrase as the eye reads it: lowercase, one space, no accents. */
-export function loose(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim()
-}
 
 function withoutArticle(text: string): string {
   const low = loose(text)

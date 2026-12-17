@@ -7,7 +7,19 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { here, placeCharacter, type Item, type Project } from '../src/shared/doc'
+import {
+  CHAIN_COLOURS,
+  chapterFacts,
+  chapterLine,
+  chapterNumber,
+  endsOn,
+  here,
+  normalizeProject,
+  placeCharacter,
+  validateChapter,
+  type Item,
+  type Project
+} from '../src/shared/doc'
 import { parseChapterLine } from '../src/shared/chapter'
 import { errandVerbOf } from '../src/shared/quest-line'
 import { createProjectOfSize } from '../src/shared/starter-world'
@@ -143,5 +155,176 @@ describe('the line of one chapter', () => {
     const read = parseChapterLine(project, 'La chiave @ The farm: porta 3 funghi a Nonna')
     expect(read.chapter?.quest?.kind).toBe('fetch')
     expect(read.chapter?.quest?.itemId).toBe('funghi')
+  })
+})
+
+describe('the chapter a name already belongs to', () => {
+  it('finds the chapter it edits instead of making a second one', () => {
+    const { project } = farm()
+    const line = 'The old key @ The farm: count the stars'
+    const first = parseChapterLine(project, line).chapter
+    project.chains.push({ ...first!, id: 'k1', colour: CHAIN_COLOURS[0] })
+
+    const again = parseChapterLine(project, 'the OLD key @ The farm: count the stars')
+
+    expect(again.chapter?.id).toBe('k1')
+    expect(project.chains).toHaveLength(1)
+    expect(validateChapter(project, again.chapter!)).toEqual([])
+  })
+
+  it('ends on the errand this world already has, and does not make a twin', () => {
+    const { project } = farm()
+    project.items.push(item('funghi', 'Mushrooms'))
+    const line = 'The old key @ The farm: bring 3 mushrooms to Nonna'
+    const first = parseChapterLine(project, line).chapter!
+    project.chains.push({ ...first, id: 'k1', colour: CHAIN_COLOURS[0] })
+    project.quests.push({ ...first.quest!, chainId: 'k1' })
+
+    const again = parseChapterLine(project, line).chapter!
+
+    expect(again.link?.id).toBe(first.quest!.id)
+    expect(again.done).toEqual(endsOn(first.quest!.id))
+    expect(again.done.tests).toHaveLength(1)
+  })
+})
+
+describe('the chapter in the file', () => {
+  it('keeps the place, the goal, the people and the gate across a save', () => {
+    const { project, nonna } = farm()
+    const placeId = here(project).id
+    project.quests.push({ id: 'q9', name: 'Three mushrooms', lines: [] } as never)
+    project.chains.push({
+      id: 'k1',
+      name: 'The old key',
+      colour: CHAIN_COLOURS[0],
+      placeId,
+      goal: 'count the stars',
+      cast: [nonna, 'nobody-at-all'],
+      done: endsOn('q9')
+    })
+
+    const kept = normalizeProject(JSON.parse(JSON.stringify(project)) as Project)
+    const one = kept.chains[0]
+
+    expect(one.placeId).toBe(placeId)
+    expect(one.goal).toBe('count the stars')
+    // A person who is not in this world is not part of the chapter that names them.
+    expect(one.cast).toEqual([nonna])
+    expect(one.done?.tests).toEqual([{ kind: 'quest', questId: 'q9', state: 'done' }])
+  })
+
+  it('opens a file written before chapters existed as the threads it had', () => {
+    const { project } = farm()
+    const raw = JSON.parse(JSON.stringify(project)) as Project
+    raw.chains = [{ id: 'k1', name: 'The old key', colour: CHAIN_COLOURS[0] } as never]
+
+    const kept = normalizeProject(raw)
+
+    expect(chapterFacts(kept.chains[0])).toEqual({
+      id: 'k1',
+      name: 'The old key',
+      placeId: null,
+      goal: '',
+      cast: [],
+      done: { mode: 'all', tests: [] }
+    })
+  })
+
+  it('drops the place of a chapter that names a place which is not there', () => {
+    const { project } = farm()
+    const raw = JSON.parse(JSON.stringify(project)) as Project
+    raw.chains = [
+      { id: 'k1', name: 'The old key', colour: CHAIN_COLOURS[0], placeId: 'p404', goal: 'x' } as never
+    ]
+
+    expect(normalizeProject(raw).chains[0].placeId).toBeNull()
+  })
+})
+
+describe('the checks of a chapter', () => {
+  it('says a name twice, in whatever capitals', () => {
+    const { project } = farm()
+    project.chains.push(
+      { id: 'k1', name: 'The old key', colour: CHAIN_COLOURS[0] },
+      { id: 'k2', name: 'the OLD key', colour: CHAIN_COLOURS[1] }
+    )
+
+    const issues = validateChapter(project, chapterFacts(project.chains[0]))
+    expect(issues.map((one) => one.key)).toEqual(['chapter-twice'])
+  })
+
+  it('asks a chapter that asks something for the place it happens in', () => {
+    const { project } = farm()
+    project.chains.push({ id: 'k1', name: 'The old key', colour: CHAIN_COLOURS[0], goal: 'count the stars' })
+
+    const issues = validateChapter(project, chapterFacts(project.chains[0]))
+    expect(issues.map((one) => one.key)).toEqual(['chapter-no-place'])
+  })
+
+  it('asks a chapter that happens somewhere for the sentence it asks', () => {
+    const { project } = farm()
+    project.chains.push({
+      id: 'k1',
+      name: 'The old key',
+      colour: CHAIN_COLOURS[0],
+      placeId: here(project).id
+    })
+
+    expect(validateChapter(project, chapterFacts(project.chains[0])).map((one) => one.key)).toEqual([
+      'chapter-no-goal'
+    ])
+  })
+
+  it('says a chapter that ends on an errand of a chapter further on', () => {
+    const { project } = farm()
+    project.chains.push(
+      { id: 'k1', name: 'The old key', colour: CHAIN_COLOURS[0], done: endsOn('q1') },
+      { id: 'k2', name: 'The long night', colour: CHAIN_COLOURS[1] }
+    )
+    project.quests.push({
+      id: 'q1',
+      name: 'Three mushrooms',
+      kind: 'fetch',
+      giverId: null,
+      targetId: null,
+      itemId: null,
+      count: 0,
+      reward: null,
+      lines: [],
+      chainId: 'k2'
+    } as never)
+
+    const issues = validateChapter(project, chapterFacts(project.chains[0]))
+    expect(issues.map((one) => one.key)).toEqual(['chapter-order'])
+    expect(issues[0].values).toEqual({ name: 'The old key', other: 'Three mushrooms', later: 2 })
+  })
+
+  it('says nothing about a thread that is only a name and a colour', () => {
+    const { project } = farm()
+    project.chains.push({ id: 'k1', name: 'The old key', colour: CHAIN_COLOURS[0] })
+
+    expect(validateChapter(project, chapterFacts(project.chains[0]))).toEqual([])
+  })
+})
+
+describe('a chapter read back into its line', () => {
+  it('writes the same line it was read from', () => {
+    const { project } = farm()
+    const line = 'The old key @ The farm: count the stars'
+    const chapter = parseChapterLine(project, line).chapter!
+
+    expect(chapterLine(project, chapter)).toBe(line)
+  })
+
+  it('is numbered by where it sits in the story, and one not there yet comes last', () => {
+    const { project } = farm()
+    project.chains.push(
+      { id: 'k1', name: 'The old key', colour: CHAIN_COLOURS[0] },
+      { id: 'k2', name: 'The long night', colour: CHAIN_COLOURS[1] }
+    )
+    const draft = parseChapterLine(project, 'A third one: look around').chapter!
+
+    expect(chapterNumber(project, chapterFacts(project.chains[1]))).toBe(2)
+    expect(chapterNumber(project, draft)).toBe(3)
   })
 })

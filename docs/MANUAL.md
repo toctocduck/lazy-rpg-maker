@@ -769,10 +769,42 @@ Pick a card and the panel says what it changes and **who reads it** — every no
 whose gate depends on what this one wrote — with a button that opens the window
 where that card is written.
 
-**Threads** are the plot lines: a name and a colour, nothing else. Conversations,
-errands, scenes and flags wear it, and a piece without one is grey. The nine
-colours stay apart on a dark screen and for an eye that confuses red and green.
-Threads are made, renamed, recoloured and removed in the panel.
+**Chapters** are the plot lines, and the map's own outline of the story. A chapter
+is a name, a colour, the place it happens in, the sentence it asks and the people
+that sentence names — and all of it is written in one line, in the panel of the
+map:
+
+```
+The old key @ The farm: bring 3 mushrooms to Nonna
+```
+
+The name is what comes before the `@`, the place is what comes after it, what the
+chapter asks is what comes after the `:`. The place has to be one of this world's.
+The pane under the line says what the line means before anything is written — the
+chapter number, the place it found, the people it names, the gate it opens with and
+the gate it unlocks — and the four things the checks would say about it. *Make it*
+writes the chapter.
+
+The name is the key of the line: a name this world already has is that chapter
+written again, in its own place in the story and its own colour, while a new name
+adds a chapter at the end. The order of the list is the order of the story, so a
+chapter opens when the one before it ends and there is no second field to keep in
+step.
+
+When the goal opens with the verb of an errand — *bring*, *find*, *talk to*,
+*beat* — the line can make the errand too: **Make it and the errand (2)** writes
+both, and the errand wears the colour of its chapter. A goal that names an errand
+this world already has ends on that one, and no second errand is made. An errand
+made from a chapter is a delivery, because a line that says who receives what has
+said who asks for it; anything else is written in the errands window, where the
+giver is a field.
+
+Everything above is optional, so a file written before chapters existed opens as
+the threads it had: a name and a colour, and nothing said about where or what.
+Whether a chapter is sound is asked in one place, `validateChapter`, and the answer
+is four lines: two chapters with the same name (*error*), a chapter that asks
+something but happens nowhere, a chapter that happens somewhere but asks nothing,
+and a chapter that ends on an errand belonging to a chapter further on.
 
 The field in the bar, **Find a word in the words**, searches every line of the world
 at once: what people say, and what is said in the nodes of every conversation. The
@@ -782,7 +814,7 @@ conversation. Two letters are enough; the search is not a filter of the picture,
 the map stays where it is.
 
 Two filters help in a grown story: **only what changes something** hides the cards
-where nothing happens, and the chips in the bar show or hide a whole thread or a
+where nothing happens, and the chips in the bar show or hide a whole chapter or a
 whole kind of card. **Show what a player could still reach** gives a flag a pretend
 value — *Pretend these flags hold* — and fades every card a player could no longer
 reach.

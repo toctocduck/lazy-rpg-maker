@@ -1737,6 +1737,23 @@ export function issueText(issue: Issue): string {
       return t('The hero can walk on water.')
     case 'zone-twice':
       return t('{second} covers the same cells as {first}, so it never comes up.', issue.values)
+    case 'chapter-twice':
+      return t(
+        'Two chapters are called “{name}”, and the line that writes one finds a chapter by its name.',
+        issue.values
+      )
+    case 'chapter-no-place':
+      return t('“{name}” asks something and happens nowhere: add “@ The storeroom”.', issue.values)
+    case 'chapter-no-goal':
+      return t(
+        '“{name}” happens in {place} and asks nothing: a chapter with no sentence has no end.',
+        issue.values
+      )
+    case 'chapter-order':
+      return t(
+        '“{name}” ends when “{other}” is done, and that errand belongs to chapter {later}: the gate opens after the door.',
+        issue.values
+      )
     case 'walk-outside':
       return t(
         '{name} walks about in {zone} and stands outside it: this one never takes a step.',

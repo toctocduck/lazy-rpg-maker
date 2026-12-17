@@ -35,13 +35,37 @@ value it is born with, and a `name` that is only ever read by a person. The `id`
 what everything else points at, and it never changes when the name does.
 
 Every flag, conversation, quest and scene also carries a `chainId` or `null`: the
-plot line it belongs to. A chain is a name and a colour and nothing more, and a
-`chainId` that names a chain that is not in `chains` is dropped when the file is
-read — a promise about a thread nobody wrote is worse than no thread at all.
+plot line it belongs to. A chain is a name and a colour, and a `chainId` that names
+a chain that is not in `chains` is dropped when the file is read — a promise about
+a thread nobody wrote is worse than no thread at all.
 
 ```json
 "chains": [{ "id": "k1", "name": "The old key", "colour": "#e69f00" }]
 ```
+
+A chain is also a **chapter** of the story, which is the same object with four more
+fields. All four are optional: a file written before chapters existed opens as the
+threads it had, and a field that is not there reads as one that says nothing.
+
+```json
+"chains": [
+  {
+    "id": "k1",
+    "name": "The old key",
+    "colour": "#e69f00",
+    "placeId": "p1",
+    "goal": "bring 3 mushrooms to Nonna",
+    "cast": ["p3"],
+    "done": { "mode": "all", "tests": [{ "kind": "quest", "questId": "q1", "state": "done" }] }
+  }
+]
+```
+
+`placeId` is the scene the chapter happens in, and it is cleared on load when no
+such scene exists; `goal` is the sentence it asks, in the maker's own words; `cast`
+is the people that sentence names, filtered to the characters the world really has;
+and `done` is the gate every other part of the file uses — what has to be true for
+the chapter after this one to open. The order of `chains` is the order of the story.
 
 The colours are a fixed palette of nine (Okabe-Ito, adapted for a dark screen):
 `#e69f00`, `#56b4e9`, `#009e73`, `#f0e442`, `#cc79a7`, `#d55e00`, `#9c8cf0`,

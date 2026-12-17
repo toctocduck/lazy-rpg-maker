@@ -4,7 +4,8 @@
 //
 // It serves the built web renderer — build first, `node scripts/copia-runtime-web.mjs`
 // copies the runtime in — drives it at the size the pictures are read at, and
-// writes screenshots/editor.png, screenshots/quests.png and screenshots/play.png.
+// writes screenshots/editor.png, screenshots/quests.png, screenshots/chapters.png and
+// screenshots/play.png.
 // Nothing here is mocked: the village is the one the button opens, and the errand
 // is read from the one line the picture shows.
 import { createServer } from 'node:http'
@@ -99,6 +100,34 @@ const preview = await page.evaluate(() => ({
 }))
 const quests = await shot('quests.png')
 
+// The chapters: the same world, written as the story it tells. The line names a
+// place this village has and an errand it can make, so the pane under it is a
+// promise and not a complaint.
+await page.click('#more-views')
+await page.waitForTimeout(300)
+await page.evaluate(
+  () =>
+    [...document.querySelectorAll('[data-menu="open"] .context-item')]
+      .find((one) => /Story/i.test(one.textContent))
+      .click()
+)
+await page.waitForTimeout(700)
+const chapterLine = 'The key in the chest @ The village: bring 1 Old key to Mage'
+await page.fill('#trame-chapter-line', chapterLine)
+await page.waitForTimeout(500)
+// The toast said the village opened; the picture is about the line.
+await page.evaluate(() => document.getElementById('toast')?.classList.add('hidden'))
+await page.waitForTimeout(200)
+const chapterRead = await page.evaluate(() => ({
+  rows: [...document.querySelectorAll('#trame-chapter-preview .trame-row')].map((one) => one.textContent),
+  problems: [...document.querySelectorAll('#trame-chapter-preview .trame-problems li')].map(
+    (one) => one.textContent
+  ),
+  cards: document.querySelectorAll('.trame-chapters .trame-chain').length,
+  make: !document.getElementById('trame-chapter-make').disabled
+}))
+const chapters = await shot('chapters.png')
+
 // The game, played: the same village, the errand waiting in the journal. The
 // title asks for a new game, and the press after it is the map's.
 await page.click('#play')
@@ -132,8 +161,10 @@ const play = await shot('play.png')
 
 console.log('line:', line)
 console.log('preview:', JSON.stringify(preview, null, 2))
+console.log('chapterLine:', chapterLine)
+console.log('chapterRead:', JSON.stringify(chapterRead, null, 2))
 console.log('playing:', JSON.stringify(playing))
-console.log('written:', JSON.stringify([editor, quests, play], null, 2))
+console.log('written:', JSON.stringify([editor, quests, chapters, play], null, 2))
 console.log('errors:', errors.length ? errors : 'none')
 
 await browser.close()
@@ -145,6 +176,12 @@ const ok =
   preview.notes === 0 &&
   preview.ready &&
   /20 Gold/.test(preview.text) &&
+  chapterRead.problems.length === 0 &&
+  chapterRead.make &&
+  chapterRead.cards === 2 &&
+  chapterRead.rows.some((row) => row.includes('The village')) &&
+  chapterRead.rows.some((row) => row.includes('opens when')) &&
+  chapterRead.rows.some((row) => row.includes('unlocks')) &&
   playing.open &&
-  [editor, quests, play].every((one) => one.size === '1440x900')
+  [editor, quests, chapters, play].every((one) => one.size === '1440x900')
 process.exit(ok ? 0 : 1)

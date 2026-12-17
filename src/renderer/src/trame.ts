@@ -9,9 +9,15 @@
 import {
   CHAIN_COLOURS,
   nameOf,
+  chapterFacts,
+  chapterLine as sentenceOf,
+  chapterNumber,
+  endsOn,
+  nextChapterId,
   CHAIN_COLOUR_NAMES,
   MAX_CHAINS,
   MAX_CHAIN_NAME,
+  type Chain,
   type FlagValue,
   type Project,
   type Quest,
@@ -34,6 +40,7 @@ import { parseChapterLine } from '../../shared/chapter'
 import { layoutGraph } from '../../shared/graph'
 import { t } from '../../shared/i18n'
 import { QUEST_STATES, conditionWords, questStateLabel } from './conditions'
+import { issueText } from './dialogs'
 
 /** What the window cannot do alone: the history, the file, and the other windows. */
 export interface TrameHandlers {
@@ -482,7 +489,6 @@ function drawSide(): void {
   const node = graph.nodes.find((one) => one.id === selected) ?? null
   if (!node) {
     side.append(chapterPanel())
-    side.append(chainPanel())
     // The pretend values belong to the map, not to the card in hand: they are
     // useful the moment the mode is on, with nothing selected.
     if (whatIf) side.append(whatIfPanel())
@@ -689,14 +695,20 @@ function askedQuests(): Quest[] {
 }
 
 /**
- * A chapter, written in one line: the name, the place after an `@`, and what it
- * asks after a `:`. The pane under the line says what the line means — the place
- * it found, the people it names, the errand it would make — and nothing is
- * written yet: a chapter has no body to be saved in until the threads carry one.
+ * The chapters of the world, written in one line each.
+ *
+ * A chapter is a chain with four more things said about it: the place, the
+ * sentence it asks, the people in it, and the gate that ends it — which is also
+ * the gate that opens the next one, because the order of the list is the order of
+ * the story. One field writes them: the name in the line is how it finds the
+ * chapter it rewrites, so making and editing are the same gesture.
  */
 function chapterPanel(): HTMLElement {
   const box = make('div', 'trame-chapter')
   box.append(make('h3', '', t('Chapters')))
+  if (!project) return box
+  const world = project
+
   // A textarea, because a sentence does not fit in the narrow column of the map
   // and cutting it in the middle of a word is how a line stops being readable.
   const line = make('textarea')
@@ -705,15 +717,194 @@ function chapterPanel(): HTMLElement {
   line.value = chapterLine
   line.placeholder = t('The old key @ The farm: bring 3 mushrooms to Nonna')
   line.dataset.field = 'A chapter in one line'
+
   const preview = make('div', 'trame-chapter-preview')
   preview.id = 'trame-chapter-preview'
+
+  const buttons = make('div', 'row')
+  const makeIt = button('primary small', t('Make it'))
+  makeIt.id = 'trame-chapter-make'
+  const makeBoth = button('ghost small', t('Make it and the errand (2)'))
+  makeBoth.id = 'trame-chapter-make-both'
+  buttons.append(makeIt, makeBoth)
+
+  /**
+   * Writes the chapter, and the errand with it when the maker asked for both.
+   * Both are one step of history: undo takes them back together, because a
+   * chapter that ends on an errand nobody wrote is half a promise.
+   */
+  const write = (andErrand: boolean): void => {
+    const draft = parseChapterLine(world, chapterLine).chapter
+    if (!draft) return
+    if (!draft.id && world.chains.length >= MAX_CHAINS) return
+    // The field is emptied before the window is drawn again: the chapter it just
+    // wrote is in the list now, and a line left in the field reads as unsaved.
+    chapterLine = ''
+    change(() => {
+      const existing = draft.id ? world.chains.find((one) => one.id === draft.id) ?? null : null
+      const target: Chain = existing ?? {
+        id: nextChapterId(world),
+        name: draft.name,
+        colour: CHAIN_COLOURS[world.chains.length % CHAIN_COLOURS.length]
+      }
+      target.name = draft.name
+      target.placeId = draft.placeId
+      target.goal = draft.goal
+      target.cast = [...draft.cast]
+      let done = draft.done
+      if (draft.quest && !draft.link) {
+        // The errand belongs to the chapter that asked for it: one colour on the
+        // map, and the gate of the chapter after reads its end. A chapter written
+        // alone ends on nothing yet, so it does not name an errand nobody has.
+        if (andErrand) {
+          draft.quest.chainId = target.id
+          world.quests.push(draft.quest)
+          done = endsOn(draft.quest.id)
+        } else {
+          done = { mode: 'all', tests: [] }
+        }
+      }
+      target.done = done
+      if (!existing) world.chains.push(target)
+    })
+  }
+
+  /** What the line means, said under it, and the two buttons it enables. */
+  const fill = (): void => {
+    preview.replaceChildren()
+    const read = parseChapterLine(world, chapterLine)
+    const draft = read.chapter
+    const full = !draft?.id && world.chains.length >= MAX_CHAINS
+    makeIt.disabled = !draft || full
+    const errand = draft && draft.quest && !draft.link && !full ? draft.quest : null
+    makeBoth.hidden = !errand
+    makeBoth.disabled = !errand
+
+    if (!chapterLine.trim()) {
+      preview.append(
+        make(
+          'p',
+          'muted small-text',
+          t('Write it as “The old key @ The farm: bring 3 mushrooms to Nonna”.')
+        )
+      )
+      return
+    }
+    if (!draft) {
+      const list = make('ul', 'trame-problems')
+      for (const problem of read.problems) list.append(make('li', '', problem.text))
+      preview.append(list)
+      return
+    }
+
+    const n = chapterNumber(world, draft)
+    const before = n > 1 ? world.chains[n - 2] ?? null : null
+    const after = world.chains[n] ?? null
+    preview.append(
+      chapterRow(
+        t('This is'),
+        draft.id ? t('chapter {n}, written again', { n }) : t('chapter {n}', { n })
+      )
+    )
+    const place = draft.placeId ? world.places.find((one) => one.id === draft.placeId) : null
+    preview.append(
+      chapterRow(
+        t('Happens in'),
+        place ? place.name : t('Nowhere in particular: add “@ The farm”.')
+      )
+    )
+    preview.append(chapterRow(t('What it asks'), draft.goal))
+    const everybody = world.places.flatMap((one) => one.characters)
+    const names = draft.cast.map((id) => {
+      const who = everybody.find((one) => one.id === id)
+      return who ? nameOf(world, who) : id
+    })
+    preview.append(
+      chapterRow(
+        t('Who is in it'),
+        names.length ? names.join(', ') : t('Nobody yet: the sentence names none.')
+      )
+    )
+    preview.append(
+      chapterRow(
+        t('Opens when'),
+        before
+          ? gateWords(world, before) ||
+              t('at once, and nothing ends “{name}”', { name: before.name })
+          : t('at once: it is the first chapter')
+      )
+    )
+    preview.append(
+      chapterRow(
+        t('Unlocks'),
+        !after
+          ? t('nothing comes after it, yet')
+          : draft.done.tests.length
+            ? t('chapter {n} opens when this is done', { n: n + 1 })
+            : t('chapter {n} opens at once: this one has no end yet', { n: n + 1 })
+      )
+    )
+    if (draft.link) {
+      preview.append(
+        make(
+          'p',
+          'muted small-text',
+          t('It ends with the errand “{name}”, which this world already has.', {
+            name: draft.link.name
+          })
+        )
+      )
+    } else if (errand) {
+      preview.append(
+        make('p', 'muted small-text', t('It would make the errand “{name}”.', { name: errand.name }))
+      )
+    }
+    if (read.errand?.problems.length) {
+      const list = make('ul', 'trame-problems')
+      for (const problem of read.errand.problems) list.append(make('li', '', problem.text))
+      preview.append(list)
+    }
+    if (read.issues.length) {
+      const list = make('ul', 'trame-problems')
+      for (const issue of read.issues) list.append(make('li', '', issueText(issue)))
+      preview.append(list)
+    }
+    if (full) {
+      preview.append(
+        make(
+          'p',
+          'muted small-text',
+          t('Twelve chapters is all the map holds: take one away to write another.')
+        )
+      )
+    }
+  }
+
   line.addEventListener('input', () => {
     chapterLine = line.value
     // Only the pane under the line is rebuilt: the line keeps the cursor.
-    fillChapterPreview(preview)
+    fill()
   })
-  box.append(line, preview)
-  fillChapterPreview(preview)
+  line.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.shiftKey) return
+    event.preventDefault()
+    write(false)
+  })
+  makeIt.addEventListener('click', () => write(false))
+  makeBoth.addEventListener('click', () => write(true))
+
+  box.append(line, preview, buttons)
+
+  if (!world.chains.length) {
+    box.append(
+      make('p', 'muted small-text', t('No chapters yet: the line above makes the first one.'))
+    )
+  } else {
+    const list = make('div', 'trame-chapters')
+    for (const [index, chain] of world.chains.entries()) list.append(chapterCard(world, chain, index))
+    box.append(list)
+  }
+  fill()
   return box
 }
 
@@ -724,143 +915,100 @@ function chapterRow(what: string, said: string): HTMLElement {
   return row
 }
 
-/** What the line means, said under it, and nothing guessed. */
-function fillChapterPreview(box: HTMLElement): void {
-  box.replaceChildren()
-  if (!project) return
-  const world = project
-  const read = parseChapterLine(world, chapterLine)
-  if (!chapterLine.trim()) {
-    box.append(
-      make(
-        'p',
-        'muted small-text',
-        t('Write it as “The old key @ The farm: bring 3 mushrooms to Nonna”.')
-      )
-    )
-    return
-  }
-  if (!read.chapter) {
-    const list = make('ul', 'trame-problems')
-    for (const problem of read.problems) list.append(make('li', '', problem.text))
-    box.append(list)
-    return
-  }
-  const chapter = read.chapter
-  const place = world.places.find((one) => one.id === chapter.placeId) ?? null
-  const everybody = world.places.flatMap((one) => one.characters)
-  const names = chapter.cast.map((id) => {
-    const who = everybody.find((one) => one.id === id)
-    return who ? nameOf(world, who) : id
+/** The gate of a chapter in words, or '' when it has none. */
+function gateWords(world: Project, chapter: Chain): string {
+  return conditionWords(chapterFacts(chapter).done, {
+    flags: world.flags,
+    quests: world.quests
   })
-  box.append(
-    chapterRow(
-      t('Happens in'),
-      place ? place.name : t('Nowhere in particular: add “@ The farm”.')
-    )
-  )
-  box.append(chapterRow(t('What it asks'), chapter.goal))
-  box.append(
-    chapterRow(
-      t('Who is in it'),
-      names.length ? names.join(', ') : t('Nobody yet: the sentence names none.')
-    )
-  )
-  if (chapter.quest) {
-    box.append(
-      make('p', 'muted small-text', t('It would make the errand “{name}”.', { name: chapter.quest.name }))
-    )
-  } else if (read.errand) {
-    // The goal opens with a verb, so it wants to be an errand and cannot be one
-    // yet: the chapter stands, and the pane says what the errand is missing.
-    const list = make('ul', 'trame-problems')
-    for (const problem of read.errand.problems) list.append(make('li', '', problem.text))
-    box.append(list)
-  }
-  box.append(
-    make(
-      'p',
-      'muted small-text',
-      t('Nothing is written yet: this pane only says what the line means.')
-    )
-  )
 }
 
-/** The chains of the world: the only thing this window writes by itself. */
-function chainPanel(): HTMLElement {
-  const box = make('div', 'trame-chains')
-  box.append(make('h3', '', t('The threads')))
-  box.append(
-    make(
-      'p',
-      'muted small-text',
-      t('A thread is a plot line: a name and a colour. Cards take the colour of their thread.')
-    )
+/** Where a chapter happens and what it asks, on one line, for the list. */
+function chapterWords(world: Project, chapter: Chain): string {
+  const facts = chapterFacts(chapter)
+  const place = facts.placeId ? world.places.find((one) => one.id === facts.placeId) : null
+  return `${place ? place.name : t('nowhere yet')} · ${facts.goal || t('asks nothing yet')}`
+}
+
+/** One chapter of the list: its number, its name, what it says, its colour. */
+function chapterCard(world: Project, chain: Chain, index: number): HTMLElement {
+  const card = make('div', 'trame-chain')
+  const head = make('div', 'trame-chapter-head')
+  head.append(make('span', 'trame-number', String(index + 1)))
+
+  const name = make('input')
+  name.type = 'text'
+  name.value = chain.name
+  name.maxLength = MAX_CHAIN_NAME
+  name.dataset.field = 'The name of the chapter'
+  name.addEventListener('change', () =>
+    change(() => {
+      chain.name = name.value.trim() || chain.id
+    })
   )
-  if (!project) return box
-  const world = project
-  for (const chain of world.chains) {
-    const row = make('div', 'trame-chain')
-    const name = make('input')
-    name.type = 'text'
-    name.value = chain.name
-    name.maxLength = MAX_CHAIN_NAME
-    name.dataset.field = 'The name of the thread'
-    name.addEventListener('change', () =>
-      change(() => {
-        chain.name = name.value.trim() || chain.id
-      })
-    )
-    const colours = make('div', 'trame-colours')
-    for (const colour of CHAIN_COLOURS) {
-      const dot = button(`trame-dot${colour === chain.colour ? ' on' : ''}`, '')
-      dot.style.background = colour
-      dot.title = t(CHAIN_COLOUR_NAMES[colour])
-      dot.setAttribute('aria-label', t(CHAIN_COLOUR_NAMES[colour]))
-      dot.addEventListener('click', () =>
-        change(() => {
-          chain.colour = colour
-        })
-      )
-      colours.append(dot)
-    }
-    const cut = button('tiny danger', '×')
-    cut.title = t('Remove this thread')
-    cut.addEventListener('click', () =>
-      change(() => {
-        const gone = chain.id
-        world.chains = world.chains.filter((one) => one.id !== gone)
-        for (const talk of world.conversations) if (talk.chainId === gone) talk.chainId = null
-        for (const flag of world.flags) if (flag.chainId === gone) flag.chainId = null
-        for (const quest of world.quests) if (quest.chainId === gone) quest.chainId = null
-        for (const scene of world.scenes) if (scene.chainId === gone) scene.chainId = null
-      })
-    )
-    row.append(name, colours, cut)
-    box.append(row)
-  }
-  if (world.chains.length < MAX_CHAINS) {
-    const add = button('ghost small', t('Add a thread'))
-    add.dataset.act = 'add-chain'
-    add.addEventListener('click', () =>
-      change(() => {
-        let number = world.chains.length + 1
-        while (world.chains.some((one) => one.id === `k${number}`)) number += 1
-        world.chains.push({
-          id: `k${number}`,
-          name: t('Thread {n}', { n: number }),
-          colour: CHAIN_COLOURS[world.chains.length % CHAIN_COLOURS.length]
-        })
-      })
-    )
-    box.append(add)
-  }
-  box.append(
-    make(
-      'p',
-      'muted small-text',
-      t('Pick a card to see what it changes, and to put it in a thread.')
-    )
+
+  const cut = button('tiny danger', '×')
+  cut.title = t('Remove this chapter')
+  cut.dataset.act = 'remove-chapter'
+  cut.addEventListener('click', () =>
+    change(() => {
+      const gone = chain.id
+      world.chains = world.chains.filter((one) => one.id !== gone)
+      for (const talk of world.conversations) if (talk.chainId === gone) talk.chainId = null
+      for (const flag of world.flags) if (flag.chainId === gone) flag.chainId = null
+      for (const quest of world.quests) if (quest.chainId === gone) quest.chainId = null
+      for (const scene of world.scenes) if (scene.chainId === gone) scene.chainId = null
+    })
   )
-  return box
+  head.append(name, cut)
+
+  // The facts are the way back into the field: a chapter is written in one line,
+  // and the line is where it is read again.
+  const facts = button('link small trame-facts', chapterWords(world, chain))
+  facts.dataset.act = 'edit-chapter'
+  facts.title = t('Write this chapter again')
+  facts.addEventListener('click', () => {
+    chapterLine = chapterLineOf(world, chain)
+    draw()
+  })
+
+  const before = index > 0 ? world.chains[index - 1] : null
+  const opens = before
+    ? gateWords(world, before) || t('at once, and nothing ends “{name}”', { name: before.name })
+    : t('at once: it is the first chapter')
+  const gates = make(
+    'p',
+    'muted small-text trame-gates',
+    t('opens when {words} · unlocks {after}', {
+      words: opens,
+      after:
+        index + 1 >= world.chains.length
+          ? t('nothing, yet')
+          : gateWords(world, chain)
+            ? t('chapter {n} opens when this is done', { n: index + 2 })
+            : t('chapter {n} opens at once: this one has no end yet', { n: index + 2 })
+    })
+  )
+
+  const colours = make('div', 'trame-colours')
+  for (const colour of CHAIN_COLOURS) {
+    const dot = button(`trame-dot${colour === chain.colour ? ' on' : ''}`, '')
+    dot.style.background = colour
+    dot.title = t(CHAIN_COLOUR_NAMES[colour])
+    dot.setAttribute('aria-label', t(CHAIN_COLOUR_NAMES[colour]))
+    dot.addEventListener('click', () =>
+      change(() => {
+        chain.colour = colour
+      })
+    )
+    colours.append(dot)
+  }
+
+  card.append(head, facts, gates, colours)
+  return card
+}
+
+/** The line that writes this chapter again, place and all. */
+function chapterLineOf(world: Project, chain: Chain): string {
+  return sentenceOf(world, chapterFacts(chain))
 }

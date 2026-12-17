@@ -301,14 +301,114 @@ console.log('chapterWrongPlace:', JSON.stringify(chapterWrongPlace, null, 2))
 const chapterOk =
   chapterEmpty.length > 0 &&
   chapterRead.view &&
-  chapterRead.rows.length === 3 &&
+  chapterRead.rows.length === 6 &&
+  chapterRead.rows.some((row) => row.includes('This ischapter 1')) &&
   chapterRead.rows.some((row) => row.includes('The village')) &&
   chapterRead.rows.some((row) => row.includes('bring 3 mushrooms to Nonna')) &&
   chapterRead.rows.some((row) => row.includes('Who is in it')) &&
+  // A chapter that is written again keeps its place in the story, so the gate it
+  // opens with is the one of the chapter before it: the first one opens at once.
+  chapterRead.rows.some((row) => row.includes('at once: it is the first chapter')) &&
+  chapterRead.rows.some((row) => row.includes('Unlocks')) &&
   chapterWrongPlace.rows === 0 &&
   chapterWrongPlace.problems.length === 1 &&
   /cellar/i.test(chapterWrongPlace.problems[0]) &&
   chapterWrongPlace.problems[0].includes('The village')
+
+// A line that reads well is a chapter: one click writes it, and it is in the file
+// before the next draw. The name is the key, so the same name written again is
+// the same chapter said differently, not a second one beside it.
+await page.fill('#trame-chapter-line', 'The old key @ The village: bring 3 mushrooms to Nonna')
+await page.waitForTimeout(300)
+const chapterButtons = JSON.parse(
+  await page.evaluate(`JSON.stringify({
+    make: !document.getElementById('trame-chapter-make').disabled,
+    errand: !document.getElementById('trame-chapter-make-both').hidden
+  })`)
+)
+await page.evaluate(`document.getElementById('trame-chapter-make').click()`)
+await page.waitForTimeout(600)
+const chapterWritten = JSON.parse(
+  await page.evaluate(`JSON.stringify({
+    chains: JSON.parse(window.localStorage.getItem('lazyrpg.autosave') || '{}').chains ?? [],
+    numbers: [...document.querySelectorAll('.trame-chapters .trame-number')].map((one) => one.textContent),
+    names: [...document.querySelectorAll('.trame-chapter-head input')].map((one) => one.value),
+    facts: [...document.querySelectorAll('.trame-facts')].map((one) => one.textContent),
+    gates: [...document.querySelectorAll('.trame-gates')].map((one) => one.textContent),
+    line: document.getElementById('trame-chapter-line')?.value ?? ''
+  })`)
+)
+// A name the world already has is that chapter written again, not a second one
+// beside it: the field edits a thread that was there before chapters existed.
+await page.fill('#trame-chapter-line', 'The old key @ The village: count the stars')
+await page.waitForTimeout(300)
+await page.evaluate(`document.getElementById('trame-chapter-make').click()`)
+await page.waitForTimeout(600)
+const chapterAgain = JSON.parse(
+  await page.evaluate(`JSON.stringify({
+    chains: JSON.parse(window.localStorage.getItem('lazyrpg.autosave') || '{}').chains ?? [],
+    facts: [...document.querySelectorAll('.trame-facts')].map((one) => one.textContent)
+  })`)
+)
+// And a name the world does not have is a chapter it gains, at the end of the
+// story, in the next colour of the palette. Its goal is an errand this world does
+// not have yet, so the second button writes the chapter and the errand together.
+await page.fill('#trame-chapter-line', 'The new gate @ The village: bring 1 Potion to the farmer')
+await page.waitForTimeout(300)
+const chapterErrand = JSON.parse(
+  await page.evaluate(`JSON.stringify({
+    errand: !document.getElementById('trame-chapter-make-both').hidden,
+    text: document.getElementById('trame-chapter-preview')?.textContent ?? '',
+    problems: [...document.querySelectorAll('#trame-chapter-preview .trame-problems li')].map((one) => one.textContent)
+  })`)
+)
+await page.evaluate(`document.getElementById('trame-chapter-make-both').click()`)
+await page.waitForTimeout(600)
+const chapterNew = JSON.parse(
+  await page.evaluate(`JSON.stringify({
+    chains: JSON.parse(window.localStorage.getItem('lazyrpg.autosave') || '{}').chains ?? [],
+    quests: JSON.parse(window.localStorage.getItem('lazyrpg.autosave') || '{}').quests ?? [],
+    numbers: [...document.querySelectorAll('.trame-chapters .trame-number')].map((one) => one.textContent),
+    gates: [...document.querySelectorAll('.trame-gates')].map((one) => one.textContent)
+  })`)
+)
+console.log('chapterButtons:', chapterButtons)
+console.log('chapterWritten:', JSON.stringify(chapterWritten, null, 2))
+console.log('chapterAgain:', JSON.stringify(chapterAgain, null, 2))
+console.log('chapterErrand:', JSON.stringify(chapterErrand, null, 2))
+console.log('chapterNew:', JSON.stringify(chapterNew, null, 2))
+const named = (chains, name) => chains.find((one) => one.name === name)
+const made = chapterNew.chains[2]
+const errand = chapterNew.quests.find((one) => one.id === made?.done?.tests?.[0]?.questId)
+const chapterSavedOk =
+  chapterButtons.make &&
+  // The starter world has two chapters already, and both are still there.
+  chapterWritten.chains.length === 2 &&
+  named(chapterWritten.chains, 'The old key')?.goal === 'bring 3 mushrooms to Nonna' &&
+  Boolean(named(chapterWritten.chains, 'The old key')?.placeId) &&
+  chapterWritten.numbers.join() === '1,2' &&
+  chapterWritten.facts.some((one) => one.includes('The village') && one.includes('mushrooms')) &&
+  chapterWritten.gates.length === 2 &&
+  chapterWritten.gates[0].includes('it is the first chapter') &&
+  chapterWritten.gates[0].includes('unlocks chapter 2 opens at once') &&
+  chapterWritten.line === '' &&
+  // The same name again is the same chapter, written differently.
+  chapterAgain.chains.length === 2 &&
+  named(chapterAgain.chains, 'The old key')?.goal === 'count the stars' &&
+  // A new name, and an errand the world did not have: both made in one click.
+  chapterErrand.errand &&
+  chapterErrand.problems.length === 0 &&
+  chapterErrand.text.includes('It would make the errand') &&
+  chapterNew.chains.length === 3 &&
+  made.name === 'The new gate' &&
+  made.goal === 'bring 1 Potion to the farmer' &&
+  made.colour === '#009e73' &&
+  made.done.tests.length === 1 &&
+  made.done.tests[0].kind === 'quest' &&
+  errand?.chainId === 'k3' &&
+  chapterNew.quests.length === 5 &&
+  chapterNew.numbers.join() === '1,2,3' &&
+  chapterNew.gates[2].includes('unlocks nothing, yet')
 
 // Switch to the music view (DOM-only) to prove the tabs work on the web build.
 await page.click('#more-views')
@@ -336,6 +436,7 @@ process.exit(
     lineOk &&
     fixOk &&
     chapterOk &&
+    chapterSavedOk &&
     musicVisible
     ? 0
     : 1

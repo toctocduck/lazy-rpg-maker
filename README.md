@@ -36,6 +36,15 @@ can be finished.
 
 ![The errands, written in one line](screenshots/quests.png)
 
+The story itself is written the same way, one line per chapter: *The key in the chest
+@ The village: bring 1 Old key to Mage*. The place after the `@` is one of your
+scenes and what comes after the `:` is what the chapter asks; the panel says what the
+line means before anything is written, and the name is the key, so a name the world
+already has is that chapter said differently. One more click writes the errand the
+sentence describes, and a chapter opens when the one before it ends.
+
+![The chapters, written in one line](screenshots/chapters.png)
+
 A character has lines, or a whole **conversation** with answers, gates and
 consequences; give a neighbour one of the areas of the map and it **walks about**
 in it, one tile at a time, the way the villagers of the games we grew up in do.

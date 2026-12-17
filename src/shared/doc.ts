@@ -1618,6 +1618,21 @@ export interface Chain {
   name: string
   /** A colour of the fixed palette, kept apart on purpose. */
   colour: string
+  /**
+   * The place the chapter happens in, by id of this world, or null. A chain with
+   * no place is a thread as it always was: a name and a colour.
+   */
+  placeId?: string | null
+  /** What the chapter asks, in the maker's words, or '' when it asks nothing. */
+  goal?: string
+  /** Who is in it, by character id: the people the goal named when it was read. */
+  cast?: string[]
+  /**
+   * What has to be true for the chapter after this one to open. The chapters are
+   * in the order of the list, so this is the end of this one and the gate of the
+   * next, said once.
+   */
+  done?: Condition
 }
 
 /**
@@ -3409,6 +3424,10 @@ export type IssueKey =
   | 'zone-twice'
   | 'zone-card-no-zones'
   | 'walk-outside'
+  | 'chapter-twice'
+  | 'chapter-no-place'
+  | 'chapter-no-goal'
+  | 'chapter-order'
   | 'vehicle-talks'
   | 'vehicle-sinks'
   | 'npc-ridden'
@@ -3523,6 +3542,135 @@ export function validateQuest(project: Project, quest: Quest): Issue[] {
 }
 
 /** Everything that could quietly produce a broken or pointless game. */
+/**
+ * A phrase as the eye reads it: lowercase, one space, no accents. Two names are
+ * the same name when they read the same, and a place a maker typed in a line is
+ * found however it was capitalised.
+ */
+export function loose(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+// ------------------------------ Chapters -------------------------------------
+// A chapter is a chain with four more things said about it: the place it happens
+// in, the sentence it asks, the people in it, and what has to be true for the
+// one after it to open. They are all optional, so a file written before chapters
+// existed opens as the threads it had, and nothing is invented for it.
+
+/** What the map adds to a thread, read from the chain it is. */
+export interface ChapterFacts {
+  /** The id of the chain it is, when it is already in the world. */
+  id?: string
+  /** The name the map shows, and the title of the chapter. */
+  name: string
+  /** Where it happens, or null when it names no place. */
+  placeId: string | null
+  /** What it asks, in the maker's own words. */
+  goal: string
+  /** Who is in it: the people the sentence names, and nobody else. */
+  cast: string[]
+  /** What has to be true for the chapter after this one to open. */
+  done: Condition
+}
+
+/**
+ * The facts of a chapter, read from the chain it is. A thread written before
+ * chapters existed has none of them, and reads as a thread still: name, colour,
+ * and nothing said about where it happens or what it asks.
+ */
+export function chapterFacts(chain: Chain): ChapterFacts {
+  return {
+    id: chain.id,
+    name: chain.name,
+    placeId: chain.placeId ?? null,
+    goal: chain.goal ?? '',
+    cast: chain.cast ? [...chain.cast] : [],
+    done: chain.done ?? { mode: 'all', tests: [] }
+  }
+}
+
+/**
+ * The line that writes this chapter, so a chapter in the list can be opened in
+ * the field that made it and written again. What cannot be said in one line — a
+ * goal that was never written — comes back missing, which is what the field is
+ * there to be told.
+ */
+export function chapterLine(project: Project, chapter: ChapterFacts): string {
+  const place = chapter.placeId ? project.places.find((one) => one.id === chapter.placeId) : null
+  const head = place ? `${chapter.name} @ ${place.name}` : chapter.name
+  return chapter.goal ? `${head}: ${chapter.goal}` : head
+}
+
+/** Where a chapter sits among the chapters of the world: the number a person reads. */
+export function chapterNumber(project: Project, chapter: ChapterFacts): number {
+  const at = chapter.id ? project.chains.findIndex((one) => one.id === chapter.id) : -1
+  return (at >= 0 ? at : project.chains.length) + 1
+}
+
+/** The id a chapter that is being made will take. */
+export function nextChapterId(project: Project): string {
+  let n = project.chains.length + 1
+  while (project.chains.some((one) => one.id === `k${n}`)) n += 1
+  return `k${n}`
+}
+
+/** What a chapter ends on, when it ends on an errand. */
+export function endsOn(questId: string): Condition {
+  return { mode: 'all', tests: [{ kind: 'quest', questId, state: 'done' }] }
+}
+
+/**
+ * Whether a chapter is worth reading, in the words of the checks window.
+ *
+ * This is the one place a chapter is judged: the line that writes one, the window
+ * of the checks that runs over the whole world, and any file that one day brings
+ * chapters from outside pass through here. Nothing is said about a thread that is
+ * only a name and a colour — that is what a thread is, and it is not a mistake.
+ */
+export function validateChapter(project: Project, chapter: ChapterFacts): Issue[] {
+  const issues: Issue[] = []
+  // A name is how the line finds the chapter it edits: two of them is a chapter
+  // nobody can point at.
+  const twins = project.chains.filter(
+    (one) => one.id !== chapter.id && loose(one.name) === loose(chapter.name)
+  )
+  if (twins.length) {
+    issues.push({ level: 'error', key: 'chapter-twice', values: { name: chapter.name } })
+  }
+  if (chapter.goal && !chapter.placeId) {
+    issues.push({ level: 'info', key: 'chapter-no-place', values: { name: chapter.name } })
+  }
+  if (!chapter.goal && chapter.placeId) {
+    const place = project.places.find((one) => one.id === chapter.placeId)
+    issues.push({
+      level: 'info',
+      key: 'chapter-no-goal',
+      values: { name: chapter.name, place: place ? place.name : '' }
+    })
+  }
+  // A chapter that ends on an errand of a chapter further on is a gate that opens
+  // after the door it was meant to open.
+  const index = chapterNumber(project, chapter) - 1
+  for (const test of chapter.done.tests) {
+    if (test.kind !== 'quest') continue
+    const quest = project.quests.find((one) => one.id === test.questId)
+    if (!quest || !quest.chainId) continue
+    const where = project.chains.findIndex((one) => one.id === quest.chainId)
+    if (where <= index) continue
+    issues.push({
+      level: 'info',
+      key: 'chapter-order',
+      values: { name: chapter.name, other: quest.name, later: where + 1 }
+    })
+  }
+  return issues
+}
+
 export function checkProject(project: Project): Issue[] {
   const issues: Issue[] = []
   // The people of every scene, because a fight, an errand or a gate can name
@@ -3740,6 +3888,11 @@ export function checkProject(project: Project): Issue[] {
   // Errands: the ones that cannot be finished, and the ones that talk over each
   // other, are worth knowing about before a player finds out.
   for (const quest of project.quests) issues.push(...validateQuest(project, quest))
+  // A chapter is judged by the same function the line that writes one asks, so
+  // what the map refuses to write is what the checks window would have said.
+  for (const chain of project.chains) {
+    issues.push(...validateChapter(project, chapterFacts(chain)))
+  }
 
   const used = new Set(
     project.places.flatMap((place) => [
@@ -4221,7 +4374,7 @@ function rawIds(data: unknown): Set<string> {
   return ids
 }
 
-function normalizeChains(data: unknown): Chain[] {
+function normalizeChains(data: unknown, gateIds: GateIds): Chain[] {
   if (!Array.isArray(data)) return []
   const chains: Chain[] = []
   const seen = new Set<string>()
@@ -4244,7 +4397,16 @@ function normalizeChains(data: unknown): Chain[] {
       typeof raw.colour === 'string' && (CHAIN_COLOURS as readonly string[]).includes(raw.colour)
         ? raw.colour
         : CHAIN_COLOURS[chains.length % CHAIN_COLOURS.length]
-    chains.push({ id, name, colour })
+    // What the chapter asks, where it happens, who is in it and what ends it.
+    // A file written before chapters existed has none of them, and reads as a
+    // thread: nothing is invented on its behalf.
+    const goal = typeof raw.goal === 'string' ? raw.goal.trim().slice(0, 120) : ''
+    const placeId = typeof raw.placeId === 'string' && raw.placeId.trim() ? raw.placeId.trim() : null
+    const cast = Array.isArray(raw.cast)
+      ? raw.cast.filter((one): one is string => typeof one === 'string' && !!one.trim()).slice(0, 8)
+      : []
+    const done = normalizeCondition(raw.done, gateIds)
+    chains.push({ id, name, colour, placeId, goal, cast, done })
     if (chains.length >= MAX_CHAINS) break
   }
   return chains
@@ -5175,13 +5337,14 @@ function normalizeCoins(data: unknown): Coins {
 /** Turns any data into a valid project. It never fails. */
 export function normalizeProject(data: unknown): Project {
   const raw = (data ?? {}) as Partial<Project> & Record<string, unknown>
-  // The chains come first: a scene, a quest and a talk all name one, and a name
-  // that is not there has to be dropped rather than kept as a promise.
-  const chains = normalizeChains(raw.chains)
-  // The gates of a character are read before the flags and the errands they name
-  // exist (those need the characters). The ids are taken from the raw lists here
-  // and checked against the real ones at the end.
+  // The gates are read before the flags and the errands they name exist (those
+  // need the characters). The ids are taken from the raw lists here and checked
+  // against the real ones at the end.
   const gateIds: GateIds = { flags: rawIds(raw.flags), quests: rawIds(raw.quests) }
+  // The chains come next: a scene, a quest and a talk all name one, a chapter
+  // ends on one of those gates, and a name that is not there has to be dropped
+  // rather than kept as a promise.
+  const chains = normalizeChains(raw.chains, gateIds)
   const assets = normalizeAssets(raw.assets)
   const assetIds = new Set(assets.map((sheet) => sheet.id))
   const pictures = normalizePictures(raw.pictures)
@@ -5257,6 +5420,14 @@ export function normalizeProject(data: unknown): Project {
   for (const place of places) {
     if (place.parentId && !placeIds.has(place.parentId)) place.parentId = null
     if (place.parentId === place.id) place.parentId = null
+  }
+  // A chapter that happens in a place nobody wrote, or names somebody who is not
+  // here, loses that half: a chapter about a stranger is a promise the game
+  // cannot keep, and the line that writes one says so long before this.
+  const knownPeople = new Set(places.flatMap((place) => place.characters.map((who) => who.id)))
+  for (const chain of chains) {
+    if (chain.placeId && !placeIds.has(chain.placeId)) chain.placeId = null
+    if (chain.cast) chain.cast = chain.cast.filter((id) => knownPeople.has(id))
   }
 
   // Without a hero there is nothing to play: one appears in the middle of the
