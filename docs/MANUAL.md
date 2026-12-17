@@ -138,19 +138,34 @@ project: change anything in it.
 
 ## 4. The views
 
-Everything the maker does is a view of the same game, and the bar under the
-title switches between them:
+Everything the maker does is a view of the same game. Making a world and playing
+it needs two of them, and those are the two on the bar under the title:
 
-| View | What it is for |
+| On the bar | What it is for |
 | --- | --- |
 | **Scene** | the map in hand: the canvas, the palette of grounds and assets, the card of what is selected |
-| **Story** | the map of the story: people, answers, flags, errands and scenes as a graph |
+| **Quests** | the errands of the world, the line that writes one and the panel behind it |
+| **More** | one button that opens the rest |
+
+Everything else lives behind **More**, unchanged and reachable in two clicks:
+
+| Behind More | What it is for |
+| --- | --- |
 | **The map** | the scenes on one plane, with the links between them, the scene index and the settings of the scene in hand |
 | **Cutscenes** | the list of scenes — cutscenes and battles — and their steps |
-| **Quests** | the errands of the world and the wizard that makes a new one |
-| **Music** | the tracker and piano roll, the songs of the project |
-| **Rules** | ten tabs of project settings, and the checks |
+| **Story** | the map of the story: people, answers, flags, errands and scenes as a graph |
 | **Bag** | items, coins, the look of the bag |
+| **Rules** | the settings of the world, the modules and the checks |
+| **Music** | the tracker and piano roll, the songs of the project |
+
+A view that lives behind More lights that button up, so the bar still says where
+the maker is. Eight tabs became two and a door, and no function was taken away.
+
+Inside *Rules*, the world begins with four modules off — fights, farming, the
+clock, music — and the first tab says so in four buttons: *Fights: off*,
+*Farming: off*, *The clock: off*, *Music: off*. One click turns one on. A world
+without them is a complete world, which is why they are not part of the bar and
+why nothing asks about them until they are on.
 
 Escape comes back to the scene. The keys of the map belong to the scene: while
 another view is on screen the arrows do nothing. A few jobs still open a window on
@@ -163,7 +178,7 @@ an end.
 **Ctrl+K**, or the magnifier in the header, opens one field over a short list. It
 reaches everything from anywhere, a field with the cursor in it included:
 
-- the eight views;
+- every view, behind More included;
 - every scene, by its code or by its name — `0001`, or `store`;
 - everything the palette can place, and the five buildings;
 - the rules, tab by tab (`rules checks` is two words and a keystroke);
