@@ -1,11 +1,16 @@
-// One line of Italian, read into an errand.
+// One line, read into an errand.
 //
 // Making a quest used to take eleven fields and three screens. The common ones
-// say everything in a sentence — "Porta 3 funghi a Nonna -> 10 monete" — and
+// say everything in a sentence — "Bring 3 mushrooms to Nonna -> 10 coins" — and
 // this is what reads it: no AI, no guessing, a grammar small enough to explain
 // and a problem for every word it could not place. What the line cannot know
 // (is that item in the world? does that person live here?) is asked of
 // validateQuest, the one function the checks window uses too.
+//
+// The verbs the workshop shows are the English ones. The Italian ones are read
+// as well, quietly, because a maker who thinks in it types them without asking:
+// porta, raccogli, parla con, uccidi. Nothing in the windows says so except the
+// manual, and nothing in the windows shows an Italian sentence.
 
 import {
   CHARACTERS,
@@ -51,9 +56,9 @@ export interface QuestLines {
 }
 
 /**
- * The verbs, longest first so that "parlare con" is read before "porta".
- * Accents are not part of the verbs, which keeps the matched length usable as an
- * index into the line the maker typed.
+ * The verbs, in both languages, longest first so that "talk to" is read before
+ * "talk". Accents are not part of the verbs, which keeps the matched length
+ * usable as an index into the line the maker typed.
  */
 const VERBS: Array<{ kind: QuestKind; word: string }> = ([
   { kind: 'talk', word: 'parlare con' },
@@ -74,8 +79,8 @@ const VERBS: Array<{ kind: QuestKind; word: string }> = ([
   { kind: 'find', word: 'raccogli' },
   { kind: 'find', word: 'trovare' },
   { kind: 'find', word: 'trova' },
-  // The workshop speaks English, so the line understands it too. The errands it
-  // makes are the same ones.
+  // English is the language of the workshop, so it is the one the windows show.
+  // The errands either language makes are the same ones.
   { kind: 'talk', word: 'talk to' },
   { kind: 'talk', word: 'speak to' },
   { kind: 'fight', word: 'defeat' },
@@ -279,7 +284,7 @@ export function defaultQuestLines(project: Project, quest: Quest): QuestLines {
 }
 
 /**
- * Reads one line — "Porta 3 funghi a Nonna -> 10 monete" — into an errand.
+ * Reads one line — "Bring 3 mushrooms to Nonna -> 10 coins" — into an errand.
  *
  * `giverId` is who the maker opened the panel on: it is who asks, unless the
  * line names somebody to bring the things to, because things are handed over to
@@ -291,7 +296,7 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
     return {
       quest: null,
       problems: [
-        { text: t('Write the errand first, as in “Porta 3 funghi a Nonna -> 10 monete”.') }
+        { text: t('Write the errand first, as in “Bring 3 mushrooms to Nonna -> 10 coins”.') }
       ],
       issues: []
     }
@@ -315,9 +320,7 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
       quest: null,
       problems: [
         {
-          text: t(
-            'Start with the kind of errand: porta (bring), raccogli (find), parla con (talk to), uccidi (beat).'
-          )
+          text: t('Start with the kind of errand: bring, find, talk to, beat.')
         }
       ],
       issues: []

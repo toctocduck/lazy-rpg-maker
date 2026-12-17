@@ -110,6 +110,16 @@ const lineHasFocus = await page.evaluate(
   () => document.activeElement === document.querySelector('#quest-body .triple input')
 )
 console.log('lineHasFocus:', lineHasFocus)
+// The workshop speaks English: the field and its hint show the English sentence,
+// and no Italian verb leaks into what a person reads.
+const shownField = await page.evaluate(() => ({
+  placeholder: document.querySelector('#quest-body .triple input')?.placeholder ?? '',
+  hint: document.querySelector('#quest-body .quest-preview')?.textContent ?? ''
+}))
+const italianVerb = /(porta|riporta|raccogli|consegna|uccidi|sconfiggi)/i
+const speaksEnglish =
+  !italianVerb.test(shownField.placeholder) && !italianVerb.test(shownField.hint)
+console.log('shownField:', JSON.stringify(shownField))
 const before = await page.evaluate(() => document.querySelectorAll('#quest-body .quest-card').length)
 await page.evaluate(
   '[...document.querySelectorAll("#quest-body > button")].pop().click()'
@@ -179,6 +189,7 @@ console.log('afterLine:', JSON.stringify(afterLine))
 console.log('refused:', JSON.stringify(refused))
 const lineOk =
   lineHasFocus &&
+  speaksEnglish &&
   lineState.ready &&
   lineState.errors === 0 &&
   /Given by/.test(lineState.preview) &&

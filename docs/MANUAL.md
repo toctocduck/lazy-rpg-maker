@@ -656,15 +656,20 @@ place. A new one is made in two ways, and both of them end with the same errand.
 **In one line.** The field at the top of the tab reads a sentence as it is typed:
 
 ```
-Porta 3 funghi a Nonna -> 10 monete
+Bring 3 mushrooms to Nonna -> 10 coins
 ```
 
-The verb is the kind — *porta* (*bring*), *raccogli* (*find*), *parla con* (*talk
-to*), *uccidi* (*beat*) — the number is how many, and what follows the arrow is
-what the hero walks away with: some coins, or an item. The line under it says
-what the sentence means before Enter makes it, and every word it could not place
-is said in plain words: an item this world does not have, a person who does not
-live here, two people with the same name, money turned off. Nothing is guessed.
+The verb is the kind — *bring*, *find*, *talk to*, *beat* — the number is how
+many, and what follows the arrow is what the hero walks away with: some coins, or
+an item. The line under it says what the sentence means before Enter makes it, and
+every word it could not place is said in plain words: an item this world does not
+have, a person who does not live here, two people with the same name, money turned
+off. Nothing is guessed.
+
+The same sentence in Italian is read the same way and makes the same errand:
+*porta*, *raccogli*, *parla con*, *uccidi*, with *a* or *al* before the person. That
+is a tolerance of the parser, not a second way of working: every window says
+*bring*.
 
 **In the panel.** `+ New quest` opens one screen: the five archetypes are buttons
 at the top, who gives it and what it is about are the two answers it waits for,
@@ -985,7 +990,7 @@ the game and the year so you can play it before choosing.
 | Mechanic | The game it comes from | In one line | Playable today |
 | --- | --- | --- | --- |
 | **No fighting at all** | — | walking, reading, looking around | nothing to play |
-| **Turns, types and capture** | Pokémon Oro / Argento / Cristallo (GBC, 1999) | one against one, four moves, a type that hits harder, a weakened foe to catch | yes |
+| **Turns, types and capture** | Pokémon Gold / Silver / Crystal (GBC, 1999) | one against one, four moves, a type that hits harder, a weakened foe to catch | yes |
 | **Action on the map, a blade and a shield** | The Legend of Zelda: Link's Awakening (GB, 1993) | the action key swings, standing still shields | yes |
 | **Days, stamina and no enemies** | Harvest Moon GBC 2 (GBC, 1999) | the clock, the fatigue and the field are the challenge | yes |
 | **Nine slots on a grid** | Lufia: The Legend Returns (GBC, 2001) | nine fighters, the row decides who strikes, elements combine | described |

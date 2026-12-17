@@ -3405,7 +3405,7 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
   // have. It says what it could not place instead of guessing, and what the
   // errand it did place would become.
   const lineInput = textInput(questLineText)
-  lineInput.placeholder = 'Porta 3 funghi a Nonna -> 10 monete'
+  lineInput.placeholder = t('Bring 3 mushrooms to Nonna -> 10 coins')
   const preview = make('div', 'quest-preview')
   const makeIt = button('primary small', t('Make it'))
 
@@ -3418,7 +3418,7 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
           'p',
           'muted small-text',
           t(
-            'Porta 3 funghi a Nonna -> 10 monete. Porta, raccogli, parla con, uccidi: then what, how many, and to whom.'
+            'Bring 3 mushrooms to Nonna -> 10 coins. Bring, find, talk to, beat: then what, how many, and to whom.'
           )
         )
       )

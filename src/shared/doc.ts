@@ -1325,7 +1325,7 @@ export const COMBAT_SYSTEMS: Record<CombatKind, CombatSystem> = {
     family: 'turns',
     pitch:
       'One creature against one, turn by turn: four moves each, a type that hurts more than another, and a weakened foe that can be caught instead of beaten.',
-    game: 'Pokemon Oro / Argento / Cristallo — Game Boy Color, 1999',
+    game: 'Pokémon Gold / Silver / Crystal — Game Boy Color, 1999',
     how: [
       'You pick a move, your creature uses it, the foe answers.',
       'A move of the right type against the foe hits harder: the list matters more than the level.',

@@ -211,7 +211,7 @@ describe('the repair of an errand that says nothing', () => {
   })
 })
 
-describe('one line of Italian', () => {
+describe('one line, read as an errand', () => {
   it('reads a delivery, and a reward of money', () => {
     const { project, nonna, cat: from } = kitchen()
     const read = parseQuestLine('Porta 3 funghi a Nonna -> 10 monete', project, from)
@@ -261,8 +261,8 @@ describe('one line of Italian', () => {
     const { project, nonna } = kitchen()
     const ask = (line: string) => parseQuestLine(line, project, nonna)
 
-    expect(ask('').problems[0].text).toContain('Porta 3 funghi a Nonna')
-    expect(ask('Compra il pane').problems[0].text).toContain('porta')
+    expect(ask('').problems[0].text).toContain('Bring 3 mushrooms to Nonna')
+    expect(ask('Compra il pane').problems[0].text).toContain('bring')
     expect(ask('Porta 3 sassi a Nonna').problems[0].text).toContain('sassi')
     expect(ask('Porta 3 funghi a Nessuno').problems[0].text).toContain('Nessuno')
     expect(ask('Porta 3 funghi a Nonna -> 10 gemme').problems[0].text).toContain('gemme')
@@ -270,6 +270,20 @@ describe('one line of Italian', () => {
     expect(ask('Porta 3 funghi a Nonna -> 1 anello -> 2 monete').problems.length).toBe(1)
     // A line with a problem makes no errand at all: half a quest is worse.
     expect(ask('Porta 3 sassi a Nonna').quest).toBeNull()
+  })
+
+  it('says it in the language of the workshop, and shows a line it reads', () => {
+    const { project, nonna } = kitchen()
+    // The Italian verbs are read, but the windows never show one: what a person
+    // reads is the sentence they can type.
+    const italian = /(porta|portare|riporta|riportare|raccogli|raccogliere|consegna|consegnare|uccidi|uccidere|sconfiggi|parla con|parlare con)/i
+    for (const line of ['', 'Compra il pane']) {
+      expect(parseQuestLine(line, project, nonna).problems[0].text).not.toMatch(italian)
+    }
+    // And the sentence it shows as an example parses: the only complaints are
+    // about a world that has no mushrooms, none about the words.
+    const example = parseQuestLine('Bring 3 mushrooms to Nonna -> 10 coins', project, nonna)
+    expect(example.problems.every((one) => !/Start with the kind/.test(one.text))).toBe(true)
   })
 
   it('says when the money it pays in is turned off', () => {
