@@ -654,12 +654,11 @@ function renderCharacterCard(
 ): void {
   const selected = here(project).characters.find((character) => character.id === id)
   if (!selected) return
-  const sheet = findSheet(project, selected.sheetId)
 
   heading(
     container,
     spriteFor(project, selected.kind, selected.sheetId, selected.doll),
-    sheet ? sheet.name : t(CHARACTERS[selected.kind].name)
+    nameOf(project, selected)
   )
 
   // Another one of these, two lines different: the way a crowd is made.

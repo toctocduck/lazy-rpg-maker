@@ -12,6 +12,7 @@ import {
   MAX_EFFECTS,
   MAX_NODE_LINES,
   MAX_NODES,
+  nameOf,
   type Character,
   type Choice,
   type Conversation,
@@ -126,9 +127,8 @@ function talkOf(project: Project, who: Character): Conversation | null {
 function nodeName(project: Project | null): string {
   const who = owner()
   if (!who) return t('Nobody')
-  const sheet = who.sheetId ? project?.assets.find((one) => one.id === who.sheetId) : null
-  if (sheet) return sheet.name
-  return t(CHARACTERS[who.kind].name)
+  if (!project) return t(CHARACTERS[who.kind].name)
+  return nameOf(project, who)
 }
 
 /** One line that says what a node is, so the list can be read at a glance. */

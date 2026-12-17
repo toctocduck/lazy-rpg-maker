@@ -3440,10 +3440,13 @@ export function validateQuest(project: Project, quest: Quest): Issue[] {
   const others = index < 0 ? project.quests : project.quests.slice(0, index)
   const first = others.find((one) => one.giverId === quest.giverId)
   if (first) {
+    // Who gives it, by name: a line of the checks is read by a person, and an
+    // id is a word only the file knows.
+    const giver = everybody.find((one) => one.id === quest.giverId)
     issues.push({
       level: 'info',
       key: 'quest-same-giver',
-      values: { name: quest.giverId, other: first.name }
+      values: { name: giver ? nameOf(project, giver) : t('Somebody'), other: first.name }
     })
   }
   if (quest.kind === 'talk' || quest.kind === 'fight') {
@@ -3452,7 +3455,7 @@ export function validateQuest(project: Project, quest: Quest): Issue[] {
       issues.push({
         level: 'error',
         key: 'quest-no-target',
-        values: { name: quest.name, target: quest.targetId }
+        values: { name: quest.name }
       })
     } else if (quest.kind === 'fight') {
       // A foe is met on its battle scene in the turn styles, and in the open in
@@ -3462,7 +3465,7 @@ export function validateQuest(project: Project, quest: Quest): Issue[] {
         issues.push({
           level: 'info',
           key: 'quest-no-fight',
-          values: { name: quest.name, target: quest.targetId }
+          values: { name: quest.name, target: nameOf(project, target) }
         })
       }
     }
@@ -3483,7 +3486,7 @@ export function validateQuest(project: Project, quest: Quest): Issue[] {
       issues.push({
         level: 'error',
         key: 'quest-no-item',
-        values: { name: quest.name, item: quest.itemId }
+        values: { name: quest.name }
       })
     } else if (!fromContainer && !fromField && !fromStart && !fromReward) {
       issues.push({
@@ -3511,15 +3514,18 @@ export function checkProject(project: Project): Issue[] {
   for (const place of project.places) {
     const seen = new Map<string, string>()
     for (const portal of place.portals) {
+      // A way out is named by what it looks like, never by its id: "a door at
+      // 4,7" is a thing on the map, "p7" is a word from the file.
+      const like = t(PORTALS[portal.kind].name)
       const cell = `${portal.col},${portal.row}`
       if (seen.has(cell)) {
         issues.push({
           level: 'error',
           key: 'portal-twice',
-          values: { first: seen.get(cell) ?? '', second: portal.id, cell }
+          values: { first: seen.get(cell) ?? '', second: like, cell }
         })
       }
-      seen.set(cell, portal.id)
+      seen.set(cell, like)
 
       const arrival = placeById(project, portal.placeId)
       const target = tileAt(arrival.map, portal.toCol, portal.toRow)
@@ -3527,21 +3533,21 @@ export function checkProject(project: Project): Issue[] {
         issues.push({
           level: 'error',
           key: 'portal-in-wall',
-          values: { id: portal.id, col: portal.toCol, row: portal.toRow }
+          values: { kind: like, col: portal.toCol, row: portal.toRow }
         })
       }
       if (portal.placeId === null && portal.col === portal.toCol && portal.row === portal.toRow) {
-        issues.push({ level: 'error', key: 'portal-same-cell', values: { id: portal.id } })
+        issues.push({ level: 'error', key: 'portal-same-cell', values: { kind: like } })
       }
       if (portal.kind === 'edge') {
         if (!onBoxBorder(mapBox(place.map), portal.col, portal.row)) {
-          issues.push({ level: 'info', key: 'edge-not-on-border', values: { id: portal.id } })
+          issues.push({ level: 'info', key: 'edge-not-on-border', values: { kind: like } })
         }
       }
       // A ship opens into a scene of its own: landed in the scene it stands in,
       // it is a door that happens to look like a ship, and the author should know.
       if (PORTALS[portal.kind]?.indoor && portal.placeId === null) {
-        issues.push({ level: 'error', key: 'portal-no-interior', values: { id: portal.id } })
+        issues.push({ level: 'error', key: 'portal-no-interior', values: { kind: like } })
       }
     }
   }
@@ -3624,7 +3630,7 @@ export function checkProject(project: Project): Issue[] {
     .filter((character) => character.fighter)
   if (fighters.length && project.combat.kind !== 'action-items') {
     // A mark that the chosen style does not use is a false promise.
-    issues.push({ level: 'info', key: 'fighter-not-played', values: { name: fighters[0].id } })
+    issues.push({ level: 'info', key: 'fighter-not-played', values: {} })
   }
   if (project.combat.kind === 'action-items' && !fighters.length) {
     // The open style with nobody to meet is a world with no fight at all.
@@ -3675,7 +3681,7 @@ export function checkProject(project: Project): Issue[] {
         issues.push({
           level: 'info',
           key: 'battle-sprite-missing',
-          values: { name: character.id, scene: scene.name }
+          values: { name: nameOf(project, character), scene: scene.name }
         })
       }
     }
@@ -3941,13 +3947,15 @@ export function checkProject(project: Project): Issue[] {
       for (const choice of node.choices) if (choice.to) reached.add(choice.to)
     }
     const owner = here(project).characters.find((one) => one.id === talk.ownerId)
-    const ownerName = owner ? nameOf(project, owner) : talk.ownerId
-    for (const node of talk.nodes) {
+    const ownerName = owner ? nameOf(project, owner) : t('Somebody')
+    for (const [index, node] of talk.nodes.entries()) {
       if (reached.has(node.id)) continue
+      // Which line of the conversation, counted the way the editor counts it:
+      // a node id would mean nothing to the person reading the checks.
       issues.push({
         level: 'info',
         key: 'node-unreachable',
-        values: { name: ownerName, node: node.id }
+        values: { name: ownerName, n: index + 1 }
       })
     }
   }

@@ -4,7 +4,14 @@
 // needs them. The fields are the card's own — the same builders — so a field
 // that changes there changes here too, and nobody has to remember two layouts.
 
-import { CHARACTERS, here, type Character, type CharacterKind, type Project } from '../../shared/doc'
+import {
+  CHARACTERS,
+  here,
+  nameOf,
+  type Character,
+  type CharacterKind,
+  type Project
+} from '../../shared/doc'
 import { ART_TILE, CHARACTER_HEIGHT, characterImage } from '../../shared/art'
 import { t } from '../../shared/i18n'
 import { characterFace, lookFields, talkFields, type PanelHandlers } from './panels'
@@ -260,12 +267,6 @@ function where(
     panel,
     t('Close this window and drag it on the map to put it anywhere else. It is already in the scene.')
   )
-}
-
-/** The name a character answers to: the sheet's, or the kind's. */
-function nameOf(project: Project, character: Character): string {
-  const sheet = project.assets.find((one) => one.id === character.sheetId)
-  return sheet ? sheet.name : t(CHARACTERS[character.kind].name)
 }
 
 function note(container: HTMLElement, text: string): void {

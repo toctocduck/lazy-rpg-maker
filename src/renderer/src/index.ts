@@ -2128,8 +2128,7 @@ function openPortalWizardAt(cell: { col: number; row: number }): void {
 }
 
 function openCharacterMenu(who: Character, at: { x: number; y: number }): void {
-  const sheet = state.project.assets.find((one) => one.id === who.sheetId)
-  const title = sheet ? sheet.name : t(CHARACTERS[who.kind].name)
+  const title = nameOf(state.project, who)
   const items: MenuItem[] = []
 
   if (who.kind !== 'hero') {

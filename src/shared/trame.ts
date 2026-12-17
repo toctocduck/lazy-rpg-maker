@@ -14,7 +14,7 @@
 
 import {
   here,
-  CHARACTERS,
+  nameOf,
   UNCHAINED_COLOUR,
   flattenSteps,
   type Character,
@@ -98,11 +98,9 @@ function testTarget(test: Test): string {
   return test.kind === 'quest' ? `${QUEST}${test.questId}` : `${FLAG}${test.flagId}`
 }
 
-/** The name a person goes by: their sheet, or what kind of person they are. */
+/** The name a person goes by: the one they were given, their sheet, or their kind. */
 export function personName(project: Project, who: Character): string {
-  const sheet = who.sheetId ? project.assets.find((one) => one.id === who.sheetId) : null
-  if (sheet) return sheet.name
-  return t(CHARACTERS[who.kind].name)
+  return nameOf(project, who)
 }
 
 /** The colour of a chain, or the grey of a piece that stands alone. */

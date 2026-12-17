@@ -50,6 +50,7 @@ import {
   oppositeSide,
   sideDirection,
   findPicture,
+  nameOf,
   nextQuestId,
   openingScene,
   PICTURE_FITS,
@@ -277,7 +278,7 @@ function findCharacterAnywhere(project: Project, id: string) {
 function characterOptions(project: Project): Array<{ value: string; label: string }> {
   return here(project).characters.map((character) => ({
     value: character.id,
-    label: `${character.id} · ${t(CHARACTERS[character.kind].name)}`
+    label: nameOf(project, character)
   }))
 }
 
@@ -601,7 +602,7 @@ function summary(project: Project, step: SceneStep): string {
     const character =
       here(project).characters.find((entry) => entry.id === id) ??
       findCharacterAnywhere(project, id)
-    return character ? `${id} · ${t(CHARACTERS[character.kind].name)}` : `${id} (?)`
+    return character ? nameOf(project, character) : t('somebody who is gone')
   }
   switch (step.kind) {
     case 'say':
@@ -1716,16 +1717,19 @@ export function waterName(rule: WaterRule): string {
 export function issueText(issue: Issue): string {
   switch (issue.key) {
     case 'portal-in-wall':
-      return t('Portal {id} lands on solid ground at {col},{row}.', issue.values)
+      return t('A {kind} lands on solid ground at {col},{row}.', issue.values)
     case 'portal-same-cell':
-      return t('Portal {id} lands where it starts.', issue.values)
+      return t('A {kind} lands where it starts.', issue.values)
     case 'portal-twice':
-      return t('Two portals share the cell {cell}: {first} and {second}.', issue.values)
+      return t(
+        'Two ways out share the cell {cell}, a {first} and a {second}: only the first can be stepped on.',
+        issue.values
+      )
     case 'edge-not-on-border':
-      return t('The path {id} does not leave from the edge of the scene.', issue.values)
+      return t('A {kind} leaves the scene, and it is not on the edge of the map.', issue.values)
     case 'portal-no-interior':
       return t(
-        'The ship {id} opens onto the scene it stands in. A ship has an inside of its own.',
+        'A {kind} opens onto the scene it stands in. A way in with an inside needs a scene of its own.',
         issue.values
       )
     case 'water-walk':
@@ -1769,9 +1773,9 @@ export function issueText(issue: Issue): string {
     case 'quest-no-giver':
       return t('The quest {name} is offered by nobody: the person who gives it is gone.', issue.values)
     case 'quest-no-target':
-      return t('The quest {name} names {target}, who is not in this world.', issue.values)
+      return t('The quest {name} is about somebody who is not in this world.', issue.values)
     case 'quest-no-item':
-      return t('The quest {name} asks for {item}, which is not in the item list.', issue.values)
+      return t('The quest {name} asks for something that is not in the item list.', issue.values)
     case 'quest-same-giver':
       return t('{name} gives two quests, but only {other} is offered.', issue.values)
     case 'picture-missing':
@@ -1832,7 +1836,7 @@ export function issueText(issue: Issue): string {
     case 'flag-not-number':
       return t('The flag {name} is asked for a number, and it holds yes or no.', issue.values)
     case 'node-unreachable':
-      return t('{name} has a node nobody jumps to: {node}.', issue.values)
+      return t('Line {n} of {name} cannot be reached: nothing leads to it.', issue.values)
     case 'quest-nowhere':
       return t('Nothing gives {item}, so the quest {name} cannot be finished.', issue.values)
     case 'farm-seed-empty':
@@ -3328,13 +3332,13 @@ export function questTargetName(project: Project, quest: Quest): string {
     const found =
       here(project).characters.find((character) => character.id === id) ??
       findCharacterAnywhere(project, id)
-    if (!found) return `${id} (?)`
-    return `${id} · ${t(CHARACTERS[found.kind].name)}`
+    if (!found) return t('somebody who is gone')
+    return nameOf(project, found)
   }
   if (quest.kind === 'talk' || quest.kind === 'fight') return who(quest.targetId)
   if (quest.kind === 'fetch' || quest.kind === 'find') {
     const item = project.items.find((one) => one.id === quest.itemId)
-    const name = item ? item.name : `${quest.itemId ?? '?'} (?)`
+    const name = item ? item.name : t('a thing that is gone')
     return quest.count > 1 ? `${quest.count} × ${name}` : name
   }
   return `${quest.col}, ${quest.row}`
@@ -3436,7 +3440,7 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
         'p',
         'small-text',
         `${questKindName(built.kind)} · ${t('Given by')} ${
-          giver ? `${giver.id} · ${t(CHARACTERS[giver.kind].name)}` : built.giverId
+          giver ? nameOf(project, giver) : t('somebody who is gone')
         } · ${questTargetName(project, built)}${
           built.reward ? ` · ${t('At the end:')} ${rewardName(project, built.reward)}` : ''
         }`
@@ -3505,7 +3509,7 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
       'p',
       'muted',
       `${questKindName(quest.kind)} · ${t('Given by')} ${
-        giver ? `${giver.id} · ${t(CHARACTERS[giver.kind].name)}` : quest.giverId
+        giver ? nameOf(project, giver) : t('somebody who is gone')
       } · ${questTargetName(project, quest)}`
     )
     card.append(giverLine)
@@ -3583,10 +3587,14 @@ function giversOf(project: Project): Array<{ value: string; label: string }> {
   ]
   return list.map((character) => {
     const busy = project.quests.some((quest) => quest.giverId === character.id)
-    const name = `${character.id} · ${t(CHARACTERS[character.kind].name)}`
+    // Somebody in another scene is named with the scene, so that two people with
+    // the same name can still be told apart without an id.
+    const name = nameOf(project, character)
+    const where = project.places.find((p) => p.characters.some((c) => c.id === character.id))
+    const inScene = where && where.id !== active.id ? `${name} · ${where.name}` : name
     return {
       value: character.id,
-      label: busy ? `${name} · ${t('already gives a quest')}` : name
+      label: busy ? `${inScene} · ${t('already gives a quest')}` : inScene
     }
   })
 }
