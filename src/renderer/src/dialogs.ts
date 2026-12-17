@@ -2081,6 +2081,42 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     summary.append(make('dd', '', value))
   }
   panel.append(summary)
+
+  // The four things that are decided for a whole world, and that a world can do
+  // without. They begin off, and each one is a button that says where it stands:
+  // a maker who never touches them never has to know they exist.
+  panel.append(make('h3', '', t('Modules')))
+  panel.append(
+    make(
+      'p',
+      'muted',
+      t(
+        'A world starts with none of them on: nobody fights, nothing is farmed, the day does not move, there is no music. Switch on what the game needs.'
+      )
+    )
+  )
+  const modules = make('div', 'row')
+  const moduleButton = (label: string, on: boolean, flip: () => void): HTMLButtonElement => {
+    const node = button('ghost small', on ? t('{name}: on', { name: label }) : t('{name}: off', { name: label }))
+    node.dataset.act = 'module'
+    node.addEventListener('click', flip)
+    return node
+  }
+  modules.append(
+    moduleButton(t('Fights'), project.combat.kind !== 'none', () =>
+      handlers.setCombat(project.combat.kind === 'none' ? 'turn-types' : 'none')
+    ),
+    moduleButton(t('Farming'), project.farm.enabled, () =>
+      handlers.setFarm('enabled', !project.farm.enabled)
+    ),
+    moduleButton(t('The clock'), project.time.mode !== 'off', () =>
+      handlers.setTime('mode', project.time.mode === 'off' ? 'game' : 'off')
+    ),
+    moduleButton(t('Music'), project.music.enabled, () =>
+      handlers.setMusic(!project.music.enabled)
+    )
+  )
+  panel.append(modules)
   panel.append(
     make(
       'p',

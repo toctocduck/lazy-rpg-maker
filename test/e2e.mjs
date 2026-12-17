@@ -476,6 +476,29 @@ async function run(language, port, expected) {
       `${expected.lang}: one tab is open and the rest are out of the way`,
       (await page.evaluate('document.querySelectorAll(".rules-panel:not([hidden])").length')) === 1
     )
+    // Modules: the four things a world can do without, each one a switch that
+    // says where it stands.
+    const moduleButtons = await page.evaluate(
+      `document.querySelectorAll('#rules-body [data-act="module"]').length`
+    )
+    const flipModule = async () =>
+      page.evaluate(
+        `[...document.querySelectorAll('#rules-body [data-act="module"]')]
+          .find((one) => /Music/i.test(one.textContent)).click()`
+      )
+    await flipModule()
+    await sleep(500)
+    const musicSaid = await page.evaluate(
+      `[...document.querySelectorAll('#rules-body [data-act="module"]')]
+        .find((one) => /Music/i.test(one.textContent)).textContent`
+    )
+    check(
+      `${expected.lang}: a module is switched on where it says what it is`,
+      moduleButtons === 4 && /Music:\s*on/i.test(musicSaid),
+      `${moduleButtons} modules, music says "${musicSaid}"`
+    )
+    await flipModule()
+    await sleep(400)
     // The switches of the quiet games are held off while the farm is off, and
     // the line under each one says which rule is holding it.
     check(
