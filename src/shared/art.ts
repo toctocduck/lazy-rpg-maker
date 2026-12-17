@@ -251,6 +251,48 @@ function drawRock(ctx: Ctx, seed: number): void {
   }
 }
 
+function drawAsphalt(ctx: Ctx, seed: number): void {
+  // A road: dark and flat, with grit in it. No long line across the tile, or a
+  // street reads as a tiled floor instead of a road.
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.stoneDark)
+  const random = seeded(seed)
+  for (let i = 0; i < 9; i++) {
+    px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.stone)
+  }
+  for (let i = 0; i < 4; i++) {
+    px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.stoneLit)
+  }
+  // A patch of wear, where the wheels go.
+  const patch = 2 + Math.floor(random() * 8)
+  rect(ctx, patch, 6 + Math.floor(random() * 4), 4, 2, P.stone)
+}
+
+function drawSidewalk(ctx: Ctx, seed: number): void {
+  // Slabs of pale stone with a joint between them, eight pixels apart: the
+  // paving of a street, and a grid that does not line up with the map's own.
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.stoneLit)
+  rect(ctx, 0, 7, ART_TILE, 1, P.stone)
+  rect(ctx, 7, 0, 1, 7, P.stone)
+  rect(ctx, 0, 8, 1, 8, P.stone)
+  rect(ctx, 8, 8, ART_TILE - 8, 1, P.stone)
+  // A chip or two, so forty cells of pavement are not the same cell forty times.
+  const random = seeded(seed)
+  px(ctx, 3 + Math.floor(random() * 3), 3 + Math.floor(random() * 3), P.stone)
+  px(ctx, 10 + Math.floor(random() * 3), 11 + Math.floor(random() * 3), P.stoneDark)
+}
+
+function drawWall2(ctx: Ctx): void {
+  // The same plaster as the wall, with no timber baseboard: a face that goes on
+  // from cell to cell, for the inside of a room and the storey of a tower.
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.plaster)
+  rect(ctx, 0, 0, ART_TILE, 1, P.plasterDark)
+  rect(ctx, 0, 8, ART_TILE, 1, P.plasterDark)
+  // One brick edge off the grid of the map, so the courses stagger.
+  rect(ctx, 5, 1, 1, 7, P.plasterDark)
+  rect(ctx, 11, 9, 1, 7, P.plasterDark)
+  rect(ctx, 0, 1, ART_TILE, 1, P.white)
+}
+
 /** The drawing of every ground. The index is the position in TILES. */
 const TILE_DRAWINGS: Array<(ctx: Ctx, seed: number, frame?: number) => void> = [
   drawGrass,
@@ -266,7 +308,10 @@ const TILE_DRAWINGS: Array<(ctx: Ctx, seed: number, frame?: number) => void> = [
   drawBridge,
   drawBush,
   drawRock,
-  drawSoil
+  drawSoil,
+  drawAsphalt,
+  drawSidewalk,
+  drawWall2
 ]
 
 // ------------------------------- The seasons ---------------------------------
@@ -1244,6 +1289,370 @@ const plantCache = new Map<string, HTMLCanvasElement>()
 
 type CharacterDrawing = (ctx: Ctx, direction: Direction, step: number) => void
 
+// ------------------------- The city, the yard, the night ----------------------
+
+/**
+ * A dog: brown barrel, a white chest, the head a little lower than the back and
+ * a tail that swings with the step. Facing away it is a rump and a tail, which
+ * is also how a dog tells you it has not seen you.
+ */
+function drawDog(ctx: Ctx, direction: Direction, step: number): void {
+  const wag = step === 0 ? 0 : 1
+  if (direction === 'left') {
+    const at = (x: number, w: number): number => 16 - x - w
+    rect(ctx, at(2, 10), 14, 10, 7, P.wood)
+    rect(ctx, at(2, 10), 14, 10, 1, P.woodDark)
+    rect(ctx, at(1, 2), 11, 2, 4, P.woodDark)
+    rect(ctx, at(1, 1), 10 + wag, 1, 3, P.wood)
+    rect(ctx, at(10, 4), 13, 4, 6, P.wood)
+    rect(ctx, at(13, 1), 15, 1, 3, P.woodDark)
+    px(ctx, at(11, 2), 15, P.ink)
+    rect(ctx, at(3, 2), 21, 2, 3, P.woodDark)
+    rect(ctx, at(8, 2), 21, 2, 3, P.woodDark)
+    return
+  }
+  if (direction === 'up') {
+    rect(ctx, 3, 13, 10, 8, P.wood)
+    rect(ctx, 3, 13, 10, 1, P.woodDark)
+    rect(ctx, 7, 20 + wag, 2, 3, P.woodDark)
+    rect(ctx, 4, 20, 2, 3, P.woodDark)
+    rect(ctx, 10, 20, 2, 3, P.woodDark)
+    rect(ctx, 4, 10, 2, 4, P.woodDark)
+    rect(ctx, 10, 10, 2, 4, P.woodDark)
+    return
+  }
+  // Facing the player: the head over the barrel, the ears up, a muzzle of
+  // cream and the tongue out.
+  rect(ctx, 3, 14, 10, 7, P.wood)
+  rect(ctx, 3, 14, 10, 1, P.woodDark)
+  rect(ctx, 5, 15, 6, 4, P.white)
+  rect(ctx, 5, 9, 6, 6, P.wood)
+  rect(ctx, 4, 8, 2, 3, P.woodDark)
+  rect(ctx, 10, 8, 2, 3, P.woodDark)
+  px(ctx, 6, 11, P.ink)
+  px(ctx, 9, 11, P.ink)
+  rect(ctx, 6, 12, 4, 3, P.white)
+  rect(ctx, 7, 13, 2, 1, P.ink)
+  rect(ctx, 4, 20 - wag, 2, 3, P.woodDark)
+  rect(ctx, 10, 19 + wag, 2, 3, P.woodDark)
+}
+
+/** A sheep: a cloud of wool over four thin legs, and an ink face in the middle. */
+function drawSheep(ctx: Ctx, direction: Direction, step: number): void {
+  const bob = step === 0 ? 0 : 1
+  if (direction === 'left') {
+    const at = (x: number, w: number): number => 16 - x - w
+    rect(ctx, at(3, 10), 10 - bob, 10, 9 + bob, P.white)
+    rect(ctx, at(3, 10), 10 - bob, 10, 1, P.cream)
+    rect(ctx, at(4, 4), 12 - bob, 4, 4, P.white)
+    rect(ctx, at(12, 4), 12 - bob, 4, 5, P.ink)
+    px(ctx, at(13, 2), 14, P.white)
+    rect(ctx, at(4, 2), 21, 2, 3, P.ink)
+    rect(ctx, at(9, 2), 21, 2, 3, P.ink)
+    return
+  }
+  // The fleece, with a few curls along the top and the sides, so the sheep is
+  // not a white box with a face on it.
+  rect(ctx, 3, 12 + bob, 10, 8, P.white)
+  rect(ctx, 4, 11 + bob, 8, 1, P.white)
+  rect(ctx, 2, 14 + bob, 1, 4, P.white)
+  rect(ctx, 13, 14 + bob, 1, 4, P.white)
+  px(ctx, 5, 10 + bob, P.white)
+  px(ctx, 10, 10 + bob, P.white)
+  rect(ctx, 3, 19 + bob, 10, 1, P.cream)
+  if (direction === 'up') {
+    rect(ctx, 5, 12 + bob, 6, 5, P.cream)
+  } else {
+    // The face sits in the fleece, not on top of it: ears, ink face, two eyes.
+    rect(ctx, 6, 10 + bob, 4, 5, P.ink)
+    px(ctx, 5, 11 + bob, P.ink)
+    px(ctx, 10, 11 + bob, P.ink)
+    px(ctx, 7, 12 + bob, P.white)
+    px(ctx, 9, 12 + bob, P.white)
+  }
+  rect(ctx, 4, 20, 2, 3, P.ink)
+  rect(ctx, 10, 20, 2, 3, P.ink)
+}
+
+/** A pig: round, pink, a flat snout and a tail curled into one pixel. */
+function drawPig(ctx: Ctx, direction: Direction, step: number): void {
+  const bob = step === 0 ? 0 : 1
+  if (direction === 'left') {
+    const at = (x: number, w: number): number => 16 - x - w
+    rect(ctx, at(2, 11), 12 - bob, 11, 9, P.petalPink)
+    rect(ctx, at(2, 11), 12 - bob, 11, 1, P.ink)
+    rect(ctx, at(11, 5), 13 - bob, 5, 5, P.petalPink)
+    rect(ctx, at(14, 2), 14 - bob, 2, 3, P.ink)
+    px(ctx, at(12, 1), 14, P.ink)
+    rect(ctx, at(3, 2), 21, 2, 3, P.ink)
+    rect(ctx, at(8, 2), 21, 2, 3, P.ink)
+    return
+  }
+  rect(ctx, 3, 12 + bob, 10, 8, P.petalPink)
+  rect(ctx, 3, 12 + bob, 10, 1, P.ink)
+  rect(ctx, 4, 9 + bob, 8, 5, P.petalPink)
+  if (direction === 'up') {
+    rect(ctx, 6, 10 + bob, 4, 3, P.petalPink)
+  } else {
+    rect(ctx, 6, 11 + bob, 4, 2, P.ink)
+    px(ctx, 6, 11 + bob, P.petalPink)
+    px(ctx, 9, 11 + bob, P.petalPink)
+    px(ctx, 5, 10 + bob, P.ink)
+    px(ctx, 10, 10 + bob, P.ink)
+  }
+  rect(ctx, 4, 20, 2, 3, P.ink)
+  rect(ctx, 10, 20, 2, 3, P.ink)
+}
+
+/**
+ * The warden of the crossing: a blue coat, a white cap, white gloves and one
+ * arm out. The cap is what says what the uniform is for at this size.
+ */
+function drawWarden(ctx: Ctx, direction: Direction, step: number): void {
+  const lift = step === 1 ? 1 : 0
+  if (direction === 'left') {
+    rect(ctx, 6, 18 - lift, 2, 5, P.tunic)
+    rect(ctx, 9, 18, 2, 5, P.tunic)
+    rect(ctx, 6, 22 - lift, 2, 2, P.ink)
+    rect(ctx, 9, 22, 2, 2, P.ink)
+    rect(ctx, 5, 10, 6, 8, P.tunic)
+    rect(ctx, 5, 15, 6, 1, P.ink)
+    rect(ctx, 3, 11, 2, 3, P.white)
+    rect(ctx, 4, 3, 6, 7, P.skin)
+    rect(ctx, 3, 1, 8, 3, P.white)
+    rect(ctx, 3, 3, 8, 1, P.ink)
+    px(ctx, 5, 7, P.ink)
+    px(ctx, 3, 6, P.skin)
+    return
+  }
+  rect(ctx, 5, 18 - lift, 2, 5, P.tunic)
+  rect(ctx, 9, 18, 2, 5, P.tunic)
+  rect(ctx, 5, 22 - lift, 2, 2, P.ink)
+  rect(ctx, 9, 22, 2, 2, P.ink)
+  rect(ctx, 4, 10, 8, 8, P.tunic)
+  rect(ctx, 4, 15, 8, 1, P.ink)
+  rect(ctx, 2, 11, 2, 4, P.white)
+  rect(ctx, 12, 11, 2, 4, P.white)
+  rect(ctx, 5, 4, 6, 6, P.skin)
+  rect(ctx, 4, 1, 8, 3, P.white)
+  rect(ctx, 4, 3, 8, 1, P.ink)
+  if (direction === 'up') {
+    rect(ctx, 5, 4, 6, 6, P.ink)
+    rect(ctx, 4, 1, 8, 3, P.white)
+  } else {
+    px(ctx, 6, 7, P.ink)
+    px(ctx, 9, 7, P.ink)
+  }
+}
+
+/** A robot: a box of metal, a slot of an eye, and two legs that lift in turn. */
+function drawRobot(ctx: Ctx, direction: Direction, step: number): void {
+  const lift = step === 1 ? 1 : 0
+  if (direction === 'left') {
+    rect(ctx, 6, 18 - lift, 3, 5, P.stoneDark)
+    rect(ctx, 9, 18, 3, 5, P.stoneDark)
+    rect(ctx, 5, 9, 7, 9, P.stone)
+    rect(ctx, 5, 9, 7, 1, P.stoneDark)
+    rect(ctx, 3, 12, 2, 4, P.stoneDark)
+    rect(ctx, 4, 3, 7, 6, P.stone)
+    rect(ctx, 4, 3, 7, 1, P.stoneDark)
+    rect(ctx, 5, 5, 3, 2, P.water)
+    rect(ctx, 9, 2, 1, 3, P.stoneDark)
+    px(ctx, 9, 1, P.ink)
+    return
+  }
+  rect(ctx, 5, 18 - lift, 2, 5, P.stoneDark)
+  rect(ctx, 9, 18, 2, 5, P.stoneDark)
+  rect(ctx, 4, 10, 8, 8, P.stone)
+  rect(ctx, 4, 10, 8, 1, P.stoneDark)
+  rect(ctx, 2, 11, 2, 4, P.stoneDark)
+  rect(ctx, 12, 11, 2, 4, P.stoneDark)
+  rect(ctx, 4, 3, 8, 7, P.stone)
+  rect(ctx, 4, 3, 8, 1, P.stoneDark)
+  if (direction === 'up') {
+    rect(ctx, 6, 5, 4, 3, P.stoneDark)
+  } else {
+    rect(ctx, 5, 6, 2, 2, P.water)
+    rect(ctx, 9, 6, 2, 2, P.water)
+    rect(ctx, 6, 9, 4, 1, P.ink)
+  }
+  rect(ctx, 7, 1, 2, 2, P.ink)
+}
+
+/** A ghost: a sheet with two eyes and a hem that lifts and falls with the step. */
+function drawGhost(ctx: Ctx, direction: Direction, step: number): void {
+  const hem = step === 0 ? 0 : 1
+  rect(ctx, 3, 8, 10, 12 + hem, P.white)
+  rect(ctx, 4, 6, 8, 3, P.white)
+  rect(ctx, 3, 19, 2, 2 - hem, P.white)
+  rect(ctx, 7, 20, 2, 1 - hem, P.white)
+  rect(ctx, 11, 19, 2, 2 - hem, P.white)
+  rect(ctx, 3, 8, 10, 1, P.cream)
+  if (direction !== 'up') {
+    rect(ctx, 5, 11, 2, 3, P.ink)
+    rect(ctx, 9, 11, 2, 3, P.ink)
+    rect(ctx, 7, 15, 2, 1, P.ink)
+  } else {
+    rect(ctx, 5, 12, 6, 2, P.cream)
+  }
+}
+
+/** A bat: two wings that beat, a body of ink and two white specks of eye. */
+function drawBat(ctx: Ctx, _direction: Direction, step: number): void {
+  const flap = step === 1 ? 3 : 0
+  rect(ctx, 7, 9, 2, 9, P.ink)
+  rect(ctx, 2, 7 + flap, 5, 7, P.robe)
+  rect(ctx, 9, 7 + flap, 5, 7, P.robe)
+  rect(ctx, 3, 8 + flap, 3, 3, P.robeLit)
+  rect(ctx, 10, 8 + flap, 3, 3, P.robeLit)
+  rect(ctx, 6, 6, 4, 4, P.ink)
+  px(ctx, 6, 6, P.white)
+  px(ctx, 9, 6, P.white)
+  rect(ctx, 6, 5, 1, 1, P.robe)
+  rect(ctx, 9, 5, 1, 1, P.robe)
+}
+
+/** A spider: eight legs of stone, an ink bead of body, two eyes. */
+function drawSpider(ctx: Ctx, _direction: Direction, step: number): void {
+  const tap = step === 0 ? 0 : 1
+  rect(ctx, 2, 14 + tap, 3, 1, P.stoneDark)
+  rect(ctx, 2, 17 - tap, 3, 1, P.stoneDark)
+  rect(ctx, 11, 14 + tap, 3, 1, P.stoneDark)
+  rect(ctx, 11, 17 - tap, 3, 1, P.stoneDark)
+  rect(ctx, 4, 12, 2, 1, P.stoneDark)
+  rect(ctx, 4, 19, 2, 1, P.stoneDark)
+  rect(ctx, 10, 12, 2, 1, P.stoneDark)
+  rect(ctx, 10, 19, 2, 1, P.stoneDark)
+  rect(ctx, 5, 13, 6, 6, P.ink)
+  rect(ctx, 5, 12, 6, 2, P.ink)
+  px(ctx, 6, 14, P.white)
+  px(ctx, 9, 14, P.white)
+}
+
+/** A skeleton: white bones, a black grin, and a step that rattles. */
+function drawSkeleton(ctx: Ctx, direction: Direction, step: number): void {
+  const lift = step === 1 ? 1 : 0
+  if (direction === 'left') {
+    rect(ctx, 6, 17 - lift, 2, 6, P.white)
+    rect(ctx, 9, 17, 2, 6, P.white)
+    rect(ctx, 6, 22 - lift, 2, 2, P.ink)
+    rect(ctx, 9, 22, 2, 2, P.ink)
+    rect(ctx, 7, 10, 2, 8, P.white)
+    rect(ctx, 5, 11, 2, 2, P.white)
+    rect(ctx, 9, 11, 2, 2, P.white)
+    rect(ctx, 4, 3, 7, 6, P.white)
+    px(ctx, 6, 6, P.ink)
+    rect(ctx, 5, 8, 6, 1, P.ink)
+    return
+  }
+  rect(ctx, 5, 17 - lift, 2, 6, P.white)
+  rect(ctx, 9, 17, 2, 6, P.white)
+  rect(ctx, 5, 22 - lift, 2, 2, P.ink)
+  rect(ctx, 9, 22, 2, 2, P.ink)
+  rect(ctx, 7, 11, 2, 7, P.white)
+  rect(ctx, 5, 12, 2, 1, P.white)
+  rect(ctx, 9, 12, 2, 1, P.white)
+  rect(ctx, 5, 15, 6, 1, P.white)
+  rect(ctx, 4, 3, 8, 7, P.white)
+  if (direction === 'up') {
+    rect(ctx, 5, 4, 6, 5, P.cream)
+  } else {
+    rect(ctx, 5, 5, 2, 2, P.ink)
+    rect(ctx, 9, 5, 2, 2, P.ink)
+    rect(ctx, 6, 8, 4, 1, P.ink)
+  }
+}
+
+/** An eye the size of a person, with the pupil looking wherever you stand. */
+function drawEye(ctx: Ctx, _direction: Direction, step: number): void {
+  const bob = step === 0 ? 0 : 1
+  rect(ctx, 2, 10 - bob, 12, 8, P.white)
+  rect(ctx, 3, 8 - bob, 10, 2, P.white)
+  rect(ctx, 4, 18 - bob, 8, 2, P.petalPink)
+  rect(ctx, 6, 11 - bob, 4, 5, P.ink)
+  rect(ctx, 7, 12 - bob, 2, 2, P.white)
+  px(ctx, 3, 11 - bob, P.petalPink)
+  px(ctx, 12, 11 - bob, P.petalPink)
+  rect(ctx, 5, 20 - bob, 2, 2, P.ink)
+  rect(ctx, 9, 20 - bob, 2, 2, P.ink)
+}
+
+/** A fountain: a stone basin, a jet of water and the ring around it. */
+function drawFountain(ctx: Ctx, _direction: Direction, step: number): void {
+  const rise = step === 0 ? 0 : 1
+  rect(ctx, 1, 16, 14, 6, P.stone)
+  rect(ctx, 1, 16, 14, 1, P.stoneDark)
+  rect(ctx, 2, 18, 12, 3, P.water)
+  rect(ctx, 3, 19, 10, 1, P.waterLit)
+  rect(ctx, 6, 8, 4, 8, P.stone)
+  rect(ctx, 6, 8, 4, 1, P.stoneDark)
+  rect(ctx, 7, 3 - rise, 2, 6, P.waterLit)
+  px(ctx, 6, 4 - rise, P.water)
+  px(ctx, 9, 5 - rise, P.water)
+  rect(ctx, 5, 6, 6, 2, P.stone)
+  rect(ctx, 2, 22, 12, 2, P.stoneDark)
+}
+
+/** The same basin in marble: white stone, cream in the shade, the same water. */
+function drawFountainMarble(ctx: Ctx, _direction: Direction, step: number): void {
+  const rise = step === 0 ? 0 : 1
+  rect(ctx, 1, 16, 14, 6, P.white)
+  rect(ctx, 1, 16, 14, 1, P.cream)
+  rect(ctx, 2, 18, 12, 3, P.water)
+  rect(ctx, 3, 19, 10, 1, P.waterLit)
+  rect(ctx, 6, 8, 4, 8, P.white)
+  rect(ctx, 6, 8, 4, 1, P.cream)
+  rect(ctx, 7, 3 - rise, 2, 6, P.waterLit)
+  px(ctx, 6, 4 - rise, P.water)
+  px(ctx, 9, 5 - rise, P.water)
+  rect(ctx, 5, 6, 6, 2, P.white)
+  rect(ctx, 2, 22, 12, 2, P.cream)
+}
+
+/** A statue on a plinth: one arm up, the other at its side. */
+function drawStatue(ctx: Ctx, _direction: Direction, _step: number): void {
+  rect(ctx, 3, 21, 10, 3, P.stoneDark)
+  rect(ctx, 4, 20, 8, 1, P.stone)
+  rect(ctx, 6, 12, 4, 8, P.stone)
+  rect(ctx, 5, 13, 1, 5, P.stoneDark)
+  rect(ctx, 10, 13, 1, 5, P.stoneDark)
+  rect(ctx, 6, 5, 4, 4, P.stone)
+  rect(ctx, 5, 4, 6, 1, P.stone)
+  rect(ctx, 10, 7, 1, 5, P.stone)
+  rect(ctx, 5, 8, 1, 4, P.stone)
+  px(ctx, 7, 7, P.ink)
+  px(ctx, 9, 7, P.ink)
+}
+
+/** The same figure in gold, on a wooden plinth. */
+function drawStatueGold(ctx: Ctx, _direction: Direction, _step: number): void {
+  rect(ctx, 3, 21, 10, 3, P.woodDark)
+  rect(ctx, 4, 20, 8, 1, P.wood)
+  rect(ctx, 6, 12, 4, 8, P.gold)
+  rect(ctx, 5, 13, 1, 5, P.woodDark)
+  rect(ctx, 10, 13, 1, 5, P.woodDark)
+  rect(ctx, 6, 5, 4, 4, P.gold)
+  rect(ctx, 5, 4, 6, 1, P.gold)
+  rect(ctx, 10, 7, 1, 5, P.gold)
+  rect(ctx, 5, 8, 1, 4, P.gold)
+  px(ctx, 7, 7, P.ink)
+  px(ctx, 9, 7, P.ink)
+}
+
+/** A guitar left against a wall: a body of wood, a neck, and four strings. */
+function drawGuitar(ctx: Ctx, _direction: Direction, _step: number): void {
+  rect(ctx, 4, 14, 8, 8, P.wood)
+  rect(ctx, 5, 13, 6, 1, P.wood)
+  rect(ctx, 6, 17, 4, 3, P.woodDark)
+  rect(ctx, 3, 15, 1, 5, P.woodLit)
+  rect(ctx, 11, 12, 2, 8, P.woodDark)
+  rect(ctx, 8, 3, 2, 10, P.woodDark)
+  rect(ctx, 7, 1, 4, 2, P.wood)
+  px(ctx, 7, 4, P.white)
+  px(ctx, 8, 4, P.white)
+  px(ctx, 9, 4, P.white)
+}
+
 const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
   hero: drawHero,
   farmer: drawFarmer,
@@ -1282,11 +1691,26 @@ const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
   lizard: (ctx, direction, step) => drawOrigLizard(ctx, direction, step),
   fish: (ctx, direction, step) => drawOrigFish(ctx, direction, step),
   bird: (ctx, direction, step) => drawOrigBird(ctx, direction, step),
-  golem: (ctx, direction, step) => drawOrigGolem(ctx, direction, step)
+  golem: (ctx, direction, step) => drawOrigGolem(ctx, direction, step),
+  dog: drawDog,
+  sheep: drawSheep,
+  pig: drawPig,
+  warden: drawWarden,
+  robot: drawRobot,
+  ghost: drawGhost,
+  bat: drawBat,
+  spider: drawSpider,
+  skeleton: drawSkeleton,
+  eye: drawEye,
+  fountain: drawFountain,
+  'fountain-marble': drawFountainMarble,
+  statue: drawStatue,
+  'statue-gold': drawStatueGold,
+  guitar: drawGuitar
 }
 
 /** The kinds that do not touch the ground: a shadow under them would lie. */
-const AIRBORNE: CharacterKind[] = ['fish', 'boat', 'reef', 'bird', 'moth']
+const AIRBORNE: CharacterKind[] = ['fish', 'boat', 'reef', 'bird', 'moth', 'ghost', 'bat']
 
 /**
  * The shadow a character lays on the ground: a flattened diamond of whole

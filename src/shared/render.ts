@@ -2046,22 +2046,92 @@ function drawOverlay(
 
   const paint = transitionPaint(state.transition)
   if (!paint || paint.cover <= 0.002) return
-  ctx.globalAlpha = Math.min(1, paint.cover)
   ctx.fillStyle = paint.tone === 'white' ? paper : ink
   const cover = Math.min(1, paint.cover)
+  // A fade thickens; every other shape grows with a hard edge instead, so a cut
+  // reads as a cut and not as a blur.
+  ctx.globalAlpha = paint.wipe === null ? cover : 1
   switch (paint.wipe) {
     case 'left':
-      ctx.fillRect(0, 0, width * cover, height)
+      ctx.fillRect(0, 0, Math.round(width * cover), height)
       break
     case 'right':
-      ctx.fillRect(width * (1 - cover), 0, width * cover, height)
+      ctx.fillRect(Math.round(width * (1 - cover)), 0, Math.round(width * cover), height)
       break
     case 'up':
-      ctx.fillRect(0, height * (1 - cover), width, height * cover)
+      ctx.fillRect(0, Math.round(height * (1 - cover)), width, Math.round(height * cover))
       break
     case 'down':
-      ctx.fillRect(0, 0, width, height * cover)
+      ctx.fillRect(0, 0, width, Math.round(height * cover))
       break
+    case 'pinwheel': {
+      // Four arms sweeping round the middle at once, drawn in cells of four
+      // pixels so the edges stay on the pixel grid.
+      const cell = 4
+      const halfW = width / 2
+      const halfH = height / 2
+      ctx.beginPath()
+      for (let y = 0; y < height; y += cell) {
+        for (let x = 0; x < width; x += cell) {
+          const angle = Math.atan2(y + cell / 2 - halfH, x + cell / 2 - halfW)
+          const arm = (angle + Math.PI) / (Math.PI / 2)
+          if (arm - Math.floor(arm) >= cover) continue
+          ctx.rect(x, y, cell, cell)
+        }
+      }
+      ctx.fill()
+      break
+    }
+    case 'iris': {
+      // A circle closing on the middle, row by row: the shape a ball makes.
+      const cx = Math.round(width / 2)
+      const cy = height / 2
+      const radius = Math.hypot(width / 2, height / 2) * (1 - cover)
+      for (let y = 0; y < height; y++) {
+        const dy = y + 0.5 - cy
+        if (Math.abs(dy) >= radius) {
+          ctx.fillRect(0, y, width, 1)
+          continue
+        }
+        const span = Math.sqrt(radius * radius - dy * dy)
+        const left = Math.round(cx - span)
+        const right = Math.round(cx + span)
+        ctx.fillRect(0, y, left, 1)
+        ctx.fillRect(right, y, width - right, 1)
+      }
+      break
+    }
+    case 'checker': {
+      // A diagonal wave of cells: eight across, six down.
+      const cols = 8
+      const rows = 6
+      for (let j = 0; j < rows; j++) {
+        const y0 = Math.round((j * height) / rows)
+        const y1 = Math.round(((j + 1) * height) / rows)
+        for (let i = 0; i < cols; i++) {
+          if ((i + j) / (cols + rows - 2) > cover) continue
+          const x0 = Math.round((i * width) / cols)
+          const x1 = Math.round(((i + 1) * width) / cols)
+          ctx.fillRect(x0, y0, x1 - x0, y1 - y0)
+        }
+      }
+      break
+    }
+    case 'barn':
+      // Two doors meeting in the middle.
+      ctx.fillRect(0, 0, Math.round((width / 2) * cover), height)
+      ctx.fillRect(width - Math.round((width / 2) * cover), 0, Math.round((width / 2) * cover), height)
+      break
+    case 'blinds': {
+      // Eight slats, each closing from the top.
+      const slats = 8
+      for (let i = 0; i < slats; i++) {
+        const y0 = Math.round((i * height) / slats)
+        const y1 = Math.round(((i + 1) * height) / slats)
+        ctx.fillRect(0, y0, width, Math.round((y1 - y0) * cover))
+      }
+      break
+    }
     default:
       ctx.fillRect(0, 0, width, height)
       break

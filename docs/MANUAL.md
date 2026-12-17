@@ -196,6 +196,12 @@ in a window of its own.
 - the **scene index** lists every scene with its code and name, searchable by
   either; nesting is shown by indentation.
 
+The picture of the scene in hand is the whole scene: the ground, the doors and the
+people standing on it. The same picture fills the window a double-click opens, so
+a window left on a doorstep is visible in the view before Play makes it a
+surprise. A thing standing on a door is also named by the checks (see
+[the checks](#20-the-rules-window-and-the-checks)).
+
 The same view holds the settings of the scene in hand: its size, the music that
 starts when the hero enters it (see [Music](#19-music)), and the transition the
 whole world uses — a scene has no transition of its own.
@@ -226,24 +232,30 @@ The canvas is the map. What you can put on it comes from the palette on the left
 
 ### 6.1 Grounds
 
-Fourteen grounds: grass, tall grass, path, sand, water, stone, wall, tree, flowers,
-roof, bridge, bush, rock, and soil for a field. Water, wall, tree, roof, bush and
-rock block the way; the rest can be walked on. The brush paints the ground under the pointer, the bucket
+Seventeen grounds: grass, tall grass, path, sand, water, stone, wall, tree, flowers,
+roof, bridge, bush, rock, soil for a field, asphalt, sidewalk, and a second wall
+with no band at its foot. Water, both walls, tree, roof, bush and rock block the
+way; the rest can be walked on. The brush paints the ground under the pointer, the bucket
 fills a connected area of the same ground, the eraser puts back grass.
 
+Every ground is a floor: a wall or a roof painted with the brush is a wall or a
+roof the hero cannot cross, which is what makes them useful as a barrier and
+useless as scenery. A house seen from outside is a building, not paint (see
+[6.3](#63-buildings)).
+
 Grounds with the **animated** flag — grass, tall grass, flowers, water — switch
-between two frames; stone and buildings stand still.
+between two frames; stone, asphalt, sidewalk and buildings stand still.
 
 ### 6.2 Assets
 
-Thirty-eight assets, grouped by what they are:
+Fifty-three assets, grouped by what they are:
 
 | Group | Examples | What it does |
 | --- | --- | --- |
-| **Characters** | hero, farmer, mage, cat, cow, chicken, trainer, nurse, doctor, seller, slime, moth, lizard, fish, bird, golem | they walk and they talk |
-| **Props** | sign, chest, crate, gem, crop, table, bed, chair, cabinet, TV | they stand still and give what they hold |
+| **Characters** | hero, farmer, mage, cat, cow, chicken, dog, sheep, pig, warden, trainer, nurse, doctor, seller, slime, moth, lizard, fish, bird, golem, robot, ghost, bat, spider, skeleton, eye | they walk and they talk |
+| **Props** | sign, chest, crate, gem, crop, table, bed, chair, cabinet, TV, guitar | they stand still and give what they hold |
 | **Vehicles** | horse, boat, scooter, e-bike | the action key climbs on |
-| **Decorations** | tree, bush, rock, reef, lighthouse, fence, cone, window | scenery, with a place they belong to |
+| **Decorations** | tree, bush, rock, reef, lighthouse, fence, cone, window, fountain in stone or marble, statue in stone or gold | scenery, with a place they belong to |
 
 Every person, and most props, already has something to say, so the first press of
 Play works before you write a word. Plain furniture — table, chair, cabinet, TV —
@@ -383,6 +395,12 @@ nobody can see yet is still a prop you can find and edit.
 A list of lines is enough for a neighbour. A character who matters gets a
 conversation, and every card has the button that opens it.
 
+The action key works from any of the four sides of a thing that has something to
+say: standing beside it and facing away from it is enough, so nobody has to walk
+around a sign to read it. Only things that answer count — a person, a chest, a bed,
+a prop with a line. A silent tree beside the hero does not stand between the hero
+and the water.
+
 A conversation is a list of **nodes**. A node is what is said — two lines at most,
 because the box holds two — and what can be answered under it: up to three
 answers, each a card with four things.
@@ -474,7 +492,14 @@ which border is a way out.
 
 A transition is set in two places: for the world, in *Rules*, and for a single
 portal, whose own choice wins over the world's. A scene has none of its own. The
-answers are: no transition, fade to black, fade to white, and four wipes.
+answers are: no transition, fade to black, fade to white, four wipes (from the
+left, the right, the top, the bottom), and five shapes borrowed from video
+editing: a pinwheel, a closing circle, a checkerboard, two barn doors and a set of
+blinds. Fades and wipes thicken or grow; the five shapes keep a hard edge and
+sweep across the screen the same way a cut does in an editor.
+
+A fight opens on the closing circle, whatever the default of the world is, and
+its song starts with the cut rather than when the battle screen has arrived.
 
 ## 9. Cutscenes
 

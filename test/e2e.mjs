@@ -390,13 +390,13 @@ async function run(language, port, expected) {
         expected.paint
     )
     check(
-      `${expected.lang}: 14 grounds in the palette`,
-      (await page.evaluate('document.querySelectorAll("#tiles .tile").length')) === 14
+      `${expected.lang}: 17 grounds in the palette`,
+      (await page.evaluate('document.querySelectorAll("#tiles .tile").length')) === 17
     )
     check(
-      `${expected.lang}: 38 assets to place, in four shelves`,
+      `${expected.lang}: 53 assets to place, in four shelves`,
       (await page.evaluate('document.querySelectorAll("#characters .character[data-kind]").length')) ===
-        38
+        53
     )
     check(
       `${expected.lang}: characters, props, vehicles, decorations, then the building presets`,
@@ -1784,10 +1784,10 @@ async function run(language, port, expected) {
       )) === true
     )
     check(
-      `${expected.lang}: it offers the seven transitions`,
+      `${expected.lang}: it offers the twelve transitions`,
       (await page.evaluate(
         '[...document.querySelectorAll("#world-body select")].find((one) => one.dataset.field === "Default transition").options.length'
-      )) === 8
+      )) === 13
     )
     // The music of the scene: a place can carry its own song, or silence.
     check(

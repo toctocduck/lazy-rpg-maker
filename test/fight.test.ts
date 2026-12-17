@@ -281,6 +281,42 @@ describe('which mechanics are playable', () => {
   })
 })
 
+describe('the opening of a fight', () => {
+  it('closes the screen in a circle, not in a slow fade', () => {
+    const project = fightProject()
+    here(project).characters[0].direction = 'right'
+    const state = createState(project)
+    expect(talk(state, project)).toBe(true)
+    expect(state.transition?.transition).toBe('iris')
+  })
+
+  it('starts the battle song as soon as the fight begins', () => {
+    const project = fightProject()
+    project.music = {
+      enabled: true,
+      songs: [
+        {
+          id: 'battle-song',
+          name: 'Battle',
+          bpm: 120,
+          colour: 'warm',
+          media: 'pulse',
+          loop: true,
+          tracks: []
+        }
+      ],
+      defaultSongId: null
+    }
+    project.scenes[0].song = 'battle-song'
+    here(project).characters[0].direction = 'right'
+    const state = createState(project)
+    expect(talk(state, project)).toBe(true)
+    // The transition has not run a single frame yet, and the music is already
+    // the battle's: the cut is the moment of the engagement.
+    expect(state.song).toBe('battle-song')
+  })
+})
+
 describe('the fight of the sliding mark', () => {
   function cursorFight(): Fight {
     return {

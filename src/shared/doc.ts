@@ -62,7 +62,13 @@ export const TILES: TileDefinition[] = [
   { name: 'Rock', solid: true },
   // Turned earth: what a field is made of. Last, so the numbers of every map
   // painted before this ground existed keep their meaning.
-  { name: 'Soil', solid: false }
+  { name: 'Soil', solid: false },
+  // The city grounds. Asphalt is the road, the sidewalk runs beside it, and a
+  // plain wall is the face of a building seen from the inside: plaster without
+  // the timber baseboard, so the courses go on from one cell to the next.
+  { name: 'Asphalt', solid: false },
+  { name: 'Sidewalk', solid: false },
+  { name: 'Wall 2', solid: true }
 ]
 
 /** The default ground: when nothing is chosen, it is always grass. */
@@ -107,6 +113,22 @@ export type CharacterKind =
   | 'fish'
   | 'bird'
   | 'golem'
+  // The city, the field and the things that walk at night.
+  | 'dog'
+  | 'sheep'
+  | 'pig'
+  | 'warden'
+  | 'robot'
+  | 'ghost'
+  | 'bat'
+  | 'spider'
+  | 'skeleton'
+  | 'eye'
+  | 'fountain'
+  | 'fountain-marble'
+  | 'statue'
+  | 'statue-gold'
+  | 'guitar'
 
 /**
  * Something the hero can climb on: it changes the sprite, the speed, and, for
@@ -306,7 +328,80 @@ export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
   lizard: { name: 'Lizard', solid: true, moves: 'both', lines: ['Hiss.'], animated: true},
   fish: { name: 'Fish', solid: true, moves: 'water', lines: ['Blub.'], animated: true},
   bird: { name: 'Bird', solid: true, moves: 'both', lines: ['Tweet.'], animated: true},
-  golem: { name: 'Golem', solid: true, moves: 'both', lines: ['...'], animated: true}
+  golem: { name: 'Golem', solid: true, moves: 'both', lines: ['...'], animated: true},
+  // The animals of a yard, and the one who tells the traffic where to go.
+  dog: { name: 'Dog', solid: true, moves: 'land', lines: ['Woof.'], animated: true},
+  sheep: { name: 'Sheep', solid: true, moves: 'land', lines: ['Baa.'], animated: true},
+  pig: { name: 'Pig', solid: true, moves: 'land', lines: ['Oink.'], animated: true},
+  warden: {
+    name: 'Warden',
+    solid: true,
+    moves: 'land',
+    lines: ['Cross on the stripes, and wait for the light.', 'No parking on the sidewalk.'],
+    animated: true
+  },
+  // A machine that walks: it says the same thing twice and means it.
+  robot: {
+    name: 'Robot',
+    solid: true,
+    moves: 'land',
+    lines: ['BEEP. PLEASE STATE YOUR BUSINESS.', 'BATTERY: 12 PERCENT.'],
+    animated: true
+  },
+  // A ghost goes through what a body cannot: it walks on water as on grass.
+  ghost: { name: 'Ghost', solid: true, moves: 'both', lines: ['Boo.'], animated: true},
+  // The things that come out at night. They move like any creature, and a
+  // battle scene on one of them turns it into a fight.
+  bat: { name: 'Bat', solid: true, moves: 'both', lines: ['Skree.'], animated: true},
+  spider: { name: 'Spider', solid: true, moves: 'both', lines: ['Tick tick.'], animated: true},
+  skeleton: { name: 'Skeleton', solid: true, moves: 'both', lines: ['Rattle.'], animated: true},
+  eye: { name: 'Eye', solid: true, moves: 'both', lines: ['...'], animated: true},
+  // The middle of a square: a basin, a jet of water, and a stone around it. It
+  // stands where it is put, blocks the way like a well would, and two versions
+  // are here because a square of grey stone and one of white marble are two
+  // different towns.
+  fountain: {
+    name: 'Fountain',
+    solid: true,
+    moves: 'still',
+    lines: ['The water runs, day and night.'],
+    terrain: 'land',
+    animated: true
+  },
+  'fountain-marble': {
+    name: 'Fountain, marble',
+    solid: true,
+    moves: 'still',
+    lines: ['The water runs, day and night.'],
+    terrain: 'land',
+    animated: true
+  },
+  statue: {
+    name: 'Statue',
+    solid: true,
+    moves: 'still',
+    lines: ['Somebody important, once.'],
+    terrain: 'land',
+    animated: false
+  },
+  'statue-gold': {
+    name: 'Statue, gold',
+    solid: true,
+    moves: 'still',
+    lines: ['Gilded, and still looking at the square.'],
+    terrain: 'land',
+    animated: false
+  },
+  // A thing left leaning against a wall: nothing to walk around, something to
+  // pick up in a story.
+  guitar: {
+    name: 'Guitar',
+    solid: false,
+    moves: 'still',
+    lines: ['Somebody left a guitar here.'],
+    terrain: 'land',
+    animated: false
+  }
 }
 
 /**
@@ -441,7 +536,22 @@ export const KIND_CATEGORY: Record<CharacterKind, AssetCategory> = {
   lizard: 'character',
   fish: 'character',
   bird: 'character',
-  golem: 'character'
+  golem: 'character',
+  dog: 'character',
+  sheep: 'character',
+  pig: 'character',
+  warden: 'character',
+  robot: 'character',
+  ghost: 'character',
+  bat: 'character',
+  spider: 'character',
+  skeleton: 'character',
+  eye: 'character',
+  fountain: 'decoration',
+  'fountain-marble': 'decoration',
+  statue: 'decoration',
+  'statue-gold': 'decoration',
+  guitar: 'prop'
 }
 
 /**
@@ -490,7 +600,23 @@ export const RIDE_SEAT: Record<CharacterKind, number> = {
   lizard: 0,
   fish: 0,
   bird: 0,
-  golem: 0
+  golem: 0,
+  // The new ones are never ridden: the two feet are the seat of nobody.
+  dog: 0,
+  sheep: 0,
+  pig: 0,
+  warden: 0,
+  robot: 0,
+  ghost: 0,
+  bat: 0,
+  spider: 0,
+  skeleton: 0,
+  eye: 0,
+  fountain: 0,
+  'fountain-marble': 0,
+  statue: 0,
+  'statue-gold': 0,
+  guitar: 0
 }
 
 /** The maximum number of lines one character can say. */
@@ -1754,6 +1880,13 @@ export type TransitionId =
   | 'wipe-right'
   | 'wipe-up'
   | 'wipe-down'
+  // The shapes below come from video editing: they carry a cut further than a
+  // fade does, which is what a fight or a journey needs.
+  | 'pinwheel'
+  | 'iris'
+  | 'checker'
+  | 'barn'
+  | 'blinds'
 
 export const TRANSITIONS: TransitionId[] = [
   'none',
@@ -1762,7 +1895,12 @@ export const TRANSITIONS: TransitionId[] = [
   'wipe-left',
   'wipe-right',
   'wipe-up',
-  'wipe-down'
+  'wipe-down',
+  'pinwheel',
+  'iris',
+  'checker',
+  'barn',
+  'blinds'
 ]
 
 /** What a portal does when you step on it, unless the portal says otherwise. */
@@ -2543,7 +2681,10 @@ export const TILE_INDEX = {
   stone: 5,
   wall: 6,
   roof: 9,
-  soil: 13
+  soil: 13,
+  asphalt: 14,
+  sidewalk: 15,
+  wall2: 16
 } as const
 
 /**
@@ -3091,6 +3232,7 @@ export type IssueKey =
   | 'flag-not-number'
   | 'node-unreachable'
   | 'two-in-a-cell'
+  | 'door-covered'
   | 'hero-hidden'
   | 'ground-forbidden'
   | 'still-with-ride'
@@ -3517,6 +3659,22 @@ export function checkProject(project: Project): Issue[] {
       })
     } else {
       occupied.set(cell, character)
+    }
+    // A door with something standing on its cell: a solid thing plugs it, and a
+    // decoration on it is the first thing a player tries before the way out.
+    const onDoor = place.portals.find(
+      (portal) => portal.col === character.x && portal.row === character.y
+    )
+    if (onDoor && character.kind !== 'hero') {
+      issues.push({
+        level: CHARACTERS[character.kind].solid ? 'error' : 'info',
+        key: 'door-covered',
+        values: {
+          name: nameOf(project, character),
+          place: place.name,
+          cell: `${character.x},${character.y}`
+        }
+      })
     }
     // The hero is the camera as much as a character: they are drawn and moved
     // by the game itself, so a condition on them would only read as a bug.

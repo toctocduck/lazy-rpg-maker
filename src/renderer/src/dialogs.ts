@@ -19,6 +19,7 @@ import {
   MIN_CAPACITY,
   POCKETS,
   USE_EFFECTS,
+  FEET_IN_CELL,
   CHARACTERS,
   type CharacterKind,
   FOE_KINDS,
@@ -112,9 +113,15 @@ import {
 import { RULE_PRESETS } from '../../shared/presets'
 import { AI_SITES, DEFAULT_AI } from '../../shared/ai'
 import { combatDemo } from './combat-demo'
-import { ART_TILE, itemImage, tileImage } from '../../shared/art'
+import {
+  ART_TILE,
+  CHARACTER_HEIGHT,
+  itemImage,
+  portalImage,
+  tileImage
+} from '../../shared/art'
 import { FINISHES, finishName, type FinishId } from '../../shared/look'
-import { drawTextPreview } from '../../shared/render'
+import { drawCharacterSprite, drawTextPreview } from '../../shared/render'
 import { englishOf, t } from '../../shared/i18n'
 import { aiLink, transitionOptions, transitionName } from './panels'
 import { closeContextMenu } from './menu'
@@ -291,7 +298,7 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
   const mapPile = make('div', 'world-map')
   const side = make('div', 'world-side')
 
-  mapPile.append(mapView(place))
+  mapPile.append(mapView(project, place))
 
   // ---- the size of the map
   const cols = numberInput(place.map.cols, 5, 120)
@@ -389,7 +396,7 @@ export function openSceneWindow(project: Project, place: Place): void {
   el('scene-window-title').textContent = `${placeCode(project, place)} · ${place.name}`
   const body = el('scene-window-body')
   body.replaceChildren()
-  body.append(mapView(place))
+  body.append(mapView(project, place))
   openDialog('scene-overlay')
 }
 
@@ -483,17 +490,42 @@ function planeOfScenes(project: Project, handlers: WorldHandlers): HTMLElement {
   return wrap
 }
 
-function mapView(place: Place): HTMLCanvasElement {
+/**
+ * A whole scene, ground and all: the view of the world tab and of the window a
+ * scene opens in on its own. Doors and people are drawn too — a scene seen
+ * without them hides exactly the thing that is in the way.
+ */
+function mapView(project: Project, place: Place): HTMLCanvasElement {
   const canvas = make('canvas', 'world-canvas')
+  // A person's picture is taller than the cell they stand on, so the top of the
+  // map gets the room the head of the first row needs.
+  const head = CHARACTER_HEIGHT - Math.round(FEET_IN_CELL * ART_TILE)
   canvas.width = place.map.cols * ART_TILE
-  canvas.height = place.map.rows * ART_TILE
+  canvas.height = place.map.rows * ART_TILE + head
   const ctx = canvas.getContext('2d')
   if (!ctx) return canvas
   ctx.imageSmoothingEnabled = false
   for (let row = 0; row < place.map.rows; row++) {
     for (let col = 0; col < place.map.cols; col++) {
-      ctx.drawImage(tileImage(tileAt(place.map, col, row), 0), col * ART_TILE, row * ART_TILE)
+      ctx.drawImage(
+        tileImage(tileAt(place.map, col, row), 0),
+        col * ART_TILE,
+        head + row * ART_TILE
+      )
     }
+  }
+  for (const portal of place.portals) {
+    ctx.drawImage(portalImage(portal.kind, 0), portal.col * ART_TILE, head + portal.row * ART_TILE)
+  }
+  // Lower people last, the way the game itself stacks them.
+  const standing = [...place.characters].sort((a, b) => a.y - b.y)
+  for (const character of standing) {
+    drawCharacterSprite(ctx, project, character, {
+      direction: character.direction,
+      step: 0,
+      x: (character.x + 0.5) * ART_TILE,
+      y: head + (character.y + FEET_IN_CELL) * ART_TILE
+    })
   }
   return canvas
 }
@@ -1737,6 +1769,8 @@ export function issueText(issue: Issue): string {
       return t('{name} floats, but this world has no water.', issue.values)
     case 'two-in-a-cell':
       return t('{first} and {second} stand in the same cell, {cell}.', issue.values)
+    case 'door-covered':
+      return t('{name} stands on the door at {cell} in {place}.', issue.values)
     case 'ground-forbidden':
       return issue.values.where === 'water'
         ? t('{name} can only walk on land, and it is standing on water.', issue.values)

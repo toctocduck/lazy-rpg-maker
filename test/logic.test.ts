@@ -580,12 +580,66 @@ describe('talking', () => {
     expect(state.dialogue).toBeNull()
   })
 
-  it('says nothing when nobody is there', () => {
+  it('says nothing when nobody is near, and talks to whoever is beside', () => {
+    // The farmer is to the hero's right: facing left, the hero is still next to
+    // him, and the action key says good morning.
     const project = testProject()
     const state = createState(project)
     state.hero.direction = 'left'
-    expect(talk(state, project)).toBe(false)
+    expect(talk(state, project)).toBe(true)
+    expect(state.dialogue?.speaker).toBe('Farmer')
+    // With nobody around, the key answers nothing at all.
+    const empty = freeProject()
+    const alone = createState(empty)
+    alone.hero.x = 2.5
+    alone.hero.y = 6.5
+    alone.hero.direction = 'left'
+    expect(talk(alone, empty)).toBe(false)
+    expect(alone.dialogue).toBeNull()
+  })
+
+  it('talks to a person on any of the four sides, not only in front', () => {
+    // The farmer stands below the hero, and the hero looks up: nobody has to
+    // spin on the spot to say good morning.
+    const project = testProject()
+    const farmer = here(project).characters.find((who) => who.kind === 'farmer')
+    if (!farmer) throw new Error('no farmer')
+    farmer.x = 2
+    farmer.y = 3
+    const state = createState(project)
+    state.hero.direction = 'up'
+    expect(talk(state, project)).toBe(true)
+    expect(state.dialogue?.speaker).toBe('Farmer')
+    advanceDialogue(state, project)
+
+    // The same from the left and from the right.
+    for (const [x, y, direction] of [
+      [1, 2, 'right'],
+      [3, 2, 'left'],
+      [2, 1, 'down']
+    ] as const) {
+      farmer.x = x
+      farmer.y = y
+      const other = createState(project)
+      other.hero.direction = direction
+      expect(talk(other, project)).toBe(true)
+      expect(other.dialogue?.speaker).toBe('Farmer')
+    }
+  })
+
+  it('a silent thing beside the hero does not stand in the way of the water', () => {
+    // A rock is beside the hero and water is in front: the action key still
+    // reads the water, because a rock answers nothing.
+    const project = freeProject()
+    setTile(here(project).map, 3, 2, 4)
+    project.rules.water = 'warn'
+    const rock = placeCharacter(project, 'rock', 1, 2)
+    rock.id = 'beside'
+    const state = createState(project)
+    state.hero.direction = 'right'
+    expect(talk(state, project)).toBe(true)
     expect(state.dialogue).toBeNull()
+    expect(state.notice?.text ?? '').toContain('swim')
   })
 
   it('does not let the hero walk away mid-sentence', () => {
@@ -1694,6 +1748,13 @@ describe('portals', () => {
     expect(transitionPaint(make('wipe-down'))?.wipe).toBe('down')
     expect(transitionPaint(make('wipe-right'))?.wipe).toBe('right')
     expect(transitionPaint(make('none'))).toBeNull()
+    // The shapes borrowed from a video editor: each one keeps its own name, so
+    // the drawing code can tell them apart.
+    expect(transitionPaint(make('pinwheel'))?.wipe).toBe('pinwheel')
+    expect(transitionPaint(make('iris'))?.wipe).toBe('iris')
+    expect(transitionPaint(make('checker'))?.wipe).toBe('checker')
+    expect(transitionPaint(make('barn'))?.wipe).toBe('barn')
+    expect(transitionPaint(make('blinds'))?.wipe).toBe('blinds')
 
     // On the way back the curtain retreats.
     const back = make('fade-black')

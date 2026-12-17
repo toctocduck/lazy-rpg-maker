@@ -1771,8 +1771,21 @@ function advanceTrip(state: GameState, project: Project, dt: number): void {
 export interface TransitionPaint {
   tone: 'black' | 'white'
   cover: number
-  /** Which way the curtain moves, or null for a plain fade. */
-  wipe: 'left' | 'right' | 'up' | 'down' | null
+  /** The shape the curtain takes, or null for a plain fade. */
+  wipe: 'left' | 'right' | 'up' | 'down' | 'pinwheel' | 'iris' | 'checker' | 'barn' | 'blinds' | null
+}
+
+/** How each named transition becomes a shape. A fade is a plain cover of null. */
+const WIPE_OF: Partial<Record<TransitionId, TransitionPaint['wipe']>> = {
+  'wipe-left': 'left',
+  'wipe-right': 'right',
+  'wipe-up': 'up',
+  'wipe-down': 'down',
+  pinwheel: 'pinwheel',
+  iris: 'iris',
+  checker: 'checker',
+  barn: 'barn',
+  blinds: 'blinds'
 }
 
 export function transitionPaint(run: TransitionRun | null): TransitionPaint | null {
@@ -1780,17 +1793,7 @@ export function transitionPaint(run: TransitionRun | null): TransitionPaint | nu
   const progress = Math.min(1, Math.max(0, run.elapsed / run.half))
   const cover = run.phase === 'out' ? progress : 1 - progress
   const tone = run.transition === 'fade-white' ? 'white' : 'black'
-  const wipe =
-    run.transition === 'wipe-left'
-      ? 'left'
-      : run.transition === 'wipe-right'
-        ? 'right'
-        : run.transition === 'wipe-up'
-          ? 'up'
-          : run.transition === 'wipe-down'
-            ? 'down'
-            : null
-  return { tone, cover, wipe }
+  return { tone, cover, wipe: WIPE_OF[run.transition] ?? null }
 }
 
 // --------------------------------- Cutscenes ---------------------------------
@@ -2972,6 +2975,50 @@ function dismount(state: GameState, project: Project): boolean {
 }
 
 /** Who is in front of the hero, if anyone. */
+/**
+ * Something that answers the action key: it talks, it gives, it is a bed, a
+ * mount, an animal, or a door to a fight. A rock beside the hero answers
+ * nothing, and must not stand between the hero and the water he is facing.
+ */
+function answersTheKey(project: Project, who: Character): boolean {
+  if (who.lines.length || who.conversationId) return true
+  if (who.gives) return true
+  if (who.kind === 'bed') return true
+  if (CHARACTERS[who.kind]?.animal === true) return true
+  return project.quests.some((quest) => quest.giverId === who.id)
+}
+
+/**
+ * The first thing beside the hero, other than the one in front, that answers the
+ * action key. Nobody should have to guess which side of a chest to stand on: the
+ * four cells around the hero are the four ways to talk to it.
+ */
+export function besideOf(
+  project: Project,
+  hero: Hero,
+  state?: GameState | null
+): Character | null {
+  const col = Math.floor(hero.x)
+  const row = Math.floor(hero.y)
+  const [frontCol, frontRow] = cellInFront(hero)
+  const cells: Array<[number, number]> = [
+    [col - 1, row],
+    [col + 1, row],
+    [col, row - 1],
+    [col, row + 1]
+  ]
+  for (const [cellCol, cellRow] of cells) {
+    if (cellCol === frontCol && cellRow === frontRow) continue
+    for (const who of here(project).characters) {
+      if (Math.floor(who.x) !== cellCol || Math.floor(who.y) !== cellRow) continue
+      if (state && !isVisible(state, who)) continue
+      if (!answersTheKey(project, who)) continue
+      return who
+    }
+  }
+  return null
+}
+
 export function inFrontOf(project: Project, hero: Hero, state?: GameState | null): Character | null {
   const [col, row] = cellInFront(hero)
   // Two things can stand in one cell in a broken file: the first one that is
@@ -3242,7 +3289,15 @@ function takeChoice(state: GameState, project: Project): void {
  */
 function beginFight(state: GameState, project: Project, fight: Fight): void {
   const battle = project.scenes.find((scene) => scene.kind === 'battle') ?? null
-  const transition = project.transition === 'none' ? DEFAULT_TRANSITION : project.transition
+  // A fight is a cut, not a slow fade: unless the game names a shape of its own,
+  // the circle closes the way a ball does before a match.
+  const chosen = project.transition
+  const transition: TransitionId =
+    chosen === 'none' || chosen === 'fade-black' || chosen === 'fade-white' ? 'iris' : chosen
+  const song = project.music.enabled ? battle?.song ?? null : null
+  // The music belongs to the engagement, so it starts with the cut and not when
+  // the battle screen has already arrived.
+  if (song) state.song = song
   state.transition = {
     transition,
     phase: 'out',
@@ -3559,7 +3614,9 @@ export function talk(state: GameState, project: Project): boolean {
   // creature stands in the cell in front. Everything else it used to do, it
   // still does: the two are the same press.
   if (strike(state, project)) return true
-  const who = inFrontOf(project, state.hero, state)
+  // What is in front comes first; a thing beside the hero answers as well, so a
+  // chest, a sign or a neighbour is reachable from any of the four sides.
+  const who = inFrontOf(project, state.hero, state) ?? besideOf(project, state.hero, state)
   // A bed ends the day, and it answers before anything else: the hero who walks
   // up to it and presses the key means to sleep, not to chat.
   if (who && who.kind === 'bed' && sleepInBed(state, project)) return true

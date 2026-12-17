@@ -209,7 +209,12 @@ export function stampBuilding(
   // the place in hand.
   const active = project.activePlaceId
   project.activePlaceId = inside.placeId
-  for (const [kind, x, y] of preset.furnish) placeCharacter(project, kind, x, y)
+  // The way out stays clear: a chair in front of the door turns leaving into a
+  // conversation with a chair.
+  for (const [kind, x, y] of preset.furnish) {
+    if (x === inside.col && (y === inside.row || y === inside.row + 1)) continue
+    placeCharacter(project, kind, x, y)
+  }
   project.activePlaceId = active
   place.portals.push({
     id: nextPortalId(project),

@@ -234,4 +234,35 @@ describe('the rules of the shelves, in the checks', () => {
       expect(KIND_CATEGORY[kind]).toBe('vehicle')
     }
   })
+
+  it('says when something stands on a door', () => {
+    const project = world()
+    const house = stampBuilding(project, 'house', 10, 10)
+    // The inside is the active scene while the door is checked: the way out is
+    // the one at the bottom of it.
+    project.activePlaceId = house.placeId
+    placeCharacter(project, 'window', 5, 7)
+    const issue = checkProject(project).find((one) => one.key === 'door-covered')
+    expect(issue).toBeDefined()
+    expect(issue?.values.cell).toBe('5,7')
+    expect(issue?.level).toBe('info')
+    // A cabinet is solid, so the door is shut rather than merely decorated.
+    expect(checkProject(project).some((one) => one.level === 'error')).toBe(false)
+    placeCharacter(project, 'cabinet', 5, 7)
+    const shut = checkProject(project).filter((one) => one.key === 'door-covered')
+    expect(shut.some((one) => one.level === 'error')).toBe(true)
+  })
+
+  it('leaves the way out of a stamped building clear', () => {
+    const project = world()
+    const house = stampBuilding(project, 'house', 10, 10)
+    const inside = project.places.find((one) => one.id === house.placeId)
+    expect(inside).toBeDefined()
+    const door = inside?.portals[0]
+    expect(door).toBeDefined()
+    const blocked = inside?.characters.filter(
+      (one) => one.x === door?.col && (one.y === door.row || one.y === door.row - 1)
+    )
+    expect(blocked).toEqual([])
+  })
 })

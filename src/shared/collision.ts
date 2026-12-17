@@ -102,7 +102,29 @@ export const CHARACTER_FEET: Record<CharacterKind, Box> = {
   lizard: { x: 3, y: 19, w: 10, h: 4 },
   fish: { x: 3, y: 18, w: 10, h: 5 },
   bird: { x: 5, y: 19, w: 6, h: 4 },
-  golem: { x: 3, y: 18, w: 10, h: 5 }
+  golem: { x: 3, y: 18, w: 10, h: 5 },
+  // The yard: four legs under a barrel, the snout leaning over the cell in
+  // front, and a tail that is only a picture.
+  dog: { x: 3, y: 20, w: 10, h: 3 },
+  sheep: { x: 3, y: 20, w: 10, h: 3 },
+  pig: { x: 4, y: 20, w: 8, h: 3 },
+  warden: { x: 5, y: 18, w: 6, h: 6 },
+  robot: { x: 5, y: 19, w: 7, h: 4 },
+  // A ghost and a bat hang over the ground: the shadow says where they are, so
+  // the feet are the width of the sheet and nothing else.
+  ghost: { x: 3, y: 18, w: 10, h: 4 },
+  bat: { x: 5, y: 18, w: 6, h: 3 },
+  spider: { x: 3, y: 18, w: 10, h: 4 },
+  skeleton: { x: 5, y: 18, w: 6, h: 6 },
+  eye: { x: 3, y: 18, w: 10, h: 4 },
+  // Stone in the middle of a square: the basin is what you walk around, the
+  // jet of water is a picture above it.
+  fountain: { x: 1, y: 18, w: 14, h: 6 },
+  'fountain-marble': { x: 1, y: 18, w: 14, h: 6 },
+  statue: { x: 4, y: 20, w: 8, h: 4 },
+  'statue-gold': { x: 4, y: 20, w: 8, h: 4 },
+  // A guitar is left on the ground: it is picked up, never bumped into.
+  guitar: { x: 0, y: 0, w: 1, h: 1 }
 }
 
 function emptyMask(): Uint8Array {
@@ -154,6 +176,7 @@ export function tileMask(value: number): Uint8Array {
   switch (name) {
     case 'Water':
     case 'Wall':
+    case 'Wall 2':
     case 'Roof':
       // These fill the cell: nothing to be clever about.
       fillAll(mask)

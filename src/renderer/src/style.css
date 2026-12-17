@@ -414,6 +414,24 @@ header,
   border-color: var(--mint);
 }
 
+/* A ground that stops the hero: a small corner mark, so a wall reads as a wall
+   in the palette and not as another floor. */
+.tile.solid::after {
+  content: '';
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.75) 0 1px,
+    rgba(12, 14, 19, 0.75) 1px 3px
+  );
+  box-shadow: 0 0 0 1px rgba(12, 14, 19, 0.6);
+}
+
 .characters {
   display: grid;
   /* Three columns in the side panel, many more when the palette is a band under

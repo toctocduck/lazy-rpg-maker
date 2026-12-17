@@ -157,6 +157,12 @@ export function buildTiles(container: HTMLElement, handlers: PanelHandlers): voi
   TILES.forEach((definition, index) => {
     const node = button('tile', '', t(definition.name))
     node.dataset.index = String(index)
+    // A ground that blocks the way says so on its own button: a wall is a
+    // ground you paint, and painting one over a door is a thing people do.
+    if (definition.solid) {
+      node.classList.add('solid')
+      node.title = t('{name} — blocks the way', { name: t(definition.name) })
+    }
     node.setAttribute('aria-label', t(definition.name))
 
     const canvas = smallCanvas(ART_TILE, ART_TILE)
@@ -420,6 +426,16 @@ export function transitionName(id: TransitionId): string {
       return t('Wipe from the bottom')
     case 'wipe-down':
       return t('Wipe from the top')
+    case 'pinwheel':
+      return t('Pinwheel')
+    case 'iris':
+      return t('Closing circle')
+    case 'checker':
+      return t('Checkerboard')
+    case 'barn':
+      return t('Barn doors')
+    case 'blinds':
+      return t('Blinds')
     default:
       return id
   }
