@@ -66,12 +66,12 @@ for (const size of SIZES) {
   // closes it: the start window only appears afterwards.
   await page.click('#splash-overlay')
   await page.waitForTimeout(500)
-  await page.evaluate(() => { for (const id of ['start-overlay', 'welcome-overlay']) document.getElementById(id)?.classList.add('hidden') })
+  await page.evaluate(() => { document.getElementById('start-overlay')?.classList.add('hidden') })
   await page.click('#web-menu')
   await page.waitForTimeout(200)
   await page.click('#web-menu-panel button[data-action="example-village"]')
   await page.waitForTimeout(1200)
-  await page.evaluate(() => { for (const id of ['start-overlay', 'welcome-overlay']) document.getElementById(id)?.classList.add('hidden') })
+  await page.evaluate(() => { document.getElementById('start-overlay')?.classList.add('hidden') })
 
   const layout = await page.evaluate(() => {
     const rect = (selector) => document.querySelector(selector).getBoundingClientRect()

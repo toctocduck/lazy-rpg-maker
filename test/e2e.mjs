@@ -328,9 +328,8 @@ async function run(language, port, expected) {
       (await page.evaluate(
         'document.getElementById("start-overlay").classList.contains("hidden")'
       )) === false &&
-        (await page.evaluate(
-          'document.getElementById("welcome-overlay").classList.contains("hidden")'
-        )) === true
+        (await page.evaluate('!!document.getElementById("welcome-overlay")')) === false &&
+        (await page.evaluate('!!document.getElementById("start-new")')) === true
     )
     check(
       `${expected.lang}: it offers a new project, a project file and the templates`,
@@ -345,20 +344,24 @@ async function run(language, port, expected) {
       (await page.evaluate('!!document.getElementById("start-continue")')) === false &&
         (await page.evaluate('!!document.querySelector("#start-body .start-recent")')) === false
     )
+    // A new project asks nothing: it is made at once, at the size a world usually
+    // is, and the two things it used to ask are fields of the world itself.
     await page.evaluate('document.getElementById("start-new").click()')
-    await sleep(400)
+    await sleep(900)
+    const counts = await page.evaluate('document.getElementById("counts").textContent')
     check(
-      `${expected.lang}: a new project asks for a name, a size and a menu`,
-      (await page.evaluate('document.querySelectorAll("#welcome-body select option").length')) === 3 &&
-        (await page.evaluate('document.getElementById("welcome-menu").checked')) === true
+      `${expected.lang}: a new project is made at once, with the numbers it comes with`,
+      (await page.evaluate('document.getElementById("start-overlay").classList.contains("hidden")')) === true &&
+        (await page.evaluate('document.getElementById("game-name").value')) === 'My game' &&
+        counts.startsWith('32×22 tiles · 0 painted') &&
+        (await page.evaluate('!!document.getElementById("welcome-overlay")')) === false,
+      `counts ${counts}`
     )
-    // The template button opens its own picker; the village is one row in it.
-    check(
-      `${expected.lang}: the panel offers templates through their own window`,
-      (await page.evaluate('document.getElementById("welcome-template").textContent.trim()')) ===
-        'Create from template…'
-    )
-    await page.evaluate('document.getElementById("welcome-template").click()')
+    // The run goes on with the example village: the start window again, and its
+    // row of templates.
+    await page.send('Page.navigate', { url: await page.evaluate('location.href') })
+    await sleep(2000)
+    await page.evaluate('document.getElementById("start-template").click()')
     await sleep(400)
     check(
       `${expected.lang}: the picker lists four ready templates`,
@@ -372,11 +375,9 @@ async function run(language, port, expected) {
     check(
       `${expected.lang}: the example village loads on request`,
       (await page.evaluate(
-        'document.getElementById("welcome-overlay").classList.contains("hidden")'
+        'document.getElementById("start-overlay").classList.contains("hidden")'
       )) === true &&
-        (await page.evaluate(
-          'document.getElementById("start-overlay").classList.contains("hidden")'
-        )) === true
+        (await page.evaluate('document.getElementById("game-name").value')) === 'The lazy village'
     )
 
     // --- What you see when the app opens
@@ -3810,7 +3811,7 @@ async function runBeasts(port) {
     await sleep(900)
     check(
       'beasts: Combat Beasts opens from the picker, with its own name',
-      (await page.evaluate('document.getElementById("welcome-overlay").classList.contains("hidden")')) === true &&
+      (await page.evaluate('document.getElementById("template-overlay").classList.contains("hidden")')) === true &&
         (await page.evaluate('document.getElementById("game-name").value')) === 'Combat Beasts',
       `name is ${await page.evaluate('document.getElementById("game-name").value')}`
     )
@@ -4032,7 +4033,7 @@ async function runCozyFarm(port) {
     await sleep(900)
     check(
       'farm: Cozy Farm opens from the picker, with its own name',
-      (await page.evaluate('document.getElementById("welcome-overlay").classList.contains("hidden")')) === true &&
+      (await page.evaluate('document.getElementById("template-overlay").classList.contains("hidden")')) === true &&
         (await page.evaluate('document.getElementById("game-name").value')) === 'Cozy Farm',
       `name is ${await page.evaluate('document.getElementById("game-name").value')}`
     )
@@ -4230,7 +4231,7 @@ async function runCardteller(port) {
     await sleep(900)
     check(
       'cardteller: Cardteller of the Year opens from the picker, with its own name',
-      (await page.evaluate('document.getElementById("welcome-overlay").classList.contains("hidden")')) === true &&
+      (await page.evaluate('document.getElementById("template-overlay").classList.contains("hidden")')) === true &&
         (await page.evaluate('document.getElementById("game-name").value')) === 'Cardteller of the Year',
       `name is ${await page.evaluate('document.getElementById("game-name").value')}`
     )

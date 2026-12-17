@@ -42,7 +42,7 @@ await editor.waitForTimeout(900)
 await editor.click('#splash-overlay')
 await editor.waitForTimeout(500)
 await editor.evaluate(() => {
-  for (const id of ['start-overlay', 'welcome-overlay']) document.getElementById(id)?.classList.add('hidden')
+  document.getElementById('start-overlay')?.classList.add('hidden')
 })
 await editor.click('#web-menu')
 await editor.waitForTimeout(200)

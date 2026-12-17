@@ -84,8 +84,17 @@ import {
 import { questRepair } from '../../shared/quest-line'
 import { History } from '../../shared/history'
 import { THEMES, findTheme, normalizePrefs, type AppPrefs } from '../../shared/prefs'
-import { createEmptyProject, createStarterProject, TEMPLATES } from '../../shared/starter-world'
-import { openWelcome, openTemplatePicker, type WelcomeHandlers } from './welcome'
+import {
+  createEmptyProject,
+  createProjectOfSize,
+  createStarterProject,
+  TEMPLATES
+} from '../../shared/starter-world'
+import {
+  NEW_PROJECT,
+  openTemplatePicker,
+  type TemplateHandlers
+} from './welcome'
 import { openStart } from './start'
 import { showSplash } from './splash'
 import type { RecentProject } from '../../shared/recent'
@@ -2298,7 +2307,7 @@ async function openStartWindow(): Promise<void> {
   openStart(
     {
       create() {
-        openFirstPanel(!restoredFromDraft)
+        newProject()
       },
       open() {
         void importProject()
@@ -2306,7 +2315,7 @@ async function openStartWindow(): Promise<void> {
       template() {
         // A template keeps its own name: the name on screen belongs to the work
         // in progress, which this is not.
-        openTemplatePicker(firstRunHandlers(), restoredFromDraft ? '' : state.project.name)
+        openTemplatePicker(templateHandlers(), restoredFromDraft ? '' : state.project.name)
       },
       recent(path) {
         void openRecentProject(path)
@@ -2559,33 +2568,37 @@ function redo(): void {
   showToast(what ? t('Redone: {what}', { what }) : t('Redone.'))
 }
 
-/** What the panel of the first project does when it is answered. */
-function firstRunHandlers(): WelcomeHandlers {
+/**
+ * A new project, made at once: an empty scene of the size a world usually is, the
+ * menu on, and a name the field in the header changes in a second. Asking the
+ * three questions first cost a click and taught nothing that the world does not
+ * already show.
+ */
+function newProject(): void {
+  const project = createProjectOfSize({
+    name: createEmptyProject().name,
+    cols: NEW_PROJECT.cols,
+    rows: NEW_PROJECT.rows,
+    menu: NEW_PROJECT.menu
+  })
+  replaceProject(project, t('Opened {name}', { name: project.name }))
+  showToast(t('{name} is a new project.', { name: project.name }))
+}
+
+/** What the window of the templates does once a row is chosen. */
+function templateHandlers(): TemplateHandlers {
   return {
-    create(project) {
-      replaceProject(project, t('Opened {name}', { name: project.name }))
-      showToast(t('{name} is a new project.', { name: project.name }))
-    },
     template(templateId, name) {
       const template = TEMPLATES.find((one) => one.id === templateId)
       if (!template?.make) return
       const project = template.make()
-      // The name from the panel wins only when the maker typed one: otherwise
-      // the template keeps its own name.
+      // A name someone typed wins; otherwise the template keeps its own.
       const typed = name.trim()
       if (typed && typed !== createEmptyProject().name) project.name = typed
       replaceProject(project, t('Opened {name}', { name: project.name }))
       showToast(t('{name} is open.', { name: project.name }))
     }
   }
-}
-
-function openFirstPanel(firstRun: boolean): void {
-  openWelcome(firstRunHandlers(), {
-    firstRun,
-    name: state.project.name,
-    menu: state.project.title.menu
-  })
 }
 
 function onMenu(action: MenuAction): void {
@@ -2598,7 +2611,7 @@ function onMenu(action: MenuAction): void {
   else if (action === 'export-game') openExportWindow()
   else if (action === 'export-project') void exportProject()
   else if (action === 'import-project') void importProject()
-  else if (action === 'new-project') openFirstPanel(false)
+  else if (action === 'new-project') newProject()
   else if (action === 'example-village') {
     replaceProject(createStarterProject(), t('Opened the lazy village'))
     showToast(t('The lazy village is open.'))

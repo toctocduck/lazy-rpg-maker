@@ -1558,23 +1558,6 @@ button.start-row:focus-visible {
   box-shadow: 0 0 0 1px var(--mint);
 }
 
-/* The panel of the first project: three answers, one button, no ceremony. */
-.dialog.welcome {
-  width: min(540px, calc(100vw - 40px));
-}
-
-.dialog.welcome .field {
-  margin: 16px 0 0;
-}
-
-.dialog.welcome .check {
-  margin: 18px 0 6px;
-}
-
-.dialog.welcome .row {
-  margin-top: 18px;
-}
-
 .theme-swatch .dot {
   width: 14px;
   height: 14px;

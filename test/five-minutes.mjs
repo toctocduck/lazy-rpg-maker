@@ -106,7 +106,6 @@ const project = () =>
 // meets them.
 await boot()
 await click('#start-new', 'New project')
-await click('#welcome-create', 'Start (the name and the size as they come)')
 
 // The errand, in one line: the mushrooms, the coins and Nonna are made from the
 // sentence itself, where the words are, so the Bag tab is never opened.

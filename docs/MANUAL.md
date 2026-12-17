@@ -106,7 +106,7 @@ The program opens on a window with three ways in:
 
 | Row | What it does |
 | --- | --- |
-| **New project** | opens the panel of a new project: the name of the game, the size of the first scene, and whether the game begins with a menu |
+| **New project** | makes a world at once: an empty scene of 32 × 22, the hero in the middle, the menu on |
 | **Open project…** | reads a `.json` project file from the disk |
 | **Create from template…** | opens the list of ready projects |
 
@@ -116,13 +116,16 @@ projects**, newest first, with the file each one lives in. The work in progress 
 already open behind the start window: **Continue** puts it on screen, and a row
 opens the project file it names.
 
-The panel of **New project** asks three things. The size of the first scene is
-one of three: *Small* 20 × 15, *Classic* 32 × 22, *Large* 60 × 40. Every setting
-can be changed later. The menu can be turned off, and then Play drops the player
-straight into the world.
+**New project** asks nothing. The world it makes is the one a game usually starts
+as: an empty scene of 32 × 22 cells, all grass, the hero in the middle, the menu
+on, and the name *My game* in the field at the top of the window, where it takes
+a second to change. The two things the panel used to ask are where a person looks
+for them anyway: the size of the map is **Map size** in *The map*, and whether the
+game begins with a menu is *Rules → Opening → How the game opens*.
 
-**File → New project…** (Ctrl+N) opens the same panel while a project is in hand,
-and says on its first line that the open project will be replaced.
+**File → New project** (Ctrl+N) makes the same world while a project is in hand.
+It replaces what is open; the work in progress is the **Continue** row of the
+start window, which brings it back.
 
 ### 3.1 Templates
 

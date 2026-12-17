@@ -176,7 +176,7 @@ function createMenu(): void {
       label: t('File'),
       submenu: [
         {
-          label: t('New project…'),
+          label: t('New project'),
           accelerator: 'CmdOrCtrl+N',
           click: () => sendAction('new-project')
         },
