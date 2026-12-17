@@ -361,22 +361,28 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
       }
     }
     cuts.sort((a, b) => b.at - a.at)
-    // The split only needs the left part to be a thing this world has. Who is on
-    // the right is a separate question, with its own answer — including the offer
-    // to make somebody with that name.
-    for (const cut of cuts) {
-      const left = numbered.rest.slice(0, cut.at).trim()
-      const right = numbered.rest.slice(cut.at + cut.joiner.length).trim()
-      if (findItem(project, left)) {
-        itemPhrase = left
-        whoPhrase = right
-        break
-      }
+    const parts = cuts.map((cut) => ({
+      left: numbered.rest.slice(0, cut.at).trim(),
+      right: numbered.rest.slice(cut.at + cut.joiner.length).trim()
+    }))
+    // A word that hands something over is a split where the left part is a thing
+    // this world has. Failing that, a whole phrase that is itself a thing is the
+    // whole thing, name included: "pane a fette". And failing that too — nothing
+    // here resolves, because the world is new — the last one is taken as the
+    // split, and both halves are offered as things that could be made.
+    const known = parts.find((one) => findItem(project, one.left))
+    if (known) {
+      itemPhrase = known.left
+      whoPhrase = known.right
+    } else if (!findItem(project, numbered.rest) && parts.length) {
+      itemPhrase = parts[0].left
+      whoPhrase = parts[0].right
     }
     const item = findItem(project, itemPhrase)
     if (!item) {
       problems.push({
-        text: t('There is no “{name}” among the items of this world.', { name: itemPhrase })
+        text: t('There is no “{name}” among the items of this world.', { name: itemPhrase }),
+        makes: { kind: 'item', name: itemPhrase }
       })
     } else {
       itemId = item.id
@@ -412,19 +418,32 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
       problems.push({
         text: t('Money is turned off in this world, so {name} cannot be the reward.', {
           name: numbered.rest
-        })
+        }),
+        makes: { kind: 'currency', name: numbered.rest }
       })
     } else if (currency) {
       reward = { itemId: null, currencyId: currency.id, count: numbered.count }
     } else {
       const rewardItem = findItem(project, numbered.rest)
-      if (rewardItem) reward = { itemId: rewardItem.id, currencyId: null, count: numbered.count }
-      else
+      if (rewardItem) {
+        reward = { itemId: rewardItem.id, currencyId: null, count: numbered.count }
+      } else if (!project.coins.enabled) {
+        // No money in this world yet, so the reward reads as money: it is what a
+        // number in front of a name usually is.
+        problems.push({
+          text: t('This world has no money yet, so “{name}” cannot be the reward.', {
+            name: numbered.rest
+          }),
+          makes: { kind: 'currency', name: numbered.rest }
+        })
+      } else {
         problems.push({
           text: t('“{name}” is neither an item nor money, so it cannot be the reward.', {
             name: numbered.rest
-          })
+          }),
+          makes: { kind: 'item', name: numbered.rest }
         })
+      }
     }
   }
 

@@ -108,32 +108,21 @@ await boot()
 await click('#start-new', 'New project')
 await click('#welcome-create', 'Start (the name and the size as they come)')
 
-// The mushrooms and the money have to exist before an errand can name them.
-// This is the Bag tab: two thousand clicks away from the map, and today the
-// first place the promise of one line of Italian breaks.
-await click('#bag', 'the Bag tab')
-await clickText('#bag-body button', '^Add an item$', 'Add an item')
-await typeInto('.item-card input[type="text"]', 'Funghi', 'the item name')
-await act('tick the money box', async () => {
-  await page.evaluate(() => {
-    const box = document.querySelector('#bag-body input[type="checkbox"]')
-    box.click()
-  })
-})
-await clickText('#bag-body button', 'Add a kind of coin', 'Add a kind of coin')
-await typeInto('.currency-card input[type="text"]', 'Monete', 'the coin name')
-// Back to the map: the palette lives in the Scene view, and the Bag is a room of
-// its own, so leaving it is a step of its own.
-await click('.view[data-view=bag] .view-back', 'Back to the scene')
-
-// The errand, and the person it names: the sentence says Nonna, nobody is
-// called that, and the window offers to make her where the words are.
+// The errand, in one line: the mushrooms, the coins and Nonna are made from the
+// sentence itself, where the words are, so the Bag tab is never opened.
 await click('#quests', 'the Quests tab')
 await typeInto('#quest-body .triple input', 'Porta 3 funghi a Nonna -> 10 monete', 'the errand line')
 const lineProblems = await page.evaluate(() =>
   [...document.querySelectorAll('#quest-body .quest-preview .error')].map((one) => one.textContent)
 )
-await clickText('#quest-body .quest-preview button', 'Create', 'Create "Nonna"')
+const creates = await page.evaluate(
+  () => document.querySelectorAll('#quest-body .quest-preview button').length
+)
+// Each thing the line could not find, made with one click, in the order the
+// problems are read: the thing, the money, the person.
+for (const label of ['Funghi', 'Monete', 'Nonna']) {
+  await clickText('#quest-body .quest-preview button', `Create “${label}”`, `Create "${label}"`)
+}
 const afterMaking = await page.evaluate(() => ({
   problems: document.querySelectorAll('#quest-body .quest-preview .error').length,
   ready: !document.querySelector('#quest-body .triple button').disabled
@@ -161,7 +150,8 @@ const quest = (draft.quests || [])[0] || null
 const report = {
   actions,
   lineProblems,
-  madeNonna: afterMaking,
+  madeFromLine: afterMaking,
+  offersToMake: creates,
   quest: quest && {
     kind: quest.kind,
     itemId: quest.itemId,

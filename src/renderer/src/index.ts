@@ -520,6 +520,50 @@ const questHandlers: QuestHandlers = {
   },
   makeMissing(what) {
     const project = state.project
+    const name = what.name.trim().slice(0, 40)
+    if (what.kind === 'item') {
+      // The thing the sentence asked for, with the plain shape of a thing: an
+      // icon, a line when it is used, nothing when it is picked up.
+      begin(t('Added {name}', { name }))
+      let n = project.items.length + 1
+      while (project.items.some((item) => item.id === `i${n}`)) n += 1
+      project.items.push({
+        id: `i${n}`,
+        name: name || t('Item {n}', { n }),
+        icon: 'leaf',
+        pocket: 'bag',
+        effect: 'nothing',
+        lines: [],
+        start: 0,
+        job: 'none',
+        plants: null,
+        days: 1,
+        price: 0
+      })
+      state.history.commit(project)
+      buildQuests(project, questHandlers)
+      scheduleSave()
+      showToast(t('{name} is in the bag list.', { name }))
+      return
+    }
+    if (what.kind === 'currency') {
+      // Money, switched on by the sentence that pays in it.
+      begin(t('Added {name}', { name }))
+      let n = project.coins.currencies.length + 1
+      while (project.coins.currencies.some((entry) => entry.id === `c${n}`)) n += 1
+      project.coins.enabled = true
+      project.coins.currencies.push({
+        id: `c${n}`,
+        name: name || t('Coin {n}', { n }),
+        symbol: (name || '¤').slice(0, 1).toUpperCase(),
+        start: 0
+      })
+      state.history.commit(project)
+      buildQuests(project, questHandlers)
+      scheduleSave()
+      showToast(t('{name} is the money of this world.', { name }))
+      return
+    }
     if (what.kind === 'character') {
       // Somebody with that name, beside the hero: the sentence named them, so the
       // world gets them. A farmer is the plain person of this app.

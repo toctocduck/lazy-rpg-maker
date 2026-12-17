@@ -358,6 +358,30 @@ describe('one line of Italian', () => {
     expect(nameOf(project, nonna!)).toBe('Nonna')
   })
 
+  it('offers the thing and the money a line names and the world does not have', () => {
+    const empty = world()
+    placeCharacter(empty, 'hero', 1, 1)
+    const read = parseQuestLine('Porta 3 funghi a Nonna -> 10 monete', empty, '')
+    // Nothing in this world resolves: the sentence still splits, and every half
+    // is offered as something the maker can make with one click.
+    expect(read.quest).toBeNull()
+    const offers = read.problems.map((one) => one.makes).filter(Boolean)
+    expect(offers).toEqual([
+      { kind: 'item', name: 'funghi' },
+      { kind: 'character', name: 'Nonna' },
+      { kind: 'currency', name: 'monete' }
+    ])
+  })
+
+  it('reads the whole thing as the item when no word hands it over', () => {
+    const { project, nonna } = kitchen()
+    project.items.push(item('pane-a-fette', 'Pane a fette'))
+    const read = parseQuestLine('Raccogli 2 pane a fette', project, nonna)
+    expect(read.problems).toEqual([])
+    expect(read.quest?.itemId).toBe('pane-a-fette')
+    expect(read.quest?.count).toBe(2)
+  })
+
   it('asks which one when two people wear the same name, and offers no guess', () => {
     const { project, nonna } = kitchen()
     placeCharacter(project, 'farmer', 7, 7, 's-nonna')
