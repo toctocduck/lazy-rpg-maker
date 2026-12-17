@@ -193,7 +193,13 @@ await page.evaluate('document.querySelector("#quest-wizard-body .row.end button.
 await page.waitForTimeout(800)
 await page.evaluate('document.querySelector(`.view[data-view=quests] .view-back`).click()')
 await page.waitForTimeout(300)
-await page.click('#rules')
+// The Rules window is behind the "More" button now: the bar has the map and the
+// errands, and everything else is one click away.
+await page.click('#more-views')
+await page.waitForTimeout(300)
+await page.evaluate(
+  `[...document.querySelectorAll('[data-menu="open"] .context-item')].find((one) => /Rules/i.test(one.textContent)).click()`
+)
 await page.waitForTimeout(500)
 await page.evaluate(`document.querySelector('.rules-tabs .tab[data-tab="checks"]').click()`)
 await page.waitForTimeout(300)
@@ -219,7 +225,11 @@ console.log('afterFix:', JSON.stringify(afterFix))
 const fixOk = beforeFix.fixes >= 1 && afterFix.fixes === beforeFix.fixes - 1 && afterFix.quiet === 0
 
 // Switch to the music view (DOM-only) to prove the tabs work on the web build.
-await page.click('#music')
+await page.click('#more-views')
+await page.waitForTimeout(300)
+await page.evaluate(
+  `[...document.querySelectorAll('[data-menu="open"] .context-item')].find((one) => /Music/i.test(one.textContent)).click()`
+)
 await page.waitForTimeout(500)
 const musicVisible = await page.evaluate(() => !document.querySelector('[data-view="music"]').classList.contains('hidden'))
 console.log('musicVisible:', musicVisible)

@@ -2374,6 +2374,24 @@ function bindButtons(): void {
   element('scenes').addEventListener('click', () => openScenesWindow())
   element('music').addEventListener('click', () => openMusicWindow())
   element('trame').addEventListener('click', () => openStoryMap())
+  // The views that are not part of making a world and playing it keep their
+  // buttons — hidden, and still wired — and this is the one button that reaches
+  // them. Nothing is removed, only put away.
+  element('more-views').addEventListener('click', (event) => {
+    const at = (event.currentTarget as HTMLElement).getBoundingClientRect()
+    openContextMenu(
+      { x: at.left, y: at.bottom + 4 },
+      [
+        { label: t('The map'), run: () => element('world').click() },
+        { label: t('Cutscenes'), run: () => element('scenes').click() },
+        { label: t('Story'), run: () => element('trame').click() },
+        { label: t('Bag and money'), run: () => element('bag').click() },
+        { label: t('Rules'), run: () => element('rules').click() },
+        { label: t('Music'), run: () => element('music').click() }
+      ],
+      t('Everything else')
+    )
+  })
   for (const back of document.querySelectorAll<HTMLElement>('.view-back')) {
     back.addEventListener('click', () => showView('scene'))
   }

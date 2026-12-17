@@ -1191,6 +1191,10 @@ export function showView(view: ViewId): void {
     tab.classList.toggle('active', active)
     tab.setAttribute('aria-current', active ? 'page' : 'false')
   }
+  // A view that lives behind the More button lights that button up, so the bar
+  // still says where the maker is. The two that are on the bar need nothing.
+  const more = document.getElementById('more-views')
+  if (more) more.classList.toggle('active', view !== 'scene' && view !== 'quests')
   enterHooks.get(view)?.()
 }
 
