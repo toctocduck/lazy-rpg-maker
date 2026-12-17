@@ -29,7 +29,8 @@
     "dist:android": "npm run android:sync",
     "dist": "npm run dist:linux && npm run dist:win",
     "icone": "node scripts/crea-icona.mjs",
-    "pages": "node scripts/publish-pages.mjs"
+    "pages": "node scripts/publish-pages.mjs",
+    "screenshots": "npm run web && node scripts/screenshots.mjs"
   },
   "dependencies": {
     "@capacitor/browser": "^7.0.0",

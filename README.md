@@ -21,11 +21,19 @@ elevators, teleport circles, the edge of the map, trains, ferries, buses, taxis 
 ships with their own deck. A portal asks for the scene and the cell it comes out in,
 on a map of that scene.
 
-The editor is one window with eight views of the same game, a palette you can
-filter, a number in the header that counts what the checks found, a rectangle tool
-that copies a block of the map with its people and its doors, an undo that says what
-it is about to take back — and Ctrl+K, one field that reaches a scene, a thing to
-place, a rule or a command without leaving the one you are on.
+The editor is one window whose bar has two buttons — **Scene**, the map you paint,
+and **Quests**, the errands you write — with the six other views behind **More**.
+There is a palette you can filter, a **Checks** button in the header that counts
+what the checks found, a rectangle tool that copies a block of the map with its
+people and its doors, an undo that says what it is about to take back — and Ctrl+K,
+one field that reaches a scene, a thing to place, a rule or a command without
+leaving the one you are on.
+
+An errand is a sentence: *Bring 3 mushrooms to Nonna -> 10 coins*. The line is read
+as it is typed — whatever it cannot find, it offers to make on the spot — and the
+same checks the **Checks** button runs say whether the errand can be finished.
+
+![The errands, written in one line](screenshots/quests.png)
 
 A character has lines, or a whole **conversation** with answers, gates and
 consequences. The world can hold **flags**, **quests** with their three speeches
