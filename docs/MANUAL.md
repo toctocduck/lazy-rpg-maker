@@ -633,7 +633,11 @@ each with its own length in seconds.
 
 A scene never rewrites the world: what it makes appear, disappear or grow is put
 back when it ends. A walk is the exception, because a walk is meant to change
-where someone is.
+where someone is. The music comes back with it: a scene borrows the tune, and when
+it ends the place the player is standing in plays its own song again — a place
+with no song of its own gets back the one that was playing before the scene, and a
+place that asked for silence stays silent. A battle is the case that shows it: the
+battle music belongs to the engagement, and the room is itself again afterwards.
 
 Steps can be grouped and folded, and copied from one scene to another.
 
@@ -1412,7 +1416,9 @@ and chooses the tune a new game starts with, from a list that plays each song
 before you choose it.
 
 A scene brings in a song of its own, and a scene without one lets the music play
-on: that is how a theme carries from room to room. A scene of the map does the
+on: that is how a theme carries from room to room. A song a scene brought in lasts
+as long as the scene: when it ends, the music of the place returns, and the same is
+true of a fight, whose battle song stops with the battle. A scene of the map does the
 same: *The map* view has a *Music of this scene* selector — pick a song and it
 starts when the hero enters, pick *Silence* for a quiet cave, pick *The music
 plays on* to let the previous tune continue, which is the default.
