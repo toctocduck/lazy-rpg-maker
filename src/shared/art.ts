@@ -146,17 +146,28 @@ function drawWater(ctx: Ctx, seed: number, frame = 0): void {
   rect(ctx, 10 - shift, 13, 3, 1, P.waterDark)
 }
 
-function drawStone(ctx: Ctx): void {
+function drawStone(ctx: Ctx, seed: number): void {
+  // A paved floor kept quiet: two small set stones and a scatter of grit. The
+  // squared pattern that paved floors usually get puts a seam on every edge of
+  // every cell, and twenty cells of it side by side stop reading as a floor and
+  // become the grid of the map.
   rect(ctx, 0, 0, ART_TILE, ART_TILE, P.stone)
-  // Cobbles: two staggered rows of bricks with dark mortar.
-  rect(ctx, 0, 5, ART_TILE, 1, P.stoneDark)
-  rect(ctx, 0, 11, ART_TILE, 1, P.stoneDark)
-  rect(ctx, 6, 0, 1, 5, P.stoneDark)
-  rect(ctx, 11, 6, 1, 5, P.stoneDark)
-  rect(ctx, 3, 12, 1, 4, P.stoneDark)
-  rect(ctx, 0, 0, 6, 1, P.stoneLit)
-  rect(ctx, 7, 6, 4, 1, P.stoneLit)
-  rect(ctx, 0, 12, 3, 1, P.stoneLit)
+  const random = seeded(seed)
+  for (let i = 0; i < 2; i++) {
+    const x = 2 + Math.floor(random() * 11)
+    const y = 2 + Math.floor(random() * 12)
+    const w = 2 + Math.floor(random() * 2)
+    // A pebble is darker than the floor, with one pixel of light on its corner:
+    // lit dashes read as scratches, and three of them to a cell read as grit.
+    rect(ctx, x, y, w, 1, P.stoneDark)
+    px(ctx, x, y, P.stoneLit)
+  }
+  for (let i = 0; i < 2; i++) {
+    px(ctx, 1 + Math.floor(random() * 14), 1 + Math.floor(random() * 14), P.stoneLit)
+  }
+  for (let i = 0; i < 2; i++) {
+    px(ctx, 1 + Math.floor(random() * 14), 1 + Math.floor(random() * 14), P.stoneDark)
+  }
 }
 
 function drawWall(ctx: Ctx): void {
@@ -275,17 +286,22 @@ function drawAsphalt(ctx: Ctx, seed: number): void {
 }
 
 function drawSidewalk(ctx: Ctx, seed: number): void {
-  // Slabs of pale stone with a joint between them, eight pixels apart: the
-  // paving of a street, and a grid that does not line up with the map's own.
+  // Pale stone with nothing ruled across it. A slab outline would have to sit
+  // on the edge of the cell to tile, and every cell of a street with a line on
+  // its edge is the grid of the map drawn over the pavement.
   rect(ctx, 0, 0, ART_TILE, ART_TILE, P.stoneLit)
-  rect(ctx, 0, 7, ART_TILE, 1, P.stone)
-  rect(ctx, 7, 0, 1, 7, P.stone)
-  rect(ctx, 0, 8, 1, 8, P.stone)
-  rect(ctx, 8, 8, ART_TILE - 8, 1, P.stone)
-  // A chip or two, so forty cells of pavement are not the same cell forty times.
   const random = seeded(seed)
-  px(ctx, 3 + Math.floor(random() * 3), 3 + Math.floor(random() * 3), P.stone)
-  px(ctx, 10 + Math.floor(random() * 3), 11 + Math.floor(random() * 3), P.stoneDark)
+  for (let i = 0; i < 2; i++) {
+    const x = 2 + Math.floor(random() * 10)
+    const y = 2 + Math.floor(random() * 11)
+    const w = 2 + Math.floor(random() * 3)
+    rect(ctx, x, y, w, 1, P.stone)
+    px(ctx, x + w - 1, y + 1, P.stone)
+  }
+  for (let i = 0; i < 3; i++) {
+    px(ctx, 1 + Math.floor(random() * 14), 1 + Math.floor(random() * 14), P.stone)
+  }
+  px(ctx, 2 + Math.floor(random() * 12), 2 + Math.floor(random() * 12), P.stoneDark)
 }
 
 function drawWall2(ctx: Ctx): void {
@@ -377,7 +393,7 @@ function recolour(canvas: HTMLCanvasElement, season: Season): void {
 }
 
 /** How many different drawings each ground has. */
-export const TILE_VARIANTS = 3
+export const TILE_VARIANTS = 6
 
 const tileCache = new Map<string, HTMLCanvasElement>()
 

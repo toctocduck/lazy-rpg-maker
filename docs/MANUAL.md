@@ -307,6 +307,13 @@ useless as scenery. A house seen from outside is a building, not paint (see
 Grounds with the **animated** flag — grass, tall grass, flowers, water — switch
 between two frames; stone, asphalt, sidewalk and buildings stand still.
 
+A floor is a surface, not a lattice. No ground draws a line that leaves one cell
+and carries on into the cell beside it: twenty of them together would draw the
+grid of the map over the picture, which is the one thing a player sees before
+anything else. A test paints six cells by six of every ground and fails when a
+line of one colour runs two cells long. Walls, roofs and bridges keep their
+courses on purpose: they are a face or a deck, not a floor.
+
 ### 6.2 Assets
 
 Fifty-three assets, grouped by what they are:
