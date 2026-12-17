@@ -242,9 +242,13 @@ button.link {
 .body {
   display: grid;
   /* The two side columns take a share of the window instead of a fixed number
-     of pixels: on a tablet the map has to keep the middle, not lose it. */
+     of pixels: on a tablet the map has to keep the middle, not lose it. The left
+     one is a variable because the grip between the palette and the map writes it,
+     and the width comes back with the preferences. */
+  --left: clamp(200px, 17vw, 236px);
+  position: relative;
   grid-template-columns:
-    clamp(200px, 17vw, 236px) minmax(0, 1fr)
+    var(--left) minmax(0, 1fr)
     clamp(210px, 20vw, 292px);
   /* One row that may shrink: in a short window it is the map that gives way,
      not the bar of the views, which used to be crushed to a strip. */
@@ -361,6 +365,32 @@ header,
 
 .palette {
   border-right: 1px solid var(--line);
+}
+
+/*
+ * The grip between the palette and the map. It sits on the border of the column
+ * and is wider than the line it hides: a target of nine pixels is a target a hand
+ * can find. It colours itself only under the hand, so a window at rest has one
+ * line fewer.
+ */
+.palette-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--left) - 4px);
+  width: 9px;
+  z-index: 4;
+  cursor: col-resize;
+  background: transparent;
+  touch-action: none;
+  transition: background 0.12s ease;
+}
+
+.palette-grip:hover,
+.palette-grip:focus-visible,
+.palette-grip[data-dragging='true'] {
+  background: var(--mint);
+  opacity: 0.55;
 }
 
 .inspector {

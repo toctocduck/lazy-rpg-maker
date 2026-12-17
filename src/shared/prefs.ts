@@ -142,10 +142,27 @@ export const DEFAULT_THEME: ThemeId = 'midnight'
 
 export interface AppPrefs {
   theme: ThemeId
+  /**
+   * How wide the palette of the map opens, in pixels, or null for the width the
+   * window suggests. It is a preference and not a part of the game: a long list
+   * of characters wants a wider column, and the column belongs to the workshop.
+   */
+  leftWidth: number | null
 }
 
 export const DEFAULT_PREFS: AppPrefs = {
-  theme: DEFAULT_THEME
+  theme: DEFAULT_THEME,
+  leftWidth: null
+}
+
+/** The narrowest and the widest the palette may be dragged, in pixels. */
+export const MIN_PALETTE = 168
+export const MAX_PALETTE = 460
+
+/** A width a window can use, or null: what a file says is not trusted. */
+export function paletteWidthOf(raw: unknown): number | null {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return null
+  return Math.round(Math.min(MAX_PALETTE, Math.max(MIN_PALETTE, raw)))
 }
 
 export function findTheme(id: string): ThemeDefinition | null {
@@ -160,6 +177,7 @@ export function normalizePrefs(raw: unknown): AppPrefs {
   // files. They are not read and not written back: what this function returns is
   // what the next save of the preferences puts on the disk.
   return {
-    theme
+    theme,
+    leftWidth: paletteWidthOf(data.leftWidth)
   }
 }

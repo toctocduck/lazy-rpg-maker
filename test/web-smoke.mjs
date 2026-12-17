@@ -99,6 +99,46 @@ const afterVillage = await page.evaluate(() => ({
 console.log('panelVisible:', panelVisible)
 console.log('afterVillage:', JSON.stringify(afterVillage, null, 2))
 
+// The grip between the palette and the map: a drag widens the column, letting go
+// writes the width into the preferences, and a double click gives the column back
+// to the window.
+const paletteBefore = await page.evaluate(() => {
+  const palette = document.querySelector('.palette')
+  const grip = document.getElementById('palette-grip')
+  const box = grip ? grip.getBoundingClientRect() : null
+  return {
+    width: palette ? Math.round(palette.getBoundingClientRect().width) : 0,
+    x: box ? box.left + box.width / 2 : 0,
+    y: box ? box.top + box.height / 2 : 0
+  }
+})
+await page.mouse.move(paletteBefore.x, paletteBefore.y)
+await page.mouse.down()
+await page.mouse.move(paletteBefore.x + 60, paletteBefore.y, { steps: 6 })
+await page.mouse.up()
+await page.waitForTimeout(300)
+const paletteWider = await page.evaluate(() => ({
+  width: Math.round(document.querySelector('.palette').getBoundingClientRect().width),
+  pref: JSON.parse(window.localStorage.getItem('lazyrpg.prefs') || '{}').leftWidth ?? null,
+  canvas: document.getElementById('map')?.clientWidth ?? 0
+}))
+await page.dblclick('#palette-grip')
+await page.waitForTimeout(300)
+const paletteReset = await page.evaluate(() => ({
+  width: Math.round(document.querySelector('.palette').getBoundingClientRect().width),
+  pref: JSON.parse(window.localStorage.getItem('lazyrpg.prefs') || '{}').leftWidth ?? null
+}))
+console.log('paletteBefore:', JSON.stringify(paletteBefore))
+console.log('paletteWider:', JSON.stringify(paletteWider))
+console.log('paletteReset:', JSON.stringify(paletteReset))
+const paletteOk =
+  paletteBefore.width > 100 &&
+  paletteWider.width >= paletteBefore.width + 50 &&
+  Math.abs(paletteWider.pref - paletteWider.width) <= 2 &&
+  paletteWider.canvas > 100 &&
+  paletteReset.pref === null &&
+  Math.abs(paletteReset.width - paletteBefore.width) <= 2
+
 // Make an errand the way a person does now: the Quests tab, the button, the
 // archetype that is already chosen, the two answers that are already chosen, and
 // one click. Everything the panel fills in is checked here.
@@ -435,6 +475,7 @@ process.exit(
     questOk &&
     lineOk &&
     fixOk &&
+    paletteOk &&
     chapterOk &&
     chapterSavedOk &&
     musicVisible

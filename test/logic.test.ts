@@ -190,6 +190,8 @@ import {
 } from '../src/shared/starter-world'
 import {
   DEFAULT_PREFS,
+  MAX_PALETTE,
+  MIN_PALETTE,
   THEMES,
   normalizePrefs,
   type ThemeId
@@ -5170,7 +5172,14 @@ describe('the preferences of the editor', () => {
     const broken = normalizePrefs({ theme: 'not-a-theme' })
     expect(broken.theme).toBe(DEFAULT_PREFS.theme)
     const chosen = normalizePrefs({ theme: 'gruvbox' })
-    expect(chosen).toEqual({ theme: 'gruvbox' })
+    expect(chosen).toEqual({ theme: 'gruvbox', leftWidth: null })
+    // A width is a width, or it is nothing: the two ends are the ones the grip
+    // uses, so a file cannot open a palette wider than the window.
+    expect(normalizePrefs({ theme: 'nord', leftWidth: 260 }).leftWidth).toBe(260)
+    expect(normalizePrefs({ theme: 'nord', leftWidth: 40 }).leftWidth).toBe(MIN_PALETTE)
+    expect(normalizePrefs({ theme: 'nord', leftWidth: 9000 }).leftWidth).toBe(MAX_PALETTE)
+    expect(normalizePrefs({ theme: 'nord', leftWidth: 'wide' }).leftWidth).toBeNull()
+    expect(normalizePrefs({ theme: 'nord', leftWidth: Number.NaN }).leftWidth).toBeNull()
     // The keys of the helper and of the voice are still in some files on the
     // disk: they are read and written no more, and an old file must not fail.
     const old = normalizePrefs({
@@ -5185,7 +5194,7 @@ describe('the preferences of the editor', () => {
       kokoroVoiceM: 'bm_george',
       voiceBody: 'F'
     })
-    expect(old).toEqual({ theme: 'nord' })
+    expect(old).toEqual({ theme: 'nord', leftWidth: null })
   })
 })
 

@@ -83,7 +83,14 @@ import {
 } from '../../shared/i18n'
 import { questRepair } from '../../shared/quest-line'
 import { History } from '../../shared/history'
-import { THEMES, findTheme, normalizePrefs, type AppPrefs } from '../../shared/prefs'
+import {
+  MAX_PALETTE,
+  MIN_PALETTE,
+  THEMES,
+  findTheme,
+  normalizePrefs,
+  type AppPrefs
+} from '../../shared/prefs'
 import {
   createEmptyProject,
   createProjectOfSize,
@@ -2894,6 +2901,61 @@ async function savePrefs(): Promise<void> {
   }
 }
 
+/**
+ * Puts the width of the palette on the window: null leaves the column the width
+ * the window suggests, which is what a window nobody has dragged wants.
+ */
+function applyPaletteWidth(): void {
+  const body = document.querySelector<HTMLElement>('.body[data-view="scene"]')
+  if (!body) return
+  if (prefs.leftWidth === null) body.style.removeProperty('--left')
+  else body.style.setProperty('--left', `${prefs.leftWidth}px`)
+}
+
+/**
+ * The grip between the palette and the map: dragging it widens or narrows the
+ * column, letting go writes the width into the preferences and a double click
+ * gives the column back to the window. The two ends are the whole safeguard
+ * worth having: a palette wider than the window is a map nobody can see.
+ */
+function wirePaletteGrip(): void {
+  const grip = document.getElementById('palette-grip')
+  const body = document.querySelector<HTMLElement>('.body[data-view="scene"]')
+  if (!grip || !body) return
+  let width = prefs.leftWidth
+  const set = (next: number): void => {
+    width = Math.min(MAX_PALETTE, Math.max(MIN_PALETTE, Math.round(next)))
+    body.style.setProperty('--left', `${width}px`)
+    // The map is a canvas whose size comes from the column: it is drawn again.
+    editor?.requestDraw()
+  }
+  grip.addEventListener('pointerdown', (event) => {
+    event.preventDefault()
+    grip.setPointerCapture(event.pointerId)
+    grip.dataset.dragging = 'true'
+  })
+  grip.addEventListener('pointermove', (event) => {
+    if (grip.dataset.dragging !== 'true') return
+    set(event.clientX - body.getBoundingClientRect().left)
+  })
+  const release = (): void => {
+    if (grip.dataset.dragging !== 'true') return
+    delete grip.dataset.dragging
+    if (width === null || width === prefs.leftWidth) return
+    prefs = { ...prefs, leftWidth: width }
+    void savePrefs()
+  }
+  grip.addEventListener('pointerup', release)
+  grip.addEventListener('pointercancel', release)
+  grip.addEventListener('dblclick', () => {
+    width = null
+    prefs = { ...prefs, leftWidth: null }
+    body.style.removeProperty('--left')
+    editor?.requestDraw()
+    void savePrefs()
+  })
+}
+
 async function loadPrefs(): Promise<void> {
   try {
     const raw = await window.lazy.prefs.read()
@@ -2902,6 +2964,7 @@ async function loadPrefs(): Promise<void> {
     prefs = normalizePrefs(null)
   }
   applyTheme()
+  applyPaletteWidth()
 }
 
 const prefsHandlers: PrefsHandlers = {
@@ -2951,6 +3014,7 @@ async function boot(): Promise<void> {
   await openStartWindow()
   if (splash) await splash.hide()
 
+  wirePaletteGrip()
   const canvas = element<HTMLCanvasElement>('map')
   editor = new MapEditor(canvas, {
     project: () => state.project,
