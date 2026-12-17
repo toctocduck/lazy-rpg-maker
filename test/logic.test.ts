@@ -2034,7 +2034,7 @@ describe('cutscenes', () => {
     startScene(state, project, 's1')
     advanceScene(state, project, 0.1)
     expect(actorViewOf(state, 'chest').offsetY).toBeLessThan(0)
-    endScene(state)
+    endScene(state, project)
     expect(state.cutscene).toBeNull()
     expect(actorViewOf(state, 'chest').offsetY).toBe(0)
   })

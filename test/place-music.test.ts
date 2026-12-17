@@ -11,9 +11,10 @@ import {
   here,
   normalizeProject,
   placeCharacter,
-  type Project
+  type Project,
+  type SceneStep
 } from '../src/shared/doc'
-import { createState, startTrip } from '../src/shared/game'
+import { advance, advanceScene, createState, fightConfirm, startScene, startTrip, talk } from '../src/shared/game'
 import { createProjectOfSize } from '../src/shared/starter-world'
 
 function world(): Project {
@@ -122,5 +123,141 @@ describe('music of a place', () => {
     project.places[1].song = 's2'
     const copy = normalizeProject(JSON.parse(JSON.stringify(project)))
     expect(copy.places[1].song).toBe('s2')
+  })
+})
+
+/**
+ * A cutscene of the world: a song of its own (or none), and steps that end in the
+ * fraction of a second a test is willing to spend on them.
+ */
+function addScene(
+  project: Project,
+  id: string,
+  song: string | null,
+  steps: SceneStep[],
+  kind: 'story' | 'battle' = 'story'
+): void {
+  project.scenes.push({ id, name: id, kind, transition: null, song, steps, chainId: null })
+}
+
+/** Plays a scene to its end, the way a player would: a frame at a time. */
+function playToEnd(project: Project, state: ReturnType<typeof createState>, sceneId: string): void {
+  expect(startScene(state, project, sceneId)).toBe(true)
+  let guard = 0
+  while (state.cutscene && guard < 200) {
+    advanceScene(state, project, 0.1)
+    guard += 1
+  }
+  expect(guard).toBeLessThan(200)
+}
+
+describe('the music a cutscene borrows', () => {
+  it('gives the place its own song back when it ends', () => {
+    const project = world()
+    project.places[0].song = 's1'
+    addScene(project, 'a1', 's2', [{ kind: 'wait', duration: 0.1 }])
+    const state = createState(project)
+    expect(state.song).toBe('s1')
+
+    playToEnd(project, state, 'a1')
+
+    // The tune belonged to the cutscene, and the place takes its own back.
+    expect(state.song).toBe('s1')
+  })
+
+  it('gives back the tune that was playing when the place has none of its own', () => {
+    const project = world()
+    // The player came from the other town, so its song is the one in the air: a
+    // place with no song keeps whatever is playing, and so does the end of a scene.
+    const state = createState(project)
+    state.song = 's2'
+    addScene(project, 'a1', 's1', [{ kind: 'wait', duration: 0.1 }])
+
+    playToEnd(project, state, 'a1')
+
+    expect(state.song).toBe('s2')
+  })
+
+  it('hands back the music a step changed in the middle of the scene', () => {
+    const project = world()
+    project.places[0].song = 's1'
+    addScene(project, 'a1', null, [
+      { kind: 'music', songId: 's2' },
+      { kind: 'wait', duration: 0.5 }
+    ])
+    const state = createState(project)
+
+    expect(startScene(state, project, 'a1')).toBe(true)
+    advanceScene(state, project, 0.2)
+    expect(state.song).toBe('s2') // the step is heard while the scene runs
+
+    let guard = 0
+    while (state.cutscene && guard < 200) {
+      advanceScene(state, project, 0.1)
+      guard += 1
+    }
+    expect(state.song).toBe('s1')
+  })
+
+  it('keeps a place that asked for silence silent', () => {
+    const project = world()
+    project.places[0].song = ''
+    addScene(project, 'a1', 's2', [{ kind: 'wait', duration: 0.1 }])
+    const state = createState(project)
+    expect(state.song).toBeNull()
+
+    playToEnd(project, state, 'a1')
+
+    expect(state.song).toBeNull()
+  })
+
+  it('leaves the music alone when the rules have music off', () => {
+    const project = world()
+    project.music.enabled = false
+    addScene(project, 'a1', 's2', [{ kind: 'wait', duration: 0.1 }])
+    const state = createState(project)
+
+    playToEnd(project, state, 'a1')
+
+    expect(state.song).toBeNull()
+  })
+
+  it('ends a battle with the tune of the place, not with the battle music', () => {
+    const project = world()
+    project.combat.kind = 'turn-types'
+    project.places[0].song = 's1'
+    // The battle scene carries the fight music, and is what plays when it is won.
+    addScene(project, 'fight1', 's2', [{ kind: 'wait', duration: 0.1 }], 'battle')
+    const mage = placeCharacter(project, 'mage', 6, 5)
+    mage.battleSceneId = 'fight1'
+    const state = createState(project)
+    here(project).characters[0].direction = 'right'
+
+    expect(talk(state, project)).toBe(true)
+    const still = { up: false, down: false, left: false, right: false }
+    for (let i = 0; i < 20 && state.transition; i += 1) advance(state, project, still, 0.1)
+    expect(state.fight).not.toBeNull()
+    // The music belongs to the engagement: it starts with the cut.
+    expect(state.song).toBe('s2')
+
+    // Win it: the foe is gone and the battle scene plays.
+    const fight = state.fight
+    if (fight) fight.foeHp = 1
+    let guard = 0
+    while (state.fight && guard < 40) {
+      if (state.fight.phase === null && state.fight.foeHp > 1) state.fight.foeHp = 1
+      fightConfirm(state, project)
+      guard += 1
+    }
+    expect(state.fight).toBeNull()
+    expect(state.cutscene?.sceneId).toBe('fight1')
+
+    // And when the scene of the battle ends, the place is itself again.
+    guard = 0
+    while (state.cutscene && guard < 200) {
+      advanceScene(state, project, 0.1)
+      guard += 1
+    }
+    expect(state.song).toBe('s1')
   })
 })

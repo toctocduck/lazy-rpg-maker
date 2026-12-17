@@ -121,6 +121,11 @@ export interface Fight {
   cursor?: number
   /** Which way the mark is going. */
   cursorWay?: 1 | -1
+  /**
+   * The song that was playing before the fight took the music, so the end of it
+   * can give it back. Never saved: a loaded game starts where the hero stands.
+   */
+  songBefore?: string | null
 }
 
 /** The menu under a fight: the four moves, a ball, and running away. */

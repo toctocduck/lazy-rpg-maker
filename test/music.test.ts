@@ -475,15 +475,16 @@ describe('the song of the game', () => {
       name: 'World',
       music: { enabled: true, songs: [{ id: 'm1' }, { id: 'm2' }], defaultSongId: 'm1' },
       scenes: [
-        { id: 's1', song: 'm2' },
-        { id: 's2' }
+        { id: 's1', song: 'm2', steps: [{ kind: 'wait', duration: 1 }] },
+        { id: 's2', steps: [{ kind: 'wait', duration: 1 }] }
       ]
     })
     const state = createState(project)
     expect(state.song).toBe('m1')
     startScene(state, project, 's1')
     expect(state.song).toBe('m2')
-    // Leaving the scene does not put the old tune back: the world keeps this one.
+    // A scene that hands over to another one does not put the old tune back: the
+    // next scene keeps what is playing. Only the end of a scene gives it back.
     startScene(state, project, 's2')
     expect(state.song).toBe('m2')
   })

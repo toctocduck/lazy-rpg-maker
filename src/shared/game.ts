@@ -283,6 +283,11 @@ export interface CutsceneRun {
   fromFade: number
   /** The camera before the step, to tween the look from. */
   fromFocus: { x: number; y: number } | null
+  /**
+   * The tune that was in the air before the scene took the music, so the end of
+   * the scene can give it back: a cutscene borrows the song, it does not keep it.
+   */
+  songBefore: string | null
 }
 
 /** Choosing a slot: writing one, or reading one. */
@@ -1899,8 +1904,14 @@ function beginStep(state: GameState, project: Project, index: number): void {
   }
 }
 
-/** Stops the scene and takes every costume off. */
-export function endScene(state: GameState): void {
+/**
+ * Stops the scene and takes every costume off. The music goes back to the scene
+ * the player is standing in: a place plays its own song again, and a place with
+ * no song of its own gets back the one that was playing before the cutscene.
+ */
+export function endScene(state: GameState, project: Project): void {
+  const run = state.cutscene
+  if (run && project.music.enabled) state.song = songOfPlace(project, run.songBefore)
   state.cutscene = null
   state.dialogue = null
   state.actors = {}
@@ -1917,7 +1928,7 @@ export function endScene(state: GameState): void {
 function closeScene(state: GameState, project: Project): void {
   const run = state.cutscene
   const scene = run ? findScene(project, run.sceneId) : null
-  endScene(state)
+  endScene(state, project)
   if (scene && scene.kind === 'title') {
     if (project.title.menu) openMenu(state)
     else startWorld(state, project)
@@ -2165,6 +2176,9 @@ export function startOpening(state: GameState, project: Project): void {
 export function startScene(state: GameState, project: Project, sceneId: string): boolean {
   const scene = findScene(project, sceneId)
   if (!scene) return false
+  // The tune in the air when the scene begins, kept for the end of it: the place
+  // outlives the scene, and so does its music.
+  const songBefore = state.song
   // A scene with a song of its own takes the music with it; a scene without one
   // leaves the tune where it is, so a corridor does not restart the theme.
   if (project.music.enabled && scene.song) state.song = scene.song
@@ -2176,7 +2190,8 @@ export function startScene(state: GameState, project: Project, sceneId: string):
     elapsed: 0,
     waiting: false,
     fromFade: 0,
-    fromFocus: null
+    fromFocus: null,
+    songBefore
   }
   state.actors = {}
   state.screen.fadeAlpha = 0
@@ -2289,12 +2304,12 @@ export function advanceScene(state: GameState, project: Project, seconds: number
   // that would never end if a scene were malformed.
   for (let guard = 0; guard < 64; guard++) {
     if (!findScene(project, run.sceneId)) {
-      endScene(state)
+      endScene(state, project)
       return
     }
     const step = run.flat[run.step]
     if (!step) {
-      endScene(state)
+      endScene(state, project)
       return
     }
     if (run.waiting) {
@@ -3418,6 +3433,9 @@ function beginFight(state: GameState, project: Project, fight: Fight): void {
   const transition: TransitionId =
     chosen === 'none' || chosen === 'fade-black' || chosen === 'fade-white' ? 'iris' : chosen
   const song = project.music.enabled ? battle?.song ?? null : null
+  // What the world was playing before the enemy was met, so the end of the fight
+  // can give the tune back where the battle music took it.
+  fight.songBefore = state.song
   // The music belongs to the engagement, so it starts with the cut and not when
   // the battle screen has already arrived.
   if (song) state.song = song
@@ -3671,12 +3689,11 @@ function endFight(state: GameState, project: Project): void {
   const foe = here(project).characters.find((one) => one.id === fight.foeId) ?? null
   const sceneId = fight.sceneId ?? foe?.battleSceneId ?? null
   const phase = fight.phase
+  const songBefore = fight.songBefore ?? state.song
   state.fight = null
-  // The battle song ends with the battle: the place's own tune comes back,
-  // and a place with no tune of its own keeps whatever was playing.
-  if (project.music.enabled && here(project).song !== null) {
-    state.song = songOfPlace(project, state.song)
-  }
+  // The battle song ends with the battle: the place's own tune comes back, and a
+  // place with no tune of its own gets back the one that was playing before it.
+  if (project.music.enabled) state.song = songOfPlace(project, songBefore)
   if (phase === 'lost') {
     if (project.rules.health === 'hearts') state.hp = project.rules.hearts
     respawnTo(state, state.start)
