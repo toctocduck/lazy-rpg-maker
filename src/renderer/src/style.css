@@ -618,6 +618,20 @@ button.tool.active {
   border-radius: 10px;
 }
 
+/* The archetypes: one line of what an errand can be, and one of them is chosen. */
+.quest-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.quest-kinds button.active {
+  color: var(--bg);
+  background: var(--mint);
+  border-color: var(--mint);
+}
+
 .quest-head {
   display: flex;
   gap: 8px;

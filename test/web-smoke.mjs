@@ -99,6 +99,44 @@ const afterVillage = await page.evaluate(() => ({
 console.log('panelVisible:', panelVisible)
 console.log('afterVillage:', JSON.stringify(afterVillage, null, 2))
 
+// Make an errand the way a person does now: the Quests tab, the button, the
+// archetype that is already chosen, the two answers that are already chosen, and
+// one click. Everything the panel fills in is checked here.
+await page.click('#quests')
+await page.waitForTimeout(400)
+const before = await page.evaluate(() => document.querySelectorAll('#quest-body .quest-card').length)
+await page.evaluate(
+  '[...document.querySelectorAll("#quest-body > button")].pop().click()'
+)
+await page.waitForTimeout(400)
+const panel = JSON.parse(
+  await page.evaluate(`JSON.stringify({
+    open: !document.getElementById('quest-wizard-overlay').classList.contains('hidden'),
+    kinds: document.querySelectorAll('#quest-wizard-body .quest-kinds button').length,
+    fields: document.querySelectorAll('#quest-wizard-body .field').length,
+    lines: [...document.querySelectorAll('#quest-wizard-body textarea')].every((one) => one.value.trim().length > 0),
+    name: document.querySelector('#quest-wizard-body input[type=text]')?.value ?? ''
+  })`)
+)
+await page.evaluate('document.querySelector("#quest-wizard-body .row.end button.primary").click()')
+await page.waitForTimeout(600)
+const afterQuest = await page.evaluate(`JSON.stringify({
+  cards: document.querySelectorAll('#quest-body .quest-card').length,
+  overlayHidden: document.getElementById('quest-wizard-overlay').classList.contains('hidden'),
+  saved: JSON.parse(window.localStorage.getItem('lazyrpg.autosave') || '{}').quests?.length ?? 0
+})`)
+console.log('questPanel:', JSON.stringify(panel, null, 2))
+console.log('afterQuest:', afterQuest)
+const questOk =
+  before === 1 &&
+  panel.open &&
+  panel.kinds === 5 &&
+  panel.fields >= 4 &&
+  panel.lines &&
+  panel.name.length > 0 &&
+  JSON.parse(afterQuest).cards === 2 &&
+  JSON.parse(afterQuest).saved === 2
+
 // Switch to the music view (DOM-only) to prove the tabs work on the web build.
 await page.click('#music')
 await page.waitForTimeout(500)
@@ -117,6 +155,7 @@ process.exit(
     report.hasLazy &&
     report.webMenuVisible &&
     panelVisible &&
+    questOk &&
     musicVisible
     ? 0
     : 1

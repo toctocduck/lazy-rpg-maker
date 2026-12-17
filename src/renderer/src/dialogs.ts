@@ -123,6 +123,7 @@ import {
 import { FINISHES, finishName, type FinishId } from '../../shared/look'
 import { drawCharacterSprite, drawTextPreview } from '../../shared/render'
 import { englishOf, t } from '../../shared/i18n'
+import { defaultQuestLines, defaultQuestName } from '../../shared/quest-line'
 import { aiLink, transitionOptions, transitionName } from './panels'
 import { closeContextMenu } from './menu'
 
@@ -3385,12 +3386,16 @@ export function buildQuests(project: Project, handlers: QuestHandlers): void {
   }
 }
 
-// ------------------------------- the quest wizard ----------------------------
+// ------------------------------ the errand panel -----------------------------
+//
+// One screen and two answers. The archetypes are the buttons at the top; the
+// name, the three lines and the reward are already written, and are read only by
+// a maker who wants to change them. What comes out is the same Quest it always
+// was: nothing about a saved world changes.
 
 interface QuestDraft {
-  step: number
-  name: string
   kind: QuestKind
+  name: string
   giverId: string
   targetId: string
   itemId: string
@@ -3400,6 +3405,8 @@ interface QuestDraft {
   offer: string
   remind: string
   done: string
+  /** The fields the maker has written in: their words are never replaced. */
+  written: Record<'name' | 'offer' | 'remind' | 'done', boolean>
   reward: string
   rewardCount: number
 }
@@ -3428,17 +3435,63 @@ export function closeQuestWizard(): void {
   questDraft = null
 }
 
-export function openQuestWizard(project: Project, handlers: QuestHandlers): void {
+/** What the panel would make right now, for the lines and the name as it is typed. */
+function draftQuest(draft: QuestDraft): Quest {
+  const info = QUEST_KINDS[draft.kind]
+  return {
+    id: 'draft',
+    name: draft.name,
+    kind: draft.kind,
+    giverId: draft.giverId,
+    targetId: info.target === 'character' ? draft.targetId : draft.giverId,
+    itemId: info.target === 'item' ? draft.itemId || null : null,
+    count: Math.max(1, draft.count),
+    col: draft.col,
+    row: draft.row,
+    offer: [],
+    remind: [],
+    done: [],
+    reward: rewardOf(draft),
+    chainId: null
+  }
+}
+
+function rewardOf(draft: QuestDraft): QuestReward | null {
+  const [type, id] = draft.reward.split(':')
+  if (!id) return null
+  if (type === 'item') {
+    return { itemId: id, currencyId: null, count: Math.max(1, draft.rewardCount) }
+  }
+  if (type === 'coin') {
+    return { itemId: null, currencyId: id, count: Math.max(1, draft.rewardCount) }
+  }
+  return null
+}
+
+/** Fills in what the maker has not written: the name and the three lines. */
+function fillDraft(project: Project, draft: QuestDraft): void {
+  const errand = draftQuest(draft)
+  const lines = defaultQuestLines(project, errand)
+  if (!draft.written.offer) draft.offer = lines.offer.join('\n')
+  if (!draft.written.remind) draft.remind = lines.remind.join('\n')
+  if (!draft.written.done) draft.done = lines.done.join('\n')
+  if (!draft.written.name) draft.name = defaultQuestName(project, errand)
+}
+
+/**
+ * Opens the panel. `giverId` is who the maker came from: the character on the
+ * map, or nobody at all when the button in the Quests view was pressed.
+ */
+export function openQuestWizard(project: Project, handlers: QuestHandlers, giverId = ''): void {
   const givers = giversOf(project)
   const free = givers.find((one) => !project.quests.some((quest) => quest.giverId === one.value))
-  const giverId = free?.value ?? givers[0]?.value ?? ''
-  const targets = givers.filter((one) => one.value !== giverId)
-  questDraft = {
-    step: 0,
-    name: t('The errand'),
-    kind: 'talk',
-    giverId,
-    targetId: targets[0]?.value ?? '',
+  const draft: QuestDraft = {
+    // The delivery is the errand most worlds start with, and the one whose two
+    // answers cannot be guessed: the thing, and who it is about.
+    kind: project.items.length ? 'fetch' : 'talk',
+    name: '',
+    giverId: giverId || free?.value || givers[0]?.value || '',
+    targetId: '',
     itemId: project.items[0]?.id ?? '',
     count: 1,
     col: 0,
@@ -3446,260 +3499,215 @@ export function openQuestWizard(project: Project, handlers: QuestHandlers): void
     offer: '',
     remind: '',
     done: '',
+    written: { name: false, offer: false, remind: false, done: false },
     reward: '',
     rewardCount: 1
   }
-  drawQuestWizard(project, handlers)
+  const others = givers.filter((one) => one.value !== draft.giverId)
+  draft.targetId = others[0]?.value ?? ''
+  questDraft = draft
+  fillDraft(project, draft)
+  drawQuestPanel(project, handlers)
   openDialog('quest-wizard-overlay')
 }
 
-function drawQuestWizard(project: Project, handlers: QuestHandlers): void {
+function drawQuestPanel(project: Project, handlers: QuestHandlers): void {
   const body = el('quest-wizard-body')
   body.replaceChildren()
-  const currentDraft = questDraft
-  if (!currentDraft) return
+  const draft = questDraft
+  if (!draft) return
+  const info = QUEST_KINDS[draft.kind]
+  const redraw = (): void => drawQuestPanel(project, handlers)
 
-  body.append(make('p', 'muted', t('Step {n} of 3', { n: currentDraft.step + 1 })))
-
-  if (currentDraft.step === 0) {
-    const name = textInput(currentDraft.name)
-    name.addEventListener('input', () => {
-      if (questDraft) questDraft.name = name.value
+  // 1. The archetype: one click, and the fields below change with it.
+  const kinds = make('div', 'quest-kinds')
+  for (const kind of QUEST_KIND_LIST) {
+    const chip = button(`small${kind === draft.kind ? ' active' : ''}`, questKindName(kind))
+    chip.title = t(QUEST_KINDS[kind].pitch)
+    chip.addEventListener('click', () => {
+      if (!questDraft) return
+      questDraft.kind = kind
+      fillDraft(project, questDraft)
+      redraw()
     })
-    const kind = selectOf(
-      QUEST_KIND_LIST.map((entry) => ({ value: entry, label: questKindName(entry) })),
-      currentDraft.kind
-    )
-    body.append(
-      field(t('What kind of errand'), kind),
-      make('p', 'muted', t(QUEST_KINDS[currentDraft.kind].pitch))
-    )
+    kinds.append(chip)
+  }
+  body.append(kinds, make('p', 'muted', t(info.pitch)))
 
-    const giver = selectOf(giversOf(project), currentDraft.giverId)
-    body.append(
-      field(t('Who gives it'), giver),
-      field(t('Name'), name, 'The name of the quest')
-    )
+  // 2. Who gives it.
+  const giver = selectOf(giversOf(project), draft.giverId)
+  giver.addEventListener('change', () => {
+    if (!questDraft) return
+    questDraft.giverId = giver.value
+    const others = giversOf(project).filter((one) => one.value !== giver.value)
+    if (questDraft.targetId === giver.value) questDraft.targetId = others[0]?.value ?? ''
+    fillDraft(project, questDraft)
+    redraw()
+  })
+  body.append(field(t('Who gives it'), giver))
 
-    const target = make('div')
-    body.append(target)
-    const drawTarget = (): void => {
-      target.replaceChildren()
-      const info = QUEST_KINDS[currentDraft.kind]
-      if (info.target === 'character') {
-        const options = giversOf(project).filter((one) => one.value !== currentDraft.giverId)
-        if (!options.length) {
-          target.append(make('p', 'muted', t('This needs two characters in the world.')))
-          return
-        }
-        const select = selectOf(options, currentDraft.targetId || options[0].value)
-        questDraft!.targetId = select.value
-        select.addEventListener('change', () => {
-          questDraft!.targetId = select.value
-        })
-        target.append(field(t('Who it is about'), select))
-        return
-      }
-      if (info.target === 'item') {
-        if (!project.items.length) {
-          target.append(make('p', 'muted', t('Create an item in the Bag window first.')))
-          return
-        }
-        const select = selectOf(
-          project.items.map((item) => ({ value: item.id, label: item.name })),
-          currentDraft.itemId || project.items[0].id
-        )
-        questDraft!.itemId = select.value
-        select.addEventListener('change', () => {
-          questDraft!.itemId = select.value
-        })
-        const count = numberInput(currentDraft.count, 1, 99)
-        count.addEventListener('change', () => {
-          questDraft!.count = Math.max(1, Math.round(Number(count.value) || 1))
-        })
-        target.append(field(t('Which thing'), select), field(t('How many'), count))
-        return
-      }
-      const col = numberInput(currentDraft.col, 0, here(project).map.cols - 1)
-      const row = numberInput(currentDraft.row, 0, here(project).map.rows - 1)
-      col.addEventListener('change', () => {
-        questDraft!.col = Math.max(0, Math.round(Number(col.value) || 0))
-      })
-      row.addEventListener('change', () => {
-        questDraft!.row = Math.max(0, Math.round(Number(row.value) || 0))
-      })
-      target.append(
-        make(
-          'p',
-          'muted',
-          t('Destination cell. The map is {cols} × {rows} cells.', {
-            cols: here(project).map.cols,
-            rows: here(project).map.rows
-          })
-        ),
-        field(t('Column'), col),
-        field(t('Row'), row)
+  // 3. What it is about: the second answer, and the last one that is asked for.
+  if (info.target === 'item') {
+    if (!project.items.length) {
+      body.append(make('p', 'muted', t('Create an item in the Bag window first.')))
+    } else {
+      if (!draft.itemId) draft.itemId = project.items[0].id
+      const item = selectOf(
+        project.items.map((one) => ({ value: one.id, label: one.name })),
+        draft.itemId
       )
-    }
-    drawTarget()
-
-    kind.addEventListener('change', () => {
-      if (!questDraft) return
-      questDraft.kind = kind.value as QuestKind
-      drawQuestWizard(project, handlers)
-    })
-    giver.addEventListener('change', () => {
-      if (!questDraft) return
-      questDraft.giverId = giver.value
-      const others = giversOf(project).filter((one) => one.value !== giver.value)
-      questDraft.targetId = others[0]?.value ?? ''
-      drawQuestWizard(project, handlers)
-    })
-  } else if (currentDraft.step === 1) {
-    const area = (title: string, value: string, set: (text: string) => void): HTMLElement => {
-      const box = make('textarea')
-      box.spellcheck = false
-      box.value = value
-      box.placeholder = t('One sentence per line.')
-      box.addEventListener('input', () => set(box.value))
-      return field(title, box)
-    }
-    body.append(
-      make('p', 'muted', t('One line for each stage. A stage can stay empty.')),
-      area(t('When it is offered'), currentDraft.offer, (text) => {
-        if (questDraft) questDraft.offer = text
-      }),
-      area(t('While it is open'), currentDraft.remind, (text) => {
-        if (questDraft) questDraft.remind = text
-      }),
-      area(t('When it is done'), currentDraft.done, (text) => {
-        if (questDraft) questDraft.done = text
+      item.addEventListener('change', () => {
+        if (!questDraft) return
+        questDraft.itemId = item.value
+        fillDraft(project, questDraft)
+        redraw()
       })
-    )
+      const count = numberInput(draft.count, 1, 99)
+      count.addEventListener('change', () => {
+        if (!questDraft) return
+        questDraft.count = Math.max(1, Math.round(Number(count.value) || 1))
+        fillDraft(project, questDraft)
+        redraw()
+      })
+      body.append(field(t('Which thing'), item), field(t('How many'), count))
+    }
+  } else if (info.target === 'character') {
+    const options = giversOf(project).filter((one) => one.value !== draft.giverId)
+    if (!options.length) {
+      body.append(make('p', 'muted', t('This needs two characters in the world.')))
+    } else {
+      if (!options.some((one) => one.value === draft.targetId)) draft.targetId = options[0].value
+      const who = selectOf(options, draft.targetId)
+      who.addEventListener('change', () => {
+        if (!questDraft) return
+        questDraft.targetId = who.value
+        fillDraft(project, questDraft)
+        redraw()
+      })
+      body.append(field(t('Who it is about'), who))
+    }
   } else {
-    const options = [{ value: '', label: t('Nothing: a thank you') }]
-    for (const item of project.items) {
-      options.push({ value: `item:${item.id}`, label: `${t('Item')}: ${item.name}` })
-    }
-    if (project.coins.enabled) {
-      for (const currency of project.coins.currencies) {
-        options.push({ value: `coin:${currency.id}`, label: `${t('Coins')}: ${currency.name}` })
-      }
-    }
-    const reward = selectOf(options, currentDraft.reward)
-    const count = numberInput(currentDraft.rewardCount, 1, 99)
-    reward.addEventListener('change', () => {
-      if (questDraft) questDraft.reward = reward.value
+    const col = numberInput(draft.col, 0, here(project).map.cols - 1)
+    const row = numberInput(draft.row, 0, here(project).map.rows - 1)
+    col.addEventListener('change', () => {
+      if (!questDraft) return
+      questDraft.col = Math.max(0, Math.round(Number(col.value) || 0))
+      fillDraft(project, questDraft)
+      redraw()
     })
-    count.addEventListener('change', () => {
-      if (questDraft) questDraft.rewardCount = Math.max(1, Math.round(Number(count.value) || 1))
+    row.addEventListener('change', () => {
+      if (!questDraft) return
+      questDraft.row = Math.max(0, Math.round(Number(row.value) || 0))
+      fillDraft(project, questDraft)
+      redraw()
     })
     body.append(
       make(
         'p',
         'muted',
-        `${questKindName(currentDraft.kind)} · ${questTargetName(project, {
-          id: 'draft',
-          name: currentDraft.name,
-          kind: currentDraft.kind,
-          giverId: currentDraft.giverId,
-          chainId: null,
-          targetId: currentDraft.targetId,
-          itemId: currentDraft.itemId || null,
-          count: currentDraft.count,
-          col: currentDraft.col,
-          row: currentDraft.row,
-          offer: [],
-          remind: [],
-          done: [],
-          reward: null
-        })}`
+        t('Destination cell. The map is {cols} × {rows} cells.', {
+          cols: here(project).map.cols,
+          rows: here(project).map.rows
+        })
       ),
-      field(t('What they give'), reward),
-      field(t('How many'), count)
+      field(t('Column'), col),
+      field(t('Row'), row)
     )
   }
 
+  // 4. The name it will have in the journal, already there.
+  const name = textInput(draft.name)
+  name.addEventListener('input', () => {
+    if (!questDraft) return
+    questDraft.name = name.value
+    questDraft.written.name = true
+  })
+  body.append(field(t('Name'), name))
+
+  // 5. What they give.
+  const rewards = [{ value: '', label: t('Nothing: a thank you') }]
+  for (const item of project.items) {
+    rewards.push({ value: `item:${item.id}`, label: `${t('Item')}: ${item.name}` })
+  }
+  if (project.coins.enabled) {
+    for (const currency of project.coins.currencies) {
+      rewards.push({ value: `coin:${currency.id}`, label: `${t('Coins')}: ${currency.name}` })
+    }
+  }
+  const reward = selectOf(rewards, draft.reward)
+  const rewardCount = numberInput(draft.rewardCount, 1, 99)
+  reward.addEventListener('change', () => {
+    if (!questDraft) return
+    questDraft.reward = reward.value
+    fillDraft(project, questDraft)
+    redraw()
+  })
+  rewardCount.addEventListener('change', () => {
+    if (!questDraft) return
+    questDraft.rewardCount = Math.max(1, Math.round(Number(rewardCount.value) || 1))
+    fillDraft(project, questDraft)
+  })
+  body.append(field(t('What they give'), reward), field(t('How many'), rewardCount))
+
+  // 6. What they say: three lines, there before the maker asks for them.
+  const stage = (key: 'offer' | 'remind' | 'done', title: string): HTMLElement => {
+    const box = make('textarea')
+    box.spellcheck = false
+    box.value = draft[key]
+    box.placeholder = t('One sentence per line.')
+    box.addEventListener('input', () => {
+      if (!questDraft) return
+      questDraft[key] = box.value
+      questDraft.written[key] = true
+    })
+    return field(title, box)
+  }
+  body.append(
+    make(
+      'p',
+      'muted',
+      t('A line for each moment. They are written already; change them if you want.')
+    ),
+    stage('offer', t('When they ask')),
+    stage('remind', t('While you are at it')),
+    stage('done', t('When you bring it back'))
+  )
+
+  // 7. The two ways out: cancel, or the errand.
   const row = make('div', 'row end')
   const cancel = button('ghost', t('Cancel'))
   cancel.addEventListener('click', () => {
     closeDialog('quest-wizard-overlay')
     closeQuestWizard()
   })
-  row.append(cancel)
-
-  if (currentDraft.step > 0) {
-    const back = button('ghost', t('Back'))
-    back.addEventListener('click', () => {
-      if (!questDraft) return
-      questDraft.step -= 1
-      drawQuestWizard(project, handlers)
-    })
-    row.append(back)
-  }
-
-  if (currentDraft.step < 2) {
-    const next = button('primary', t('Next'))
-    const info = QUEST_KINDS[currentDraft.kind]
-    if (
-      currentDraft.step === 0 &&
-      ((info.target === 'character' && !currentDraft.targetId) ||
-        (info.target === 'item' && !currentDraft.itemId))
-    ) {
-      next.disabled = true
-    }
-    next.addEventListener('click', () => {
-      if (!questDraft) return
-      questDraft.step += 1
-      drawQuestWizard(project, handlers)
-    })
-    row.append(next)
-  } else {
-    const finish = button('primary', t('Make the quest'))
-    finish.addEventListener('click', () => {
-      const made = finishQuest(project)
-      if (!made) return
-      handlers.create(made)
-      closeDialog('quest-wizard-overlay')
-      closeQuestWizard()
-    })
-    row.append(finish)
-  }
+  const finish = button('primary', t('Make the quest'))
+  finish.disabled =
+    (info.target === 'character' && !draft.targetId) || (info.target === 'item' && !draft.itemId)
+  finish.addEventListener('click', () => {
+    const made = finishQuest(project, questDraft)
+    if (!made) return
+    handlers.create(made)
+    closeDialog('quest-wizard-overlay')
+    closeQuestWizard()
+  })
+  row.append(cancel, finish)
   body.append(row)
 }
 
-function finishQuest(project: Project): Quest | null {
-  const currentDraft = questDraft
-  if (!currentDraft) return null
-  const info = QUEST_KINDS[currentDraft.kind]
+function finishQuest(project: Project, draft: QuestDraft | null): Quest | null {
+  if (!draft) return null
   const clean = (text: string): string[] =>
     text
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line.length > 0)
-
-  let reward: QuestReward | null = null
-  const [type, id] = currentDraft.reward.split(':')
-  if (id && type === 'item') {
-    reward = { itemId: id, currencyId: null, count: currentDraft.rewardCount }
-  } else if (id && type === 'coin') {
-    reward = { itemId: null, currencyId: id, count: currentDraft.rewardCount }
-  }
-
+  const errand = draftQuest(draft)
   return {
+    ...errand,
     id: nextQuestId(project),
-    name: currentDraft.name.trim() || t('The errand'),
-    kind: currentDraft.kind,
-    giverId: currentDraft.giverId,
-    targetId: info.target === 'character' ? currentDraft.targetId : '',
-    itemId: info.target === 'item' ? currentDraft.itemId || null : null,
-    count: Math.max(1, currentDraft.count),
-    col: currentDraft.col,
-    row: currentDraft.row,
-    chainId: null,
-    offer: clean(currentDraft.offer),
-    remind: clean(currentDraft.remind),
-    done: clean(currentDraft.done),
-    reward
+    name: (draft.name.trim() || defaultQuestName(project, errand)).slice(0, 60),
+    offer: clean(draft.offer),
+    remind: clean(draft.remind),
+    done: clean(draft.done)
   }
 }

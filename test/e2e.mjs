@@ -2008,7 +2008,7 @@ async function run(language, port, expected) {
     await page.evaluate('document.querySelector(`.view[data-view=bag] .view-back`).click()')
     await sleep(200)
 
-    // --- The quests: one in the starter world, and the wizard that makes more
+    // --- The quests: one in the starter world, and the panel that makes more
     await page.evaluate('document.getElementById("quests").click()')
     await sleep(400)
     check(
@@ -2022,29 +2022,43 @@ async function run(language, port, expected) {
       '[...document.querySelectorAll("#quest-body button")].find((one) => /quest|missione/i.test(one.textContent)).click()'
     )
     await sleep(400)
-    check(
-      `${expected.lang}: the wizard starts at the first of three steps`,
-      (await page.evaluate(
-        'document.getElementById("quest-wizard-overlay").classList.contains("hidden")'
-      )) === false &&
-        (await page.evaluate('document.querySelectorAll("#quest-wizard-body .field").length')) >= 3
+    // One screen: the archetypes to choose from, the two answers that matter,
+    // and the lines already written.
+    const panel = JSON.parse(
+      await page.evaluate(`JSON.stringify({
+        open: !document.getElementById('quest-wizard-overlay').classList.contains('hidden'),
+        kinds: document.querySelectorAll('#quest-wizard-body .quest-kinds button').length,
+        chosen: [...document.querySelectorAll('#quest-wizard-body .quest-kinds button')]
+          .filter((one) => one.classList.contains('active')).length,
+        fields: document.querySelectorAll('#quest-wizard-body .field').length,
+        lines: [...document.querySelectorAll('#quest-wizard-body textarea')]
+          .every((one) => one.value.trim().length > 0)
+      })`)
     )
-    // Two taps on the last button: through the lines, then the reward, then made.
-    for (let step = 0; step < 3; step++) {
-      await page.evaluate(
-        '[...document.querySelectorAll("#quest-wizard-body .row.end button")].pop().click()'
-      )
-      await sleep(350)
-    }
-    await sleep(600)
+    check(
+      `${expected.lang}: the errand panel is one screen and five archetypes`,
+      panel.open && panel.kinds === 5 && panel.chosen === 1,
+      JSON.stringify(panel)
+    )
+    check(
+      `${expected.lang}: the name and the three lines are written before the maker types`,
+      panel.fields >= 4 && panel.lines,
+      JSON.stringify(panel)
+    )
+    // One click, because everything else was already there.
+    await page.evaluate(
+      'document.querySelector("#quest-wizard-body .row.end button.primary").click()'
+    )
+    await sleep(700)
     const withQuest = JSON.parse(readFileSync(join(app.userData, 'draft.json'), 'utf8'))
     check(
-      `${expected.lang}: the quest is in the project, with its three parts`,
+      `${expected.lang}: the quest is in the project, with its three parts written`,
       withQuest.quests.length === 2 &&
-        withQuest.quests[1].offer !== undefined &&
-        withQuest.quests[1].remind !== undefined &&
-        withQuest.quests[1].done !== undefined,
-      `quests: ${withQuest.quests.length}`
+        withQuest.quests[1].offer.length > 0 &&
+        withQuest.quests[1].remind.length > 0 &&
+        withQuest.quests[1].done.length > 0 &&
+        withQuest.quests[1].giverId.length > 0,
+      `quests: ${JSON.stringify(withQuest.quests.map((one) => [one.kind, one.giverId]))}`
     )
     await page.evaluate('document.querySelector(`.view[data-view=quests] .view-back`).click()')
     await sleep(200)

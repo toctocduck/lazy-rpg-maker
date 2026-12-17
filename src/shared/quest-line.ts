@@ -175,27 +175,24 @@ function leadingCount(text: string): { count: number; rest: string } {
   return { count: 1, rest: text.trim() }
 }
 
-/** What the errand is called until the maker renames it. */
-function derivedName(
-  project: Project,
-  kind: QuestKind,
-  count: number,
-  itemName: string,
-  who: Character | null
-): string {
+/** What an errand is called until the maker renames it. */
+export function defaultQuestName(project: Project, quest: Quest): string {
+  const item = project.items.find((one) => one.id === quest.itemId)
+  const who = peopleOf(project).find((one) => one.id === quest.targetId)
   const name = who ? nameOf(project, who) : ''
+  const what = item ? item.name : ''
   const cut = (text: string) => text.slice(0, 60)
-  switch (kind) {
+  switch (quest.kind) {
     case 'fetch':
-      return cut(t('{count} × {item} for {name}', { count, item: itemName, name }))
+      return cut(t('{count} × {item} for {name}', { count: quest.count, item: what, name }))
     case 'find':
-      return cut(t('{count} × {item}', { count, item: itemName }))
+      return cut(t('{count} × {item}', { count: quest.count, item: what }))
     case 'talk':
       return cut(t('A word with {name}', { name }))
     case 'fight':
       return cut(t('Deal with {name}', { name }))
     case 'visit':
-      return cut(t('A walk to see something'))
+      return cut(t('A walk to {col}, {row}', { col: quest.col, row: quest.row }))
   }
 }
 
@@ -296,7 +293,6 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
   let giver = giverId
   let target: Character | null = null
   let itemId: string | null = null
-  let itemName = ''
   let count = 1
   let reward: QuestReward | null = null
 
@@ -335,7 +331,6 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
       problems.push(t('There is no “{name}” among the items of this world.', { name: itemPhrase }))
     } else {
       itemId = item.id
-      itemName = item.name
     }
     if (verb.kind === 'fetch') {
       const who = whoPhrase
@@ -388,7 +383,7 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
 
   const quest: Quest = {
     id: nextQuestId(project),
-    name: derivedName(project, verb.kind, count, itemName, target),
+    name: '',
     kind: verb.kind,
     giverId: giver,
     // The person the errand is about: the one to talk to or beat, or the one who
@@ -404,6 +399,7 @@ export function parseQuestLine(line: string, project: Project, giverId = ''): Qu
     reward,
     chainId: null
   }
+  quest.name = defaultQuestName(project, quest)
   const lines = defaultQuestLines(project, quest)
   quest.offer = lines.offer
   quest.remind = lines.remind
