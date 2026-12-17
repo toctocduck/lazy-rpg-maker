@@ -796,6 +796,17 @@ export class MapEditor {
 
   private onWheel = (event: WheelEvent): void => {
     event.preventDefault()
+    // CTRL and SHIFT turn the wheel into a hand: sideways with the first, up and
+    // down with the second, and the zoom stays where it is. The plain wheel keeps
+    // zooming, because that is what a wheel already means on a map.
+    if (event.ctrlKey || event.metaKey || event.shiftKey) {
+      // A wheel that counts lines and not pixels says sixteen of them a notch.
+      const notch = event.deltaMode === 1 ? 16 : 1
+      const sideways = event.ctrlKey || event.metaKey ? event.deltaY * notch : 0
+      const upAndDown = event.shiftKey ? event.deltaY * notch : 0
+      this.panBy(sideways / this.zoom, upAndDown / this.zoom)
+      return
+    }
     const rect = this.canvas.getBoundingClientRect()
     const screenX = event.clientX - rect.left
     const screenY = event.clientY - rect.top
@@ -808,6 +819,25 @@ export class MapEditor {
     // Keep the point under the mouse where it is.
     this.offsetX = worldX - screenX / this.zoom
     this.offsetY = worldY - screenY / this.zoom
+    this.requestDraw()
+  }
+
+  /**
+   * Moves the map under the window, in world units. Two cells of the world always
+   * stay in sight: a hand that runs away would leave a window of nothing, and
+   * Ctrl+0 would be the only way back.
+   */
+  private panBy(dx: number, dy: number): void {
+    const width = this.canvas.clientWidth || 800
+    const height = this.canvas.clientHeight || 600
+    const map = here(this.host.project()).map
+    const keep = (TILE_SIZE * 2) / this.zoom
+    const lowX = Math.min(keep - width / this.zoom, map.cols * TILE_SIZE - keep)
+    const highX = Math.max(keep - width / this.zoom, map.cols * TILE_SIZE - keep)
+    const lowY = Math.min(keep - height / this.zoom, map.rows * TILE_SIZE - keep)
+    const highY = Math.max(keep - height / this.zoom, map.rows * TILE_SIZE - keep)
+    this.offsetX = Math.min(highX, Math.max(lowX, this.offsetX + dx))
+    this.offsetY = Math.min(highY, Math.max(lowY, this.offsetY + dy))
     this.requestDraw()
   }
 

@@ -280,7 +280,16 @@ checks say when a scene cannot be reached.
 
 ## 6. Painting a scene
 
-The canvas is the map. What you can put on it comes from the palette on the left.
+The canvas is the map. What you can put on it comes from the palette on the left,
+and the border between the two is a grip: drag it and the column is as wide as your
+list of characters wants, double click it and the column is the window's again. The
+window remembers the width, because it is a preference of the workshop and not a
+part of the game.
+
+The wheel zooms on the cell under the pointer. **Ctrl** and the wheel move the map
+sideways, **Shift** and the wheel move it up and down, and the zoom stays where it
+is; **Ctrl+0** fits the whole scene in the window again, which is the way back from
+a hand that went too far.
 
 ### 6.1 Grounds
 
