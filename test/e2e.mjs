@@ -13,12 +13,13 @@ import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { deflateSync } from 'node:zlib'
 
-const ROOT = new URL('..', import.meta.url).pathname
-const SHOTS = '/tmp/lazy-rpg-maker-shots'
-const ELECTRON = join(ROOT, 'node_modules/electron/dist/electron')
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const SHOTS = join(tmpdir(), 'lazy-rpg-maker-shots')
+const ELECTRON = join(ROOT, 'node_modules/electron/dist', process.platform === 'win32' ? 'electron.exe' : 'electron')
 
 mkdirSync(SHOTS, { recursive: true })
 
@@ -31,7 +32,7 @@ if (!process.env.LAZY_E2E_LANG) {
   for (const language of ['en-US']) {
     codes.push(
       await new Promise((resolve) => {
-        const child = spawn(process.execPath, [new URL(import.meta.url).pathname], {
+        const child = spawn(process.execPath, [fileURLToPath(import.meta.url)], {
           stdio: 'inherit',
           env: { ...process.env, LAZY_E2E_LANG: language }
         })

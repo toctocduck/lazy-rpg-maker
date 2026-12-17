@@ -7,9 +7,10 @@
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { join, extname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
-const ROOT = new URL('../out/renderer', import.meta.url).pathname
+const ROOT = fileURLToPath(new URL('../out/renderer', import.meta.url))
 const MIME = {
   '.html': 'text/html',
   '.js': 'text/javascript',

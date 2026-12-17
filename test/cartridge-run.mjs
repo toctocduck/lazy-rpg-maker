@@ -11,9 +11,10 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { existsSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, extname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
-const ROOT = new URL('../out/renderer', import.meta.url).pathname
+const ROOT = fileURLToPath(new URL('../out/renderer', import.meta.url))
 let failures = 0
 function check(name, condition, extra = '') {
   if (condition) {
