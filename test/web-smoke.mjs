@@ -104,6 +104,12 @@ console.log('afterVillage:', JSON.stringify(afterVillage, null, 2))
 // one click. Everything the panel fills in is checked here.
 await page.click('#quests')
 await page.waitForTimeout(400)
+// The view opens with the cursor in the line: the sentence is the whole errand,
+// so the field is where a person starts typing.
+const lineHasFocus = await page.evaluate(
+  () => document.activeElement === document.querySelector('#quest-body .triple input')
+)
+console.log('lineHasFocus:', lineHasFocus)
 const before = await page.evaluate(() => document.querySelectorAll('#quest-body .quest-card').length)
 await page.evaluate(
   '[...document.querySelectorAll("#quest-body > button")].pop().click()'
@@ -172,6 +178,7 @@ console.log('lineState:', JSON.stringify(lineState, null, 2))
 console.log('afterLine:', JSON.stringify(afterLine))
 console.log('refused:', JSON.stringify(refused))
 const lineOk =
+  lineHasFocus &&
   lineState.ready &&
   lineState.errors === 0 &&
   /Given by/.test(lineState.preview) &&

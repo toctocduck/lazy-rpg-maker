@@ -147,6 +147,7 @@ import {
   closePortalWizard,
   closeQuestWizard,
   currentViewId,
+  focusQuestLine,
   isDialogOpen,
   onEnterView,
   onLeaveView,
@@ -2414,6 +2415,9 @@ function bindButtons(): void {
   // Coming back to the scene keeps the zoom the maker had: only the drawing is
   // asked for again, because the canvas was hidden while the view was elsewhere.
   onEnterView('scene', () => editor.requestDraw())
+  // The errands view opens with the cursor in the line: a maker who pressed
+  // Quests came to write one, and the sentence is the whole errand.
+  onEnterView('quests', () => focusQuestLine())
   element('quest-wizard-overlay').addEventListener('click', (event) => {
     if (event.target !== event.currentTarget) return
     closeDialog('quest-wizard-overlay')

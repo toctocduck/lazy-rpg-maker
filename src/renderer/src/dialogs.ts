@@ -3344,6 +3344,17 @@ export function questTargetName(project: Project, quest: Quest): string {
   return `${quest.col}, ${quest.row}`
 }
 
+/**
+ * The cursor into the line, with what is there already selected: opening the
+ * errands is opening the field where one is written.
+ */
+export function focusQuestLine(): void {
+  const line = document.querySelector<HTMLInputElement>('#quest-body .triple input')
+  if (!line) return
+  line.focus()
+  line.select()
+}
+
 export interface QuestHandlers {
   create(quest: Quest): void
   remove(id: string): void

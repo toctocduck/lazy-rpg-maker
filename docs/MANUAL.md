@@ -147,7 +147,7 @@ it needs two of them, and those are the two on the bar under the title:
 | On the bar | What it is for |
 | --- | --- |
 | **Scene** | the map in hand: the canvas, the palette of grounds and assets, the card of what is selected |
-| **Quests** | the errands of the world, the line that writes one and the panel behind it |
+| **Quests** | the errands of the world, the line that writes one — with the cursor already in it — and the panel behind it |
 | **More** | one button that opens the rest |
 
 Everything else lives behind **More**, unchanged and reachable in two clicks:
@@ -163,6 +163,8 @@ Everything else lives behind **More**, unchanged and reachable in two clicks:
 
 A view that lives behind More lights that button up, so the bar still says where
 the maker is. Eight tabs became two and a door, and no function was taken away.
+The two on the bar open where a person would put their hands: the scene on the
+map, the errands on the line.
 
 Inside *Rules*, the world begins with four modules off — fights, farming, the
 clock, music — and the first tab says so in four buttons: *Fights: off*,
