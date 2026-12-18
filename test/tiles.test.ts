@@ -122,6 +122,59 @@ const GROUNDS: Array<[string, number]> = TILES.map((tile, index) => [tile.name, 
 /** Two cells in a row of one colour: the point where a mark becomes a line. */
 const LONGEST_ALLOWED = TILE * 2
 
+describe('the rock and the railing', () => {
+  const NAMES = ['Brown rock', 'Dark rock', 'White rock', 'Railing start', 'Railing middle', 'Railing end']
+
+  const indexOf = (name: string): number => {
+    const index = TILES.findIndex((tile) => tile.name === name)
+    expect(index, name).toBeGreaterThan(-1)
+    return index
+  }
+
+  /** The picture of one ground, as the list of rectangles that painted it. */
+  const pictureOf = (name: string): string =>
+    JSON.stringify((tileImage(indexOf(name), 0, 0, 'spring') as unknown as Recorded).ops)
+
+  it('are six solid grounds, after every ground that came before them', () => {
+    const last = indexOf('Wall 2')
+    for (const name of NAMES) {
+      expect(indexOf(name), name).toBeGreaterThan(last)
+      expect(TILES[indexOf(name)].solid, name).toBe(true)
+    }
+  })
+
+  it('fill the cell they stand in, so nothing of the map shows through', () => {
+    installRecordingCanvas()
+    for (const name of NAMES) {
+      const covered = new Set<string>()
+      for (const op of (tileImage(indexOf(name), 0, 0, 'spring') as unknown as Recorded).ops) {
+        for (let y = 0; y < op.h; y++) {
+          for (let x = 0; x < op.w; x++) covered.add(`${op.x + x},${op.y + y}`)
+        }
+      }
+      expect(covered.size, name).toBe(TILE * TILE)
+    }
+  })
+
+  // The three pieces of a railing are one row: the post at one end, the rail in
+  // the middle, the post that closes it. One picture repeated is a fence with a
+  // post every sixteen pixels, which is not a fence.
+  it('draws three different pieces of railing', () => {
+    installRecordingCanvas()
+    const pieces = ['Railing start', 'Railing middle', 'Railing end'].map(pictureOf)
+    expect(new Set(pieces).size).toBe(3)
+  })
+
+  // Two rock faces that paint the cell the same colour are one material in two
+  // names: the brown cliff, the grey of the cave and the white of the castle
+  // have to arrive as three different stones.
+  it('keeps the three faces of rock apart in colour', () => {
+    installRecordingCanvas()
+    const bases = ['Brown rock', 'Dark rock', 'White rock'].map((name) => commonest(field(indexOf(name))))
+    expect(new Set(bases).size).toBe(3)
+  })
+})
+
 describe('a ground painted over a map', () => {
   it('has no line running from one cell into the next', () => {
     installRecordingCanvas()

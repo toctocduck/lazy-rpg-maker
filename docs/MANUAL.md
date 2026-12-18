@@ -294,11 +294,25 @@ a hand that went too far.
 
 ### 6.1 Grounds
 
-Seventeen grounds: grass, tall grass, path, sand, water, stone, wall, tree, flowers,
-roof, bridge, bush, rock, soil for a field, asphalt, sidewalk, and a second wall
-with no band at its foot. Water, both walls, tree, roof, bush and rock block the
-way; the rest can be walked on. The brush paints the ground under the pointer, the bucket
+Twenty-three grounds: grass, tall grass, path, sand, water, stone, wall, tree,
+flowers, roof, bridge, bush, rock, soil for a field, asphalt, sidewalk, a second
+wall with no band at its foot, brown rock, dark rock, white rock, and a railing in
+three pieces. Water, both walls, tree, roof, bush, rock, the three faces of rock
+and the three pieces of railing block the way; the rest can be walked on. The
+brush paints the ground under the pointer, the bucket
 fills a connected area of the same ground, the eraser puts back grass.
+
+**Brown rock** and **dark rock** are the faces of a cliff and of a cave, cut in two
+courses that run from one cell into the next; **white rock** is dressed stone, for
+the wall of a castle. All three are walls: a window hangs on them, and a bush with
+three of them around it is a hole in a building.
+
+**Railing start**, **Railing middle** and **Railing end** are one row of a
+balustrade, painted left to right: the first carries the post at its left, the
+middle the rail and its balusters, the last the post that closes the row. A row is
+start, middle as many times as it is long, end. A railing is drawn on a stone
+floor of its own — a ground is one picture and cannot borrow the ground beneath
+it — so it reads as a terrace rail, and it blocks the way like the wall it is.
 
 Every ground is a floor: a wall or a roof painted with the brush is a wall or a
 roof the hero cannot cross, which is what makes them useful as a barrier and

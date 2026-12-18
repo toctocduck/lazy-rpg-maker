@@ -68,7 +68,18 @@ export const TILES: TileDefinition[] = [
   // the timber baseboard, so the courses go on from one cell to the next.
   { name: 'Asphalt', solid: false },
   { name: 'Sidewalk', solid: false },
-  { name: 'Wall 2', solid: true }
+  { name: 'Wall 2', solid: true },
+  // Rock, for the caves and the ruins the palette could not build before: two
+  // faces that fill the cell, and a block of dressed white stone for a castle.
+  { name: 'Brown rock', solid: true },
+  { name: 'Dark rock', solid: true },
+  { name: 'White rock', solid: true },
+  // A railing, in the three pieces a row of it needs: where it starts, what
+  // goes in the middle, and where it ends. The posts live in the two ends, so a
+  // row is start, middle as far as it goes, end.
+  { name: 'Railing start', solid: true },
+  { name: 'Railing middle', solid: true },
+  { name: 'Railing end', solid: true }
 ]
 
 /** The default ground: when nothing is chosen, it is always grass. */
@@ -453,7 +464,7 @@ export function canPlaceCharacter(
   if (terrain !== 'any') {
     if (terrain === 'land') return !isSolidTile(tile) ? 'ok' : 'land'
     if (terrain === 'water') return tile === TILE_INDEX.water ? 'ok' : 'water'
-    return tile === TILE_INDEX.wall || tile === TILE_INDEX.roof ? 'ok' : 'building'
+    return isBuildingFace(tile) ? 'ok' : 'building'
   }
   // A kind with no terrain of its own still follows its moves rule: a fish
   // belongs in the water, a horse on dry land, and a nailed-down prop on land.
@@ -3014,7 +3025,13 @@ export const TILE_INDEX = {
   soil: 13,
   asphalt: 14,
   sidewalk: 15,
-  wall2: 16
+  wall2: 16,
+  brownRock: 17,
+  darkRock: 18,
+  whiteRock: 19,
+  railingStart: 20,
+  railingMiddle: 21,
+  railingEnd: 22
 } as const
 
 /**
@@ -3888,8 +3905,26 @@ export function validateChapter(project: Project, chapter: ChapterFacts): Issue[
  */
 const SCENERY_GROUNDS: number[] = [TILE_INDEX.tree, TILE_INDEX.flowers, TILE_INDEX.bush, TILE_INDEX.rock]
 
-/** The grounds a building is made of: its wall and its roof. */
-const BUILDING_GROUNDS: number[] = [TILE_INDEX.wall, TILE_INDEX.roof, TILE_INDEX.wall2]
+/** The grounds a building is made of: its wall and its roof, plastered or cut
+ *  from rock. A window hangs on any of them, and a bush inside three of them is
+ *  a hole in a building and not scenery of its own. */
+const BUILDING_GROUNDS: number[] = [
+  TILE_INDEX.wall,
+  TILE_INDEX.roof,
+  TILE_INDEX.wall2,
+  TILE_INDEX.brownRock,
+  TILE_INDEX.darkRock,
+  TILE_INDEX.whiteRock
+]
+
+/**
+ * True for the grounds a thing can hang on: the faces of a building. Wall 2 is
+ * the one exception — plaster without a baseboard, an inside face — and nothing
+ * has ever hung on it.
+ */
+function isBuildingFace(tile: number): boolean {
+  return BUILDING_GROUNDS.includes(tile) && tile !== TILE_INDEX.wall2
+}
 
 /**
  * The ground a cell belongs to when it is a hole in a building, or null when it

@@ -15,11 +15,12 @@ A game is a list of **scenes**: the village, the meadow, the cave, the deck of a
 ship. Each scene has its own map, its own people, its own doors and its own named
 areas, and the editor paints one at a time, the way GB Studio keeps its scenes.
 
-On a map you paint one of seventeen grounds, place characters, vehicles, props and
-decorations, and connect scenes with **portals** — doors, stairs, caves, tunnels,
-elevators, teleport circles, the edge of the map, trains, ferries, buses, taxis and
-ships with their own deck. A portal asks for the scene and the cell it comes out in,
-on a map of that scene.
+On a map you paint one of twenty-three grounds — the lawn and the street, the walls
+of a cave and of a castle, a railing in its three pieces — place characters,
+vehicles, props and decorations, and connect scenes with **portals** — doors,
+stairs, caves, tunnels, elevators, teleport circles, the edge of the map, trains,
+ferries, buses, taxis and ships with their own deck. A portal asks for the scene and
+the cell it comes out in, on a map of that scene.
 
 The editor is one window whose bar has two buttons — **Scene**, the map you paint,
 and **Quests**, the errands you write — with the six other views behind **More**.

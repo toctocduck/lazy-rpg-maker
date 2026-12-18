@@ -44,6 +44,13 @@ export const PALETTE = {
   stoneDark: '#3c4152',
   stoneLit: '#9aa3b5',
 
+  // Rock, in the brown of a cliff face: the walls of a cave and of a ruin. The
+  // three keep the ladder of the others — dark, base, lit — so a brown wall and
+  // a grey one read as two materials and not as two shadows of the same one.
+  cliff: '#7a5636',
+  cliffDark: '#4a3424',
+  cliffLit: '#a87c52',
+
   // Plaster and timber
   plaster: '#f0e4c8',
   plasterDark: '#d6c8a6',

@@ -317,6 +317,94 @@ function drawWall2(ctx: Ctx): void {
   rect(ctx, 0, 1, ART_TILE, 1, P.white)
 }
 
+function drawBrownRock(ctx: Ctx, seed: number): void {
+  // A face of brown rock, cut in two courses a cell like a cliff. The joints
+  // stagger by half a block and the courses run straight across the edge, so a
+  // wall of forty cells is one cliff and not forty squares.
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.cliff)
+  rect(ctx, 0, 0, ART_TILE, 1, P.cliffLit)
+  rect(ctx, 0, 8, ART_TILE, 1, P.cliffLit)
+  rect(ctx, 0, 7, ART_TILE, 1, P.cliffDark)
+  rect(ctx, 0, 15, ART_TILE, 1, P.cliffDark)
+  rect(ctx, 5, 1, 1, 6, P.cliffDark)
+  rect(ctx, 12, 9, 1, 6, P.cliffDark)
+  // Two darker grains to a cell: three of them turned the face into gravel.
+  const random = seeded(seed + 17)
+  for (let i = 0; i < 2; i++) {
+    px(ctx, 1 + Math.floor(random() * 14), 2 + Math.floor(random() * 5) + (i === 1 ? 7 : 0), P.cliffDark)
+  }
+}
+
+function drawDarkRock(ctx: Ctx, seed: number): void {
+  // The same cliff in the blue shadow of a cave: the stone inks, so the two rock
+  // faces are two materials and not the same one in two lights.
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.stoneDark)
+  rect(ctx, 0, 0, ART_TILE, 1, P.stone)
+  rect(ctx, 0, 8, ART_TILE, 1, P.stone)
+  rect(ctx, 0, 7, ART_TILE, 1, P.ink)
+  rect(ctx, 0, 15, ART_TILE, 1, P.ink)
+  rect(ctx, 10, 1, 1, 6, P.ink)
+  rect(ctx, 3, 9, 1, 6, P.ink)
+  // Two grains of pale stone, one to a course: a speckle of bright pixels on a
+  // dark face reads as scratches on glass, not as rock.
+  const random = seeded(seed + 19)
+  px(ctx, 2 + Math.floor(random() * 12), 2 + Math.floor(random() * 5), P.stone)
+  px(ctx, 2 + Math.floor(random() * 12), 10 + Math.floor(random() * 4), P.stone)
+}
+
+function drawWhiteRock(ctx: Ctx, seed: number): void {
+  // Dressed white stone: two courses of block, white on the face and grey in the
+  // joints, so a castle reads as cut stone rather than as a plastered wall. The
+  // lower course is a shade warmer, which is what gives the blocks their depth.
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.white)
+  rect(ctx, 0, 8, ART_TILE, 8, P.plaster)
+  rect(ctx, 0, 7, ART_TILE, 1, P.stoneLit)
+  rect(ctx, 0, 15, ART_TILE, 1, P.stoneLit)
+  rect(ctx, 7, 0, 1, 7, P.stoneLit)
+  rect(ctx, 11, 8, 1, 7, P.stoneLit)
+  // One chip out of the stone, so forty cells of it are not forty copies.
+  const random = seeded(seed + 23)
+  px(ctx, 1 + Math.floor(random() * 5), 2 + Math.floor(random() * 5), P.plasterDark)
+  px(ctx, 9 + Math.floor(random() * 5), 10 + Math.floor(random() * 4), P.white)
+}
+
+/**
+ * A row of a railing: the rail across the cell, the stone under it, and a post
+ * where the row begins or ends. The three grounds are one chain, because a rail
+ * drawn inside a single cell would show an end every sixteen pixels.
+ */
+function drawRailingPiece(ctx: Ctx, post: 'left' | 'right' | 'none'): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.stone)
+  // The rail, and the shadow it lays on the floor below.
+  rect(ctx, 0, 4, ART_TILE, 3, P.stoneLit)
+  rect(ctx, 0, 7, ART_TILE, 1, P.stoneDark)
+  // The balusters, never on a post: two to a cell, so a long row keeps its beat.
+  if (post !== 'left') rect(ctx, 6, 8, 2, 6, P.stoneLit)
+  if (post !== 'right') rect(ctx, 13, 8, 2, 6, P.stoneLit)
+  if (post === 'left') {
+    rect(ctx, 1, 1, 4, 14, P.stoneLit)
+    rect(ctx, 5, 1, 1, 14, P.stoneDark)
+    rect(ctx, 1, 15, 4, 1, P.stoneDark)
+  }
+  if (post === 'right') {
+    rect(ctx, 11, 1, 4, 14, P.stoneLit)
+    rect(ctx, 10, 1, 1, 14, P.stoneDark)
+    rect(ctx, 11, 15, 4, 1, P.stoneDark)
+  }
+}
+
+function drawRailingStart(ctx: Ctx): void {
+  drawRailingPiece(ctx, 'left')
+}
+
+function drawRailingMiddle(ctx: Ctx): void {
+  drawRailingPiece(ctx, 'none')
+}
+
+function drawRailingEnd(ctx: Ctx): void {
+  drawRailingPiece(ctx, 'right')
+}
+
 /** The drawing of every ground. The index is the position in TILES. */
 const TILE_DRAWINGS: Array<(ctx: Ctx, seed: number, frame?: number) => void> = [
   drawGrass,
@@ -335,7 +423,13 @@ const TILE_DRAWINGS: Array<(ctx: Ctx, seed: number, frame?: number) => void> = [
   drawSoil,
   drawAsphalt,
   drawSidewalk,
-  drawWall2
+  drawWall2,
+  drawBrownRock,
+  drawDarkRock,
+  drawWhiteRock,
+  drawRailingStart,
+  drawRailingMiddle,
+  drawRailingEnd
 ]
 
 // ------------------------------- The seasons ---------------------------------

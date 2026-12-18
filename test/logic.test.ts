@@ -1086,7 +1086,19 @@ describe('collision, pixel by pixel', () => {
   })
 
   it('water and walls block the whole cell', () => {
-    for (const name of ['Water', 'Wall', 'Roof']) {
+    for (const name of [
+      'Water',
+      'Wall',
+      'Roof',
+      // The rock faces and the three pieces of the railing, which fill their
+      // cell the way the plaster walls do.
+      'Brown rock',
+      'Dark rock',
+      'White rock',
+      'Railing start',
+      'Railing middle',
+      'Railing end'
+    ]) {
       const mask = tileMask(TILES.findIndex((tile) => tile.name === name))
       expect(blockedPixels(mask)).toBe(16 * 16)
     }

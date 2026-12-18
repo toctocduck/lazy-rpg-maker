@@ -68,6 +68,10 @@ await page.click('#web-menu-panel button[data-action="example-village"]')
 await page.waitForTimeout(1600)
 
 const shot = async (name) => {
+  // A toast says what has just happened; a picture says what the program is.
+  // Every photograph is taken without one, whatever was said a moment before.
+  await page.evaluate(() => document.getElementById('toast')?.classList.add('hidden'))
+  await page.waitForTimeout(140)
   await page.screenshot({ path: join(OUT, name), scale: 'css' })
   const size = await page.evaluate(() => `${window.innerWidth}x${window.innerHeight}`)
   return { name, size }

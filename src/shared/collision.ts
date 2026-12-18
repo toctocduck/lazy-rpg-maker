@@ -178,6 +178,14 @@ export function tileMask(value: number): Uint8Array {
     case 'Wall':
     case 'Wall 2':
     case 'Roof':
+    case 'Brown rock':
+    case 'Dark rock':
+    case 'White rock':
+    // A railing stops the way across the line of it: the three pieces are one
+    // fence, and a fence a hero may step over is scenery, not a fence.
+    case 'Railing start':
+    case 'Railing middle':
+    case 'Railing end':
       // These fill the cell: nothing to be clever about.
       fillAll(mask)
       break
