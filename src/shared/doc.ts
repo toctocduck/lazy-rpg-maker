@@ -2147,6 +2147,16 @@ export const ACTOR_EFFECTS: ActorEffect[] = [
   'shrink'
 ]
 
+/**
+ * The signs a character can wear over its head for a moment. A maker picks the
+ * meaning, the program draws the sign: the four the games of this trade use are
+ * enough to say surprise, a question, affection and a silence that says more than
+ * a line would.
+ */
+export type EmoteSign = '!' | '?' | 'heart' | 'dots'
+
+export const EMOTE_SIGNS: EmoteSign[] = ['!', '?', 'heart', 'dots']
+
 export type SceneStep =
   | { kind: 'say'; speaker: string; lines: string[] }
   | { kind: 'logo'; text: string; duration: number }
@@ -2155,6 +2165,8 @@ export type SceneStep =
   | { kind: 'disappear'; characterId: string; effect: ActorEffect; duration: number }
   | { kind: 'move'; characterId: string; col: number; row: number; duration: number }
   | { kind: 'face'; characterId: string; direction: Direction }
+  /** A sign over a head for a moment: "!", "?", a heart, or an ellipsis. */
+  | { kind: 'emote'; characterId: string; sign: EmoteSign; duration: number }
   | { kind: 'wait'; duration: number }
   | { kind: 'fade'; colour: 'black' | 'white'; alpha: number; duration: number }
   | { kind: 'shake'; strength: number; duration: number }
@@ -2177,6 +2189,7 @@ export const STEP_KINDS: SceneStepKind[] = [
   'disappear',
   'move',
   'face',
+  'emote',
   'wait',
   'fade',
   'shake',
@@ -4487,6 +4500,10 @@ function isEffect(value: unknown): value is ActorEffect {
   return typeof value === 'string' && (ACTOR_EFFECTS as string[]).includes(value)
 }
 
+function isEmoteSign(value: unknown): value is EmoteSign {
+  return typeof value === 'string' && (EMOTE_SIGNS as string[]).includes(value)
+}
+
 function normalizeMap(data: unknown): GameMap {
   const raw = (data ?? {}) as Partial<GameMap>
   const cols = wholeNumber(raw.cols, DEFAULT_COLS, MIN_SIDE, MAX_SIDE)
@@ -5203,6 +5220,17 @@ function normalizeSteps(
           kind: 'face',
           characterId,
           direction: isDirection(raw.direction) ? raw.direction : 'down'
+        })
+        break
+      case 'emote':
+        // A sign over nobody is nothing: the step goes, like the other ones that
+        // name a character. An unknown sign is surprise, which is the plainest.
+        if (!characterId) continue
+        steps.push({
+          kind: 'emote',
+          characterId,
+          sign: isEmoteSign(raw.sign) ? raw.sign : '!',
+          duration
         })
         break
       case 'logo': {

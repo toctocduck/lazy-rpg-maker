@@ -40,6 +40,7 @@ import {
   PORTAL_KINDS,
   SCENE_KINDS,
   STEP_KINDS,
+  EMOTE_SIGNS,
   TEXT_SIZES,
   TEXT_TONES,
   TIME_MODES,
@@ -93,6 +94,7 @@ import {
   type SceneKind,
   type SceneStep,
   type SceneStepKind,
+  type EmoteSign,
   type Style,
   type TextSize,
   type TextTone,
@@ -235,6 +237,31 @@ export function effectName(effect: ActorEffect): string {
   }
 }
 
+/**
+ * The four signs of an emote, in the words of the window. The glyph is what the
+ * player sees; the word is what the maker chooses between.
+ */
+export function emoteName(sign: EmoteSign): string {
+  switch (sign) {
+    case '?':
+      return t('A question')
+    case 'heart':
+      return t('Affection')
+    case 'dots':
+      return t('A silence')
+    case '!':
+    default:
+      return t('Surprise')
+  }
+}
+
+/** The glyph a sign wears in the window: the same the player sees, in a letter. */
+export function emoteGlyph(sign: EmoteSign): string {
+  if (sign === 'heart') return '♥'
+  if (sign === 'dots') return '…'
+  return sign
+}
+
 /** How a picture fills its frame, in words a maker can choose between. */
 export function fitName(fit: PictureFit): string {
   if (fit === 'cover') return t('Fill the frame, cropping the edges')
@@ -258,6 +285,8 @@ export function stepName(kind: SceneStepKind): string {
       return t('Walk to')
     case 'face':
       return t('Look')
+    case 'emote':
+      return t('A sign over the head')
     case 'wait':
       return t('Wait')
     case 'fade':
@@ -632,6 +661,8 @@ function summary(project: Project, step: SceneStep): string {
       return `${t('Walk to')}: ${who(step.characterId)} → ${step.col}, ${step.row} · ${step.duration}s`
     case 'face':
       return `${t('Look')}: ${who(step.characterId)} · ${directionName(step.direction)}`
+    case 'emote':
+      return `${t('A sign over the head')}: ${who(step.characterId)} · ${emoteName(step.sign)} · ${step.duration}s`
     case 'wait':
       return `${t('Wait')} ${step.duration}s`
     case 'fade':
@@ -710,7 +741,14 @@ function stepEditor(
                           ? { kind: 'music', songId: project.music.songs[0]?.id ?? null }
                           : chosen === 'group'
                             ? { kind: 'group', name: t('New group'), steps: [] }
-                            : { kind: 'wait', duration: 0.5 }
+                            : chosen === 'emote'
+                              ? {
+                                  kind: 'emote',
+                                  characterId: here(project).characters[0]?.id ?? '',
+                                  sign: '!',
+                                  duration: 1.2
+                                }
+                              : { kind: 'wait', duration: 0.5 }
     change(fallback)
   })
   box.append(field(t('What happens'), kind))
@@ -896,7 +934,8 @@ function stepEditor(
     step.kind !== 'appear' &&
     step.kind !== 'disappear' &&
     step.kind !== 'move' &&
-    step.kind !== 'face'
+    step.kind !== 'face' &&
+    step.kind !== 'emote'
   ) {
     return box
   }
@@ -934,6 +973,26 @@ function stepEditor(
       change({ ...step, duration: Math.max(0.1, Number(duration.value) || 0.5) })
     )
     box.append(field(t('Column'), col), field(t('Row'), row), field(t('Seconds'), duration))
+    return box
+  }
+
+  if (step.kind === 'emote') {
+    const sign = selectOf(
+      EMOTE_SIGNS.map((entry) => ({
+        value: entry,
+        label: `${emoteGlyph(entry)} · ${emoteName(entry)}`
+      })),
+      step.sign
+    )
+    sign.dataset.field = 'The sign'
+    sign.addEventListener('change', () => change({ ...step, sign: sign.value as EmoteSign }))
+    const duration = numberInput(step.duration, 0.1, 20)
+    duration.step = '0.1'
+    duration.value = String(step.duration)
+    duration.addEventListener('change', () =>
+      change({ ...step, duration: Math.max(0.1, Number(duration.value) || 0.5) })
+    )
+    box.append(field(t('The sign'), sign), field(t('Seconds'), duration))
     return box
   }
 
