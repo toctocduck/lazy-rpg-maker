@@ -1427,7 +1427,9 @@ function drawHeart(
   x: number,
   y: number,
   size: number,
-  full: boolean
+  full: boolean,
+  /** The colour of an empty heart: it has to read on the bar it lies on. */
+  ink: string = PALETTE.ink
 ): void {
   const scale = size / 7
   for (let row = 0; row < HEART_PIXELS.length; row++) {
@@ -1442,8 +1444,8 @@ function drawHeart(
         (HEART_PIXELS[row - 1] && HEART_PIXELS[row - 1][col] === '0') ||
         HEART_PIXELS[row][col + 1] === '0' ||
         HEART_PIXELS[row][col - 1] === '0'
-      // A full heart is solid red; an empty one keeps only the dark outline.
-      ctx.fillStyle = full ? PALETTE.roof : PALETTE.ink
+      // A full heart is solid red; an empty one keeps only the outline.
+      ctx.fillStyle = full ? PALETTE.roof : ink
       if (full || edge) {
         ctx.fillRect(Math.round(x + col * scale), Math.round(y + row * scale), Math.ceil(scale), Math.ceil(scale))
       }
@@ -1451,19 +1453,46 @@ function drawHeart(
   }
 }
 
+/**
+ * The strip the hearts live in: one tile at the top of the window, painted in
+ * the colours of the boxes. It is not part of the world, so the world is drawn
+ * under it, and the health of the hero never lies over the map.
+ */
+export const HUD_BAR = TILE_SIZE
+
+/** How tall the bar is for a world: nothing while the rules hide the hearts. */
+export function hudBar(project: Project): number {
+  return project.rules.health === 'hearts' ? HUD_BAR : 0
+}
+
+function drawHudBar(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  width: number,
+  height: number
+): void {
+  const look = boxLook(project)
+  ctx.fillStyle = look.fill
+  ctx.fillRect(0, 0, width, height)
+  // A line under it, so the strip reads as a bar and not as a hole in the map.
+  ctx.fillStyle = look.border
+  ctx.fillRect(0, height - 1, width, 1)
+}
+
 function drawHud(
   ctx: CanvasRenderingContext2D,
   project: Project,
   state: GameState,
-  offsetX = 0,
-  offsetY = 0
+  height: number
 ): void {
-  if (project.rules.health !== 'hearts') return
+  if (height <= 0) return
+  const look = boxLook(project)
   const total = project.rules.hearts
   const size = 12
   const gap = 4
+  const y = Math.round((height - size) / 2)
   for (let i = 0; i < total; i++) {
-    drawHeart(ctx, offsetX + 10 + i * (size + gap), offsetY + 10, size, i < state.hp)
+    drawHeart(ctx, 6 + i * (size + gap), y, size, i < state.hp, look.body)
   }
 }
 
@@ -1724,7 +1753,9 @@ function drawZoneCard(
   ctx: CanvasRenderingContext2D,
   project: Project,
   state: GameState,
-  width: number
+  width: number,
+  /** The strip the hearts live in, at the top: a card goes under it. */
+  top = 0
 ): void {
   const card = state.zoneCard
   if (!card) return
@@ -1734,7 +1765,7 @@ function drawZoneCard(
   const boxWidth = Math.round(inner + 22)
   const boxHeight = lineBox(ctx) + 10
   const x = Math.round((width - boxWidth) / 2)
-  const y = 7
+  const y = top + 7
   ctx.globalAlpha = Math.min(1, card.left / 0.35)
   paintPanel(ctx, x, y, boxWidth, boxHeight, look, look.fill)
   ctx.fillStyle = look.body
@@ -1750,7 +1781,9 @@ function drawNotice(
   ctx: CanvasRenderingContext2D,
   project: Project,
   state: GameState,
-  width: number
+  width: number,
+  /** The strip the hearts live in, at the top: a message goes under it. */
+  top = 0
 ): void {
   const notice = state.notice
   if (!notice) return
@@ -1761,7 +1794,7 @@ function drawNotice(
   const x = (width - boxWidth) / 2
   // While the name of the area is up, the message goes under it instead of
   // through it.
-  const y = state.zoneCard ? 40 : 14
+  const y = top + (state.zoneCard ? 40 : 14)
   const fade = Math.min(1, notice.left / 0.4)
   ctx.globalAlpha = fade
   ctx.fillStyle = 'rgba(12, 14, 19, 0.9)'
@@ -2652,15 +2685,28 @@ export function drawScene(
   ctx.fillStyle = BACKGROUND
   ctx.fillRect(0, 0, canvas.width, canvas.height)
 
-  const view = camera(state, project, options.cols, options.rows)
+  ctx.setTransform(scale, 0, 0, scale, 0, 0)
+  // The bar of the hearts, then the room that is left for the world under it.
+  const bar = hudBar(project)
+  if (bar > 0) drawHudBar(ctx, project, worldWidth, bar)
+  const rowsForWorld = Math.max(1, options.rows - Math.round(bar / TILE_SIZE))
+
+  const view = camera(state, project, options.cols, rowsForWorld)
   // When the world is smaller than the viewport, it sits in the middle.
   const offsetX = ((options.cols - view.cols) * TILE_SIZE) / 2
-  const offsetY = ((options.rows - view.rows) * TILE_SIZE) / 2
+  // The bar of the hearts takes the top of the window: what is left is the room
+  // the world is drawn in, and the world sits in the middle of it.
+  const offsetY = bar + ((rowsForWorld - view.rows) * TILE_SIZE) / 2
 
   ctx.setTransform(scale, 0, 0, scale, 0, 0)
-  // One save for the whole world: the camera and the cut of the map both end
-  // with it, or every box of every screen would be drawn in camera coordinates.
+  // One save for the whole world: the camera and the two cuts both end with it,
+  // or every box of every screen would be drawn in camera coordinates.
   ctx.save()
+  // The first cut is the window: nothing of the world is drawn over the bar of
+  // the hearts, nor beside the frame when a map walks past its own edges.
+  ctx.beginPath()
+  ctx.rect(0, bar, worldWidth, worldHeight - bar)
+  ctx.clip()
   // A shake moves the world, never the window.
   ctx.translate(
     offsetX - view.x * TILE_SIZE + state.screen.shakeX,
@@ -2687,19 +2733,19 @@ export function drawScene(
   // the picture on every screen.
   if (state.fight) {
     drawFight(ctx, project, state, worldWidth, worldHeight, options.now)
-    drawNotice(ctx, project, state, worldWidth)
+    drawNotice(ctx, project, state, worldWidth, bar)
     return
   }
   drawDialogue(ctx, project, state, worldWidth, worldHeight, options.now)
   drawAsk(ctx, project, state, worldWidth, worldHeight)
-  drawHud(ctx, project, state, offsetX, offsetY)
+  drawHud(ctx, project, state, bar)
   // The name of the area belongs to the world: the bag, the journal and the menu
   // are screens over it, and a card floating on top of them would be a pane of
   // glass in a window.
-  drawZoneCard(ctx, project, state, worldWidth)
+  drawZoneCard(ctx, project, state, worldWidth, bar)
   drawBag(ctx, project, state, worldWidth, worldHeight)
   drawJournal(ctx, project, state, worldWidth, worldHeight)
-  drawNotice(ctx, project, state, worldWidth)
+  drawNotice(ctx, project, state, worldWidth, bar)
   drawLogo(ctx, project, state, worldWidth, worldHeight)
   drawPicture(ctx, project, state, worldWidth, worldHeight)
   drawMenu(ctx, project, state, worldWidth, worldHeight)

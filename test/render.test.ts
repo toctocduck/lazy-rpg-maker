@@ -7,17 +7,27 @@
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_DOLL } from '../src/shared/doll'
-import { CHARACTER_HEIGHT, FONT_STYLES, TEXT_SIZES, here, type Project } from '../src/shared/doc'
+import {
+  CHARACTER_HEIGHT,
+  FONT_STYLES,
+  TEXT_SIZES,
+  here,
+  resizeMap,
+  type Project
+} from '../src/shared/doc'
 import { HERO_MOVES, type Fight } from '../src/shared/fight'
 import { createState, type GameState } from '../src/shared/game'
 import {
   FRAME_COLS,
   FRAME_ROWS,
+  HUD_BAR,
   chooseViewport,
   drawScene,
+  hudBar,
   sceneHeight,
   sceneWidth
 } from '../src/shared/render'
+import { PALETTE } from '../src/shared/palette'
 import { createStarterProject } from '../src/shared/starter-world'
 
 const TILE = 16
@@ -32,6 +42,8 @@ interface Box {
   y: number
   w: number
   h: number
+  /** The ink it was painted with: a heart is found by its red. */
+  colour?: string
 }
 
 interface Mark {
@@ -108,7 +120,7 @@ function draft(width = 0, height = 0): { canvas: Draft; sheet: Sheet } {
       clipped += 1
     },
     fillRect: (x: number, y: number, w: number, h: number) => {
-      if (!clipped) sheet.boxes.push(at(x, y, w, h))
+      if (!clipped) sheet.boxes.push({ ...at(x, y, w, h), colour: String(target.fillStyle) })
     },
     strokeRect: (x: number, y: number, w: number, h: number) => {
       if (!clipped) sheet.boxes.push(at(x, y, w, h))
@@ -594,5 +606,76 @@ describe('the hour in the menus', () => {
         }
       }
     }
+  })
+})
+
+describe('the bar of the hearts', () => {
+  /** A world whose map fits the frame, so all of it is inside the picture. */
+  function room(): { project: Project; state: GameState } {
+    const { project, state } = world()
+    project.rules = { ...project.rules, health: 'hearts' }
+    const place = here(project)
+    place.map = resizeMap(place.map, 10, 8)
+    place.characters = place.characters.filter((one) => one.kind === 'hero')
+    place.portals = []
+    const hero = place.characters[0]
+    hero.x = 4
+    hero.y = 4
+    state.hero = { ...state.hero, x: 4, y: 4 }
+    // The rules were changed after the state was made: full hearts now.
+    state.hp = project.rules.hearts
+    return { project, state }
+  }
+
+  /** Everything the bar painted red: the full hearts, pixel by pixel. */
+  function hearts(sheet: Sheet): Box[] {
+    return sheet.boxes.filter((box) => box.colour === PALETTE.roof)
+  }
+
+  it('holds the hearts, and no heart is drawn over the map', () => {
+    const { project, state } = room()
+    const options = { cols: FRAME_COLS, rows: FRAME_ROWS, scale: 1, now: 0 }
+    const { canvas, sheet } = draft(sceneWidth(options), sceneHeight(options))
+    drawScene(canvas.getContext(), project, state, options)
+
+    const red = hearts(sheet)
+    expect(red.length).toBeGreaterThan(0)
+    const top = Math.min(...red.map((box) => box.y))
+    const bottom = Math.max(...red.map((box) => box.y + box.h))
+    const left = Math.min(...red.map((box) => box.x))
+    const right = Math.max(...red.map((box) => box.x + box.w))
+    // Three hearts of twelve pixels with four between them, from the left edge.
+    expect(top).toBeGreaterThanOrEqual(0)
+    expect(bottom).toBeLessThanOrEqual(HUD_BAR)
+    expect(left).toBeGreaterThanOrEqual(4)
+    expect(right).toBeGreaterThan(3 * 12)
+    expect(right).toBeLessThanOrEqual(60)
+  })
+
+  it('is a strip of the frame, one tile tall, with the world under it', () => {
+    const { project, state } = room()
+    const options = { cols: FRAME_COLS, rows: FRAME_ROWS, scale: 1, now: 0 }
+    const { canvas, sheet } = draft(sceneWidth(options), sceneHeight(options))
+    drawScene(canvas.getContext(), project, state, options)
+
+    const strip = sheet.boxes.find((box) => box.y === 0 && box.w === FRAME.width && box.h === HUD_BAR)
+    expect(strip).toBeDefined()
+    expect(strip!.h).toBe(HUD_BAR)
+    // Not one picture of the world is drawn in the bar: the highest of them
+    // starts at its lower edge, where the room left for the world begins.
+    const highest = Math.min(...sheet.world.map((box) => box.y))
+    expect(highest).toBeGreaterThanOrEqual(HUD_BAR - INSIDE)
+  })
+
+  it('is not there when the rules hide the hearts', () => {
+    const { project, state } = world()
+    project.rules = { ...project.rules, health: 'none' }
+    expect(hudBar(project)).toBe(0)
+    const options = { cols: FRAME_COLS, rows: FRAME_ROWS, scale: 1, now: 0 }
+    const { canvas, sheet } = draft(sceneWidth(options), sceneHeight(options))
+    drawScene(canvas.getContext(), project, state, options)
+    expect(hearts(sheet).length).toBe(0)
+    // The world keeps the whole frame: its top is at the top edge.
+    expect(Math.min(...sheet.world.map((box) => box.y))).toBeLessThan(0)
   })
 })

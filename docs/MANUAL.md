@@ -1659,6 +1659,11 @@ you and nothing pretends to. With hearts, two things take them: deep water, and 
 fight that goes wrong. A death is not a game over: you come back where the game
 began, or on the last dry ground, with the hearts full again.
 
+The hearts live in a bar at the top of the picture, one tile of the twenty by
+eighteen the game is seen through: the world is drawn under it, so the bar is
+never a thing lying over the map. The bar takes its colours from the boxes, and
+with no hearts there is no bar at all.
+
 ### 20.4 The checks
 
 The last tab lists the combinations that would produce a broken or pointless game,
@@ -1918,7 +1923,8 @@ same time.
 
 The game is always seen through the same window of twenty by eighteen tiles, so a
 scene looks the same on every machine. What changes is how big that window is
-drawn.
+drawn. A world with hearts keeps the first of those eighteen tiles for the bar,
+and the map is looked at through the seventeen under it.
 
 **On a monitor** the picture keeps a whole-number zoom — two world pixels are
 exactly two pixels — and floats in its frame in the middle of the screen, even
