@@ -6,6 +6,7 @@ import {
   CHARACTER_HEIGHT,
   TILE_SIZE,
   type CharacterKind,
+  type EmoteSign,
   type ItemIcon,
   type PortalKind,
   type Season
@@ -2173,6 +2174,80 @@ export function itemImage(icon: ItemIcon): HTMLCanvasElement {
   return canvas
 }
 
+// ---------------------------------- Emotes -----------------------------------
+// The four signs a character wears over its head for a moment. Each one is a
+// bubble of paper with the mark drawn in ink inside it: a mark on its own is lost
+// on the grass, and this has to read on grass, sand and stone alike.
+
+const emoteCache = new Map<EmoteSign, HTMLCanvasElement>()
+
+/** A box with the corners of one pixel left out: all the round a 16px drawing wants. */
+function emoteBox(ctx: Ctx, x: number, y: number, w: number, h: number, colour: string): void {
+  rect(ctx, x + 1, y, w - 2, 1, colour)
+  rect(ctx, x, y + 1, w, h - 2, colour)
+  rect(ctx, x + 1, y + h - 1, w - 2, 1, colour)
+}
+
+/** The paper every sign is written on, and the tail that points at the head. */
+function drawEmoteBubble(ctx: Ctx): void {
+  emoteBox(ctx, 1, 0, 14, 11, P.ink)
+  emoteBox(ctx, 2, 1, 12, 9, P.cream)
+  // The tail, one pixel narrower at every step, so it ends in a point.
+  rect(ctx, 5, 11, 4, 1, P.ink)
+  rect(ctx, 5, 12, 3, 1, P.ink)
+  rect(ctx, 6, 13, 2, 1, P.ink)
+  rect(ctx, 6, 11, 2, 1, P.cream)
+  rect(ctx, 6, 12, 1, 1, P.cream)
+}
+
+function drawEmoteBang(ctx: Ctx): void {
+  rect(ctx, 7, 1, 2, 5, P.ink)
+  // The dot, with a breath between it and the stroke.
+  rect(ctx, 7, 7, 2, 2, P.ink)
+}
+
+function drawEmoteQuestion(ctx: Ctx): void {
+  rect(ctx, 6, 1, 4, 1, P.ink)
+  rect(ctx, 9, 2, 1, 2, P.ink)
+  rect(ctx, 8, 4, 1, 1, P.ink)
+  rect(ctx, 7, 5, 1, 2, P.ink)
+  // The dot of the question, with a breath between it and the stem.
+  rect(ctx, 7, 8, 1, 1, P.ink)
+}
+
+function drawEmoteHeart(ctx: Ctx): void {
+  rect(ctx, 5, 3, 2, 1, P.roof)
+  rect(ctx, 9, 3, 2, 1, P.roof)
+  rect(ctx, 4, 4, 8, 2, P.roof)
+  rect(ctx, 5, 6, 6, 1, P.roof)
+  rect(ctx, 6, 7, 4, 1, P.roof)
+  rect(ctx, 7, 8, 2, 1, P.roof)
+}
+
+function drawEmoteDots(ctx: Ctx): void {
+  rect(ctx, 4, 5, 2, 2, P.ink)
+  rect(ctx, 7, 5, 2, 2, P.ink)
+  rect(ctx, 10, 5, 2, 2, P.ink)
+}
+
+const EMOTE_MARKS: Record<EmoteSign, (ctx: Ctx) => void> = {
+  '!': drawEmoteBang,
+  '?': drawEmoteQuestion,
+  heart: drawEmoteHeart,
+  dots: drawEmoteDots
+}
+
+/** One of the four signs, 16x16, drawn once and kept. */
+export function emoteImage(sign: EmoteSign): HTMLCanvasElement {
+  const cached = emoteCache.get(sign)
+  if (cached) return cached
+  const { canvas, ctx } = canvasOf(ART_TILE, ART_TILE)
+  drawEmoteBubble(ctx)
+  EMOTE_MARKS[sign](ctx)
+  emoteCache.set(sign, canvas)
+  return canvas
+}
+
 /** A little picture of the money of this world: a coin, in gold. */
 export function coinImage(): HTMLCanvasElement {
   const cached = itemCache.get('coin')
@@ -2192,6 +2267,7 @@ export function cachedDrawings(): number {
     characterCache.size +
     portalCache.size +
     hintCache.size +
-    itemCache.size
+    itemCache.size +
+    emoteCache.size
   )
 }

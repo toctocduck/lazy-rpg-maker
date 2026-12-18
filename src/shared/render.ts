@@ -20,6 +20,7 @@ import {
   type Character,
   type CharacterKind,
   type Direction,
+  type EmoteSign,
   type FontStyle,
   type PictureFit,
   type Project,
@@ -82,6 +83,7 @@ import {
   CHARACTER_HEIGHT,
   PORTAL_FRAMES,
   characterImage,
+  emoteImage,
   hintImage,
   itemImage,
   plantImage,
@@ -550,6 +552,31 @@ export function drawCharacterSprite(
   ctx.restore()
 }
 
+/**
+ * A sign over a head. It rides a couple of pixels up while it shows and fades at
+ * the end of its step, so it reads as a gesture and not as part of the map. The
+ * tail of the bubble hangs just above the head of the character it speaks for.
+ */
+function drawEmote(
+  ctx: CanvasRenderingContext2D,
+  emote: { sign: EmoteSign; t: number },
+  x: number,
+  y: number
+): void {
+  const left = Math.min(1, Math.max(0, emote.t))
+  const rise = Math.round(2 * Math.sin(left * Math.PI))
+  const alpha = left > 0.8 ? 1 - (left - 0.8) / 0.2 : 1
+  if (alpha <= 0.01) return
+  ctx.save()
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha))
+  ctx.drawImage(
+    emoteImage(emote.sign),
+    Math.round(x - ART_TILE / 2),
+    Math.round(y - CHARACTER_HEIGHT - ART_TILE + 2 - rise)
+  )
+  ctx.restore()
+}
+
 function drawGround(
   ctx: CanvasRenderingContext2D,
   project: Project,
@@ -701,6 +728,7 @@ function drawCharacters(
   const seat = mount ? RIDE_SEAT[mount.kind] : 0
 
   const season = seasonOf(project, state.day)
+  const emote = state.emote
   const sceneCharacters = here(project).characters
   // The hero is a person, not a prop of one scene: when the hero walks into a
   // scene that does not list them, they still walk in.
@@ -816,6 +844,9 @@ function drawCharacters(
       ctx.fillStyle = PALETTE.waterLit
       ctx.fillRect(Math.round(item.x) - 6, Math.round(item.y) - 6, 12, 1)
       ctx.fillRect(Math.round(item.x) - 3, Math.round(item.y) - 3, 6, 1)
+      if (emote && emote.characterId === item.character.id) {
+        drawEmote(ctx, emote, item.x + item.offsetX, item.y + item.offsetY)
+      }
       continue
     }
     drawCharacterSprite(ctx, project, item.character, {
@@ -829,6 +860,9 @@ function drawCharacters(
       offsetY: item.offsetY,
       shadow: !(mount && item.character.id === state.heroId)
     })
+    if (emote && emote.characterId === item.character.id) {
+      drawEmote(ctx, emote, item.x + item.offsetX, item.y + item.offsetY)
+    }
   }
 }
 

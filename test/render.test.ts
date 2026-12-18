@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_DOLL } from '../src/shared/doll'
-import { FONT_STYLES, TEXT_SIZES, here, type Project } from '../src/shared/doc'
+import { CHARACTER_HEIGHT, FONT_STYLES, TEXT_SIZES, here, type Project } from '../src/shared/doc'
 import { HERO_MOVES, type Fight } from '../src/shared/fight'
 import { createState, type GameState } from '../src/shared/game'
 import {
@@ -126,7 +126,15 @@ function draft(width = 0, height = 0): { canvas: Draft; sheet: Sheet } {
       })
     },
     drawImage: (_image: unknown, ...rest: number[]) => {
-      const [x, y, w, h] = rest.length === 4 ? rest : rest.slice(4)
+      // Three ways to ask for a picture: where it goes (the size is the canvas's
+      // own), where it goes and how big, or the box to take out of it.
+      const size = _image as { width?: number; height?: number } | null
+      const [x, y, w, h] =
+        rest.length === 2
+          ? [rest[0], rest[1], size?.width ?? 0, size?.height ?? 0]
+          : rest.length === 4
+            ? rest
+            : rest.slice(4)
       // What is drawn inside the clip is the world, cropped by the frame: kept
       // apart, because a box outside the frame says nothing about the picture.
       if (clipped) sheet.world.push(at(x, y, w, h))
@@ -339,6 +347,39 @@ describe('a way out of the picture', () => {
     // The arrow the hero sees comes when the hero is near, and the cell keeps the
     // lawn, the road or the shore the maker painted on it.
     expect(picturesWith('door')).toBe(picturesWith('edge') + 1)
+  })
+})
+
+describe('a sign over a head', () => {
+  const same = (one: Box, other: Box): boolean =>
+    one.x === other.x && one.y === other.y && one.w === other.w && one.h === other.h
+
+  it('is drawn above the character it names, and nowhere else', () => {
+    const plain = paint(() => undefined, 1)
+    const signed = paint((state) => {
+      state.emote = { characterId: state.heroId ?? '', sign: 'heart', t: 0.5 }
+    }, 1)
+    // One picture more than before: the sign, 16 by 16, over the hero's head.
+    const added = signed.world.filter((box) => !plain.world.some((one) => same(one, box)))
+    expect(added.length).toBe(1)
+    const sign = added[0]
+    expect([sign.w, sign.h]).toEqual([16, 16])
+    // A character of this world stands exactly under it: same left edge, and the
+    // bubble hangs from the top of the sprite, with no gap and no overlap.
+    const under = plain.world.find(
+      (box) => box.w === 16 && box.h === CHARACTER_HEIGHT && box.x === sign.x
+    )
+    expect(under).toBeDefined()
+    if (!under) return
+    expect(sign.y).toBe(under.y - 16)
+  })
+
+  it('is not drawn for a character that is not in the picture', () => {
+    const plain = paint(() => undefined, 1)
+    const elsewhere = paint((state) => {
+      state.emote = { characterId: 'nobody-at-all', sign: '!', t: 0.5 }
+    }, 1)
+    expect(elsewhere.world.length).toBe(plain.world.length)
   })
 })
 

@@ -57,6 +57,7 @@ import {
   MAX_NODES,
   flattenSteps,
   type SceneStep,
+  type EmoteSign,
   type TransitionId,
   type Zone
 } from './doc'
@@ -310,6 +311,8 @@ export interface GameState {
   hitStop: HitStop
   transition: TransitionRun | null
   cutscene: CutsceneRun | null
+  /** The sign a step is holding over a head, and how far through it is (0 to 1). */
+  emote: { characterId: string; sign: EmoteSign; t: number } | null
   /** True while standing on the portal just used: stops it firing in a loop. */
   ignorePortal: boolean
   /** The cell the hero stood in last, so a step onto a new cell is seen once. */
@@ -540,6 +543,7 @@ export function createState(
     hitStop: { left: 0, who: null },
     transition: null,
     cutscene: null,
+    emote: null,
     // Standing on a portal when the game starts must not fire it at once.
     ignorePortal: portalAt(project, Math.floor(x), Math.floor(y)) !== null,
     lastCell: `${Math.floor(x)},${Math.floor(y)}`,
@@ -1899,6 +1903,7 @@ function stepDuration(step: SceneStep): number {
     case 'fade':
     case 'shake':
     case 'look':
+    case 'emote':
       return Math.max(0, step.duration)
     case 'face':
     case 'say':
@@ -1947,6 +1952,7 @@ export function endScene(state: GameState, project: Project): void {
   if (run && project.music.enabled) state.song = songOfPlace(project, run.songBefore)
   state.cutscene = null
   state.dialogue = null
+  state.emote = null
   state.actors = {}
   state.focus = null
   state.screen.fadeAlpha = 0
@@ -2285,6 +2291,10 @@ function applyTween(
       state.screen.shakeY = Math.cos(run.elapsed * 53) * step.strength * left
       return
     }
+    case 'emote': {
+      state.emote = { characterId: step.characterId, sign: step.sign, t }
+      return
+    }
     case 'look': {
       const startX = run.fromFocus
         ? run.fromFocus.x
@@ -2302,6 +2312,7 @@ function applyTween(
 }
 
 function finishStep(state: GameState, project: Project, step: SceneStep): void {
+  if (step.kind === 'emote') state.emote = null
   if (step.kind === 'move') {
     const who = characterById(project, step.characterId)
     if (who) {

@@ -623,6 +623,7 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
   state.cutscene = null
   state.menu = null
   state.actors = {}
+  state.emote = null
   state.transition = null
   state.focus = null
   state.wet = 0
