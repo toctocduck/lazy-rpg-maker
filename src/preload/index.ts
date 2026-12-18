@@ -20,6 +20,12 @@ const api: LazyApi = {
     recent: () => ipcRenderer.invoke('project:recent'),
     openRecent: (path: string) => ipcRenderer.invoke('project:recent:open', path)
   },
+  i18n: {
+    open: (code: string) => ipcRenderer.invoke('i18n:open', code),
+    read: (code: string) => ipcRenderer.invoke('i18n:read', code),
+    write: (code: string, xml: string) => ipcRenderer.invoke('i18n:write', code, xml),
+    list: () => ipcRenderer.invoke('i18n:list')
+  },
   prefs: {
     read: () => ipcRenderer.invoke('prefs:read'),
     write: (json: string) => ipcRenderer.invoke('prefs:write', json)

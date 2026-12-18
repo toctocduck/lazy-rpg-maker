@@ -79,7 +79,7 @@ import { pngSize, type SheetProblem } from '../../shared/assets'
 import { canStamp, stampBuilding } from '../../shared/buildings'
 import { importSheet } from '../../shared/sheets'
 import { languageNow, registerLanguage, setLanguage, t } from '../../shared/i18n'
-import { catalogOf, parseLocale } from '../../shared/locales'
+import { catalogOf, emptyLocale, parseLocale, writeLocale, type LocaleFile } from '../../shared/locales'
 import { SHIPPED_LOCALES } from '../../shared/locales-data'
 import { questRepair } from '../../shared/quest-line'
 import { History } from '../../shared/history'
@@ -285,14 +285,30 @@ function hideToast(): void {
   window.clearTimeout(toastTimer)
 }
 
+/** The English catalogue, read once: the list of what there is to translate. */
+let englishCache: LocaleFile | null = null
+
+function englishFile(): LocaleFile {
+  if (!englishCache) {
+    const shipped = SHIPPED_LOCALES.find((one) => one.code === 'en')
+    englishCache = parseLocale(shipped ? shipped.xml : '')
+  }
+  return englishCache
+}
+
 /**
- * The languages the program brings with it: the files in `locales/`, read once.
+ * The languages the program speaks: the files in `locales/`, read once, and then
+ * the ones a person made, which shadow a shipped language of the same code.
  * English needs no file, because English is the words the code is written in.
  */
-function registerShippedLanguages(): void {
+async function registerShippedLanguages(): Promise<void> {
   for (const one of SHIPPED_LOCALES) {
     if (one.code === 'en') continue
     registerLanguage(one.code, one.name, catalogOf(parseLocale(one.xml)))
+  }
+  for (const made of await window.lazy.i18n.list()) {
+    const xml = await window.lazy.i18n.read(made.code)
+    registerLanguage(made.code, made.name, xml ? catalogOf(parseLocale(xml)) : new Map())
   }
 }
 
@@ -3026,6 +3042,26 @@ const prefsHandlers: PrefsHandlers = {
     void savePrefs()
     buildPrefs(prefs, prefsHandlers)
   },
+  editLanguage(code) {
+    // A page of the program, not a window of it: the whole screen, a search box
+    // and a thousand phrases want their own room.
+    if (code === 'en') return
+    void window.lazy.i18n.open(code)
+  },
+  addLanguage(name, code) {
+    void (async () => {
+      // A new language is the English list with nothing written: making it means
+      // writing that empty file, so the page opens on a file that exists.
+      const file = emptyLocale(code, name, englishFile())
+      await window.lazy.i18n.write(code, writeLocale(file))
+      registerLanguage(code, name, new Map())
+      prefs = { ...prefs, language: code }
+      applyLanguage()
+      await savePrefs()
+      buildPrefs(prefs, prefsHandlers)
+      void window.lazy.i18n.open(code)
+    })()
+  },
   close() {
     closeDialog('prefs-overlay')
   }
@@ -3033,7 +3069,7 @@ const prefsHandlers: PrefsHandlers = {
 
 async function boot(): Promise<void> {
   await loadPrefs()
-  registerShippedLanguages()
+  await registerShippedLanguages()
   setLanguage(prefs.language)
   translatePage()
 

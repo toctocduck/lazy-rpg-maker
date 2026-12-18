@@ -30,7 +30,13 @@ export default defineConfig({
     },
     build: {
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/renderer/index.html') }
+        // The window, and the page where the texts of a language are written: a
+        // page of the program rather than a window of it, because translating is
+        // work done with the whole screen.
+        input: {
+          index: resolve(__dirname, 'src/renderer/index.html'),
+          translate: resolve(__dirname, 'src/renderer/translate.html')
+        }
       }
     }
   }

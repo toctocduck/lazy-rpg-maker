@@ -126,6 +126,7 @@ import { FINISHES, finishName, type FinishId } from '../../shared/look'
 import { drawCharacterSprite, drawTextPreview } from '../../shared/render'
 import { englishOf, languages, t } from '../../shared/i18n'
 import { desktopNote } from './desktop-note'
+import { isLanguageCode } from '../../shared/locales'
 import {
   defaultQuestLines,
   defaultQuestName,
@@ -2995,10 +2996,36 @@ export function timeName(mode: TimeMode): string {
 export interface PrefsHandlers {
   set<K extends keyof AppPrefs>(key: K, value: AppPrefs[K]): void
   close(): void
+  /** Opens the page where the texts of one language are written. */
+  editLanguage(code: string): void
+  /**
+   * A language that is not on the list yet: a name, a code, and the page of its
+   * translations, empty. The file itself is made by the program.
+   */
+  addLanguage(name: string, code: string): void
+}
+
+/** What the window is showing, so that a step back can draw it again. */
+let latestPrefs: AppPrefs | null = null
+
+/** A pencil: the way into the texts of a language. */
+function pencilIcon(): SVGSVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  path.setAttribute('d', 'M4 19h4L19 8l-3-3L5 16z M15 20h5')
+  path.setAttribute('fill', 'none')
+  path.setAttribute('stroke', 'currentColor')
+  path.setAttribute('stroke-width', '1.6')
+  path.setAttribute('stroke-linecap', 'round')
+  svg.append(path)
+  return svg
 }
 
 export function buildPrefs(prefs: AppPrefs, handlers: PrefsHandlers): void {
   const body = el('prefs-body')
+  latestPrefs = prefs
   body.replaceChildren()
 
   const theme = selectOf(
@@ -3014,20 +3041,47 @@ export function buildPrefs(prefs: AppPrefs, handlers: PrefsHandlers): void {
     swatch.append(dot)
   }
 
-  // The language of the window: the files in `locales/`, English first. What a
-  // language has not written yet is shown in English, so this list can only grow.
+  // The language of the window, and the way into its texts beside it: a list of
+  // languages is only half an answer without a place to write them.
   const language = selectOf(
-    languages().map((one) => ({ value: one.code, label: one.name })),
+    [
+      ...languages().map((one) => ({ value: one.code, label: one.name })),
+      { value: '', label: t('Add translation…') }
+    ],
     prefs.language
   )
-  language.addEventListener('change', () => handlers.set('language', language.value))
   language.id = 'prefs-language'
+  language.addEventListener('change', () => {
+    // The last row is not a language, it is the way to make one.
+    if (!language.value) {
+      language.value = prefs.language
+      openAddLanguage(handlers)
+      return
+    }
+    handlers.set('language', language.value)
+  })
+  const pencil = make('button', 'icon pencil')
+  pencil.type = 'button'
+  pencil.id = 'prefs-language-edit'
+  const chosenName = languages().find((one) => one.code === prefs.language)?.name ?? prefs.language
+  // English is the language the phrases are written in: there is nothing to write
+  // on that side, so the pencil says what to do instead of opening an empty page.
+  pencil.title =
+    prefs.language === 'en'
+      ? t('English is written in the code: pick another language, or add one, to write its texts.')
+      : t('Open the texts of {name} and write them.', { name: chosenName })
+  pencil.setAttribute('aria-label', pencil.title)
+  pencil.append(pencilIcon())
+  pencil.disabled = prefs.language === 'en'
+  pencil.addEventListener('click', () => handlers.editLanguage(prefs.language))
+  const languageRow = make('div', 'row language-row')
+  languageRow.append(language, pencil)
 
   body.append(
     field(t('Theme'), theme),
     swatch,
     make('p', 'muted', t('A theme changes colours, not the layout.')),
-    field(t('Language'), language),
+    field(t('Language'), languageRow),
     make(
       'p',
       'muted',
@@ -3041,6 +3095,58 @@ export function buildPrefs(prefs: AppPrefs, handlers: PrefsHandlers): void {
     t('This is the browser version: your work stays in this browser, and a translation is a file to download.')
   )
   if (limit) body.append(limit)
+}
+
+/**
+ * The window that asks for a language that is not there yet: what it is called and
+ * the two or three letters its file will be named by. Both are asked, because
+ * neither can be guessed: Portuguese is `pt`, and `pt-BR` is another country.
+ */
+function openAddLanguage(handlers: PrefsHandlers): void {
+  const body = el('prefs-body')
+  const name = make('input', 'text')
+  name.type = 'text'
+  name.id = 'add-language-name'
+  name.placeholder = t('Italiano, Deutsch, Português')
+  const code = make('input', 'text')
+  code.type = 'text'
+  code.id = 'add-language-code'
+  code.placeholder = 'it'
+  code.maxLength = 12
+  const say = make('p', 'muted')
+  const go = button('primary', t('Make the language'))
+  go.id = 'add-language-go'
+  go.disabled = true
+  const check = (): void => {
+    const clean = code.value.trim().toLowerCase()
+    const known = languages().some((one) => one.code === clean)
+    go.disabled = !(name.value.trim() && isLanguageCode(clean) && !known)
+    say.textContent = !clean
+      ? t('Then the pencil opens its page, and the file is written as you type.')
+      : !isLanguageCode(clean)
+        ? t('The code is two or three letters, and a country after a dash: it, de, pt-BR.')
+        : known
+          ? t('That language is already in the list: pick it and use the pencil.')
+          : t('Then the pencil opens its page, and the file is written as you type.')
+  }
+  name.addEventListener('input', check)
+  code.addEventListener('input', check)
+  go.addEventListener('click', () => handlers.addLanguage(name.value.trim(), code.value.trim().toLowerCase()))
+  const back = button('ghost', t('Back'))
+  back.id = 'add-language-back'
+  back.addEventListener('click', () => {
+    if (latestPrefs) buildPrefs(latestPrefs, handlers)
+  })
+  const row = make('div', 'row end')
+  row.append(back, go)
+  check()
+
+  body.replaceChildren(
+    field(t('What the language is called'), name),
+    field(t('Its code'), code),
+    say,
+    row
+  )
 }
 
 export function menuStyleName(style: MenuStyle): string {

@@ -123,6 +123,7 @@
     <entry key="Add a step" where="the window of the workshop"></entry>
     <entry key="Add a step inside the group" where="the window of the workshop"></entry>
     <entry key="Add an item" where="the window of the workshop"></entry>
+    <entry key="Add translation…" where="the window of the workshop"></entry>
     <entry key="Added a door" where="the window of the workshop"></entry>
     <entry key="Added {name}" where="the window of the workshop"></entry>
     <entry key="Adds money" where="the window of the workshop"></entry>
@@ -357,6 +358,8 @@
     <entry key="Energy" where="shared/render.ts"></entry>
     <entry key="Energy and nights" where="the window of the workshop"></entry>
     <entry key="Energy of a full day" where="the window of the workshop"></entry>
+    <entry key="English is written in the code: it cannot be translated here." where="the window of the workshop"></entry>
+    <entry key="English is written in the code: pick another language, or add one, to write its texts." where="the window of the workshop"></entry>
     <entry key="Enter or A to talk, and to choose" where="the page of the window"></entry>
     <entry key="Enter: choose · Esc: back" where="shared/render.ts"></entry>
     <entry key="Enter: choose · Up and down: the other rows" where="shared/render.ts"></entry>
@@ -529,8 +532,10 @@
     <entry key="It saves into files you choose, keeps your recent projects, and writes translations where they belong." where="the window of the workshop"></entry>
     <entry key="It stands where it was put" where="the window of the workshop"></entry>
     <entry key="It would make the errand “{name}”." where="the window of the workshop"></entry>
+    <entry key="Italiano, Deutsch, Português" where="the window of the workshop"></entry>
     <entry key="Item" where="the window of the workshop"></entry>
     <entry key="Item {n}" where="the window of the workshop"></entry>
+    <entry key="Its code" where="the window of the workshop"></entry>
     <entry key="Its colour" where="shared/render.ts"></entry>
     <entry key="J: close" where="shared/render.ts"></entry>
     <entry key="Journal" where="the window of the workshop"></entry>
@@ -580,6 +585,7 @@
     <entry key="Make one" where="the window of the workshop"></entry>
     <entry key="Make the battle scene" where="the window of the workshop"></entry>
     <entry key="Make the inside of the ship" where="the window of the workshop"></entry>
+    <entry key="Make the language" where="the window of the workshop"></entry>
     <entry key="Make the opening scene" where="the window of the workshop"></entry>
     <entry key="Make the quest" where="the window of the workshop"></entry>
     <entry key="Map size" where="the window of the workshop"></entry>
@@ -743,6 +749,7 @@
     <entry key="Only on land" where="the window of the workshop"></entry>
     <entry key="Only once" where="the window of the workshop"></entry>
     <entry key="Only what changes something" where="the window of the workshop"></entry>
+    <entry key="Only what is missing" where="the window of the workshop"></entry>
     <entry key="Only when: {words}" where="the window of the workshop"></entry>
     <entry key="Only where the trainer faces" where="the window of the workshop"></entry>
     <entry key="Open a project" where="main/index.ts"></entry>
@@ -756,6 +763,7 @@
     <entry key="Open the lazy village" where="main/index.ts"></entry>
     <entry key="Open the music" where="the window of the workshop"></entry>
     <entry key="Open the music window" where="the window of the workshop"></entry>
+    <entry key="Open the texts of {name} and write them." where="the window of the workshop"></entry>
     <entry key="Open where it is written" where="the window of the workshop"></entry>
     <entry key="Opened a project" where="the window of the workshop"></entry>
     <entry key="Opened the lazy village" where="the window of the workshop"></entry>
@@ -873,10 +881,13 @@
     <entry key="Same game, no zooming or scrolling, the pad on the glass." where="the page of the window"></entry>
     <entry key="Same look and the same talk, to change here." where="the window of the workshop"></entry>
     <entry key="Sand" where="the window of the workshop"></entry>
-    <entry key="Save" where="shared/i18n.ts"></entry>
+    <entry key="Save" where="the window of the workshop"></entry>
     <entry key="Save game" where="shared/render.ts"></entry>
     <entry key="Save this song as a standard MIDI file" where="the window of the workshop"></entry>
     <entry key="Saved" where="the window of the workshop"></entry>
+    <entry key="Saved in the folder of the program, beside your preferences." where="the window of the workshop"></entry>
+    <entry key="Saved in {path}" where="the window of the workshop"></entry>
+    <entry key="Saved." where="the window of the workshop"></entry>
     <entry key="Saving…" where="the window of the workshop"></entry>
     <entry key="Saw" where="shared/music.ts"></entry>
     <entry key="Say" where="the window of the workshop"></entry>
@@ -890,12 +901,14 @@
     <entry key="Scene on arrival" where="the window of the workshop"></entry>
     <entry key="Scene {n}" where="the window of the workshop"></entry>
     <entry key="Scooter" where="shared/doc.ts"></entry>
+    <entry key="Search a phrase" where="the window of the workshop"></entry>
     <entry key="Search a scene by name or code…" where="the window of the workshop"></entry>
     <entry key="Seconds" where="the window of the workshop"></entry>
     <entry key="Seconds for a whole day" where="the window of the workshop"></entry>
     <entry key="Seconds on screen" where="the window of the workshop"></entry>
     <entry key="See the pond" where="shared/template-cozy-farm.ts"></entry>
     <entry key="See you around." where="shared/template-cozy-farm.ts"></entry>
+    <entry key="Seen in: {where}" where="the window of the workshop"></entry>
     <entry key="Select" where="the page of the window"></entry>
     <entry key="Select a rectangle to copy (M)" where="the page of the window"></entry>
     <entry key="Selected cells" where="the window of the workshop"></entry>
@@ -1012,7 +1025,9 @@
     <entry key="That file does not look like a project." where="the window of the workshop"></entry>
     <entry key="That file is not a PNG." where="the window of the workshop"></entry>
     <entry key="That is all" where="the window of the workshop"></entry>
+    <entry key="That is not a language code." where="main/index.ts"></entry>
     <entry key="That is the key. Here is your payment." where="shared/starter-world.ts"></entry>
+    <entry key="That language is already in the list: pick it and use the pencil." where="the window of the workshop"></entry>
     <entry key="That picture is {width}×{height}. The limit is 4096 pixels per side." where="the window of the workshop"></entry>
     <entry key="That project has moved or gone: open it by hand." where="main/index.ts"></entry>
     <entry key="That project is not on the list." where="main/index.ts"></entry>
@@ -1021,6 +1036,7 @@
     <entry key="The bag" where="the window of the workshop"></entry>
     <entry key="The battle cutscene {name} has no characters in it." where="the window of the workshop"></entry>
     <entry key="The bed is off, so midnight is the only thing that ends a day." where="the window of the workshop"></entry>
+    <entry key="The browser version keeps the translation in this browser and hands you the file. The desktop version writes it beside the program." where="the window of the workshop"></entry>
     <entry key="The calendar" where="the window of the workshop"></entry>
     <entry key="The calendar still counts days, and the menu shows them as &quot;Day 12&quot;." where="the window of the workshop"></entry>
     <entry key="The checks" where="the window of the workshop"></entry>
@@ -1030,6 +1046,7 @@
     <entry key="The clock" where="the window of the workshop"></entry>
     <entry key="The clock is off, so a bed is the only thing that ends a day." where="the window of the workshop"></entry>
     <entry key="The clock of the machine" where="the window of the workshop"></entry>
+    <entry key="The code is two or three letters, and a country after a dash: it, de, pt-BR." where="the window of the workshop"></entry>
     <entry key="The colour of the garment" where="the window of the workshop"></entry>
     <entry key="The colour of the trousers" where="the window of the workshop"></entry>
     <entry key="The colour on the map" where="the window of the workshop"></entry>
@@ -1052,11 +1069,13 @@
     <entry key="The fight" where="the window of the workshop"></entry>
     <entry key="The fight is over." where="shared/doc.ts"></entry>
     <entry key="The fight plays in the cutscene {name}. Edit it in the Cutscenes window." where="the window of the workshop"></entry>
+    <entry key="The file names another language." where="main/index.ts"></entry>
     <entry key="The finish is applied to every frame the game draws: eight colours keep the hues and dither the shades between them, four greens give a Game Boy screen, sixteen a SNES screen, the whole palette a GBA screen. Clean draws the picture as it is." where="the window of the workshop"></entry>
     <entry key="The first victory" where="shared/template-combat-beasts.ts"></entry>
     <entry key="The flag {name} is asked for a number, and it holds yes or no." where="the window of the workshop"></entry>
     <entry key="The flag {name} is never read, so nothing depends on it." where="the window of the workshop"></entry>
     <entry key="The flag {name} is never set, so it keeps its starting value." where="the window of the workshop"></entry>
+    <entry key="The game a player sees" where="the window of the workshop"></entry>
     <entry key="The game engine is missing: run &quot;npm run build&quot; once and try again." where="main/index.ts"></entry>
     <entry key="The game's own clock" where="the window of the workshop"></entry>
     <entry key="The glowing stones are in the north field and south east. The chest is by the well, in the past." where="shared/template-vuvuzela.ts"></entry>
@@ -1172,6 +1191,7 @@
     <entry key="The whole palette, like a GBA screen" where="shared/look.ts"></entry>
     <entry key="The whole screen" where="the window of the workshop"></entry>
     <entry key="The wind returns. You are back in the present." where="shared/template-vuvuzela.ts"></entry>
+    <entry key="The window of the workshop" where="the window of the workshop"></entry>
     <entry key="The words on the card" where="the window of the workshop"></entry>
     <entry key="The work in progress from the last time you had the program open." where="the window of the workshop"></entry>
     <entry key="The world is missing {names}." where="the window of the workshop"></entry>
@@ -1183,6 +1203,7 @@
     <entry key="Theme" where="the window of the workshop"></entry>
     <entry key="Then it goes to" where="the window of the workshop"></entry>
     <entry key="Then take this. You will want it tonight." where="shared/starter-world.ts"></entry>
+    <entry key="Then the pencil opens its page, and the file is written as you type." where="the window of the workshop"></entry>
     <entry key="Then the tall grass is yours. Come back any time." where="shared/template-combat-beasts.ts"></entry>
     <entry key="There are no flags to try." where="the window of the workshop"></entry>
     <entry key="There is already a portal on this cell." where="the window of the workshop"></entry>
@@ -1233,6 +1254,7 @@
     <entry key="Trainers with a line of sight" where="the window of the workshop"></entry>
     <entry key="Transition" where="the window of the workshop"></entry>
     <entry key="Transitions" where="the window of the workshop"></entry>
+    <entry key="Translation saved." where="the window of the workshop"></entry>
     <entry key="Transport: the player boards, the trip plays, the player arrives." where="the window of the workshop"></entry>
     <entry key="Tremolo" where="the window of the workshop"></entry>
     <entry key="Triangle" where="shared/music.ts"></entry>
@@ -1296,6 +1318,7 @@
     <entry key="What it needs:" where="the window of the workshop"></entry>
     <entry key="What it says" where="the window of the workshop"></entry>
     <entry key="What kind of cutscene" where="the window of the workshop"></entry>
+    <entry key="What the language is called" where="the window of the workshop"></entry>
     <entry key="What the market pays" where="the window of the workshop"></entry>
     <entry key="What the player answers" where="the window of the workshop"></entry>
     <entry key="What they give" where="the window of the workshop"></entry>
@@ -1435,10 +1458,12 @@
     <entry key="{count} zones is the most a scene holds." where="the window of the workshop"></entry>
     <entry key="{count} × {item}" where="shared/quest-line.ts"></entry>
     <entry key="{count} × {item} for {name}" where="shared/quest-line.ts"></entry>
+    <entry key="{done} of {total} written ({percent}%)" where="the window of the workshop"></entry>
     <entry key="{first} and {second} stand in the same cell, {cell}." where="the window of the workshop"></entry>
     <entry key="{found} lines hold “{word}”." where="the window of the workshop"></entry>
     <entry key="{names} are in the world. Go on with the line." where="the window of the workshop"></entry>
     <entry key="{name} (copy)" where="shared/doc.ts"></entry>
+    <entry key="{name} ({code})" where="the window of the workshop"></entry>
     <entry key="{name} again" where="the window of the workshop"></entry>
     <entry key="{name} already gives one; another would never be heard." where="the window of the workshop"></entry>
     <entry key="{name} belongs in the water, and it is standing somewhere else." where="the window of the workshop"></entry>

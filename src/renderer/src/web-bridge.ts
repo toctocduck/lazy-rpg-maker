@@ -24,6 +24,8 @@ declare const __APP_VERSION__: string | undefined
 
 const AUTOSAVE_KEY = 'lazyrpg.autosave'
 const PREFS_KEY = 'lazyrpg.prefs'
+// One key per language a person made, so the list is the keys of this browser.
+const LOCALE_KEY = 'lazyrpg.locale.'
 const DB_NAME = 'lazy-rpg-maker'
 const DB_STORE = 'bank'
 
@@ -237,6 +239,12 @@ async function handOverFile(
   return { path: fileName, message }
 }
 
+/** The name a language gives itself, read out of the header of its file. */
+function nameInLocale(xml: string): string {
+  const head = xml.match(/<locale\b[^>]*>/)
+  return head?.[0].match(/\sname\s*=\s*"([^"]*)"/)?.[1] ?? ""
+}
+
 /** The bundled game engine, next to the page, copied there by the web build. */
 async function runtimeText(file: string): Promise<string> {
   const response = await fetch(file)
@@ -362,6 +370,29 @@ function installWebBridge(): void {
       // recent projects here: the project lives in this browser only.
       recent: () => Promise.resolve([]),
       openRecent: () => Promise.resolve({ path: null, content: null, message: null })
+    },
+    i18n: {
+      // The page of one language, in another tab of the same page: a browser has
+      // no windows of its own to open, and a tab is the honest equal of one.
+      open: (code: string) => {
+        const clean = code
+        window.open(`translate.html?code=${encodeURIComponent(clean)}`, '_blank')
+        return Promise.resolve()
+      },
+      read: (code: string) => Promise.resolve(storageGet(LOCALE_KEY + code)),
+      // A page cannot write into a folder, so it keeps the file in this browser and
+      // hands a copy over: the same file a translator could have typed by hand.
+      write: async (code: string, xml: string): Promise<FileResult> => {
+        storageSet(LOCALE_KEY + code, xml)
+        return handOverFile(`lazy-rpg-maker-${code}.xml`, xml, 'application/xml', t('Translation saved.'))
+      },
+      list: () =>
+        Promise.resolve(
+          Object.keys(window.localStorage)
+            .filter((key) => key.startsWith(LOCALE_KEY))
+            .map((key) => key.slice(LOCALE_KEY.length))
+            .map((code) => ({ code, name: nameInLocale(storageGet(LOCALE_KEY + code) || '') || code }))
+        )
     },
     prefs: {
       read: () => Promise.resolve(storageGet(PREFS_KEY)),

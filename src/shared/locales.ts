@@ -202,6 +202,37 @@ export function compareLocale(english: LocaleFile, other: LocaleFile): LocaleRep
   }
 }
 
+/**
+ * The letters a language is named by: two or three, and a country after a dash.
+ *
+ * One rule, used by the window that makes a language, by the page that writes it
+ * and by the program that saves the file: a code is also a file name, and a file
+ * name that a folder cannot hold is a language nobody can open again.
+ */
+export function isLanguageCode(code: string): boolean {
+  return /^[a-z]{2,3}(-[a-z]{2})?$/.test(code)
+}
+
+/** A language with nothing translated yet: the page of its texts, empty. */
+export function emptyLocale(code: string, name: string, english: LocaleFile): LocaleFile {
+  const file: LocaleFile = {
+    code,
+    name,
+    glossary: english.glossary.map(([key, text]) => [key, text] as [string, string]),
+    sections: { editor: [], game: [] }
+  }
+  // Every phrase of English is in the new file, with no text: the list is the
+  // work to do, and an entry nobody wrote is a question still open.
+  for (const section of LOCALE_SECTIONS) {
+    file.sections[section] = english.sections[section].map((entry) => ({
+      key: entry.key,
+      where: entry.where,
+      text: ''
+    }))
+  }
+  return file
+}
+
 /** How many phrases a language has, and how many of those are translated. */
 export function countOf(file: LocaleFile): { total: number; done: number } {
   let total = 0

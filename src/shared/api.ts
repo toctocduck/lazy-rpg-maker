@@ -59,6 +59,20 @@ export interface LazyApi {
     /** Opens one of those, by path. An empty answer when it has gone. */
     openRecent(path: string): Promise<OpenResult>
   }
+  /**
+   * The languages a person made, as opposed to the ones that travel with the
+   * program: a page writes them and the window reads them back.
+   */
+  i18n: {
+    /** Opens the page where the texts of one language are written. */
+    open(code: string): Promise<void>
+    /** The file of a language a person made, or null when there is none. */
+    read(code: string): Promise<string | null>
+    /** Saves a language. Where it goes is the program's business, not the page's. */
+    write(code: string, xml: string): Promise<FileResult>
+    /** The languages a person made: what the Preferences list beside English. */
+    list(): Promise<Array<{ code: string; name: string }>>
+  }
   /** The preferences of the software: language and theme. */
   prefs: {
     read(): Promise<string | null>

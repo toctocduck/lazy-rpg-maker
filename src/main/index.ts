@@ -10,6 +10,7 @@ import { normalizeRecent, rememberRecent, type RecentProject } from '../shared/r
 import type { GameTarget } from '../shared/api'
 import { normalizeProject } from '../shared/doc'
 import { normalizePrefs, type AppPrefs } from '../shared/prefs'
+import { isLanguageCode, parseLocale, writeLocale } from '../shared/locales'
 import { bankDownload, bankRead, bankRemove, bankStatus } from './bank'
 import { t } from '../shared/i18n'
 import type { FileResult, MenuAction, OpenResult, SystemInfo } from '../shared/api'
@@ -25,6 +26,22 @@ const writeQueues = new Map<string, Promise<void>>()
 /** Where the automatic save lives. Not in the project: in the app folder. */
 function autosavePath(): string {
   return join(app.getPath('userData'), 'draft.json')
+}
+
+/**
+ * Where the languages a person made live.
+ *
+ * Not inside the program: that folder is read-only once the program is installed,
+ * and a translation belongs to the person who wrote it. A file here shadows the one
+ * that travels with the program of the same code, which is how a shipped language
+ * can be corrected without touching the installation.
+ */
+function localesPath(): string {
+  return join(app.getPath('userData'), 'locales')
+}
+
+function localePath(code: string): string {
+  return join(localesPath(), `${code}.xml`)
 }
 
 /** Where the preferences of the editor live: beside the automatic save. */
@@ -388,6 +405,71 @@ function registerHandlers(): void {
     platform: process.platform,
     arch: process.arch
   }))
+
+  // The page where the texts of a language are written, in a window of its own:
+  // it is a page of the program, but not the program, and it closes alone.
+  ipcMain.handle('i18n:open', async (_event, code: string) => {
+    const clean = String(code)
+    if (!isLanguageCode(clean)) return
+    const page = new BrowserWindow({
+      width: 980,
+      height: 860,
+      minWidth: 640,
+      backgroundColor: '#0f1116',
+      title: `${APP_NAME} — ${clean}`,
+      autoHideMenuBar: true,
+      webPreferences: {
+        preload: join(__dirname, '../preload/index.js'),
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false
+      }
+    })
+    const query = { code: clean }
+    if (process.env.ELECTRON_RENDERER_URL) {
+      void page.loadURL(`${process.env.ELECTRON_RENDERER_URL}/translate.html?code=${clean}`)
+    } else {
+      void page.loadFile(join(__dirname, '../renderer/translate.html'), { query })
+    }
+  })
+
+  ipcMain.handle('i18n:read', async (_event, code: string) => {
+    if (!isLanguageCode(String(code))) return null
+    try {
+      return await fs.readFile(localePath(String(code)), 'utf8')
+    } catch {
+      return null
+    }
+  })
+
+  ipcMain.handle('i18n:write', async (_event, code: string, xml: string): Promise<FileResult> => {
+    const clean = String(code)
+    if (!isLanguageCode(clean)) return { path: null, message: t('That is not a language code.') }
+    // What is written is read back before it is written: a file the program cannot
+    // open again is worse than a file that refused to be saved.
+    const file = parseLocale(String(xml))
+    if (file.code !== clean) return { path: null, message: t('The file names another language.') }
+    await fs.mkdir(localesPath(), { recursive: true })
+    await writeFileSafely(localePath(clean), writeLocale(file))
+    return { path: localePath(clean), message: null }
+  })
+
+  ipcMain.handle('i18n:list', async () => {
+    try {
+      const names = await fs.readdir(localesPath())
+      const found: Array<{ code: string; name: string }> = []
+      for (const name of names) {
+        if (!name.endsWith('.xml')) continue
+        const code = name.slice(0, -4)
+        if (!isLanguageCode(code)) continue
+        const file = parseLocale(await fs.readFile(join(localesPath(), name), 'utf8'))
+        found.push({ code, name: file.name || code })
+      }
+      return found
+    } catch {
+      return []
+    }
+  })
 
   ipcMain.handle('prefs:read', async () => {
     try {

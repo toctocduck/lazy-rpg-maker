@@ -11,6 +11,8 @@ import {
   catalogOf,
   compareLocale,
   countOf,
+  emptyLocale,
+  isLanguageCode,
   parseLocale,
   placeholdersOf,
   writeLocale,
@@ -173,6 +175,30 @@ describe('the languages the program brings', () => {
 
   it('are listed in every section of the file', () => {
     for (const code of LOCALE_SECTIONS) expect(['editor', 'game']).toContain(code)
+  })
+})
+
+describe('a language that does not exist yet', () => {
+  it('has a code that looks like one, and nothing else becomes a file name', () => {
+    for (const good of ['de', 'it', 'pt-br', 'fil']) expect([good, isLanguageCode(good)]).toEqual([good, true])
+    for (const bad of ['', 'd', 'abcd', 'Deutsch', 'de_DE', 'de-', '../en'])
+      expect([bad, isLanguageCode(bad)]).toEqual([bad, false])
+  })
+
+  it('opens as an English skeleton with every phrase still empty', () => {
+    const english = file('en', 'English', [
+      ['Save', ''],
+      ['Play', '']
+    ])
+    english.glossary = [['scene', 'the map']]
+    const fresh = emptyLocale('de', 'Deutsch', english)
+    expect(fresh.code).toBe('de')
+    expect(fresh.name).toBe('Deutsch')
+    expect(countOf(fresh)).toEqual({ total: 2, done: 0 })
+    expect(fresh.sections.editor.map((one) => one.key)).toEqual(['Save', 'Play'])
+    // The glossary is the words already chosen: a new language starts with it
+    // rather than inventing its own names for the map and the quest.
+    expect(fresh.glossary).toEqual([['scene', 'the map']])
   })
 })
 

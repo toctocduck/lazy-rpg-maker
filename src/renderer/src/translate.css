@@ -1,0 +1,142 @@
+/* The page of the translations: the English above, the box below, and a bar that
+   stays at the top however far a person has scrolled. */
+
+body.translate-page {
+  margin: 0;
+  padding: 0 0 80px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 14px;
+}
+
+.translate-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 18px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.translate-who {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-right: auto;
+}
+
+.translate-who h1 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.translate-who .muted {
+  font-size: 0.82rem;
+}
+
+.translate-bar input[type='search'] {
+  width: 220px;
+  padding: 6px 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: inherit;
+}
+
+.translate-only {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.translate-bar button.primary {
+  padding: 7px 16px;
+  font: inherit;
+  font-weight: 600;
+}
+
+.translate-status {
+  display: none;
+  margin: 0;
+  padding: 8px 18px;
+  color: var(--mint);
+  font-size: 0.82rem;
+}
+
+.translate-status.shown {
+  display: block;
+}
+
+.translate-section {
+  padding: 8px 18px 0;
+}
+
+.translate-section h2 {
+  margin: 18px 0 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.translate-phrase {
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--edge);
+  border-radius: var(--radius);
+}
+
+/* Written: the mark on the left says so without reading a word. */
+.translate-phrase.done {
+  border-left-color: var(--mint);
+}
+
+.translate-english {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.translate-box {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.translate-box:focus {
+  outline: none;
+  border-color: var(--mint);
+}
+
+.translate-phrase.hidden,
+.translate-section.hidden {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .translate-bar input[type='search'] {
+    width: 100%;
+  }
+}

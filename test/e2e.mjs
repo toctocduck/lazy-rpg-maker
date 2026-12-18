@@ -476,7 +476,7 @@ async function run(language, port, expected) {
     check(
       `${expected.lang}: the API is exposed`,
       (await page.evaluate('Object.keys(window.lazy).sort().join(",")')) ===
-        'autosave,bank,game,prefs,project,system'
+        'autosave,bank,game,i18n,prefs,project,system'
     )
 
     // --- The rules window: tabs, the fonts, the text size, the live preview
@@ -737,6 +737,27 @@ async function run(language, port, expected) {
       `${expected.lang}: the preference is written beside the draft`,
       written.theme === 'gruvbox',
       `written ${written.theme}`
+    )
+    // The pencil beside the list of languages opens the page where the texts of
+    // one are written. English is where the phrases are written: no pencil there.
+    check(
+      `${expected.lang}: the language has a page of its own, and English has none`,
+      (await page.evaluate(`(() => {
+        const pencil = document.getElementById('prefs-language-edit')
+        const list = document.getElementById('prefs-language')
+        if (!pencil || !list) return false
+        const box = list.getBoundingClientRect()
+        const button = pencil.getBoundingClientRect()
+        return pencil.disabled === true && button.left >= box.right - 1
+      })()`)) === true
+    )
+    check(
+      `${expected.lang}: a language that is not there yet can be added from the list`,
+      (await page.evaluate(`(() => {
+        const list = document.getElementById('prefs-language')
+        const last = list.options[list.options.length - 1]
+        return last.value === '' && list.options.length > 1
+      })()`)) === true
     )
     await page.evaluate('document.getElementById("prefs-close").click()')
     await sleep(200)
