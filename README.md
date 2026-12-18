@@ -138,9 +138,11 @@ question: does a person who has never read anything get there on their own?
       after. The sign is drawn in `shared/art.ts` as a bubble of paper with the
       mark in ink inside it, hung from the top of the head of the character it
       names, with a rise through the step and a fade at the end of it.
-- [ ] A `fight` step: a battle in the middle of a script, which resumes when the
+- [x] A `fight` step: a battle in the middle of a script, which resumes when the
       battle ends. It *adds to* the worlds that exist: talking to a foe that has no
-      script still starts the fight the way it does today.
+      script still starts the fight the way it does today. A scripted battle is not
+      followed by the battle scene of the foe, because the script is already saying
+      what happens next; and a foe that cannot fight costs the step nothing.
 - [ ] A new optional field on a character: the scene that plays when the hero faces
       it. Read as absent when missing, so nothing is migrated.
 - [ ] Five recipes made of steps, two fields each, the rest pre-filled: *Fight*,

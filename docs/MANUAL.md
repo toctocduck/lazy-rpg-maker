@@ -664,6 +664,7 @@ order, each with its own length in seconds.
 | **Walk to** | walks a character to a cell, and it stays there |
 | **Look** | turns a character towards a direction |
 | **A sign over the head** | a sign above a character for a moment: surprise, a question, affection, or a silence |
+| **A fight** | a battle against a character of the scene; the script waits, and goes on when it is over |
 | **Wait** | does nothing, for a while |
 | **Fade the screen** | to black or white, by any amount |
 | **Shake the screen** | moves the world about |
@@ -671,6 +672,16 @@ order, each with its own length in seconds.
 | **A card of words** | a line of text, big and centred, fading in and out on its own length |
 | **A picture** | a PNG of the project, filling the frame (see [below](#92-pictures)) |
 | **Change the music** | changes the song from this step on |
+
+**A fight** is the middle of the trade: a mage who challenges the hero, a foe that
+turns up in a scene of its own. The step names *Who*, and the battle that follows
+is the one the foe's card already describes — the scene it fights in, the style of
+the world, its hit points. When the battle is over the script carries on with the
+next step, won or lost. The battle scene of the foe does not play afterwards: in a
+script, what happens next is written in the script, and two endings arguing over
+the same picture is one too many. A foe that cannot fight — no battle scene in its
+card, or a world whose style of combat the game does not play — costs the step
+nothing: the scene walks past it, as if it were a wait of no length.
 
 A sign over a head is the short way to say what a line would take a paragraph to
 say: **Surprise** (`!`), **A question** (`?`), **Affection** (a heart) and **A
