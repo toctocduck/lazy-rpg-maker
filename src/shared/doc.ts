@@ -79,7 +79,13 @@ export const TILES: TileDefinition[] = [
   // row is start, middle as far as it goes, end.
   { name: 'Railing start', solid: true },
   { name: 'Railing middle', solid: true },
-  { name: 'Railing end', solid: true }
+  { name: 'Railing end', solid: true },
+  // A mountain of rock, which is a face and not a wall of blocks: the three
+  // grounds are one cliff, one with the bones of what was buried in it and one
+  // with a fossil, so a cave wall has something to say in it.
+  { name: 'Cliff face', solid: true },
+  { name: 'Cliff with bones', solid: true },
+  { name: 'Cliff with fossils', solid: true }
 ]
 
 /** The default ground: when nothing is chosen, it is always grass. */
@@ -3104,7 +3110,10 @@ export const TILE_INDEX = {
   whiteRock: 19,
   railingStart: 20,
   railingMiddle: 21,
-  railingEnd: 22
+  railingEnd: 22,
+  cliffFace: 23,
+  cliffBones: 24,
+  cliffFossils: 25
 } as const
 
 /**
@@ -3987,7 +3996,10 @@ const BUILDING_GROUNDS: number[] = [
   TILE_INDEX.wall2,
   TILE_INDEX.brownRock,
   TILE_INDEX.darkRock,
-  TILE_INDEX.whiteRock
+  TILE_INDEX.whiteRock,
+  TILE_INDEX.cliffFace,
+  TILE_INDEX.cliffBones,
+  TILE_INDEX.cliffFossils
 ]
 
 /**

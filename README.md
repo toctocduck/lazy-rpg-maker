@@ -15,8 +15,9 @@ A game is a list of **scenes**: the village, the meadow, the cave, the deck of a
 ship. Each scene has its own map, its own people, its own doors and its own named
 areas, and the editor paints one at a time, the way GB Studio keeps its scenes.
 
-On a map you paint one of twenty-three grounds — the lawn and the street, the walls
-of a cave and of a castle, a railing in its three pieces — place characters,
+On a map you paint one of twenty-six grounds — the lawn and the street, the walls
+of a cave and of a castle, a mountain of raw rock with its bones and its fossils, a
+railing in its three pieces — place characters,
 vehicles, props and decorations, and connect scenes with **portals** — doors,
 stairs, caves, tunnels, elevators, teleport circles, the edge of the map, trains,
 ferries, buses, taxis and ships with their own deck. A portal asks for the scene and
@@ -187,6 +188,12 @@ question: does a person who has never read anything get there on their own?
       it — a scene made smaller after they were put down — is not drawn, and a
       person cannot be dropped there, so a desk that lost its size cannot leave
       furniture floating in the dark.
+- [x] A mountain of raw rock, which the palette could not paint: **Cliff face** is
+      rock as it broke, in six faces placed by the seed, with no courses and a
+      pixel of clearance from every edge of the cell; **Cliff with bones** and
+      **Cliff with fossils** are the same mountain with a bone half out of the
+      stone and the spiral of an ammonite in it. The three fill their cell and
+      block the way, like the cut stone beside them.
 
 **The checks**
 

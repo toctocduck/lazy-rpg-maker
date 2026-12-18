@@ -1097,7 +1097,11 @@ describe('collision, pixel by pixel', () => {
       'White rock',
       'Railing start',
       'Railing middle',
-      'Railing end'
+      'Railing end',
+      // The mountain of raw rock, which fills its cell like the walls do.
+      'Cliff face',
+      'Cliff with bones',
+      'Cliff with fossils'
     ]) {
       const mask = tileMask(TILES.findIndex((tile) => tile.name === name))
       expect(blockedPixels(mask)).toBe(16 * 16)

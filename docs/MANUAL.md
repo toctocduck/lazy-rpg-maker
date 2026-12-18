@@ -294,11 +294,12 @@ a hand that went too far.
 
 ### 6.1 Grounds
 
-Twenty-three grounds: grass, tall grass, path, sand, water, stone, wall, tree,
+Twenty-six grounds: grass, tall grass, path, sand, water, stone, wall, tree,
 flowers, roof, bridge, bush, rock, soil for a field, asphalt, sidewalk, a second
-wall with no band at its foot, brown rock, dark rock, white rock, and a railing in
-three pieces. Water, both walls, tree, roof, bush, rock, the three faces of rock
-and the three pieces of railing block the way; the rest can be walked on. The
+wall with no band at its foot, brown rock, dark rock, white rock, a railing in
+three pieces, and a mountain of raw rock in three faces. Water, both walls, tree,
+roof, bush, rock, the three faces of block, the three of the mountain and the three
+pieces of railing block the way; the rest can be walked on. The
 brush paints the ground under the pointer, the bucket
 fills a connected area of the same ground, the eraser puts back grass.
 
@@ -306,6 +307,14 @@ fills a connected area of the same ground, the eraser puts back grass.
 courses that run from one cell into the next; **white rock** is dressed stone, for
 the wall of a castle. All three are walls: a window hangs on them, and a bush with
 three of them around it is a hole in a building.
+
+**Cliff face** is the mountain the cut stone was taken from: rock as it broke, with
+no courses and no joints, in six faces that change from cell to cell, so a wall of
+forty cells is one mountainside and not forty stamps. **Cliff with bones** carries
+the bones of what was buried in it, a bone half out of the stone and a chip of a
+second one; **Cliff with fossils** carries the spiral of an ammonite and the print
+of a leaf. The three are walls, like the cut stone, and they are the faces to paint
+a cave, a quarry or the wall of an old mountain path with.
 
 **Railing start**, **Railing middle** and **Railing end** are one row of a
 balustrade, painted left to right: the first carries the post at its left, the
@@ -327,7 +336,9 @@ and carries on into the cell beside it: twenty of them together would draw the
 grid of the map over the picture, which is the one thing a player sees before
 anything else. A test paints six cells by six of every ground and fails when a
 line of one colour runs two cells long. Walls, roofs and bridges keep their
-courses on purpose: they are a face or a deck, not a floor.
+courses on purpose: they are a face or a deck, not a floor. The mountain is the
+other way round — it keeps a pixel from every edge of its cell, because a cliff
+that lines up with its neighbour is a wall of blocks and not a cliff.
 
 ### 6.2 Assets
 

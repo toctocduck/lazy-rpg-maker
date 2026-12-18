@@ -186,6 +186,10 @@ export function tileMask(value: number): Uint8Array {
     case 'Railing start':
     case 'Railing middle':
     case 'Railing end':
+    // A mountain of rock fills the cell the way a wall does.
+    case 'Cliff face':
+    case 'Cliff with bones':
+    case 'Cliff with fossils':
       // These fill the cell: nothing to be clever about.
       fillAll(mask)
       break

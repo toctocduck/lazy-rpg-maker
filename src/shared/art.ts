@@ -369,6 +369,118 @@ function drawWhiteRock(ctx: Ctx, seed: number): void {
 }
 
 /**
+ * The face of a mountain: rock as it broke, with no courses and no joints,
+ * because a cliff was not laid in rows. The hollows and the ridges are placed by
+ * the seed, so the six variants of a cell are six faces and a wall of forty cells
+ * is one mountainside. Every mark keeps a pixel from the edge of the cell: a line
+ * that leaves a cell and goes on into the next one draws the grid of the map over
+ * the picture, which is the one thing a face of raw rock must not do.
+ */
+function drawCliffFace(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.cliff)
+  const random = seeded(seed + 41)
+  // Hollows first: four of them, two to four pixels wide, in the shade. A patch
+  // as wide as the cell would be a block of stone again, so they stop at one
+  // pixel from the edge.
+  for (let i = 0; i < 4; i++) {
+    const x = 1 + Math.floor(random() * 9)
+    const y = 1 + Math.floor(random() * 11)
+    const w = 2 + Math.floor(random() * 3)
+    const h = 1 + Math.floor(random() * 3)
+    rect(ctx, x, y, Math.min(w, ART_TILE - 2 - x), Math.min(h, ART_TILE - 2 - y), P.cliffDark)
+  }
+  // Then the ridges: the light comes from the top left, so a ridge sits one
+  // pixel above the hollow under it and never in the middle of one.
+  for (let i = 0; i < 3; i++) {
+    const x = 1 + Math.floor(random() * 10)
+    const y = 1 + Math.floor(random() * 12)
+    const w = 1 + Math.floor(random() * 3)
+    rect(ctx, x, y, Math.min(w, ART_TILE - 2 - x), 1, P.cliffLit)
+  }
+  // Three cracks, one pixel wide: a crack as wide as a joint would be a joint.
+  for (let i = 0; i < 3; i++) {
+    const x = 1 + Math.floor(random() * 10)
+    const y = 1 + Math.floor(random() * 13)
+    rect(ctx, x, y, 2 + Math.floor(random() * 3), 1, P.cliffDark)
+  }
+}
+
+/**
+ * A bone, in the cream of the palette: a shaft with two knobs at each end, which
+ * is the shape a bone has and a plank has not. The shadow it lays under itself is
+ * the dark of the stone, so it looks half out of the rock.
+ */
+function boneAt(ctx: Ctx, x: number, y: number): void {
+  // The two ends: two pixels of knob, then the shaft between them.
+  px(ctx, x, y, P.cream)
+  px(ctx, x + 1, y, P.cream)
+  px(ctx, x + 5, y, P.cream)
+  px(ctx, x + 6, y, P.cream)
+  px(ctx, x + 1, y + 1, P.cream)
+  rect(ctx, x + 2, y + 1, 3, 1, P.cream)
+  px(ctx, x + 5, y + 1, P.cream)
+  px(ctx, x, y + 2, P.cream)
+  px(ctx, x + 1, y + 2, P.cream)
+  px(ctx, x + 5, y + 2, P.cream)
+  px(ctx, x + 6, y + 2, P.cream)
+  rect(ctx, x + 1, y + 3, 5, 1, P.cliffDark)
+}
+
+/**
+ * The same mountain with the bones of what was buried in it: one bone half out of
+ * the stone, and a chip of a second one where the rock broke. Cream is the colour
+ * of bone in the palette, so the mark reads as bone and not as a lighter patch.
+ */
+function drawCliffBones(ctx: Ctx, seed: number): void {
+  drawCliffFace(ctx, seed)
+  const random = seeded(seed + 53)
+  boneAt(ctx, 2 + Math.floor(random() * 6), 2 + Math.floor(random() * 9))
+  // A chip of another bone, three pixels of shaft and no knobs: what is left of
+  // one is not a whole one.
+  const chipX = 2 + Math.floor(random() * 9)
+  const chipY = 2 + Math.floor(random() * 11)
+  rect(ctx, chipX, chipY, 3, 1, P.cream)
+}
+
+/**
+ * The same mountain with a fossil in it: the spiral of an ammonite in the sand of
+ * the palette, stone that kept the shape of something, and the print of a leaf
+ * beside it. At sixteen pixels a curve is where the pixels are, so the shell is
+ * written out one pixel at a time instead of being drawn as a circle.
+ */
+function drawCliffFossils(ctx: Ctx, seed: number): void {
+  drawCliffFace(ctx, seed)
+  const random = seeded(seed + 59)
+  const cx = 4 + Math.floor(random() * 7)
+  const cy = 4 + Math.floor(random() * 7)
+  // Two turns of the shell, open at the mouth: a ring, a hook inside it, and the
+  // lip that leaves the stone.
+  const shell: Array<[number, number]> = [
+    [-1, -2],
+    [0, -2],
+    [1, -2],
+    [-2, -1],
+    [2, -1],
+    [-2, 0],
+    [2, 0],
+    [-2, 1],
+    [-1, 1],
+    [-1, 2],
+    [0, 2],
+    [0, 0]
+  ]
+  for (const [dx, dy] of shell) px(ctx, cx + dx, cy + dy, P.sand)
+  px(ctx, cx + 2, cy + 1, P.sand)
+  px(ctx, cx + 3, cy + 1, P.sand)
+  // A leaf beside it: a stem and two ribs, the print of something that grew.
+  const leafX = 2 + Math.floor(random() * 9)
+  const leafY = 2 + Math.floor(random() * 9)
+  rect(ctx, leafX, leafY, 1, 4, P.sand)
+  px(ctx, leafX + 1, leafY + 1, P.sand)
+  px(ctx, leafX + 1, leafY + 2, P.sand)
+}
+
+/**
  * A row of a railing: the rail across the cell, the stone under it, and a post
  * where the row begins or ends. The three grounds are one chain, because a rail
  * drawn inside a single cell would show an end every sixteen pixels.
@@ -429,7 +541,10 @@ const TILE_DRAWINGS: Array<(ctx: Ctx, seed: number, frame?: number) => void> = [
   drawWhiteRock,
   drawRailingStart,
   drawRailingMiddle,
-  drawRailingEnd
+  drawRailingEnd,
+  drawCliffFace,
+  drawCliffBones,
+  drawCliffFossils
 ]
 
 // ------------------------------- The seasons ---------------------------------

@@ -175,6 +175,75 @@ describe('the rock and the railing', () => {
   })
 })
 
+// The mountain is the other half of the rock: not a wall of blocks but a face
+// that broke where it broke. It has the three jobs the bricks do not — it must
+// fill the cell, it must not repeat, and it must not draw the grid of the map,
+// which is the one thing the courses of a block do on purpose.
+describe('the mountain of rock', () => {
+  const NAMES = ['Cliff face', 'Cliff with bones', 'Cliff with fossils']
+
+  const indexOf = (name: string): number => {
+    const index = TILES.findIndex((tile) => tile.name === name)
+    expect(index, name).toBeGreaterThan(-1)
+    return index
+  }
+
+  it('is three solid grounds after the railing, and they fill the cell', () => {
+    const last = indexOf('Railing end')
+    for (const name of NAMES) {
+      expect(indexOf(name), name).toBeGreaterThan(last)
+      expect(TILES[indexOf(name)].solid, name).toBe(true)
+    }
+    installRecordingCanvas()
+    for (const name of NAMES) {
+      const covered = new Set<string>()
+      for (const op of (tileImage(indexOf(name), 0, 0, 'spring') as unknown as Recorded).ops) {
+        for (let y = 0; y < op.h; y++) {
+          for (let x = 0; x < op.w; x++) covered.add(`${op.x + x},${op.y + y}`)
+        }
+      }
+      expect(covered.size, name).toBe(TILE * TILE)
+    }
+  })
+
+  it('is one cliff with two marks in it, so the three are three pictures', () => {
+    installRecordingCanvas()
+    const pictures = NAMES.map(
+      (name) => JSON.stringify((tileImage(indexOf(name), 0, 0, 'spring') as unknown as Recorded).ops)
+    )
+    expect(new Set(pictures).size).toBe(3)
+    // The two with something in them are the plain face plus a few marks: not
+    // two other materials painted in the same brown.
+    const plain = (tileImage(indexOf('Cliff face'), 0, 0, 'spring') as unknown as Recorded).ops.length
+    for (const name of NAMES.slice(1)) {
+      const ops = (tileImage(indexOf(name), 0, 0, 'spring') as unknown as Recorded).ops
+      expect(ops.length, name).toBeGreaterThan(plain)
+      expect(ops.length - plain, name).toBeLessThan(20)
+    }
+  })
+
+  it('draws no line from one cell into the next, unlike a wall of blocks', () => {
+    installRecordingCanvas()
+    for (const name of NAMES) {
+      const line = longestLine(field(indexOf(name)))
+      expect(line.length, `${name}: ${line.length} pixels of ${line.colour} at ${line.where}`).toBeLessThan(
+        LONGEST_ALLOWED
+      )
+    }
+  })
+
+  it('differs from a cell to its neighbour, so a mountainside is not a stamp', () => {
+    installRecordingCanvas()
+    const value = indexOf('Cliff face')
+    const faces = new Set<string>()
+    for (let variant = 0; variant < 6; variant++) {
+      const image = tileImage(value, variant, 0, 'spring') as unknown as Recorded
+      faces.add(JSON.stringify(image.ops))
+    }
+    expect(faces.size).toBe(6)
+  })
+})
+
 describe('a ground painted over a map', () => {
   it('has no line running from one cell into the next', () => {
     installRecordingCanvas()
