@@ -56,8 +56,11 @@ slots, a clock with day and night, a journal, a **farm** with seasons, crops and
 energy, and one of six **combat** mechanics taken from games of the era.
 
 Every drawing is made by the program, four colours at a time, so a project needs no
-assets to start. Your own sprite sheets and pictures can be imported, in two sizes
-described in [docs/ASSET-FORMAT.md](docs/ASSET-FORMAT.md).
+assets to start. Your own sprite sheets and pictures can be imported in the two
+sizes described in [docs/ASSET-FORMAT.md](docs/ASSET-FORMAT.md) — and a PNG that
+carries *many* sprites side by side is cut along its transparent gaps: the app
+finds each sprite, shows a preview, and asks which shelf it belongs to (or the
+name of a new one).
 
 ![Playing the lazy village](screenshots/play.png)
 

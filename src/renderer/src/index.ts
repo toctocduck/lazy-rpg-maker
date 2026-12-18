@@ -42,7 +42,10 @@ import {
   renameAssetGroup,
   removeAssetGroup,
   toggleGroupItem,
+  sheetItem,
   MAX_ASSET_GROUPS,
+  MAX_GROUP_ITEMS,
+  GROUP_NAME_MAX,
   normalizeProject,
   settleRules,
   removeCharacter,
@@ -80,9 +83,11 @@ import {
   emptySong,
   nextSongId
 } from '../../shared/music'
-import { pngSize, type SheetProblem } from '../../shared/assets'
+import { checkSheet, pngSize, type SheetProblem } from '../../shared/assets'
 import { canStamp, stampBuilding } from '../../shared/buildings'
 import { importSheet } from '../../shared/sheets'
+import { MAX_SPRITE_SHEET_SIDE, splitSpriteSheet } from './sprite-sheet'
+import { buildSpriteSplit } from './sprite-split'
 import { languageNow, registerLanguage, setLanguage, t } from '../../shared/i18n'
 import { catalogOf, emptyLocale, parseLocale, writeLocale, type LocaleFile } from '../../shared/locales'
 import { SHIPPED_LOCALES } from '../../shared/locales-data'
@@ -420,6 +425,106 @@ function readAsDataUrl(file: File): Promise<string> {
   })
 }
 
+/** The name a file gives its sprites: "trees.png" becomes "trees". */
+function spriteBaseName(fileName: string): string {
+  return fileName.replace(/\.png$/i, '').trim().slice(0, GROUP_NAME_MAX) || t('Sprites')
+}
+
+/**
+ * A PNG can be one sheet, or a sheet of many sprites. The size tells the first
+ * apart; a picture that fits neither shape is cut along its empty lines, and
+ * each sprite found is asked where it goes — an existing shelf, or a new one
+ * with a name of its own.
+ */
+async function importManySprites(png: string, fileName: string): Promise<void> {
+  const split = await splitSpriteSheet(png)
+  if (split.problem === 'huge') {
+    showToast(
+      t('That picture is larger than {side} × {side} pixels: it is a scene, not a sheet.', {
+        side: MAX_SPRITE_SHEET_SIDE
+      })
+    )
+    return
+  }
+  if (split.problem === 'unreadable') {
+    showToast(t('That file could not be opened.'))
+    return
+  }
+  if (!split.sprites.length) {
+    showToast(
+      split.skipped > 0
+        ? t('{skipped} sprites were found, but none fits a cell of the map (16 × 24).', {
+            skipped: split.skipped
+          })
+        : t('No sprites were found in that picture.')
+    )
+    return
+  }
+
+  const base = spriteBaseName(fileName)
+  const choice = await buildSpriteSplit({
+    found: split.sprites.length,
+    width: split.width,
+    height: split.height,
+    skipped: split.skipped,
+    previews: split.sprites.slice(0, 12).map((one) => one.png),
+    shelves: state.project.assetGroups,
+    suggestedName: base
+  })
+  if (!choice) return
+
+  begin(t('Imported a sprite sheet'))
+  const group = choice.id
+    ? (state.project.assetGroups.find((one) => one.id === choice.id) ?? null)
+    : addAssetGroup(state.project, choice.name)
+  if (!group) {
+    showToast(
+      t('This project already has {count} shelves, the maximum.', { count: MAX_ASSET_GROUPS })
+    )
+    return
+  }
+  let added = 0
+  let first: string | null = null
+  for (const sprite of split.sprites) {
+    if (state.project.assets.length >= MAX_ASSETS) break
+    if (group.items.length >= MAX_GROUP_ITEMS) break
+    const sheet = {
+      id: nextSheetId(state.project),
+      name: `${base} ${added + 1}`.slice(0, 40),
+      kind: 'prop' as const,
+      png: sprite.png,
+      feet: sprite.feet
+    }
+    state.project.assets.push(sheet)
+    // The shelf is where the things are reached for; the sheet itself lives in
+    // the project with the others.
+    toggleGroupItem(state.project, group.id, sheetItem(sheet.id))
+    first ??= sheet.id
+    added++
+  }
+  if (!added) {
+    showToast(t('There was no room for more sprite sheets.'))
+    return
+  }
+  state.history.commit(state.project)
+  state.sheet = first
+  state.tool = 'character'
+  buildSheets(element('sheets'), state.project, state.sheet, handlers)
+  buildCharacters(element('characters'), state.project, handlers, state.assetFilter)
+  syncPanels()
+  scheduleSave()
+  const left = split.sprites.length - added
+  showToast(
+    left > 0
+      ? t('Loaded {n} sprites into “{shelf}”; {left} did not fit.', {
+          n: added,
+          shelf: group.name,
+          left
+        })
+      : t('Loaded {n} sprites into “{shelf}”.', { n: added, shelf: group.name })
+  )
+}
+
 async function importSpriteFile(file: File): Promise<void> {
   try {
     if (state.project.assets.length >= MAX_ASSETS) {
@@ -427,6 +532,12 @@ async function importSpriteFile(file: File): Promise<void> {
       return
     }
     const png = await readAsDataUrl(file)
+    // The two sizes this program knows come first: a sheet that fits one is
+    // imported as it always was, and the cutting is for everything else.
+    if (!checkSheet(png).ok) {
+      await importManySprites(png, file.name)
+      return
+    }
     const result = await importSheet(png)
     if (!result.ok) {
       showToast(sheetProblemText(result.problem))

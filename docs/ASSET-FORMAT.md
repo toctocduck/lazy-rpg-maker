@@ -118,6 +118,22 @@ village.
 4. A character drawn by the app can also be given an imported sheet in its card,
    and an imported one can go back to the drawing included with the app.
 
+## A picture that carries many sprites
+
+Sprite sets are often one PNG with many sprites side by side, separated by a
+pixel or two of transparency — not one of the two sizes above. That picture is
+not refused: the app cuts it along the empty lines (columns, then rows, then
+columns again, until a piece has no empty line left in it), and every sprite it
+finds gets a window that says how many there are, shows a few of them, and asks
+the only question left: **which shelf they go to**, an existing one or a new one
+with a name of its own.
+
+Each sprite becomes a `prop` sheet of its own, standing on the bottom of its
+16 × 24 cell. Art drawn at 2× or 3× comes down by exactly that whole number, so
+it stays pixel-perfect; a sprite that no whole number brings into the cell is
+counted and left out, with the number said in the window. The detection lives in
+`src/shared/sprite-grid.ts` and is tested without a browser.
+
 ## The third source: a doll
 
 A sprite can also arrive as **a recipe** instead of a file. The hero, the farmer

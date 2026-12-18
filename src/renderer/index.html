@@ -460,6 +460,18 @@
       </div>
     </div>
 
+    <!-- A PNG that carries many sprites is not a sheet: it is a pile of them.
+         This window says how many were found, shows them, and asks the shelf. -->
+    <div id="sprite-split-overlay" class="overlay hidden">
+      <div class="dialog sprite-split">
+        <h2 data-i18n>Sprite sheet detected</h2>
+        <p class="muted" id="sprite-split-note"></p>
+        <div id="sprite-split-previews" class="sprite-previews"></div>
+        <h3 data-i18n>Where do the sprites go?</h3>
+        <div id="sprite-split-body"></div>
+      </div>
+    </div>
+
     <section class="view hidden" data-view="trame">
       <div class="dialog trame in-view">
         <header class="view-head">

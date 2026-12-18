@@ -1534,6 +1534,62 @@ button.wide {
   color: var(--muted);
 }
 
+/* --------------------------- the detected sprite sheet ----------------------- */
+
+.dialog.sprite-split {
+  width: 480px;
+  max-width: calc(100vw - 40px);
+  max-height: min(84vh, 720px);
+  overflow-y: auto;
+}
+
+.sprite-previews {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 10px 0 4px;
+  min-height: 48px;
+}
+
+.sprite-previews img {
+  width: 32px;
+  height: 48px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.shelf-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 4px;
+}
+
+.shelf-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.shelf-choice:has(input:checked) {
+  border-color: var(--mint);
+}
+
+.shelf-choice-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* The panel at the bottom: somebody else's page, in a frame of ours. */
 .ai-dock {
   position: fixed;
