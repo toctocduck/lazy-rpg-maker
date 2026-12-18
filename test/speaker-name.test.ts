@@ -81,18 +81,17 @@ describe('the name under the box', () => {
       name: 'Il plettro',
       kind: 'fetch',
       giverId: 'alex',
-      targetId: null,
+      targetId: '',
       itemId: null,
       placeId: null,
       col: 0,
       row: 0,
       count: 1,
-      chains: [],
       offer: ['Me ne serve uno.'],
       remind: ['Ne serve uno, dicevo.'],
       done: [],
       reward: null,
-      choice: null
+      chainId: null
     })
     const state = pressed(project)
     expect(state.dialogue?.speaker).toBe('Alex')

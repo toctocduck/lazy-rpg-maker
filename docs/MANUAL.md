@@ -1502,8 +1502,15 @@ in the corner, and the action key turns the page before it turns the line.
 
 The same rule holds everywhere a word is drawn: the title of the game, the name of
 an item in the bag, a line of a save slot, a card of the opening. A line too wide
-for its box is made smaller, and if even the smallest size does not fit, it ends
+for its box is made smaller, and if even the smallest size does not fit it ends
 with a line of dots instead of running off the edge.
+
+**A title is never cut.** The cards that hold a title — the card of a chapter, the
+card of a place, the opening — are measured on more than one line: the text is set
+in the biggest size that still fits the lines the card can hold, and the card grows
+to hold them. A chapter called "La banda e i tre plettri di Borgotrebbia" is a
+chapter called that, on two lines, never "La banda e i tre…". A break the writer
+wrote in the text is kept as a break, so a two-line title can be written as one.
 
 The bottom of a panel is measured, not guessed: every row that sits against the
 lower border of the menu, of the slots, of the journal and of a dialogue is placed

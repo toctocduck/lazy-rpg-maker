@@ -235,6 +235,12 @@ question: does a person who has never read anything get there on their own?
       asking it; now it does, in a line, in a conversation and in an errand.
       `test/speaker-name.test.ts` holds the four cases.
 
+- [x] A title is never cut: the card of a chapter, the card of a place and the
+      opening measure their words on more than one line, in the biggest size that
+      fits the lines the card can hold, and the card grows to hold them. A break
+      written in the text is kept as a break. `titleBlock` in `shared/render.ts`,
+      manual 17.1, and `test/title-wrap.test.ts`.
+
 **The checks**
 
 - [ ] The four finishes of the screen want a pass of their own. Today each one

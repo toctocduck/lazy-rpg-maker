@@ -361,7 +361,7 @@ const textMarks = new WeakMap<CanvasRenderingContext2D, TextMark>()
  * canvas as it always did; a pixel face is remembered and drawn by hand, because
  * there is no font file to load and there never will be.
  */
-function useText(ctx: CanvasRenderingContext2D, project: Project, size = 17): void {
+export function useText(ctx: CanvasRenderingContext2D, project: Project, size = 17): void {
   const real = Math.max(7, Math.round(size * sizeFactor(project)))
   textMarks.set(ctx, { project, size: real })
   if (PIXEL_FACES.has(project.style.font)) {
@@ -415,6 +415,119 @@ function writeText(
     face,
     align,
     baseline
+  })
+}
+
+/** One block of words, set in the biggest size that fits the lines allowed. */
+export interface TextBlock {
+  lines: string[]
+  scale: number
+  lineHeight: number
+  height: number
+}
+
+/** Breaks a text into the lines that fit `maxWidth`, one space at a time. */
+function wrapAt(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  scale: number
+): string[] {
+  const mark = textMarks.get(ctx)
+  const pixel = !!mark && PIXEL_FACES.has(mark.project.style.font)
+  const fits = (line: string): boolean =>
+    pixel
+      ? pixelWidth(line, mark.project.style.font as PixelFace) * scale <= maxWidth
+      : ctx.measureText(line).width <= maxWidth
+  const out: string[] = []
+  // A break the writer asked for is a break: the card is not a wrapping machine.
+  for (const paragraph of text.split('\n')) {
+    const words = paragraph.split(/\s+/).filter(Boolean)
+    let line = ''
+    for (const word of words) {
+      const next = line ? `${line} ${word}` : word
+      if (line && !fits(next)) {
+        out.push(line)
+        line = word
+      } else {
+        line = next
+      }
+    }
+    out.push(line)
+  }
+  return out.length ? out : ['']
+}
+
+/**
+ * A title, whole. Text that does not fit is set on more lines, in the biggest
+ * size that fits the number of lines the card can hold, and it never ends with
+ * dots: a chapter called "La banda e i tre plettri di Borgotrebbia" is a chapter
+ * called that, on two lines if it has to be.
+ */
+export function titleBlock(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines = 3,
+  gap = 2
+): TextBlock {
+  const mark = textMarks.get(ctx)
+  const pixel = !!mark && PIXEL_FACES.has(mark.project.style.font)
+  if (!pixel) {
+    const lineHeight = Math.round((mark?.size ?? 12) * 1.25)
+    const lines = wrapAt(ctx, text, maxWidth, 1)
+    return { lines, scale: 1, lineHeight, height: lines.length * (lineHeight + gap) - gap }
+  }
+  const face = mark.project.style.font as PixelFace
+  let scale = pixelScaleFor(mark.size)
+  let lines = wrapAt(ctx, text, maxWidth, scale)
+  while (scale > 1 && lines.length > maxLines) {
+    scale -= 1
+    lines = wrapAt(ctx, text, maxWidth, scale)
+  }
+  const lineHeight = faceMetrics(face).height * scale
+  return { lines, scale, lineHeight, height: lines.length * (lineHeight + gap) - gap }
+}
+
+/** How wide a block of words is, in the pixels of the canvas. */
+function blockWidth(ctx: CanvasRenderingContext2D, block: TextBlock): number {
+  const mark = textMarks.get(ctx)
+  const pixel = !!mark && PIXEL_FACES.has(mark.project.style.font)
+  let widest = 0
+  for (const line of block.lines) {
+    const width = pixel
+      ? pixelWidth(line, mark.project.style.font as PixelFace) * block.scale
+      : ctx.measureText(line).width
+    widest = Math.max(widest, width)
+  }
+  return widest
+}
+
+/** Draws a block of words at a point, honouring the alignment already set. */
+function drawBlock(
+  ctx: CanvasRenderingContext2D,
+  block: TextBlock,
+  x: number,
+  y: number,
+  gap = 2
+): void {
+  const mark = textMarks.get(ctx)
+  const pixel = !!mark && PIXEL_FACES.has(mark.project.style.font)
+  const align =
+    ctx.textAlign === 'center' ? 'center' : ctx.textAlign === 'right' ? 'right' : 'left'
+  const baseline = ctx.textBaseline === 'middle' ? 'middle' : 'top'
+  block.lines.forEach((line, index) => {
+    const top = y + index * (block.lineHeight + gap)
+    if (pixel) {
+      drawPixelText(ctx, line, x, top, {
+        scale: block.scale,
+        face: mark.project.style.font as PixelFace,
+        align,
+        baseline
+      })
+    } else {
+      ctx.fillText(line, x, top)
+    }
   })
 }
 
@@ -1846,9 +1959,12 @@ function drawZoneCard(
   if (!card) return
   const look = boxLook(project)
   useText(ctx, project, 12)
-  const inner = Math.min(textWidth(ctx, card.text), width - 30)
+  // The name of a place is written whole: the card is wider, or taller, never
+  // shorter than the words it holds.
+  const block = titleBlock(ctx, card.text, width - 34, 2)
+  const inner = Math.min(blockWidth(ctx, block), width - 34)
   const boxWidth = Math.round(inner + 22)
-  const boxHeight = lineBox(ctx) + 10
+  const boxHeight = block.height + 10
   const x = Math.round((width - boxWidth) / 2)
   const y = top + 7
   ctx.globalAlpha = Math.min(1, card.left / 0.35)
@@ -1856,7 +1972,7 @@ function drawZoneCard(
   ctx.fillStyle = look.body
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  writeText(ctx, card.text, x + boxWidth / 2, y + boxHeight / 2, boxWidth - 12)
+  drawBlock(ctx, block, x + boxWidth / 2, y + 5)
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
   ctx.globalAlpha = 1
@@ -1923,11 +2039,15 @@ function drawLogo(
   ctx.globalAlpha = Math.max(0, fade)
   ctx.fillStyle = PALETTE.cream
   ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
+  ctx.textBaseline = 'top'
   useText(ctx, project, 30)
-  writeText(ctx, step.text, width / 2, height / 2 - 10, width - 60)
+  // A title is not a label: it is written whole, in the biggest size that fits,
+  // and the gold rule goes under the last line of it.
+  const block = titleBlock(ctx, step.text, width - 60, 3)
+  const blockTop = Math.round(height / 2 - block.height / 2 - 6)
+  drawBlock(ctx, block, width / 2, blockTop)
   ctx.fillStyle = PALETTE.gold
-  ctx.fillRect(width / 2 - 40, height / 2 + 18, 80, 2)
+  ctx.fillRect(width / 2 - 40, blockTop + block.height + 10, 80, 2)
   ctx.globalAlpha = 1
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
