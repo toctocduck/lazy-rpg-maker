@@ -3678,3 +3678,24 @@ input[type='search']::-webkit-search-cancel-button {
     text-overflow: ellipsis;
   }
 }
+
+/* What the browser cannot do. One line, the same in every window, with the one
+   link that answers it: small enough to be read once and then not noticed. */
+.desktop-note {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--edge);
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.desktop-note a {
+  color: var(--mint);
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+.desktop-note a:hover {
+  color: var(--amber);
+}

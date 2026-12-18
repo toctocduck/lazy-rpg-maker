@@ -8,6 +8,7 @@
 import { t } from '../../shared/i18n'
 import type { RecentProject } from '../../shared/recent'
 import { closeDialog, openDialog } from './dialogs'
+import { desktopNote } from './desktop-note'
 
 export interface StartHandlers {
   /** Makes a new, empty project at once: the name and the size are fields of it. */
@@ -110,7 +111,12 @@ export function openStart(handlers: StartHandlers, options: StartOptions): void 
   body.append(ways)
 
   // The projects opened lately are a shortcut, so an empty list is simply not
-  // there: no heading over nothing.
+  // there: no heading over nothing. In the browser the list is always empty, and
+  // the silence is filled by the one line that says why.
+  if (!options.recent.length) {
+    const limit = desktopNote(t('The projects you opened lately live in the desktop version.'))
+    if (limit) body.append(limit)
+  }
   if (options.recent.length > 0) {
     const list = make('div', 'start-recent')
     list.append(make('h3', '', t('Recent projects')))

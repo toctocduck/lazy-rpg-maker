@@ -128,6 +128,7 @@ import {
 } from './panels'
 import { findAi } from '../../shared/ai'
 import { isElectron } from './runtime'
+import { desktopNote } from './desktop-note'
 import { setSamplePlayer } from '../../shared/sound'
 import { playSample } from './sampled'
 import { buildMusic, musicKeys, stopMusicWindow, type MusicHandlers } from './music'
@@ -2399,6 +2400,14 @@ async function openStartWindow(): Promise<void> {
 
 /** The three shapes a game can leave in. */
 function openExportWindow(): void {
+  // A page cannot ask where to put a file: it downloads it. Said once, above the
+  // button that cancels, and only where it is true.
+  const note = element('export-note')
+  note.replaceChildren()
+  const limit = desktopNote(
+    t('In the browser the game arrives as a download. The desktop version asks you where to put it.')
+  )
+  if (limit) note.append(limit)
   openDialog('export-overlay')
 }
 

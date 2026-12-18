@@ -428,6 +428,7 @@
     <entry key="General MIDI" where="shared/banks.ts"></entry>
     <entry key="General MIDI is arriving..." where="the window of the workshop"></entry>
     <entry key="General MIDI is here: the sampled instruments play." where="the window of the workshop"></entry>
+    <entry key="Get the desktop version" where="the window of the workshop"></entry>
     <entry key="Get to {col}, {row}, and come back." where="shared/quest-line.ts"></entry>
     <entry key="Ginger" where="the window of the workshop"></entry>
     <entry key="Give the chapter a name: it is the title the map shows." where="shared/chapter.ts"></entry>
@@ -508,6 +509,7 @@
     <entry key="Imported {name}: {kind}." where="the window of the workshop"></entry>
     <entry key="Imported {name}: {width}×{height}." where="the window of the workshop"></entry>
     <entry key="In the bag" where="the window of the workshop"></entry>
+    <entry key="In the browser the game arrives as a download. The desktop version asks you where to put it." where="the window of the workshop"></entry>
     <entry key="Ink" where="the window of the workshop"></entry>
     <entry key="Inside" where="shared/buildings.ts"></entry>
     <entry key="Instrument" where="the window of the workshop"></entry>
@@ -524,6 +526,7 @@
     <entry key="It moves faster. The water rules still apply." where="the window of the workshop"></entry>
     <entry key="It never moves" where="the window of the workshop"></entry>
     <entry key="It opens into the scene {name}." where="the window of the workshop"></entry>
+    <entry key="It saves into files you choose, keeps your recent projects, and writes translations where they belong." where="the window of the workshop"></entry>
     <entry key="It stands where it was put" where="the window of the workshop"></entry>
     <entry key="It would make the errand “{name}”." where="the window of the workshop"></entry>
     <entry key="Item" where="the window of the workshop"></entry>
@@ -1117,6 +1120,7 @@
     <entry key="The pond is south west, past the house." where="shared/template-cozy-farm.ts"></entry>
     <entry key="The present" where="shared/template-vuvuzela.ts"></entry>
     <entry key="The project could not be read." where="main/index.ts"></entry>
+    <entry key="The projects you opened lately live in the desktop version." where="the window of the workshop"></entry>
     <entry key="The quest {name} asks for something that is not in the item list." where="the window of the workshop"></entry>
     <entry key="The quest {name} asks to beat {target}, who has no battle scene." where="the window of the workshop"></entry>
     <entry key="The quest {name} ends on a cell that {scene} does not have." where="the window of the workshop"></entry>
@@ -1192,6 +1196,7 @@
     <entry key="This conversation has no nodes yet." where="the window of the workshop"></entry>
     <entry key="This file has more tracks than a song can hold" where="the window of the workshop"></entry>
     <entry key="This is" where="the window of the workshop"></entry>
+    <entry key="This is the browser version: your work stays in this browser, and a translation is a file to download." where="the window of the workshop"></entry>
     <entry key="This is the character you walk around with." where="the window of the workshop"></entry>
     <entry key="This mechanic plays out in a scene, not on the map." where="the window of the workshop"></entry>
     <entry key="This needs two characters in the world." where="the window of the workshop"></entry>

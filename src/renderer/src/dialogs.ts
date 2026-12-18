@@ -125,6 +125,7 @@ import {
 import { FINISHES, finishName, type FinishId } from '../../shared/look'
 import { drawCharacterSprite, drawTextPreview } from '../../shared/render'
 import { englishOf, languages, t } from '../../shared/i18n'
+import { desktopNote } from './desktop-note'
 import {
   defaultQuestLines,
   defaultQuestName,
@@ -3033,6 +3034,13 @@ export function buildPrefs(prefs: AppPrefs, handlers: PrefsHandlers): void {
       t('The phrases are written in English, and a language that says nothing shows them as they are.')
     )
   )
+  // The browser keeps the work in this browser, and there is no folder beside the
+  // program to write a language into. Said here, once, where a person looks for
+  // the settings of the program they are using.
+  const limit = desktopNote(
+    t('This is the browser version: your work stays in this browser, and a translation is a file to download.')
+  )
+  if (limit) body.append(limit)
 }
 
 export function menuStyleName(style: MenuStyle): string {
