@@ -24,6 +24,7 @@ import {
   openPause,
   pauseKey,
   pickKey,
+  placeSong,
   resumeFrom,
   startOpening,
   pressKey,
@@ -104,7 +105,13 @@ export class PlayMode {
     this.state = createState(this.project, store, slots)
     // A new session starts with a quiet room, whatever was playing before.
     forgetMusic()
-    if (!options.here) startOpening(this.state, this.project)
+    if (options.here) {
+      // Play from here skips the title and the menu, so the scene in hand is
+      // already the game: it brings its tune at once.
+      this.state.song = placeSong(this.project)
+    } else {
+      startOpening(this.state, this.project)
+    }
     this.previous = 0
     this.talkQueued = false
     this.bagQueued = false

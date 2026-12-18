@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { createState, startScene } from '../src/shared/game'
+import { createState, startScene, startWorld } from '../src/shared/game'
 import { normalizeProject } from '../src/shared/doc'
 import { createStarterProject } from '../src/shared/starter-world'
 import {
@@ -463,10 +463,15 @@ describe('the song of the game', () => {
       name: 'World',
       music: { enabled: true, songs: [{ id: 'm1' }, { id: 'm2' }], defaultSongId: 'm2' }
     })
+    // The title is silent: the theme arrives when the player presses Start.
+    expect(createState(project).song).toBeNull()
     const state = createState(project)
+    startWorld(state, project)
     expect(state.song).toBe('m2')
     project.music.enabled = false
-    expect(createState(project).song).toBeNull()
+    const off = createState(project)
+    startWorld(off, project)
+    expect(off.song).toBeNull()
   })
 
   it('lets a scene bring in its own music, and a scene without keep it playing', () => {
@@ -480,6 +485,7 @@ describe('the song of the game', () => {
       ]
     })
     const state = createState(project)
+    startWorld(state, project)
     expect(state.song).toBe('m1')
     startScene(state, project, 's1')
     expect(state.song).toBe('m2')

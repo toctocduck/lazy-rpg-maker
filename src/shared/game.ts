@@ -518,6 +518,17 @@ function songOfPlace(project: Project, fallback: string | null): string | null {
   return song !== null ? song || null : fallback
 }
 
+/**
+ * The tune a game begins with, or null for a world with the music switched off.
+ *
+ * One place, because there are four ways a game begins — a new one, a continued
+ * one, a loaded one, and Play from here in the editor — and a tune that arrives
+ * in three of them is a bug waiting for the fourth.
+ */
+export function placeSong(project: Project): string | null {
+  return project.music.enabled ? songOfPlace(project, project.music.defaultSongId) : null
+}
+
 export function createState(
   project: Project,
   store: SaveStore | null = null,
@@ -568,9 +579,11 @@ export function createState(
     zoneCard: null,
     notice: null,
     ask: null,
-    // A place with its own song starts with it; the world default is the
-    // fallback for places that keep whatever is playing.
-    song: project.music.enabled ? songOfPlace(project, project.music.defaultSongId) : null,
+    // A world that is made is not a world that has begun: the title, the slots
+    // and the maker of heroes are not the game, and a tune over the title is a
+    // tune nobody pressed anything for. `startWorld` and a loaded save are where
+    // the music of the place is written down.
+    song: null,
     clock: 0,
     bag: startingBag(project),
     purse: startingPurse(project),
@@ -1384,7 +1397,7 @@ export function resumeFrom(state: GameState, project: Project, data: SaveData | 
   state.fileTask = null
   // A save does not carry a song: a loaded game hums the song of the place
   // the hero was standing in, or the theme of the world.
-  state.song = project.music.enabled ? songOfPlace(project, project.music.defaultSongId) : null
+  state.song = placeSong(project)
   tell(state, t('Loaded.'))
   return true
 }
@@ -2042,7 +2055,12 @@ export function menuConfirm(state: GameState, project: Project): boolean {
   state.menu = null
   if (choice === 'continue') {
     const data = state.store ? state.store.read() : null
-    if (applySave(state, project, data)) return true
+    if (applySave(state, project, data)) {
+      // A save does not carry a song: the place the hero wakes up in starts one,
+      // and it starts because the player pressed Continue.
+      state.song = placeSong(project)
+      return true
+    }
     // The save vanished between the menu and the key: beginning is better than
     // a black screen.
   }
@@ -2061,6 +2079,8 @@ export function startWorld(state: GameState, project: Project): void {
   const store = state.store
   const slots = state.slots
   Object.assign(state, createState(project, store, slots))
+  // The game begins here, which is the moment the place has a tune.
+  state.song = placeSong(project)
   const intro = findScene(project, project.title.introSceneId)
   if (intro) startScene(state, project, intro.id)
 }

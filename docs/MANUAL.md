@@ -1562,6 +1562,15 @@ In the game the songs belong to the world. *Rules → Music* turns music on or o
 and chooses the tune a new game starts with, from a list that plays each song
 before you choose it.
 
+**The title is silent.** The menu, the slots of a saved game and the maker of
+heroes are screens, not the game: no tune plays over them, whatever the first
+scene asks for. The music begins at the moment the player begins — on *New game*
+and on *Continue* alike — with the song of the place the hero stands in, or the
+theme of the world. A world that wants music before the player presses anything
+gives its opening scene a **Change the music** step: the tune plays while the
+cards of the opening do, and the room after them keeps the music of the place it
+lands in.
+
 A scene brings in a song of its own, and a scene without one lets the music play
 on: that is how a theme carries from room to room. A song a scene brought in lasts
 as long as the scene: when it ends, the music of the place returns, and the same is

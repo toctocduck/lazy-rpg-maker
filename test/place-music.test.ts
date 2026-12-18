@@ -14,7 +14,20 @@ import {
   type Project,
   type SceneStep
 } from '../src/shared/doc'
-import { advance, advanceScene, createState, fightConfirm, startScene, startTrip, talk } from '../src/shared/game'
+import {
+  advance,
+  advanceScene,
+  createState,
+  fightConfirm,
+  menuConfirm,
+  menuEntries,
+  startOpening,
+  startScene,
+  startTrip,
+  startWorld,
+  talk
+} from '../src/shared/game'
+import { memoryStore, saveNow } from '../src/shared/save'
 import { createProjectOfSize } from '../src/shared/starter-world'
 
 function world(): Project {
@@ -47,17 +60,25 @@ function world(): Project {
 describe('music of a place', () => {
   it('a new game starts with the song of the place the hero stands in', () => {
     const project = world()
+    // A world that is made is not a world that has begun: no tune over the title.
+    expect(createState(project).song).toBeNull()
     const state = createState(project)
+    startWorld(state, project)
     expect(state.song).toBe('s1') // p1 has no song of its own: the world default
     project.places[0].song = 's2'
-    expect(createState(project).song).toBe('s2')
+    const own = createState(project)
+    startWorld(own, project)
+    expect(own.song).toBe('s2')
     project.places[0].song = '' // silence on purpose
-    expect(createState(project).song).toBeNull()
+    const quiet = createState(project)
+    startWorld(quiet, project)
+    expect(quiet.song).toBeNull()
   })
 
   it('landing in a place starts its song; a place without one keeps the current', () => {
     const project = world()
     const state = createState(project)
+    startWorld(state, project)
     expect(state.song).toBe('s1')
     const portal = here(project).portals[0]
     startTrip(state, project, portal) // transition 'none': lands at once
@@ -126,6 +147,42 @@ describe('music of a place', () => {
   })
 })
 
+describe('the title and the first tune', () => {
+  // The bug this stands for: opening the game played the music of the first
+  // scene over the title, before anybody had pressed anything.
+  it('is silent on the title, and starts the tune when the player begins', () => {
+    const project = world()
+    const state = createState(project)
+    startOpening(state, project)
+    expect(state.menu).toBeTruthy()
+    expect(state.song).toBeNull()
+
+    // "New" is the first door of the menu: the place takes its song from there.
+    state.menu!.index = menuEntries(state).indexOf('new')
+    menuConfirm(state, project)
+    expect(state.menu).toBeNull()
+    expect(state.song).toBe('s1')
+  })
+
+  it('starts the tune of the place when the player continues a save', () => {
+    const project = world()
+    const store = memoryStore()
+    const played = createState(project, store)
+    startWorld(played, project)
+    expect(saveNow(played)).toBe(true)
+
+    // A second boot finds a save, shows the title, and stays quiet.
+    const again = createState(project, store)
+    startOpening(again, project)
+    expect(again.menu).toBeTruthy()
+    expect(again.song).toBeNull()
+
+    again.menu!.index = menuEntries(again).indexOf('continue')
+    menuConfirm(again, project)
+    expect(again.song).toBe('s1')
+  })
+})
+
 /**
  * A cutscene of the world: a song of its own (or none), and steps that end in the
  * fraction of a second a test is willing to spend on them.
@@ -157,6 +214,7 @@ describe('the music a cutscene borrows', () => {
     project.places[0].song = 's1'
     addScene(project, 'a1', 's2', [{ kind: 'wait', duration: 0.1 }])
     const state = createState(project)
+    startWorld(state, project)
     expect(state.song).toBe('s1')
 
     playToEnd(project, state, 'a1')
