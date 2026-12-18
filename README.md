@@ -23,7 +23,9 @@ on a map of that scene.
 
 The editor is one window whose bar has two buttons — **Scene**, the map you paint,
 and **Quests**, the errands you write — with the six other views behind **More**.
-There is a palette you can filter, a **Checks** button in the header that counts
+There is a palette you can filter, five tools that are five pictures in a row —
+**B**, **G**, **Z**, **E**, **M**, each named on hover and holding no width of its
+own — a **Checks** button in the header that counts
 what the checks found, a rectangle tool that copies a block of the map with its
 people and its doors, an undo that says what it is about to take back — and Ctrl+K,
 one field that reaches a scene, a thing to place, a rule or a command without

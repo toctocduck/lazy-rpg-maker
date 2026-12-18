@@ -669,21 +669,32 @@ header,
   border-color: var(--mint);
 }
 
+/* The five tools in one row of glyphs: a word each took two lines of the column
+   for five buttons, and the name of a tool is what its title is for. */
 .tools {
-  display: flex;
-  /* Five tools in a column one word wide: they wrap instead of pushing the whole
-     palette into a horizontal scrollbar. */
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
 
 button.tool {
-  flex: 1;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  height: 34px;
+  padding: 0;
   background: var(--panel-2);
   border-color: var(--line);
-  padding: 6px 8px;
-  font-size: 12px;
+}
+
+button.tool svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 button.tool.active {

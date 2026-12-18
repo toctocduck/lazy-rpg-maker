@@ -117,20 +117,36 @@
         <div class="group" data-panel="tools">
           <h2 data-i18n>Tools</h2>
           <div class="tools">
-            <button id="tool-brush" class="tool active" data-tool="brush" data-i18n-title title="Brush (B)" data-i18n>
-              Brush
+            <button id="tool-brush" class="tool active" data-tool="brush" data-i18n-title title="Brush (B)" aria-label="Brush">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 20l4-1L19 8a2.4 2.4 0 0 0-3.4-3.4L4.6 15.6 4 20z" />
+                <path d="M14.6 6.4l3.4 3.4" />
+              </svg>
             </button>
-            <button id="tool-fill" class="tool" data-tool="fill" data-i18n-title title="Fill an area (G)" data-i18n>
-              Fill
+            <button id="tool-fill" class="tool" data-tool="fill" data-i18n-title title="Fill an area (G)" aria-label="Fill an area">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M11 3l8 8-6.4 6.4a2 2 0 0 1-2.8 0L4 11.6a2 2 0 0 1 0-2.8L11 3z" />
+                <path d="M7.5 7.5l8 8" />
+                <path d="M20 14c1.4 2 1.4 4 0 4s-1.4-2 0-4z" />
+              </svg>
             </button>
-            <button id="tool-zone" class="tool" data-tool="zone" data-i18n-title title="Mark a zone of the map (Z)" data-i18n>
-              Zone
+            <button id="tool-zone" class="tool" data-tool="zone" data-i18n-title title="Mark a zone of the map (Z)" aria-label="Mark a zone">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="4" y="6" width="16" height="12" rx="1.5" stroke-dasharray="3 3" />
+                <path d="M9 15l3-6 3 6" />
+              </svg>
             </button>
-            <button id="tool-erase" class="tool" data-tool="erase" data-i18n-title title="Erase back to grass (E)" data-i18n>
-              Erase
+            <button id="tool-erase" class="tool" data-tool="erase" data-i18n-title title="Erase back to grass (E)" aria-label="Erase">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14.5 4.5l5 5-8 8H7l-2.5-2.5 10-10.5z" />
+                <path d="M9 20h11" />
+              </svg>
             </button>
-            <button id="tool-select" class="tool" data-tool="select" data-i18n-title title="Select a rectangle to copy (M)" data-i18n>
-              Select
+            <button id="tool-select" class="tool" data-tool="select" data-i18n-title title="Select a rectangle to copy (M)" aria-label="Select a rectangle">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+                <path d="M11 11h2v2h-2z" fill="currentColor" stroke="none" />
+              </svg>
             </button>
           </div>
         </div>

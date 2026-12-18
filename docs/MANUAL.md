@@ -359,7 +359,10 @@ way.
 
 ### 6.4 Selecting and editing what is on the map
 
-The tools are Brush, Fill, Erase, Zone, Stamp and Select. A character is picked with
+The tools are five buttons in a row — Brush, Fill, Zone, Erase, Select — and each
+one is a picture with its name on hover: **B**, **G**, **Z**, **E** and **M** pick
+it from the keyboard. A sixth, Stamp, has no button of its own, because a building
+is what arms it. A character is picked with
 any of them: a click on it selects it. A portal is picked with the portal tool, a zone
 with the zone tool. The card on the right shows the fields of what is selected, and
 everything it holds is edited there — no second window for a line or a speed.
