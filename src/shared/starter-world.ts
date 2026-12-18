@@ -259,6 +259,7 @@ export function createStarterProject(): Project {
     ],
     activePlaceId: 'p1',
     assets: [],
+    assetGroups: [],
     pictures: [],
     scenes: [],
     items: [
@@ -580,6 +581,7 @@ export function createEmptyProject(): Project {
     places: [createPlace(t('New scene'))],
     activePlaceId: 'p1',
     assets: [],
+    assetGroups: [],
     pictures: [],
     scenes: [],
     items: [],

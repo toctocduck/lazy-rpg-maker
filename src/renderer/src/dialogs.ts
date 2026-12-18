@@ -7,6 +7,10 @@ import {
   placeById,
   placeCode,
   type Place,
+  ASSET_CATEGORIES,
+  CATEGORY_LABELS,
+  KIND_CATEGORY,
+  sheetItem,
   ACTOR_EFFECTS,
   BOX_STYLES,
   COMBAT_KINDS,
@@ -4151,4 +4155,85 @@ function finishQuest(project: Project, draft: QuestDraft | null): Quest | null {
     remind: clean(draft.remind),
     done: clean(draft.done)
   }
+}
+
+// ------------------------------- A shelf of one's own ------------------------
+
+/**
+ * The window where a shelf of the maker's own is filled: everything the palette
+ * can place, one press each, and it stays open while several are picked. A shelf
+ * built out of things you have to go and find is a shelf nobody builds.
+ *
+ * The buildings are not here: they are stamped from a preset rather than placed,
+ * and a shelf of stamps would promise a gesture the palette does not have.
+ */
+export function openGroupPicker(
+  project: Project,
+  groupId: string,
+  handlers: { toggle(item: string): void }
+): void {
+  const group = project.assetGroups.find((one) => one.id === groupId)
+  if (!group) return
+  el('shelf-title').textContent = group.name
+  el('shelf-note').textContent = t(
+    'Press a thing to put it on this shelf, and again to take it off.'
+  )
+
+  const body = el('shelf-body')
+  const draw = (wanted: string): void => {
+    const shelf = project.assetGroups.find((one) => one.id === groupId)
+    if (!shelf) return
+    body.replaceChildren()
+    const filter = make('input', 'asset-find') as HTMLInputElement
+    filter.type = 'search'
+    filter.id = 'shelf-filter'
+    filter.value = wanted
+    filter.placeholder = t('Filter the palette')
+    filter.setAttribute('aria-label', t('Filter the palette'))
+    filter.addEventListener('input', () => draw(filter.value))
+    body.append(filter)
+
+    const says = (text: string): boolean => !wanted || text.toLowerCase().includes(wanted.toLowerCase())
+    const rowOf = (item: string, label: string): HTMLButtonElement => {
+      const row = button(`pick-row${shelf.items.includes(item) ? ' active' : ''}`, label)
+      row.dataset.item = item
+      row.title = shelf.items.includes(item) ? t('Take it off this shelf') : t('Put it on this shelf')
+      row.addEventListener('click', () => {
+        handlers.toggle(item)
+        draw(wanted)
+      })
+      return row
+    }
+
+    const kinds = Object.keys(CHARACTERS) as CharacterKind[]
+    let shown = 0
+    for (const category of ASSET_CATEGORIES) {
+      const inside = kinds.filter(
+        (kind) => KIND_CATEGORY[kind] === category && says(t(CHARACTERS[kind].name))
+      )
+      if (!inside.length) continue
+      body.append(make('h3', 'palette-heading', t(CATEGORY_LABELS[category])))
+      for (const kind of inside) {
+        body.append(rowOf(kind, t(CHARACTERS[kind].name)))
+        shown += 1
+      }
+    }
+    const sheets = project.assets.filter((sheet) => says(sheet.name))
+    if (sheets.length) {
+      body.append(make('h3', 'palette-heading', t('Imported sprites')))
+      for (const sheet of sheets) {
+        body.append(rowOf(sheetItem(sheet.id), sheet.name))
+        shown += 1
+      }
+    }
+    if (!shown) body.append(make('p', 'muted', t('Nothing matches.')))
+    // The field is put back where the hand left it: a filter that loses the
+    // cursor on every press is a filter nobody uses twice.
+    if (wanted) {
+      filter.focus()
+      filter.setSelectionRange(wanted.length, wanted.length)
+    }
+  }
+  draw('')
+  el('shelf-done').onclick = () => closeDialog('shelf-overlay')
 }

@@ -484,6 +484,58 @@ header,
   margin-top: 0;
 }
 
+/*
+ * A shelf of the maker's own: the name is a button, because renaming it is a
+ * press, and the two small buttons sit at its end where a hand looks for them.
+ */
+.palette-heading.shelf-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.shelf-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--mint);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
+  cursor: text;
+}
+
+.shelf-name:hover {
+  border-color: var(--line);
+}
+
+.shelf-rename {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 1px solid var(--mint);
+  border-radius: 4px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+/* The line that says a shelf is empty takes the whole row, like a heading. */
+.characters .muted {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 11px;
+}
+
 .character.building {
   aspect-ratio: auto;
 }
@@ -2811,6 +2863,17 @@ button.trame-facts {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  /* Two buttons beside a heading, in a column that is one word wide when the
+     palette has been dragged narrow: they go under the heading rather than
+     breaking in the middle of a word. */
+  flex-wrap: wrap;
+}
+
+/* A shelf is made where the things it holds are: beside their heading, and never
+   in a line of its own. */
+.group-head .ghost.small {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .group-head h2 {

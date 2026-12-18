@@ -226,6 +226,7 @@
     <entry key="Changed the bag" where="the window of the workshop"></entry>
     <entry key="Changed the card" where="the window of the workshop"></entry>
     <entry key="Changed the music" where="the window of the workshop"></entry>
+    <entry key="Changed the shelves" where="the window of the workshop"></entry>
     <entry key="Changed the story" where="the window of the workshop"></entry>
     <entry key="Changed the world" where="the window of the workshop"></entry>
     <entry key="Channel {n} of {count}" where="the window of the workshop"></entry>
@@ -312,6 +313,7 @@
     <entry key="Default transition" where="the window of the workshop"></entry>
     <entry key="Delete" where="the window of the workshop"></entry>
     <entry key="Delete the cutscene" where="the window of the workshop"></entry>
+    <entry key="Delete the shelf: the things in it stay where they were" where="the window of the workshop"></entry>
     <entry key="Delete this node" where="the window of the workshop"></entry>
     <entry key="Destination cell. The scene is {cols} × {rows} cells." where="the window of the workshop"></entry>
     <entry key="Dialogue box" where="the window of the workshop"></entry>
@@ -355,6 +357,7 @@
     <entry key="Emerald: pockets and counts" where="the window of the workshop"></entry>
     <entry key="Emptied a block" where="the window of the workshop"></entry>
     <entry key="Emptied the world" where="the window of the workshop"></entry>
+    <entry key="Empty: press + to say what it holds." where="the window of the workshop"></entry>
     <entry key="Energy" where="shared/render.ts"></entry>
     <entry key="Energy and nights" where="the window of the workshop"></entry>
     <entry key="Energy of a full day" where="the window of the workshop"></entry>
@@ -400,6 +403,7 @@
     <entry key="Fill an area (G)" where="the page of the window"></entry>
     <entry key="Fill the frame, cropping the edges" where="the window of the workshop"></entry>
     <entry key="Filled an area" where="the window of the workshop"></entry>
+    <entry key="Filter the palette" where="the window of the workshop"></entry>
     <entry key="Find (Ctrl+K)" where="the page of the window"></entry>
     <entry key="Find a word in the words" where="the window of the workshop"></entry>
     <entry key="Find something" where="shared/doc.ts"></entry>
@@ -509,6 +513,7 @@
     <entry key="Imported a sprite sheet" where="the window of the workshop"></entry>
     <entry key="Imported picture" where="the window of the workshop"></entry>
     <entry key="Imported sprite" where="the window of the workshop"></entry>
+    <entry key="Imported sprites" where="the window of the workshop"></entry>
     <entry key="Imported {name}: {kind}." where="the window of the workshop"></entry>
     <entry key="Imported {name}: {width}×{height}." where="the window of the workshop"></entry>
     <entry key="In the bag" where="the window of the workshop"></entry>
@@ -622,6 +627,8 @@
     <entry key="Music of this scene" where="the window of the workshop"></entry>
     <entry key="Music: the songs of the world" where="the window of the workshop"></entry>
     <entry key="My game" where="shared/starter-world.ts"></entry>
+    <entry key="My group" where="shared/doc.ts"></entry>
+    <entry key="My shelf" where="the window of the workshop"></entry>
     <entry key="N64 set" where="shared/banks.ts"></entry>
     <entry key="Name" where="the window of the workshop"></entry>
     <entry key="Name of the group" where="the window of the workshop"></entry>
@@ -635,6 +642,7 @@
     <entry key="New project" where="main/index.ts"></entry>
     <entry key="New quest" where="the window of the workshop"></entry>
     <entry key="New scene" where="shared/doc.ts"></entry>
+    <entry key="New shelf" where="the page of the window"></entry>
     <entry key="New song" where="the window of the workshop"></entry>
     <entry key="Next" where="the window of the workshop"></entry>
     <entry key="Nine slots on a grid" where="shared/doc.ts"></entry>
@@ -699,6 +707,7 @@
     <entry key="Nothing gives {item}, so the quest {name} cannot be finished." where="the window of the workshop"></entry>
     <entry key="Nothing in particular" where="the window of the workshop"></entry>
     <entry key="Nothing in the bag." where="shared/render.ts"></entry>
+    <entry key="Nothing in this shelf matches." where="the window of the workshop"></entry>
     <entry key="Nothing in this world can hurt the hero, so hearts never go down." where="the window of the workshop"></entry>
     <entry key="Nothing is copied yet." where="the window of the workshop"></entry>
     <entry key="Nothing is handed over in a find: take “{name}” out of the line." where="shared/quest-line.ts"></entry>
@@ -818,6 +827,7 @@
     <entry key="Preferences" where="the page of the window"></entry>
     <entry key="Press Play to test. There is no save button: the project saves itself." where="the window of the workshop"></entry>
     <entry key="Press a key to go on." where="shared/render.ts"></entry>
+    <entry key="Press a thing to put it on this shelf, and again to take it off." where="the window of the workshop"></entry>
     <entry key="Press any key or click" where="the window of the workshop"></entry>
     <entry key="Press on the mark." where="shared/render.ts"></entry>
     <entry key="Pretend these errands are" where="the window of the workshop"></entry>
@@ -827,6 +837,7 @@
     <entry key="Pulse" where="shared/music.ts"></entry>
     <entry key="Purple" where="the window of the workshop"></entry>
     <entry key="Put it beside the hero" where="the window of the workshop"></entry>
+    <entry key="Put it on this shelf" where="the window of the workshop"></entry>
     <entry key="Put somebody on the map first: an errand needs a giver." where="shared/quest-line.ts"></entry>
     <entry key="Put the wall or the roof of this cell back." where="the window of the workshop"></entry>
     <entry key="Quest items take no space and cannot be dropped." where="the window of the workshop"></entry>
@@ -862,6 +873,7 @@
     <entry key="Remove this zone" where="the window of the workshop"></entry>
     <entry key="Removed a thing" where="the window of the workshop"></entry>
     <entry key="Removed {name}" where="the window of the workshop"></entry>
+    <entry key="Rename this shelf" where="the window of the workshop"></entry>
     <entry key="Renamed a scene" where="the window of the workshop"></entry>
     <entry key="Renamed the game" where="the window of the workshop"></entry>
     <entry key="Resize" where="the window of the workshop"></entry>
@@ -892,6 +904,7 @@
     <entry key="Saw" where="shared/music.ts"></entry>
     <entry key="Say" where="the window of the workshop"></entry>
     <entry key="Say what the chapter asks: it is the sentence the next one waits on." where="shared/chapter.ts"></entry>
+    <entry key="Say what this shelf holds" where="the window of the workshop"></entry>
     <entry key="Say who hands this errand out." where="shared/quest-line.ts"></entry>
     <entry key="Says something" where="the window of the workshop"></entry>
     <entry key="Says what it has to say" where="shared/trame.ts"></entry>
@@ -994,6 +1007,7 @@
     <entry key="Swim, and change sprite" where="the window of the workshop"></entry>
     <entry key="Symbol" where="the window of the workshop"></entry>
     <entry key="System" where="the window of the workshop"></entry>
+    <entry key="Take it off this shelf" where="the window of the workshop"></entry>
     <entry key="Take this one and the ones after it back" where="the window of the workshop"></entry>
     <entry key="Take this one back" where="the window of the workshop"></entry>
     <entry key="Takes an item" where="the window of the workshop"></entry>
@@ -1488,6 +1502,7 @@
     <entry key="{name} is a vehicle, and vehicles do not talk: remove its lines and its conversation." where="the window of the workshop"></entry>
     <entry key="{name} is at least {value}" where="the window of the workshop"></entry>
     <entry key="{name} is at most {value}" where="the window of the workshop"></entry>
+    <entry key="{name} is gone. Its things are still in the palette." where="the window of the workshop"></entry>
     <entry key="{name} is in the world. Go on with the line." where="the window of the workshop"></entry>
     <entry key="{name} is not a vehicle, so nobody can ride it: remove the ride." where="the window of the workshop"></entry>
     <entry key="{name} is not {value}" where="the window of the workshop"></entry>

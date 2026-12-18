@@ -38,6 +38,11 @@ import {
   findSheet,
   duplicateSheet,
   removeSheet,
+  addAssetGroup,
+  renameAssetGroup,
+  removeAssetGroup,
+  toggleGroupItem,
+  MAX_ASSET_GROUPS,
   normalizeProject,
   settleRules,
   removeCharacter,
@@ -165,6 +170,7 @@ import {
   openQuestWizard,
   showRulesTab,
   showStep,
+  openGroupPicker,
   type BagHandlers,
   type PrefsHandlers,
   type QuestHandlers,
@@ -903,6 +909,59 @@ const handlers: PanelHandlers = {
     syncPanels()
     scheduleSave()
     showToast(t('The sprite sheet is removed.'))
+  },
+  addGroup() {
+    if (state.project.assetGroups.length >= MAX_ASSET_GROUPS) return
+    begin(t('Changed the shelves'))
+    const group = addAssetGroup(state.project, t('My shelf'))
+    if (!group) return
+    state.history.commit(state.project)
+    buildCharacters(element('characters'), state.project, handlers, state.assetFilter)
+    markCharacters(element('characters'), state.kind, state.tool)
+    syncPanels()
+    scheduleSave()
+    // The shelf is made empty, and the window to fill it opens at once: a shelf
+    // with nothing in it is a question, and the answer is two presses away.
+    handlers.editGroup(group.id)
+  },
+  renameGroup(id, name) {
+    const group = state.project.assetGroups.find((one) => one.id === id)
+    if (!group || group.name === name.trim()) {
+      buildCharacters(element('characters'), state.project, handlers, state.assetFilter)
+      return
+    }
+    begin(t('Changed the shelves'))
+    renameAssetGroup(state.project, id, name)
+    state.history.commit(state.project)
+    buildCharacters(element('characters'), state.project, handlers, state.assetFilter)
+    syncPanels()
+    scheduleSave()
+  },
+  removeGroup(id) {
+    const group = state.project.assetGroups.find((one) => one.id === id)
+    if (!group) return
+    begin(t('Changed the shelves'))
+    removeAssetGroup(state.project, id)
+    state.history.commit(state.project)
+    buildCharacters(element('characters'), state.project, handlers, state.assetFilter)
+    syncPanels()
+    scheduleSave()
+    // The things that were on the shelf are still in the palette: the shelf is a
+    // way of reaching them, never the place they live.
+    showToast(t('{name} is gone. Its things are still in the palette.', { name: group.name }))
+  },
+  editGroup(id) {
+    openGroupPicker(state.project, id, {
+      toggle(item) {
+        begin(t('Changed the shelves'))
+        toggleGroupItem(state.project, id, item)
+        state.history.commit(state.project)
+        buildCharacters(element('characters'), state.project, handlers, state.assetFilter)
+        syncPanels()
+        scheduleSave()
+      }
+    })
+    openDialog('shelf-overlay')
   },
   pickPortal(kind) {
     state.portalKind = kind
@@ -2270,7 +2329,7 @@ function projectReplaced(): void {
   state.portalStart = null
   state.sheet = null
   buildSheets(element('sheets'), state.project, state.sheet, handlers)
-  buildCharacters(element('characters'), handlers, state.assetFilter)
+  buildCharacters(element('characters'), state.project, handlers, state.assetFilter)
   buildRecent(element('recent'), state.recent, handlers)
   renderCardNow()
   syncPanels()
@@ -2470,6 +2529,7 @@ function bindButtons(): void {
   element('character-new').addEventListener('click', () =>
     handlers.openSteps(state.selectedId ?? null)
   )
+  element('group-new').addEventListener('click', () => handlers.addGroup())
   element('quests').addEventListener('click', () => openQuestsWindow())
   // The views that are not part of making a world and playing it are behind one
   // button, and the menu it opens calls them: there are no hidden tabs to click.
@@ -3269,7 +3329,7 @@ async function boot(): Promise<void> {
   )
 
   buildTiles(element('tiles'), handlers)
-  buildCharacters(element('characters'), handlers)
+  buildCharacters(element('characters'), state.project, handlers)
   buildRecent(element('recent'), state.recent, handlers)
   buildSheets(element('sheets'), state.project, state.sheet, handlers)
   buildPortals(element('portals'), handlers)
@@ -3282,7 +3342,7 @@ async function boot(): Promise<void> {
   const filter = element<HTMLInputElement>('asset-filter')
   filter.addEventListener('input', () => {
     state.assetFilter = filter.value
-    buildCharacters(element('characters'), handlers, state.assetFilter)
+    buildCharacters(element('characters'), state.project, handlers, state.assetFilter)
     markCharacters(element('characters'), state.kind, state.tool)
     markBuildings(element('characters'), state.building, state.tool)
   })

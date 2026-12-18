@@ -555,6 +555,40 @@ export const KIND_CATEGORY: Record<CharacterKind, AssetCategory> = {
 }
 
 /**
+ * A shelf the maker built: the things they reach for, kept together and under the
+ * hand while they paint. It is added beside the four that come with the program,
+ * not carved out of them: a shelf everybody knows is a shelf nobody should have
+ * to hunt for.
+ */
+export interface AssetGroup {
+  id: string
+  name: string
+  /**
+   * What is in it: a kind of character, as it is spelled in `CHARACTERS`, or a
+   * sprite sheet of the project written `sheet:<id>`. The prefix is what keeps
+   * two drawers from carrying the same ticket.
+   */
+  items: string[]
+}
+
+export const MAX_ASSET_GROUPS = 24
+export const MAX_GROUP_ITEMS = 120
+/** Long enough for "the mushrooms of the wood", short enough to sit on a shelf. */
+export const GROUP_NAME_MAX = 24
+
+const SHEET_ITEM = 'sheet:'
+
+/** An imported sheet, said in a way no kind of character can be mistaken for. */
+export function sheetItem(sheetId: string): string {
+  return `${SHEET_ITEM}${sheetId}`
+}
+
+/** The sheet an item is, or null when the item is a kind of character. */
+export function sheetOfItem(item: string): string | null {
+  return item.startsWith(SHEET_ITEM) ? item.slice(SHEET_ITEM.length) : null
+}
+
+/**
  * How far above the ground the rider's feet sit on each kind of mount, in sprite
  * pixels. A horse carries you on its back; a boat you stand up in. An imported
  * sheet says nothing about this, so it starts at nothing: the rider stands on
@@ -2247,6 +2281,12 @@ export interface Project {
   /** Which place is in hand: the one the editor paints, the one the game is in. */
   activePlaceId: string
   assets: Sheet[]
+  /**
+   * The shelves the maker built, in the order they want to see them. A file
+   * written before there were shelves has no entry, and reads as the list nobody
+   * wrote: nothing to migrate, and nothing lost.
+   */
+  assetGroups: AssetGroup[]
   /** PNG pictures for the scenes and the title: measured, carried, fitted. */
   pictures: Picture[]
   scenes: Scene[]
@@ -2624,6 +2664,49 @@ export function removeSheet(project: Project, sheetId: string): void {
       if (character.combatSheetId === sheetId) character.combatSheetId = null
     }
   }
+  // The shelves that held it lose the entry, the way a drawer loses a picture
+  // that was thrown away: a ticket to nothing is a row of holes.
+  for (const group of project.assetGroups) {
+    group.items = group.items.filter((item) => sheetOfItem(item) !== sheetId)
+  }
+}
+
+// ---------------------------------- shelves ---------------------------------
+
+/** A new shelf, named and empty: it is filled by picking the things it holds. */
+export function addAssetGroup(project: Project, name: string): AssetGroup | null {
+  if (project.assetGroups.length >= MAX_ASSET_GROUPS) return null
+  const group: AssetGroup = {
+    id: nextFreeId(new Set(project.assetGroups.map((one) => one.id)), 'grp'),
+    name: (name.trim() || t('My group')).slice(0, GROUP_NAME_MAX),
+    items: []
+  }
+  project.assetGroups.push(group)
+  return group
+}
+
+/** Renames a shelf. A name of nothing leaves the old one, which somebody can read. */
+export function renameAssetGroup(project: Project, id: string, name: string): void {
+  const group = project.assetGroups.find((one) => one.id === id)
+  if (!group) return
+  const clean = name.trim().slice(0, GROUP_NAME_MAX)
+  if (clean) group.name = clean
+}
+
+export function removeAssetGroup(project: Project, id: string): void {
+  project.assetGroups = project.assetGroups.filter((one) => one.id !== id)
+}
+
+/** Puts a thing in a shelf, or takes it out: the two halves of one press. */
+export function toggleGroupItem(project: Project, id: string, item: string): void {
+  const group = project.assetGroups.find((one) => one.id === id)
+  if (!group) return
+  if (group.items.includes(item)) {
+    group.items = group.items.filter((one) => one !== item)
+    return
+  }
+  if (group.items.length >= MAX_GROUP_ITEMS) return
+  group.items.push(item)
 }
 
 /**
@@ -3243,6 +3326,7 @@ export function cloneProject(project: Project): Project {
     places: project.places.map((place) => clonePlace(place)),
     activePlaceId: project.activePlaceId,
     assets: project.assets.map((s) => ({ ...s, feet: { ...s.feet } })),
+    assetGroups: project.assetGroups.map((group) => ({ ...group, items: [...group.items] })),
     pictures: project.pictures.map((picture) => ({ ...picture })),
     scenes: project.scenes.map((s) => ({ ...s, steps: s.steps.map(cloneStep) })),
     items: project.items.map((item) => ({ ...item, lines: [...item.lines] })),
@@ -3354,6 +3438,9 @@ export function projectsEqual(a: Project, b: Project): boolean {
   if (canonical(a.places) !== canonical(b.places)) return false
   return (
     canonical(a.assets) === canonical(b.assets) &&
+    // A shelf the maker moved a thing into is a step of history like a brush
+    // stroke: it is part of the project, and worth going back from.
+    canonical(a.assetGroups) === canonical(b.assetGroups) &&
     canonical(a.pictures) === canonical(b.pictures) &&
     canonical(a.scenes) === canonical(b.scenes) &&
     // The music is a part of the project like the map is: a note added to a
@@ -4925,6 +5012,37 @@ function normalizeAssets(data: unknown): Sheet[] {
 }
 
 /**
+ * Reads the shelves the maker built. A kind the program no longer has and a sheet
+ * the project no longer carries are dropped: a shelf of things that are gone is a
+ * row of holes, and the drawer is better off thinner than torn.
+ */
+function normalizeAssetGroups(data: unknown, sheets: Sheet[]): AssetGroup[] {
+  if (!Array.isArray(data)) return []
+  const sheetIds = new Set(sheets.map((sheet) => sheet.id))
+  const groups: AssetGroup[] = []
+  const used = new Set<string>()
+  for (const entry of data) {
+    const raw = (entry ?? {}) as Partial<AssetGroup>
+    const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, GROUP_NAME_MAX) : ''
+    if (!name) continue
+    let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : ''
+    if (!id || used.has(id)) id = nextFreeId(used, 'grp')
+    used.add(id)
+    const items: string[] = []
+    for (const item of Array.isArray(raw.items) ? raw.items : []) {
+      if (typeof item !== 'string' || items.includes(item)) continue
+      const sheetId = sheetOfItem(item)
+      const known = sheetId === null ? item in CHARACTERS : sheetIds.has(sheetId)
+      if (!known) continue
+      items.push(item)
+    }
+    groups.push({ id, name, items: items.slice(0, MAX_GROUP_ITEMS) })
+    if (groups.length >= MAX_ASSET_GROUPS) break
+  }
+  return groups
+}
+
+/**
  * Reads the pictures, keeping the ones that are PNGs with a size. A broken entry
  * is dropped rather than repaired: a picture nobody can draw is not a picture.
  */
@@ -5694,6 +5812,7 @@ export function normalizeProject(data: unknown): Project {
     rules: normalizeRules(raw.rules),
     style: liftedStyle(raw.style, raw.version),
     assets,
+    assetGroups: normalizeAssetGroups(raw.assetGroups, assets),
     pictures,
     scenes,
     items,

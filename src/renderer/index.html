@@ -132,6 +132,7 @@
         <div class="group">
           <div class="group-head">
             <h2 data-i18n>Assets</h2>
+            <button id="group-new" class="ghost small" data-i18n>New shelf</button>
             <button id="character-new" class="ghost small" data-i18n>New character</button>
           </div>
           <div class="asset-find">
@@ -437,6 +438,19 @@
         <div class="row end">
           <button id="song-cancel" class="ghost" data-i18n>Cancel</button>
           <button id="song-use" class="primary" data-i18n>Choose</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- The things a shelf of the maker's own can hold: the same list as the
+         palette, one press each, and it stays open until they are done. -->
+    <div id="shelf-overlay" class="overlay hidden">
+      <div class="dialog shelf-picker">
+        <h2 id="shelf-title"></h2>
+        <p class="muted" id="shelf-note"></p>
+        <div id="shelf-body"></div>
+        <div class="row end">
+          <button id="shelf-done" class="primary" data-i18n>Done</button>
         </div>
       </div>
     </div>

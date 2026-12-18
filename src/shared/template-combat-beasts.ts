@@ -365,6 +365,7 @@ export function createCombatBeastsProject(): Project {
         feet: { x: 5, y: 18, w: 6, h: 6 }
       }
     ],
+    assetGroups: [],
     pictures: [],
     scenes: [],
     items: [

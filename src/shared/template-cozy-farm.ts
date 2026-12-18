@@ -260,6 +260,7 @@ export function createCozyFarmProject(): Project {
     ],
     activePlaceId: 'p1',
     assets: [],
+    assetGroups: [],
     pictures: [],
     scenes: [],
     items: [

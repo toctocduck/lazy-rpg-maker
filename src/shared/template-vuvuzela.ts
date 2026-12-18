@@ -332,6 +332,7 @@ export function createCardtellerProject(): Project {
     ],
     activePlaceId: 'p1',
     assets: [],
+    assetGroups: [],
     pictures: [],
     scenes: [],
     items: [

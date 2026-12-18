@@ -10,8 +10,10 @@ import {
   DIRECTIONS,
   KIND_CATEGORY,
   CATEGORY_LABELS,
+  type AssetGroup,
   type Character,
   type Condition,
+  type Sheet,
   MAX_LINES,
   MAX_REGROW,
   MAX_ZONES,
@@ -23,6 +25,7 @@ import {
   findSheet,
   nameOf,
   isAnimated,
+  sheetOfItem,
   type CharacterKind,
   type Direction,
   type Gift,
@@ -60,6 +63,12 @@ export interface PanelHandlers {
   duplicateSheet(sheetId: string): void
   /** Removes a sprite sheet; characters wearing it fall back to the built-in art. */
   removeSheet(sheetId: string): void
+  /** A shelf of the maker's own, empty, named by the program until it is renamed. */
+  addGroup(): void
+  renameGroup(id: string, name: string): void
+  removeGroup(id: string): void
+  /** The window where the things a shelf holds are picked, one press each. */
+  editGroup(id: string): void
   pickPortal(kind: PortalKind): void
   /** Arms the stamp tool with this building: the next map click is its door. */
   pickBuilding(presetId: string): void
@@ -194,6 +203,79 @@ function paletteHeading(text: string): HTMLHeadingElement {
   return heading
 }
 
+/**
+ * The heading of a shelf the maker built: its name, the way to say what it holds,
+ * and the way to be rid of it. The name is a button, so renaming it is a press and
+ * not a dialog: what is one word long is not worth a window.
+ */
+function shelfHeading(group: AssetGroup, handlers: PanelHandlers): HTMLHeadingElement {
+  const heading = paletteHeading('')
+  heading.classList.add('shelf-head')
+  const name = button('shelf-name', group.name)
+  name.title = t('Rename this shelf')
+  name.addEventListener('click', () => renameShelf(heading, group, handlers))
+  const add = button('tiny', '+')
+  add.title = t('Say what this shelf holds')
+  add.addEventListener('click', () => handlers.editGroup(group.id))
+  const cut = button('tiny danger', '×')
+  cut.title = t('Delete the shelf: the things in it stay where they were')
+  cut.addEventListener('click', () => handlers.removeGroup(group.id))
+  heading.append(name, add, cut)
+  return heading
+}
+
+/** Puts a field where the name was, for as long as it takes to write another. */
+function renameShelf(heading: HTMLElement, group: AssetGroup, handlers: PanelHandlers): void {
+  const field = document.createElement('input')
+  field.className = 'shelf-rename'
+  field.value = group.name
+  field.maxLength = 24
+  field.setAttribute('aria-label', t('Rename this shelf'))
+  const name = heading.querySelector<HTMLButtonElement>('.shelf-name')
+  if (!name) return
+  name.replaceWith(field)
+  field.focus()
+  field.select()
+  let done = false
+  const settle = (write: boolean): void => {
+    if (done) return
+    done = true
+    const next = field.value.trim()
+    // A name that says nothing is not a name: the shelf keeps the one it had, and
+    // the heading is put back as it was rather than left with a field in it.
+    if (write && next && next !== group.name) {
+      handlers.renameGroup(group.id, next)
+      return
+    }
+    field.replaceWith(name)
+  }
+  field.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') settle(true)
+    if (event.key === 'Escape') settle(false)
+  })
+  field.addEventListener('blur', () => settle(true))
+}
+
+/** One imported sheet, drawn from its own picture: the palette and the card share it. */
+function sheetButton(sheet: Sheet, handlers: PanelHandlers): HTMLButtonElement {
+  const node = button('character sheet', '', sheet.name)
+  node.dataset.sheet = sheet.id
+  node.setAttribute('aria-label', sheet.name)
+
+  const canvas = smallCanvas(ART_TILE, CHARACTER_HEIGHT)
+  const ctx = canvas.getContext('2d')
+  const image = sheetImage(sheet.id, sheet.png)
+  if (ctx && image) {
+    const shape = shapeFor(sheet.kind)
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(image, 0, 0, shape.cellWidth, shape.cellHeight, 0, 0, ART_TILE, CHARACTER_HEIGHT)
+  }
+  node.append(canvas)
+
+  node.addEventListener('click', () => handlers.pickSheet(sheet.id))
+  return node
+}
+
 /** One button of the palette: a thing you can put on the map, drawn as it is. */
 function characterButton(kind: CharacterKind, handlers: PanelHandlers): HTMLButtonElement {
   const node = button('character', '', t(CHARACTERS[kind].name))
@@ -228,9 +310,14 @@ export function buildRecent(
  * The things you can put on the map, grouped by what they are: people, furniture,
  * vehicles, and at the bottom the buildings, which are stamped rather than
  * placed. Three to a row, each one drawn from its own art.
+ *
+ * The shelves the maker built come first, because they were built to be reached
+ * for. An empty one is still drawn: it is a place waiting for things, and a shelf
+ * that vanishes when it is empty cannot be filled.
  */
 export function buildCharacters(
   container: HTMLElement,
+  project: Project,
   handlers: PanelHandlers,
   filter = ''
 ): void {
@@ -243,6 +330,30 @@ export function buildCharacters(
     !wanted ||
     t(CHARACTERS[kind].name).toLowerCase().includes(wanted) ||
     kind.includes(wanted)
+  const sheetShown = (kindName: string): boolean => {
+    const sheet = findSheet(project, kindName)
+    return !!sheet && (!wanted || sheet.name.toLowerCase().includes(wanted))
+  }
+
+  for (const group of project.assetGroups) {
+    container.append(shelfHeading(group, handlers))
+    const inside = group.items.filter((item) => {
+      const sheetId = sheetOfItem(item)
+      return sheetId === null ? shown(item as CharacterKind) : sheetShown(sheetId)
+    })
+    if (!inside.length) {
+      note(
+        container,
+        wanted ? t('Nothing in this shelf matches.') : t('Empty: press + to say what it holds.')
+      )
+      continue
+    }
+    for (const item of inside) {
+      const sheetId = sheetOfItem(item)
+      const sheet = sheetId === null ? null : findSheet(project, sheetId)
+      container.append(sheet ? sheetButton(sheet, handlers) : characterButton(item as CharacterKind, handlers))
+    }
+  }
 
   for (const category of ASSET_CATEGORIES) {
     const inShelf = kinds.filter((k) => KIND_CATEGORY[k] === category && shown(k))
@@ -299,24 +410,7 @@ export function buildSheets(
   handlers: PanelHandlers
 ): void {
   container.replaceChildren()
-  for (const sheet of project.assets) {
-    const node = button('character sheet', '', sheet.name)
-    node.dataset.sheet = sheet.id
-    node.setAttribute('aria-label', sheet.name)
-
-    const canvas = smallCanvas(ART_TILE, CHARACTER_HEIGHT)
-    const ctx = canvas.getContext('2d')
-    const image = sheetImage(sheet.id, sheet.png)
-    if (ctx && image) {
-      const shape = shapeFor(sheet.kind)
-      ctx.imageSmoothingEnabled = false
-      ctx.drawImage(image, 0, 0, shape.cellWidth, shape.cellHeight, 0, 0, ART_TILE, CHARACTER_HEIGHT)
-    }
-    node.append(canvas)
-
-    node.addEventListener('click', () => handlers.pickSheet(sheet.id))
-    container.append(node)
-  }
+  for (const sheet of project.assets) container.append(sheetButton(sheet, handlers))
   const importButton = button('ghost small wide', t('Import a sprite…'))
   importButton.id = 'import-sprite'
   importButton.addEventListener('click', () => {
