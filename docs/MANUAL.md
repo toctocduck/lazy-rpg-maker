@@ -1694,6 +1694,13 @@ The **themes** are the palettes people already know: Midnight, Monokai, Tokyo
 Night, Everforest, Gruvbox, Nord, Solarized light. They change the editor only:
 none of them ever reaches the game you are making.
 
+Five of them are desks of another age rather than schemes of a code editor, and
+they say so with their corners as well as their colours: **Maker MV** (the blue
+of the program with the square corners), **Millennium** (the grey of the windows
+of 1999), **Game Boy** (the four greens), **Famicom** (red on grey) and **Super
+Famicom** (lavender). A theme that says nothing about corners leaves the window
+with the ones it has, so the list is safe to grow.
+
 ## 22. Dolls: the hero the player makes
 
 ### 22.1 A character shaped instead of drawn

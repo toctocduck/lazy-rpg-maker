@@ -3208,9 +3208,11 @@ function wirePaletteToggle(): void {
 /** Puts the chosen palette on the window: the CSS reads these variables. */
 function applyTheme(): void {
   const theme = findTheme(prefs.theme) ?? THEMES[0]
-  for (const [name, value] of Object.entries(theme.vars)) {
-    document.documentElement.style.setProperty(name, value)
-  }
+  const root = document.documentElement.style
+  for (const [name, value] of Object.entries(theme.vars)) root.setProperty(name, value)
+  // The corners belong to the desk, not to the colours: a palette that says
+  // nothing about them leaves the window with the ones it has.
+  root.setProperty('--radius', theme.vars['--radius'] ?? '8px')
   document.documentElement.dataset.theme = theme.id
 }
 

@@ -157,9 +157,12 @@ question: does a person who has never read anything get there on their own?
 
 **Themes**
 
-- [ ] Five familiar palettes, each a tint the window does not have today: *Maker MV*
+- [x] Five familiar palettes, each a tint the window does not have today: *Maker MV*
       (blue, square corners), *Millennium* (the grey of the windows of 1999), *Game
-      Boy* (four greens), *Famicom* (red on grey), *Super Famicom* (lavender).
+      Boy* (four greens), *Famicom* (red on grey), *Super Famicom* (lavender). They
+      carry the corners too: a theme may say `--radius`, the dialogs, the windows,
+      the tabs and the tiles read it, and a palette that says nothing about corners
+      leaves the window with its own.
 - [ ] The list of themes split in *Schemes* and *Familiar*, and a test that fails a
       new theme that only copies an old one.
 

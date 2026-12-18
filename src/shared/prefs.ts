@@ -21,6 +21,11 @@ export type ThemeId =
   | 'gruvbox'
   | 'nord'
   | 'solarized-light'
+  | 'maker-mv'
+  | 'millennium'
+  | 'game-boy'
+  | 'famicom'
+  | 'super-famicom'
 
 export const THEMES: ThemeDefinition[] = [
   {
@@ -133,6 +138,94 @@ export const THEMES: ThemeDefinition[] = [
       '--amber': '#b58900',
       '--danger': '#dc322f',
       '--edge': '#c9c2ae'
+    }
+  },
+  // The five palettes people remember from the programs the games were made in.
+  // They are not schemes of a code editor: they are whole desks of another age,
+  // corners included, which is why they carry the radius as well.
+  {
+    id: 'maker-mv',
+    name: 'Maker MV',
+    vars: {
+      '--bg': '#1e2a45',
+      '--panel': '#25324f',
+      '--panel-2': '#2d3c5e',
+      '--line': '#35476d',
+      '--text': '#e8eefc',
+      '--muted': '#9aa8c4',
+      '--mint': '#5b9bff',
+      '--amber': '#f5c26b',
+      '--danger': '#e2706d',
+      '--edge': '#3d5380',
+      '--radius': '0px'
+    }
+  },
+  {
+    id: 'millennium',
+    name: 'Millennium',
+    vars: {
+      '--bg': '#d6d3ce',
+      '--panel': '#e8e6e1',
+      '--panel-2': '#f2f0ec',
+      '--line': '#c2bfb9',
+      '--text': '#1a1a1a',
+      '--muted': '#6a6862',
+      '--mint': '#0a6c9e',
+      '--amber': '#a06a00',
+      '--danger': '#b22222',
+      '--edge': '#9a978f',
+      '--radius': '2px'
+    }
+  },
+  {
+    id: 'game-boy',
+    name: 'Game Boy',
+    vars: {
+      '--bg': '#0f380f',
+      '--panel': '#1e4a1e',
+      '--panel-2': '#265626',
+      '--line': '#306230',
+      '--text': '#9bbc0f',
+      '--muted': '#8bac0f',
+      '--mint': '#9bbc0f',
+      '--amber': '#cfe08a',
+      '--danger': '#d6e88a',
+      '--edge': '#3f7a2f',
+      '--radius': '2px'
+    }
+  },
+  {
+    id: 'famicom',
+    name: 'Famicom',
+    vars: {
+      '--bg': '#e8e4dc',
+      '--panel': '#f2efe8',
+      '--panel-2': '#fffdf7',
+      '--line': '#cfc9bd',
+      '--text': '#2a2320',
+      '--muted': '#776f66',
+      '--mint': '#b02a2a',
+      '--amber': '#c8842a',
+      '--danger': '#8a1f1f',
+      '--edge': '#b8b0a2',
+      '--radius': '3px'
+    }
+  },
+  {
+    id: 'super-famicom',
+    name: 'Super Famicom',
+    vars: {
+      '--bg': '#22202e',
+      '--panel': '#2b2839',
+      '--panel-2': '#332f44',
+      '--line': '#3d3852',
+      '--text': '#e9e5f5',
+      '--muted': '#a49cc0',
+      '--mint': '#9c8cf0',
+      '--amber': '#e5b96b',
+      '--danger': '#e2728b',
+      '--edge': '#4a4462',
+      '--radius': '6px'
     }
   }
 ]

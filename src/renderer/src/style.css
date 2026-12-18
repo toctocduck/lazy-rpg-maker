@@ -289,7 +289,7 @@ header,
   padding: 7px 14px 6px;
   border: 1px solid transparent;
   border-bottom: none;
-  border-radius: 8px 8px 0 0;
+  border-radius: var(--radius) var(--radius) 0 0;
   background: transparent;
   color: var(--muted);
   font-size: 12.5px;
@@ -470,7 +470,7 @@ header,
   overflow: hidden;
   padding: 8px 10px 10px;
   border: 1px solid var(--edge);
-  border-radius: 10px;
+  border-radius: calc(var(--radius) + 2px);
   background: var(--panel);
   box-shadow: 0 18px 40px rgb(0 0 0 / 45%);
   pointer-events: auto;
@@ -526,7 +526,7 @@ header,
   position: relative;
   padding: 0;
   border: 2px solid #0c0e13;
-  border-radius: 7px;
+  border-radius: var(--radius);
   background: var(--panel-2);
   overflow: hidden;
   aspect-ratio: 1;
@@ -1194,7 +1194,7 @@ button.danger.small {
   padding: 22px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: calc(var(--radius) + 4px);
 }
 
 .dialog.world {
@@ -1474,7 +1474,9 @@ button.wide {
   padding: 22px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  /* The corners come from the desk (see .dialog), so a squared palette squares
+     this window too. */
+  border-radius: calc(var(--radius) + 4px);
 }
 
 .dialog h2 {

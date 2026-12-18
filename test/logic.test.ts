@@ -5167,6 +5167,21 @@ describe('the preferences of the editor', () => {
     for (const id of ['monokai', 'tokyo-night', 'everforest', 'gruvbox', 'nord'] as ThemeId[]) {
       expect(ids.has(id)).toBe(true)
     }
+    // And the five desks of another age, each with its own corners: a palette
+    // that speaks about the radius says it as a length, and a palette that does
+    // not speak of it keeps the corners of the window.
+    for (const id of [
+      'maker-mv',
+      'millennium',
+      'game-boy',
+      'famicom',
+      'super-famicom'
+    ] as ThemeId[]) {
+      expect(ids.has(id)).toBe(true)
+    }
+    const squared = THEMES.filter((theme) => theme.vars['--radius'])
+    expect(squared.length).toBe(5)
+    for (const theme of squared) expect(theme.vars['--radius']).toMatch(/^\d+px$/)
   })
 
   it('starts from sane defaults, and refuses rubbish', () => {
