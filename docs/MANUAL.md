@@ -879,8 +879,8 @@ The same three are written as *story*, *battle* and *title* in the project file.
 A cutscene can be made of pictures: PNG files of any size, imported from the disk
 and carried inside the project as data, so the exported game is still one file.
 
-- a world holds up to forty pictures; the import measures the file from its own
-  bytes, so nothing has to be typed;
+- a world holds up to a hundred and twenty pictures; the import measures the file
+  from its own bytes, so nothing has to be typed;
 - a step of the kind **A picture** browses them, with the name and the size of
   each, and chooses how it fills the frame: *fit inside* (the whole picture,
   centred, black around it), *fill the frame* (cropping the edges) or *stretch*;
@@ -894,7 +894,11 @@ cannot end up in every autosave.
 ## 10. Quests
 
 *Quests* lists the errands of the world with their three speeches, editable in
-place. A new one is made in two ways, and both of them end with the same errand.
+place. A world holds a hundred of them, a hundred and twenty conversations, two
+hundred scenes, sixty-four flags, forty plots and a hundred and twenty pictures:
+numbers chosen for a story of a hundred and forty-nine chapters, not for a meadow
+with three errands. A file that asks for more keeps the first of each and lets the
+rest go, as it always did. A new one is made in two ways, and both of them end with the same errand.
 
 **In one line.** The top of the tab is a list and a field that together read one
 sentence as it is typed: the list is the verb, the field is everything after it.

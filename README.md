@@ -241,6 +241,13 @@ question: does a person who has never read anything get there on their own?
       written in the text is kept as a break. `titleBlock` in `shared/render.ts`,
       manual 17.1, and `test/title-wrap.test.ts`.
 
+- [x] A world holds the size of a long game: a hundred errands, a hundred and
+      twenty conversations and pictures, two hundred scenes, sixty-four flags and
+      forty plots. The numbers were the size of a meadow with three errands, which
+      a story of a hundred and forty-nine chapters cannot fit into. `test/caps.test.ts`
+      holds the new numbers and the rule that an oversized file keeps the first of
+      each.
+
 **The checks**
 
 - [ ] The four finishes of the screen want a pass of their own. Today each one

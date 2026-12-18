@@ -673,8 +673,8 @@ export const RIDE_SEAT: Record<CharacterKind, number> = {
 /** The maximum number of lines one character can say. */
 export const MAX_LINES = 12
 /** A story does not need a thousand flags, and a list nobody reads helps nobody. */
-export const MAX_FLAGS = 24
-export const MAX_CONVERSATIONS = 40
+export const MAX_FLAGS = 64
+export const MAX_CONVERSATIONS = 120
 export const MAX_NODES = 24
 /** Three answers fit the box of a handheld without covering the question. */
 export const MAX_CHOICES = 3
@@ -685,7 +685,7 @@ export const MAX_EFFECTS = 3
 /** How many imported sheets, portals and scenes one world accepts. */
 export const MAX_ASSETS = 60
 export const MAX_PORTALS = 200
-export const MAX_SCENES = 60
+export const MAX_SCENES = 200
 export const MAX_STEPS = 120
 export const MAX_ZONES = 24
 
@@ -1285,7 +1285,7 @@ export const JOURNAL_STATE_NAMES: Record<QuestState, string> = {
   done: 'Done'
 }
 
-export const MAX_QUESTS = 20
+export const MAX_QUESTS = 100
 
 /** What the hero walks away with: one thing, or a handful of coins. */
 export interface QuestReward {
@@ -1727,7 +1727,7 @@ export const CHAIN_COLOUR_NAMES: Record<string, string> = {
 /** What an element without a chain wears: grey, and it says so. */
 export const UNCHAINED_COLOUR = '#8b93a1'
 
-export const MAX_CHAINS = 12
+export const MAX_CHAINS = 40
 export const MAX_CHAIN_NAME = 30
 
 export type FlagValue = boolean | number | string
@@ -1930,7 +1930,7 @@ export type PictureFit = 'contain' | 'cover' | 'stretch'
 export const PICTURE_FITS: PictureFit[] = ['contain', 'cover', 'stretch']
 
 /** How many pictures one world carries: enough for a story, not for a gallery. */
-export const MAX_PICTURES = 40
+export const MAX_PICTURES = 120
 
 /**
  * A sprite sheet imported from a PNG file and carried inside the project, so a
