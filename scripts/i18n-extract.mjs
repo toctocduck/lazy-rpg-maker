@@ -195,8 +195,13 @@ async function shippedModule() {
   ].join('\n')
 }
 
-const previous = await readFile(join(LOCALES, 'en.xml'), 'utf8').catch(() => '')
-const moduleBefore = await readFile(MODULE, 'utf8').catch(() => '')
+// The line endings are the ones Git hands the working copy, and they are not part
+// of the question: a file of translations is the same file with CRLF on Windows.
+// A carriage return is not part of the question: Git hands the working copy
+// either ending, and the file of translations is the same file both ways.
+const same = (text) => (text || '').split(String.fromCharCode(13)).join('')
+const previous = same(await readFile(join(LOCALES, 'en.xml'), 'utf8').catch(() => ''))
+const moduleBefore = same(await readFile(MODULE, 'utf8').catch(() => ''))
 
 // The English file is written first: the module is a copy of what is on the disk,
 // and a copy taken before the writing is a copy of the file of yesterday.
@@ -208,7 +213,7 @@ if (checkOnly) {
     console.error('locales/en.xml is out of date: run npm run i18n:extract')
     process.exit(1)
   }
-  if (moduleBefore !== moduleText) {
+  if (moduleBefore !== same(moduleText)) {
     console.error('src/shared/locales-data.ts is out of date: run npm run i18n:extract')
     process.exit(1)
   }
