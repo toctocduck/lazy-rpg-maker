@@ -384,13 +384,24 @@ way.
 
 ### 6.4 Selecting and editing what is on the map
 
-The tools are five buttons in a row — Brush, Fill, Zone, Erase, Select — and each
-one is a picture with its name on hover: **B**, **G**, **Z**, **E** and **M** pick
-it from the keyboard. A sixth, Stamp, has no button of its own, because a building
-is what arms it. A character is picked with
+The tools are seven buttons — Brush, Fill, Zone, Erase, Select, Line, Pick — and
+each one is a picture with its name on hover: **B**, **G**, **Z**, **E**, **M**,
+**L** and **I** pick it from the keyboard. An eighth, Stamp, has no button of its
+own, because a building is what arms it. A character is picked with
 any of them: a click on it selects it. A portal is picked with the portal tool, a zone
 with the zone tool. The card on the right shows the fields of what is selected, and
 everything it holds is edited there — no second window for a line or a speed.
+
+**Line** draws a straight stroke of the picked ground: press on a cell, drag, and
+the line is painted while it is chosen — the ground of the row it drew a moment ago
+is put back as the pointer turns, so what is left is the line the hand ends on, one
+press and one undo step. It is the tool for a road, a wall of rock, a row of
+railing and the rim of a pond, which the brush would draw a cell at a time.
+
+**Pick** takes the ground of the cell under the pointer as the brush, and the
+palette follows it: the stone of a road you like is one click away, and the next
+press with the brush paints with it. It only reads the ground — a character
+standing on the cell is not what it picks.
 
 A selected character can be dragged to another cell. A portal can be selected and
 removed. A zone is dragged out with the zone tool, and its card renames it, colours
@@ -1927,6 +1938,8 @@ The map is usable with a mouse, a keyboard, or a controller in play.
 | Erase | right click, or the Erase tool | `X` erases under the cursor, `E` takes the Erase tool | — | — |
 | Fill an area | Fill tool, then click | `G`, then `space` | — | — |
 | Pick a ground | click it in the palette | `1`–`9`, `Tab` / `Shift+Tab` | — | — |
+| Pick the ground of a cell | the Pick tool, then click the cell | `I`, then `space` | — | — |
+| Draw a line of the picked ground | the Line tool: press, drag, let go | `L`; `space` paints the one cell under the cursor | — | — |
 | Place a character | click it, then click the map — or drag it there | `Enter` | — | — |
 | Carry a ground, a person, a sprite or a building to the map | drag it from the palette and let it go | — | — | — |
 | Move a character | drag it | — | — | — |

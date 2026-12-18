@@ -51,7 +51,9 @@ function freshSpot(id: string): PanelSpot {
     x: Math.max(12, window.innerWidth - 380),
     y: 96,
     w: 320,
-    h: id === 'tools' ? MIN_PANEL.h : 460
+    // The tools are five pictures to a row and two rows of them: the panel opens
+    // as tall as that, and the maker resizes it like any other.
+    h: id === 'tools' ? MIN_PANEL.h + 38 : 460
   }
 }
 

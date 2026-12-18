@@ -36,13 +36,15 @@ function buttons(): Tool[] {
 }
 
 describe('the tools of the palette', () => {
-  it('is five buttons, in the order the shortcuts follow', () => {
+  it('is seven buttons: the five that were there, then the two new ones', () => {
     expect(buttons().map((one) => /data-tool="([a-z]+)"/.exec(one.tag)?.[1])).toEqual([
       'brush',
       'fill',
       'zone',
       'erase',
-      'select'
+      'select',
+      'line',
+      'pick'
     ])
   })
 
@@ -60,7 +62,7 @@ describe('the tools of the palette', () => {
     }
   })
 
-  it('fits the five of them on one row of the column', () => {
+  it('fits them in the column, five to a row', () => {
     const style = readFileSync(join(here, 'src/renderer/src/style.css'), 'utf8')
     const start = style.indexOf('.tools {')
     expect(start).toBeGreaterThan(-1)

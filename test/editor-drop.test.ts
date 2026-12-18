@@ -15,14 +15,16 @@ interface Recorded {
   ended: number
   changed: number
   dropped: string[]
+  picked: string[]
 }
 
 function makeHost(project: Project, tool: Tool, picked: number): { host: EditorHost; calls: Recorded } {
-  const calls: Recorded = { placed: [], began: 0, ended: 0, changed: 0, dropped: [] }
+  const calls: Recorded = { placed: [], began: 0, ended: 0, changed: 0, dropped: [], picked: [] }
   const host: EditorHost = {
     project: () => project,
     tool: () => tool,
     pickedTile: () => picked,
+    pickGroundAt: (cell) => calls.picked.push(`${cell.col},${cell.row}`),
     pickedKind: () => 'farmer',
     pickedBuilding: () => null,
     stampAt: () => {},
@@ -96,5 +98,31 @@ describe('a thing let go on the map', () => {
     expect(cell.col).toBeGreaterThan(1000)
     expect(calls.placed).toEqual([])
     expect(calls.began).toBe(0)
+  })
+})
+
+// The two tools that came later: the picker and the line. Both are the same press
+// the drop makes, so the same harness holds them.
+describe('the picker and the line', () => {
+  it('takes the ground of the cell as the brush, and paints nothing', () => {
+    const project = createEmptyProject()
+    const { host, calls } = makeHost(project, 'pick', 9)
+    const editor = makeEditor(host)
+
+    editor.dropAt(24, 40)
+    expect(calls.picked).toEqual(['1,2'])
+    expect(calls.began).toBe(0)
+    expect(tileAt(here(project).map, 1, 2)).toBe(0)
+  })
+
+  it('opens and closes one stroke when the line is a single cell', () => {
+    const project = createEmptyProject()
+    const { host, calls } = makeHost(project, 'line', 3)
+    const editor = makeEditor(host)
+
+    editor.dropAt(48, 24)
+    expect(calls.began).toBe(1)
+    expect(calls.ended).toBe(1)
+    expect(tileAt(here(project).map, 3, 1)).toBe(3)
   })
 })

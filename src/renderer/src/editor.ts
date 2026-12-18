@@ -29,8 +29,19 @@ import { gateHolds, type Gate } from '../../shared/game'
 import { boxOf, type Box } from '../../shared/region'
 import { chairUnder, drawCharacterSprite } from '../../shared/render'
 import { decodeDrag, DRAG_TYPE, type PaletteDrag } from '../../shared/drag'
+import { beginLine, lineTo, type LineStroke } from '../../shared/stroke'
 
-export type Tool = 'brush' | 'fill' | 'character' | 'portal' | 'zone' | 'stamp' | 'erase' | 'select'
+export type Tool =
+  | 'brush'
+  | 'fill'
+  | 'character'
+  | 'portal'
+  | 'zone'
+  | 'stamp'
+  | 'erase'
+  | 'select'
+  | 'pick'
+  | 'line'
 
 /** Everything the canvas needs to ask the rest of the app. */
 export interface EditorHost {
@@ -38,6 +49,9 @@ export interface EditorHost {
   tool(): Tool
   /** The ground currently picked in the palette. */
   pickedTile(): number
+  /** Takes the ground of a cell as the brush: the picker of the tools, and a
+   *  maker who wants the stone of the road they are looking at. */
+  pickGroundAt(cell: { col: number; row: number }): void
   /** The character currently picked in the palette. */
   pickedKind(): CharacterKind
   /** The building the stamp tool is going to put down, or null. */
@@ -89,7 +103,15 @@ export class MapEditor {
   private offsetX = 0
   private offsetY = 0
   private hover: Cell | null = null
-  private dragging: 'paint' | 'pan' | 'character' | 'zone' | 'pinch' | 'select' | null = null
+  private dragging:
+    | 'paint'
+    | 'pan'
+    | 'character'
+    | 'zone'
+    | 'pinch'
+    | 'select'
+    | 'line'
+    | null = null
   /** The two corners of the selection in hand: the block copy and paste works on. */
   private selectionFrom: Cell | null = null
   private selectionTo: Cell | null = null
@@ -99,6 +121,8 @@ export class MapEditor {
   private draggingId: string | null = null
   private paintValue = 0
   private lastPainted: Cell | null = null
+  /** The line being drawn, when the line tool is the one in hand. */
+  private line: LineStroke | null = null
   private panStart = { x: 0, y: 0, offsetX: 0, offsetY: 0 }
   /** The fingers on the canvas, so that two of them can zoom where a wheel cannot. */
   private touches = new Map<number, { x: number; y: number }>()
@@ -559,7 +583,9 @@ export class MapEditor {
   dropAt(clientX: number, clientY: number): Cell {
     const cell = this.cellAt(clientX, clientY)
     this.press(cell, { button: 0, clientX, clientY })
-    if (this.dragging === 'paint' || this.dragging === 'character') this.host.end()
+    if (this.dragging === 'paint' || this.dragging === 'character' || this.dragging === 'line') {
+      this.host.end()
+    }
     this.dragging = null
     this.draggingId = null
     this.lastPainted = null
@@ -676,6 +702,27 @@ export class MapEditor {
       return
     }
 
+    // The picker takes the ground of the cell under the pointer as the brush, and
+    // nothing else: the character standing there is not what was asked for.
+    if (this.host.tool() === 'pick') {
+      if (event.button !== 0) return
+      this.host.pickGroundAt(cell)
+      return
+    }
+
+    // The line tool: one straight stroke of the current ground, chosen by dragging
+    // and painted while it is chosen.
+    if (this.host.tool() === 'line') {
+      if (event.button !== 0) return
+      this.paintValue = this.host.pickedTile()
+      this.line = beginLine(cell, this.paintValue)
+      this.host.begin()
+      this.dragging = 'line'
+      lineTo(here(project).map, this.line, cell)
+      this.host.changed()
+      return
+    }
+
     // Right button on a character: its own commands. On anything else: back to
     // grass, the lazy eraser.
     if (event.button === 2) {
@@ -766,6 +813,12 @@ export class MapEditor {
       return
     }
 
+    if (this.dragging === 'line' && this.line) {
+      lineTo(here(project).map, this.line, this.hover)
+      this.host.changed()
+      return
+    }
+
     if (this.dragging === 'zone' && this.zoneFrom) {
       if (inMap(here(project).map, this.hover.col, this.hover.row)) {
         this.zoneTo = { col: this.hover.col, row: this.hover.row }
@@ -808,9 +861,10 @@ export class MapEditor {
       if (this.touches.size < 2) this.dragging = null
       return
     }
-    if (this.dragging === 'paint' || this.dragging === 'character') {
+    if (this.dragging === 'paint' || this.dragging === 'character' || this.dragging === 'line') {
       this.host.end()
     }
+    this.line = null
     if (this.dragging === 'zone' && this.zoneFrom) {
       const from = this.zoneFrom
       const to = this.zoneTo ?? from
@@ -842,7 +896,10 @@ export class MapEditor {
    * the undo step is not left open.
    */
   private beginPinch(): void {
-    if (this.dragging === 'paint' || this.dragging === 'character') this.host.end()
+    if (this.dragging === 'paint' || this.dragging === 'character' || this.dragging === 'line') {
+      this.host.end()
+      this.line = null
+    }
     const points = [...this.touches.values()]
     if (points.length < 2) return
     const [a, b] = points

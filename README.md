@@ -177,6 +177,14 @@ question: does a person who has never read anything get there on their own?
       theme with another one's ten colours — the same promise, kept where a theme is
       added.
 
+**The tools of the palette**
+
+- [x] Two more pictures beside the five: **Line** paints a straight stroke of the
+      picked ground while it is chosen — a road, a wall of rock, a row of railing in
+      one press — and **Pick** takes the ground of a cell as the brush, so the stone
+      of a road you like is one click away. `shared/stroke.ts` holds the line, so a
+      drag that changes its mind takes back what it drew instead of leaving a trail.
+
 **The picture of the game**
 
 - [x] The hearts in a bar of their own: one tile at the top of the window, painted

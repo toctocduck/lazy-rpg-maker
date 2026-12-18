@@ -341,6 +341,7 @@
     <entry key="Drag to make the palette wider or narrower" where="the page of the window"></entry>
     <entry key="Drag to make this pattern longer or shorter" where="the window of the workshop"></entry>
     <entry key="Drag to paint" where="the page of the window"></entry>
+    <entry key="Draw a line of the picked ground (L)" where="the page of the window"></entry>
     <entry key="Drawing included" where="the window of the workshop"></entry>
     <entry key="Drawings ready" where="the window of the workshop"></entry>
     <entry key="Drive" where="the window of the workshop"></entry>
@@ -1039,6 +1040,7 @@
     <entry key="Symbol" where="the window of the workshop"></entry>
     <entry key="System" where="the window of the workshop"></entry>
     <entry key="Take it off this shelf" where="the window of the workshop"></entry>
+    <entry key="Take the ground of a cell (I)" where="the page of the window"></entry>
     <entry key="Take this one and the ones after it back" where="the window of the workshop"></entry>
     <entry key="Take this one back" where="the window of the workshop"></entry>
     <entry key="Take this panel out, and drag it where you want it" where="the window of the workshop"></entry>

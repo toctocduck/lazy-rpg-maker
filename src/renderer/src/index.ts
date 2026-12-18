@@ -5,6 +5,7 @@
 
 import {
   here,
+  tileAt,
   placeById,
   nameOf,
   CHARACTERS,
@@ -3120,6 +3121,8 @@ function bindKeys(): void {
       else if (state.tool === 'fill') editor.fillCell(cell.col, cell.row, state.tile)
       // The eraser is a tool, so the keyboard honours it as the hand does.
       else if (state.tool === 'erase') editor.paintCell(cell.col, cell.row, GRASS)
+      // A pick with the keyboard takes the ground under the cursor, as a click does.
+      else if (state.tool === 'pick') handlers.pickTile(tileAt(here(state.project).map, cell.col, cell.row))
       else editor.paintCell(cell.col, cell.row, state.tile)
       return
     }
@@ -3167,6 +3170,8 @@ function bindKeys(): void {
     else if (event.key === 'Delete' || event.key === 'Backspace') handlers.removeSelected()
     else if (event.key === 'p' || event.key === 'P') handlers.pickPortal(state.portalKind)
     else if (event.key === 'z' || event.key === 'Z') handlers.setTool('zone')
+    else if (event.key === 'l' || event.key === 'L') handlers.setTool('line')
+    else if (event.key === 'i' || event.key === 'I') handlers.setTool('pick')
     else if (event.key === 'e' || event.key === 'E') handlers.setTool('erase')
     else if (event.key === 'm' || event.key === 'M') handlers.setTool('select')
     else if (event.key === 'Escape') {
@@ -3473,6 +3478,9 @@ async function boot(): Promise<void> {
     project: () => state.project,
     tool: () => state.tool,
     pickedTile: () => state.tile,
+    // The picker of the tools: the ground of the cell becomes the brush, and the
+    // palette follows it, so what is painted next is what was just pointed at.
+    pickGroundAt: (cell) => handlers.pickTile(tileAt(here(state.project).map, cell.col, cell.row)),
     pickedKind: () => state.kind,
     pickedSheet: () => state.sheet,
     pickedBuilding: () => state.building,
