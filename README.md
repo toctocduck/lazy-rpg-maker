@@ -230,6 +230,14 @@ question: does a person who has never read anything get there on their own?
 
 **The checks**
 
+- [ ] The four finishes of the screen want a pass of their own. Today each one
+      quantises every pixel to the inks of a portable with an ordered dither and
+      no eye for what a pixel belongs to, so the outline of a sprite can take an
+      ink of the grass behind it and a red roof can come out the colour of the
+      wall under it. A finish has to keep the shape: dither inside a band, never
+      across an edge, and let the ink of a thing be the ink of that thing. Until
+      then a game is played with `finish: 'none'`, which is what the grey of a
+      noir and the rain already assume.
 - [ ] A check for the finish of the screen (GBC, Game Boy, SNES, GBA) that says when
       two things on the map have become the same colour, with a **Fix it** that
       changes the finish or clears the cell.
