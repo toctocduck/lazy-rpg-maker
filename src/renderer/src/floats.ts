@@ -42,14 +42,16 @@ let bootSpots: Record<string, PanelSpot> = {}
 /** The elements already wired, so a rebuild wires a shelf only once. */
 const wired = new Set<HTMLElement>()
 
-/** A panel taken out lands here the first time: at the right of the map, clear of the card. */
-function freshSpot(): PanelSpot {
+/** A panel taken out lands here the first time: at the right of the map, clear of
+ *  the card. One row of five pictures is not a column of grounds, so the tools ask
+ *  for a window as short as they are, and the shelves for one a list fits in. */
+function freshSpot(id: string): PanelSpot {
   return {
     docked: false,
     x: Math.max(12, window.innerWidth - 380),
     y: 96,
     w: 320,
-    h: 460
+    h: id === 'tools' ? MIN_PANEL.h : 460
   }
 }
 
@@ -128,7 +130,7 @@ function detach(entry: FloatEntry): void {
   // The first time out, the spot is the one the window suggests; after that it is
   // where the maker left it, and a panel that keeps coming back elsewhere is a
   // panel somebody has to move twice.
-  if (entry.spot.docked) entry.spot = freshSpot()
+  if (entry.spot.docked) entry.spot = freshSpot(entry.id)
   place(entry)
   wrapBody(entry)
   if (!entry.grip) {
@@ -336,9 +338,13 @@ export function wireFloats(spots: Record<string, PanelSpot>, told: FloatHandlers
 
 /**
  * Takes every panel of the column out at once: the layout of the desk, not a pin.
- * They land as a mosaic over the map — two columns, as many rows as there are
- * panels to hold — instead of all on the same spot, which would hide all but one.
- * A strip of the map is left at the bottom, so the desk still shows what it edits.
+ * They land as a mosaic over the map — two columns, filled down one and then the
+ * other — instead of all on the same spot, which would hide all but one. A strip
+ * of the map is left at the bottom, so the desk still shows what it edits.
+ *
+ * A column shares its height by what its panels hold, not by how many they are:
+ * a row of five pictures and a wall of grounds do not want the same window, and
+ * an even share would leave a hand's width of nothing under the pictures.
  */
 export function openAllPanels(): void {
   const out = entries.filter((entry) => entry.group.dataset.panel && !entry.group.classList.contains('floating'))
@@ -355,20 +361,32 @@ export function openAllPanels(): void {
   // thing it edits.
   const kept = 96
   const cols = box.width > 760 ? 2 : 1
-  const rows = Math.ceil(out.length / cols)
   const w = Math.round(Math.min(MAX_PANEL.w, 400, (box.width - gap * (cols + 1)) / cols))
   const room = box.top + box.height - top
-  const h = Math.round(Math.min(DEFAULT_PANEL.h, (room - kept - gap * (rows + 1)) / rows))
   const left = Math.round(box.left + Math.max(gap, (box.width - (cols * w + (cols - 1) * gap)) / 2))
-  out.forEach((entry, index) => {
-    entry.spot = {
-      docked: false,
-      x: left + (index % cols) * (w + gap),
-      y: Math.round(top + gap + Math.floor(index / cols) * (h + gap)),
-      w,
-      h
-    }
-    place(entry)
+  const columns: FloatEntry[][] = Array.from({ length: cols }, () => [])
+  out.forEach((entry, index) => columns[index % cols].push(entry))
+  columns.forEach((column, c) => {
+    if (!column.length) return
+    // How tall a panel wants to be, the row of tools being the one that says so.
+    const want = (entry: FloatEntry): number => (entry.id === 'tools' ? 0.38 : 1)
+    const wanted = column.reduce((sum, entry) => sum + want(entry), 0)
+    const available = room - kept - gap * (column.length + 1)
+    const total = Math.min(DEFAULT_PANEL.h * column.length, Math.max(0, available))
+    let y = Math.round(top + gap)
+    let used = 0
+    column.forEach((entry, index) => {
+      // The last one takes what is left, so a column ends on the same line
+      // whatever the rounding did on the way down.
+      const h =
+        index === column.length - 1
+          ? Math.max(MIN_PANEL.h, total - used)
+          : Math.max(MIN_PANEL.h, Math.round((total * want(entry)) / wanted))
+      entry.spot = { docked: false, x: left + c * (w + gap), y, w, h }
+      place(entry)
+      y += h + gap
+      used += h
+    })
   })
 }
 

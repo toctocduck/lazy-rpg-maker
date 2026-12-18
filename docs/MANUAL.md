@@ -1669,11 +1669,14 @@ pin is for.
 
 **Panels** takes the four groups out of the column at once and lays them over the
 map as a mosaic of windows, two columns, with a strip of map left uncovered at the
-bottom, and the bar with the scene's name clear above them. Each one is dragged by
-its title and resized by its corner, like the single panel of a pin; where you
-leave them is remembered, and the window opens on them again there. The pins are
-not in the headings on this desk: a window has no column to go back to, and the
-way back to a column is this very line of the Preferences.
+bottom, and the bar with the scene's name clear above them. A column shares its
+height by what its windows hold, so the Tools panel is the short row it is and the
+grounds take the rest; an even share would leave a hand's width of nothing under
+five pictures. Each window is dragged by its title and resized by its corner, like
+the single panel of a pin; where you leave them is remembered, and the window
+opens on them again there. The pins are not in the headings on this desk: a window
+has no column to go back to, and the way back to a column is this very line of the
+Preferences.
 
 ![The desk in the Panels layout: four windows over the map](../screenshots/desk-panels.png)
 

@@ -133,6 +133,20 @@ describe('a panel taken out of the column', () => {
     expect(tools!.classList.contains('floating')).toBe(false)
     expect(tools!.parentElement?.classList.contains('palette')).toBe(true)
   })
+
+  // Five pictures in a row are not a column of grounds: a window the height of a
+  // shelf is a window of empty space, and a pin that opens one is a pin a person
+  // has to resize before they can use it.
+  it('opens the row of tools in a short window, and a shelf in a tall one', () => {
+    wireFloats({}, { remember: () => {} })
+    document.querySelector<HTMLButtonElement>('.pin[data-pin="tools"]')!.click()
+    document.querySelector<HTMLButtonElement>('.pin[data-pin="paint"]')!.click()
+    const heightOf = (id: string): number => Number.parseInt(floatOf(id)!.style.height, 10)
+    expect(heightOf('tools')).toBeLessThan(200)
+    expect(heightOf('paint')).toBeGreaterThan(300)
+    // Neither is smaller than a hand can hold, whatever the rule becomes.
+    expect(heightOf('tools')).toBeGreaterThanOrEqual(MIN_PANEL.h)
+  })
 })
 
 describe('a single shelf taken out on its own', () => {
@@ -236,5 +250,49 @@ describe('the desk laid out as a whole', () => {
     expect(tools.classList.contains('floating')).toBe(false)
     expect(paint.parentElement?.classList.contains('palette')).toBe(true)
     expect(floatingIds()).toEqual([])
+  })
+
+  // A mosaic of four windows of the same size put a row of five pictures in a
+  // window as tall as a wall of grounds. The share each one gets follows what it
+  // holds, and no window is laid on top of another to pay for it.
+  it('shares the mosaic by what a panel holds, not by how many there are', () => {
+    document.body.innerHTML = `
+      <section class="body" data-view="scene">
+        <aside class="palette">
+          <div class="group" data-panel="paint"><h2>Paint</h2><div id="tiles"></div></div>
+          <div class="group" data-panel="tools"><h2>Tools</h2><div class="tools"></div></div>
+          <div class="group" data-panel="assets"><h2>Assets</h2></div>
+          <div class="group" data-panel="portals"><h2>Portals</h2></div>
+        </aside>
+        <main id="map"></main>
+      </section>
+    `
+    const map = document.getElementById('map')!
+    map.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 700 }) as DOMRect
+    wireFloats({}, { remember: () => {} })
+    openAllPanels()
+
+    const spotOf = (id: string): { top: number; left: number; height: number } => {
+      const style = floatOf(id)!.style
+      return {
+        top: Number.parseInt(style.top, 10),
+        left: Number.parseInt(style.left, 10),
+        height: Number.parseInt(style.height, 10)
+      }
+    }
+    const paint = spotOf('paint')
+    const assets = spotOf('assets')
+    const tools = spotOf('tools')
+    const portals = spotOf('portals')
+
+    expect(tools.height).toBeLessThan(paint.height)
+    // Down a column, and never over the window above it.
+    expect(assets.left).toBe(paint.left)
+    expect(assets.top).toBeGreaterThanOrEqual(paint.top + paint.height)
+    expect(portals.left).toBe(tools.left)
+    expect(portals.top).toBeGreaterThanOrEqual(tools.top + tools.height)
+    // The two columns share the same top, and the map keeps its strip below.
+    expect(tools.top).toBe(paint.top)
+    expect(paint.top + paint.height + assets.height).toBeLessThanOrEqual(700 - 96)
   })
 })
