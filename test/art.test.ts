@@ -80,12 +80,14 @@ type PortalImage = (
 
 let characterImage: CharacterImage
 let portalImage: PortalImage
+let seatLine: number
 
 beforeAll(async () => {
   installRecordingCanvas()
   const art = await import('../src/shared/art')
   characterImage = art.characterImage as unknown as CharacterImage
   portalImage = art.portalImage as unknown as PortalImage
+  seatLine = art.SEAT_LINE
 })
 
 /** The key of a box in one list, and the key the mirrored box takes in the other. */
@@ -163,6 +165,32 @@ describe('the way out of the picture', () => {
     expect(portalImage('edge', 0, 'up')).toBe(portalImage('edge', 0, 'up'))
     // A door is the same drawing whichever way it is walked through.
     expect(portalImage('door', 0, 'up')).toBe(portalImage('door', 0, 'left'))
+  })
+})
+
+describe('a chair, in the four ways it can be turned', () => {
+  // A chair is the one piece of furniture with a facing, because somebody sits on
+  // it: the direction of the chair is the way the sitter looks, so the four views
+  // are three drawings and a mirror.
+  it('is drawn three times, and the right-hand view is the mirror of the left', () => {
+    const down = census(characterImage('chair', 'down').ops, false).join('|')
+    const up = census(characterImage('chair', 'up').ops, false).join('|')
+    const left = census(characterImage('chair', 'left').ops, false).join('|')
+    expect(new Set([down, up, left]).size).toBe(3)
+    const right = census(characterImage('chair', 'right').ops, false)
+    expect(right).toEqual(census(characterImage('chair', 'left').ops, true))
+    expect(right.join('|')).not.toBe(left)
+  })
+
+  it('keeps the seat at the line the sitter is cut at, in every view', () => {
+    // A chair with nothing at the seat line is a chair nobody sits on: some wood
+    // of every view has to cross it, which is where the legs of the sitter stop.
+    for (const direction of ['down', 'up', 'left'] as const) {
+      const crosses = characterImage('chair', direction).ops.some(
+        (op) => op.y < seatLine && op.y + op.h >= seatLine
+      )
+      expect(crosses, direction).toBe(true)
+    }
   })
 })
 

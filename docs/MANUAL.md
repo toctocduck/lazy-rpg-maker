@@ -463,6 +463,7 @@ because a field that does nothing is a lie.
 | **Combat sprite** | the sheet the fight draws, when the chosen mechanic asks for one |
 | **Write the conversation** | the branching dialogue; the button says *The conversation* once one exists |
 | **How this one looks** | the doll (see [Dolls](#22-dolls-the-hero-the-player-makes)) |
+| **Looks towards** | which of the four sides it faces: a person, an animal, a vehicle — and a chair |
 
 **When the hero comes up to it** is the meeting a maker writes: a scene that plays
 the first time the hero speaks to this person — the mage who was waiting for you,
@@ -483,6 +484,22 @@ scene that does not list them still shows the same person walking in, with the
 same look, the same walk and the same bag. It follows that no two people in a
 world answer to the same name, in two different scenes either: an errand, the cast
 of a cutscene and a save all name somebody without saying which scene they meant.
+
+### 7.1.1 A person on a chair
+
+A chair is the one piece of furniture with a facing, because somebody sits on it.
+Its **Looks towards** is the way the person who sits in it looks, so the chair is
+drawn in the four views: facing the room with its back to the wall, seen from
+behind, and in profile with the backrest on one side (`art.ts` draws three of the
+four and mirrors the last, like every other character).
+
+Put somebody on a cell that already holds a chair and they sit down: the chair
+decides which way they face, the legs are cut away at the seat — a chair with a
+pair of standing legs in it is a person standing in a chair — and the body is
+drawn after the chair, so the back of it is behind their shoulders. Nothing else
+has to be done: it is the same press that places them, and moving them off the
+chair stands them up again. Furniture does not sit on furniture, and a vehicle is
+not a sitter.
 
 ### 7.2 Where a thing may walk
 

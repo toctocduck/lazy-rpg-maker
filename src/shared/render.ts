@@ -4,6 +4,7 @@
 import {
   here,
   FEET_IN_CELL,
+  KIND_CATEGORY,
   JOURNAL_STATE_NAMES,
   PHASE_NAMES,
   QUEST_KINDS,
@@ -81,6 +82,7 @@ import {
   drawFeetShadow,
   ART_TILE,
   CHARACTER_HEIGHT,
+  SEAT_LINE,
   PORTAL_FRAMES,
   characterImage,
   emoteImage,
@@ -707,8 +709,47 @@ interface Standing {
   offsetX: number
   offsetY: number
   sortY: number
+  /**
+   * Set when the character is sitting on a seat: the line of the sprite the body
+   * is cut at, because the legs of somebody on a chair are behind the seat.
+   */
+  seat?: number
   /** The greens of the moment, for whatever is drawn with leaves. */
   season?: Season
+}
+
+/**
+ * What a person can sit on. A chair is the only seat the palette has, and the art
+ * of it is drawn in the four directions for this: the sitter takes the facing of
+ * the chair, so a chair facing the room holds somebody looking at the player.
+ */
+const SEATS: CharacterKind[] = ['chair']
+
+/** The seat under a cell of the scene, if there is one. */
+function seatAt(characters: Character[], col: number, row: number): Character | null {
+  for (const one of characters) {
+    if (!SEATS.includes(one.kind)) continue
+    if (Math.floor(one.x) === col && Math.floor(one.y) === row) return one
+  }
+  return null
+}
+
+/**
+ * The chair a character of that kind would be sitting on, standing on this cell.
+ *
+ * The rule is one rule and it lives here, because the desk and the game both draw
+ * the scene: a person left standing in a chair on the map and sitting in the game
+ * would be two pictures of one world. Only a character sits — a table on a chair
+ * is a mistake, not a guest — and the seat decides which way the sitter looks.
+ */
+export function chairUnder(
+  characters: Character[],
+  kind: CharacterKind,
+  col: number,
+  row: number
+): Character | null {
+  if (KIND_CATEGORY[kind] !== 'character') return null
+  return seatAt(characters, col, row)
 }
 
 /** The hero blinks while untouchable, so a blow that did not land is seen. */
@@ -779,17 +820,24 @@ function drawCharacters(
     const back = foe && foe.shove > 0 ? Math.sin((foe.shove / SHOVE_SECONDS) * Math.PI) * 4 : 0
     const shoveX = direction === 'left' ? back : direction === 'right' ? -back : 0
     const shoveY = direction === 'up' ? back : direction === 'down' ? -back : 0
+    // A chair under the feet of somebody who can sit: the chair decides which way
+    // they look, the legs go behind the seat, and the sitter is drawn after it.
+    const chair = chairUnder(characters, character.kind, Math.floor(cellX), Math.floor(cellY))
+    const sits = chair !== null
     const entry: Standing = {
       character: look,
       x: baseX * TILE_SIZE,
       y: baseY * TILE_SIZE,
-      direction,
-      step,
+      direction: sits ? chair.direction : direction,
+      step: sits ? 0 : step,
       opacity: isHero ? heroOpacity(state) : actor.opacity,
       scale: isHero ? 1 : actor.scale,
       offsetX: isHero ? 0 : actor.offsetX + shoveX,
       offsetY: isHero ? -seat : actor.offsetY + shoveY,
-      sortY: baseY * TILE_SIZE + (isHero ? 0 : actor.offsetY),
+      // Half a pixel more than the chair: on the same cell, the one drawn later
+      // is the one in front, and the person is in front of the chair's back.
+      sortY: baseY * TILE_SIZE + (isHero ? 0 : actor.offsetY) + (sits ? 0.5 : 0),
+      seat: sits ? SEAT_LINE : undefined,
       season
     }
     standing.push(entry)
@@ -859,17 +907,44 @@ function drawCharacters(
       }
       continue
     }
-    drawCharacterSprite(ctx, project, item.character, {
-      direction: item.direction,
-      step: item.step,
-      x: item.x,
-      y: item.y,
-      opacity: item.opacity,
-      scale: item.scale,
-      offsetX: item.offsetX,
-      offsetY: item.offsetY,
-      shadow: !(mount && item.character.id === state.heroId)
-    })
+    // A person on a chair is cut at the seat: everything below it is the chair's,
+    // and a standing pair of legs in front of a chair is a person standing in it.
+    // The shadow goes with the legs, because they are not on the floor.
+    if (item.seat !== undefined) {
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(
+        Math.round(item.x + item.offsetX) - ART_TILE,
+        Math.round(item.y + item.offsetY) - CHARACTER_HEIGHT,
+        ART_TILE * 2,
+        item.seat
+      )
+      ctx.clip()
+      drawCharacterSprite(ctx, project, item.character, {
+        direction: item.direction,
+        step: item.step,
+        x: item.x,
+        y: item.y,
+        opacity: item.opacity,
+        scale: item.scale,
+        offsetX: item.offsetX,
+        offsetY: item.offsetY,
+        shadow: false
+      })
+      ctx.restore()
+    } else {
+      drawCharacterSprite(ctx, project, item.character, {
+        direction: item.direction,
+        step: item.step,
+        x: item.x,
+        y: item.y,
+        opacity: item.opacity,
+        scale: item.scale,
+        offsetX: item.offsetX,
+        offsetY: item.offsetY,
+        shadow: !(mount && item.character.id === state.heroId)
+      })
+    }
     if (emote && emote.characterId === item.character.id) {
       drawEmote(ctx, emote, item.x + item.offsetX, item.y + item.offsetY)
     }

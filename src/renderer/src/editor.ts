@@ -23,11 +23,11 @@ import {
   type CharacterKind,
   type Project
 } from '../../shared/doc'
-import { portalImage, tileImage, tileVariantAt } from '../../shared/art'
+import { ART_TILE, CHARACTER_HEIGHT, SEAT_LINE, portalImage, tileImage, tileVariantAt } from '../../shared/art'
 import { canStamp, doorOffset, findBuilding } from '../../shared/buildings'
 import { gateHolds, type Gate } from '../../shared/game'
 import { boxOf, type Box } from '../../shared/region'
-import { drawCharacterSprite } from '../../shared/render'
+import { chairUnder, drawCharacterSprite } from '../../shared/render'
 import { decodeDrag, DRAG_TYPE, type PaletteDrag } from '../../shared/drag'
 
 export type Tool = 'brush' | 'fill' | 'character' | 'portal' | 'zone' | 'stamp' | 'erase' | 'select'
@@ -303,13 +303,31 @@ export class MapEditor {
     for (const flag of project.flags) opening.flags[flag.id] = flag.start
     for (const character of ordered) {
       const visible = gateHolds(opening, character.visibleIf)
+      // A person on a chair is drawn sitting here too: the desk shows the game,
+      // and two pictures of one scene is how a maker stops trusting either.
+      const chair = chairUnder(here(project).characters, character.kind, character.x, character.y)
       ctx.save()
       if (!visible) ctx.globalAlpha = 0.35
-      drawCharacterSprite(ctx, project, character, {
-        direction: character.direction,
-        step: isAnimated(character.kind) ? this.anim % 2 : 0,
+      const feet = {
         x: (character.x + 0.5) * TILE_SIZE,
         y: (character.y + FEET_IN_CELL) * TILE_SIZE
+      }
+      if (chair) {
+        ctx.beginPath()
+        ctx.rect(
+          Math.round(feet.x) - ART_TILE,
+          Math.round(feet.y) - CHARACTER_HEIGHT,
+          ART_TILE * 2,
+          SEAT_LINE
+        )
+        ctx.clip()
+      }
+      drawCharacterSprite(ctx, project, character, {
+        direction: chair ? chair.direction : character.direction,
+        step: isAnimated(character.kind) ? this.anim % 2 : 0,
+        x: feet.x,
+        y: feet.y,
+        shadow: !chair
       })
       ctx.restore()
       if (visible) continue

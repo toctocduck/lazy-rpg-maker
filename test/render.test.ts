@@ -45,6 +45,8 @@ interface Box {
   h: number
   /** The ink it was painted with: a heart is found by its red. */
   colour?: string
+  /** How many cuts were in force: one is the map, two is a body cut again. */
+  clip?: number
 }
 
 interface Mark {
@@ -150,7 +152,7 @@ function draft(width = 0, height = 0): { canvas: Draft; sheet: Sheet } {
             : rest.slice(4)
       // What is drawn inside the clip is the world, cropped by the frame: kept
       // apart, because a box outside the frame says nothing about the picture.
-      if (clipped) sheet.world.push(at(x, y, w, h))
+      if (clipped) sheet.world.push({ ...at(x, y, w, h), clip: clipped })
       else sheet.images.push(at(x, y, w, h))
     },
     getImageData: (_x: number, _y: number, w: number, h: number) => ({
@@ -744,5 +746,82 @@ describe('the edge of the map', () => {
     const inside = painted(door(5, 5))
     const outside = painted(door(10, 5))
     expect(outside.length).toBe(inside.length - 1)
+  })
+})
+
+describe('a person on a chair', () => {
+  /** A room of ten by eight with a chair and one cat, placed by the test. */
+  function roomWith(open: (project: Project) => void): Box[] {
+    const { project, state } = world()
+    const place = here(project)
+    const cat = place.characters.find((one) => one.kind === 'cat')
+    const spare = cat ? { ...cat, id: 'spare', name: 'Spare' } : null
+    place.map = resizeMap(place.map, 10, 8)
+    place.characters = place.characters.filter((one) => one.kind === 'hero')
+    place.portals = []
+    const hero = place.characters[0]
+    hero.x = 6
+    hero.y = 6
+    state.hero = { ...state.hero, x: 6, y: 6 }
+    const chair = { ...(spare as Character), id: 'seat', kind: 'chair' as const, x: 3, y: 3 }
+    chair.direction = 'left'
+    place.characters.push(chair)
+    // The one who may sit, somewhere of its own until the test says otherwise.
+    if (spare) {
+      spare.x = 1
+      spare.y = 7
+      place.characters.push(spare)
+    }
+    open(project)
+    const options = { cols: FRAME_COLS, rows: FRAME_ROWS, scale: 1, now: 0 }
+    const { canvas, sheet } = draft(sceneWidth(options), sceneHeight(options))
+    drawScene(canvas.getContext(), project, state, options)
+    return sheet.world
+  }
+
+  /** The pictures of one cell: a chair and a sitter share a box, nobody else does. */
+  function picturesPerCell(pictures: Box[]): Box[][] {
+    const cells = new Map<string, Box[]>()
+    for (const box of pictures) {
+      if (box.w !== 16 || box.h !== 24) continue
+      const key = `${box.x},${box.y}`
+      const list = cells.get(key) ?? []
+      list.push(box)
+      cells.set(key, list)
+    }
+    return [...cells.values()]
+  }
+
+  // The chair and the sitter are two pictures of the same size on the same cell:
+  // what tells them apart is the order, and that only the sitter is cut again.
+  it('is drawn after the chair, and cut at the seat', () => {
+    const cells = picturesPerCell(
+      roomWith((project) => {
+        const spare = here(project).characters.find((one) => one.id === 'spare')!
+        spare.x = 3
+        spare.y = 3
+        spare.direction = 'up'
+      })
+    )
+    const together = cells.filter((cell) => cell.length === 2)
+    expect(together.length).toBe(1)
+    // The chair first, under the cuts of the frame and of the map; then the person,
+    // whose body is cut once more at the seat.
+    const [chair, sitter] = together[0]
+    expect(sitter.clip).toBe((chair.clip ?? 0) + 1)
+  })
+
+  it('stands beside the chair like anybody else when the cell is not the seat', () => {
+    const cells = picturesPerCell(
+      roomWith((project) => {
+        const spare = here(project).characters.find((one) => one.id === 'spare')!
+        spare.x = 4
+        spare.y = 3
+      })
+    )
+    // Nobody is cut at a seat: every picture is its own, and all of them are cut by
+    // the frame and the map and by nothing else.
+    expect(cells.length).toBe(cells.flat().length)
+    expect(new Set(cells.flat().map((box) => box.clip)).size).toBe(1)
   })
 })

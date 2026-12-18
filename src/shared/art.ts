@@ -1058,6 +1058,13 @@ function drawDecoWindow(ctx: Ctx): void {
 // --------------------------------- furniture ---------------------------------
 
 /**
+ * Where the seat of a chair is, in the pixels of a character sprite: the line the
+ * person who sits on it is cut at. Written once, because the art of the four views
+ * and the drawing of the sitter have to agree about where the seat is.
+ */
+export const SEAT_LINE = 16
+
+/**
  * Turned earth: a brown field with furrows across it, in the two browns of the
  * palette. It reads as a field from a distance and as soil up close, which is
  * what a farm needs.
@@ -1103,12 +1110,50 @@ function drawFurnBed(ctx: Ctx): void {
   rect(ctx, 2, 13, 12, 1, P.cream)
 }
 
-function drawFurnChair(ctx: Ctx): void {
+/**
+ * A chair, in the four ways it can be turned. The direction of a chair is the way
+ * the person who sits in it looks, so the back of it is on the opposite side: a
+ * chair facing down has its backrest at the top of the cell, one facing up has it
+ * at the bottom, and one facing left has it on the right. The seat is the same
+ * seat in all four — the line at `SEAT_LINE` — because the person who sits down
+ * on it is cut at that line whatever the view.
+ */
+function drawFurnChair(ctx: Ctx, direction: Direction): void {
+  if (direction === 'up') {
+    // Seen from behind: the far edge of the seat over the back of the chair, and
+    // the back itself between the sitter and us.
+    rect(ctx, 2, 21, 12, 1, P.ink)
+    rect(ctx, 4, 10, 8, 2, P.wood)
+    rect(ctx, 4, 10, 8, 1, P.woodLit)
+    rect(ctx, 3, 12, 10, 6, P.woodDark)
+    rect(ctx, 3, 12, 10, 1, P.wood)
+    rect(ctx, 3, 18, 2, 4, P.woodDark)
+    rect(ctx, 11, 18, 2, 4, P.woodDark)
+    return
+  }
+  if (direction === 'left') {
+    // In profile: the backrest on the right, the seat across the middle, the two
+    // legs where a chair has them.
+    rect(ctx, 2, 21, 12, 1, P.ink)
+    rect(ctx, 9, 5, 2, 16, P.woodDark)
+    rect(ctx, 10, 6, 2, 8, P.wood)
+    rect(ctx, 3, 13, 8, 4, P.wood)
+    rect(ctx, 3, 13, 8, 1, P.woodLit)
+    rect(ctx, 3, 16, 2, 6, P.woodDark)
+    rect(ctx, 9, 16, 2, 5, P.woodDark)
+    return
+  }
+  // Facing the room: two back posts and their rail behind the seat, the seat's
+  // front edge, two legs. A chair is known from the front by the gap under it.
   rect(ctx, 2, 21, 12, 1, P.ink)
-  rect(ctx, 3, 5, 2, 16, P.woodDark)
-  rect(ctx, 3, 13, 9, 3, P.wood)
-  rect(ctx, 10, 16, 2, 5, P.woodDark)
-  rect(ctx, 3, 13, 9, 1, P.woodLit)
+  rect(ctx, 3, 6, 10, 3, P.woodDark)
+  rect(ctx, 3, 6, 10, 1, P.wood)
+  rect(ctx, 3, 9, 2, 5, P.woodDark)
+  rect(ctx, 11, 9, 2, 5, P.woodDark)
+  rect(ctx, 3, 13, 10, 4, P.wood)
+  rect(ctx, 3, 13, 10, 1, P.woodLit)
+  rect(ctx, 3, 16, 2, 6, P.woodDark)
+  rect(ctx, 11, 16, 2, 6, P.woodDark)
 }
 
 function drawFurnCabinet(ctx: Ctx): void {
@@ -1912,7 +1957,7 @@ const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
   window: (ctx) => drawDecoWindow(ctx),
   table: (ctx) => drawFurnTable(ctx),
   bed: (ctx) => drawFurnBed(ctx),
-  chair: (ctx) => drawFurnChair(ctx),
+  chair: (ctx, direction) => drawFurnChair(ctx, direction),
   cabinet: (ctx) => drawFurnCabinet(ctx),
   tv: (ctx) => drawFurnTv(ctx),
   trainer: (ctx, direction, step) => drawOrigTrainer(ctx, direction, step),

@@ -188,6 +188,10 @@ question: does a person who has never read anything get there on their own?
       it — a scene made smaller after they were put down — is not drawn, and a
       person cannot be dropped there, so a desk that lost its size cannot leave
       furniture floating in the dark.
+- [x] A chair with four views, and the person who sits in it: the four views are
+      one picture facing the room, one seen from behind and the two profiles, and
+      the sitter takes the facing of the seat, loses the legs at the seat line and
+      is drawn after the chair, in the game and on the desk alike.
 - [x] A mountain of raw rock, which the palette could not paint: **Cliff face** is
       rock as it broke, in six faces placed by the seed, with no courses and a
       pixel of clearance from every edge of the cell; **Cliff with bones** and
