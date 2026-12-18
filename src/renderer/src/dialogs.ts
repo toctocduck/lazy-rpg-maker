@@ -124,7 +124,7 @@ import {
 } from '../../shared/art'
 import { FINISHES, finishName, type FinishId } from '../../shared/look'
 import { drawCharacterSprite, drawTextPreview } from '../../shared/render'
-import { englishOf, t } from '../../shared/i18n'
+import { englishOf, languages, t } from '../../shared/i18n'
 import {
   defaultQuestLines,
   defaultQuestName,
@@ -3013,10 +3013,25 @@ export function buildPrefs(prefs: AppPrefs, handlers: PrefsHandlers): void {
     swatch.append(dot)
   }
 
+  // The language of the window: the files in `locales/`, English first. What a
+  // language has not written yet is shown in English, so this list can only grow.
+  const language = selectOf(
+    languages().map((one) => ({ value: one.code, label: one.name })),
+    prefs.language
+  )
+  language.addEventListener('change', () => handlers.set('language', language.value))
+  language.id = 'prefs-language'
+
   body.append(
     field(t('Theme'), theme),
     swatch,
-    make('p', 'muted', t('A theme changes colours, not the layout.'))
+    make('p', 'muted', t('A theme changes colours, not the layout.')),
+    field(t('Language'), language),
+    make(
+      'p',
+      'muted',
+      t('The phrases are written in English, and a language that says nothing shows them as they are.')
+    )
   )
 }
 

@@ -78,10 +78,9 @@ import {
 import { pngSize, type SheetProblem } from '../../shared/assets'
 import { canStamp, stampBuilding } from '../../shared/buildings'
 import { importSheet } from '../../shared/sheets'
-import {
-
-  t,
-} from '../../shared/i18n'
+import { languageNow, registerLanguage, setLanguage, t } from '../../shared/i18n'
+import { catalogOf, parseLocale } from '../../shared/locales'
+import { SHIPPED_LOCALES } from '../../shared/locales-data'
 import { questRepair } from '../../shared/quest-line'
 import { History } from '../../shared/history'
 import {
@@ -285,8 +284,33 @@ function hideToast(): void {
   window.clearTimeout(toastTimer)
 }
 
+/**
+ * The languages the program brings with it: the files in `locales/`, read once.
+ * English needs no file, because English is the words the code is written in.
+ */
+function registerShippedLanguages(): void {
+  for (const one of SHIPPED_LOCALES) {
+    if (one.code === 'en') continue
+    registerLanguage(one.code, one.name, catalogOf(parseLocale(one.xml)))
+  }
+}
+
+/**
+ * Puts the chosen language on the window: the page first, then every panel that is
+ * drawn from the data, because those were written when the language was another.
+ */
+function applyLanguage(): void {
+  setLanguage(prefs.language)
+  translatePage()
+  syncPlaces()
+  syncPanels()
+  syncStatus()
+  renderCardNow()
+  syncNextSteps()
+}
+
 function translatePage(): void {
-  document.documentElement.lang = 'en'
+  document.documentElement.lang = languageNow()
   for (const node of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
     const text = node.textContent?.trim() ?? ''
     if (text) node.textContent = t(text)
@@ -2989,6 +3013,7 @@ const prefsHandlers: PrefsHandlers = {
   set(key, value) {
     prefs = { ...prefs, [key]: value }
     applyTheme()
+    if (key === 'language') applyLanguage()
     void savePrefs()
     buildPrefs(prefs, prefsHandlers)
   },
@@ -2999,6 +3024,8 @@ const prefsHandlers: PrefsHandlers = {
 
 async function boot(): Promise<void> {
   await loadPrefs()
+  registerShippedLanguages()
+  setLanguage(prefs.language)
   translatePage()
 
   state = {

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<locale code="it" name="Italiano">
+  <!-- One entry per phrase. The key is the English text: change it and the
+       translation is lost, because a phrase is found by the words it is
+       written with. Empty text means "not translated yet". -->
+  <glossary>
+    <term key="scene">la mappa che si disegna, e il luogo in cui cammina l’eroe</term>
+    <term key="cutscene">una scena di tipo Storia, Battaglia o Titolo: ciò che accade mentre il giocatore guarda</term>
+    <term key="errand">una missione: ciò che qualcuno chiede al giocatore</term>
+    <term key="chapter">un tratto di storia, con un luogo e un obiettivo</term>
+    <term key="ground">una cella di terreno: erba, acqua, tetto</term>
+    <term key="character">una persona, un animale o un oggetto fermo sulla mappa</term>
+    <term key="card">il pannello che descrive la cosa scelta, a destra</term>
+    <term key="maker">la persona che usa questo programma</term>
+    <term key="workshop">questo programma, contrapposto al gioco che produce</term>
+  </glossary>
+  <section name="editor">
+    <entry key="A maker for top-down games in the style of the Game Boy Color.">Un creatore di giochi dall’alto, nello stile del Game Boy Color.</entry>
+    <entry key="A theme changes colours, not the layout.">Un tema cambia i colori, non la disposizione.</entry>
+    <entry key="About">Informazioni</entry>
+    <entry key="Back to the scene">Torna alla scena</entry>
+    <entry key="Checks">Controlli</entry>
+    <entry key="Close">Chiudi</entry>
+    <entry key="Continue: {name}">Continua: {name}</entry>
+    <entry key="Create from template…">Crea da un modello…</entry>
+    <entry key="Delete">Elimina</entry>
+    <entry key="Export game">Esporta il gioco</entry>
+    <entry key="Find (Ctrl+K)">Cerca (Ctrl+K)</entry>
+    <entry key="Fix it">Correggi</entry>
+    <entry key="Game name">Nome del gioco</entry>
+    <entry key="Go to the cell">Vai alla cella</entry>
+    <entry key="Language">Lingua</entry>
+    <entry key="More">Altro</entry>
+    <entry key="New project">Nuovo progetto</entry>
+    <entry key="No problems found.">Nessun problema trovato.</entry>
+    <entry key="Open project…">Apri progetto…</entry>
+    <entry key="Play">Gioca</entry>
+    <entry key="Preferences">Preferenze</entry>
+    <entry key="Quests">Missioni</entry>
+    <entry key="Recent projects">Progetti recenti</entry>
+    <entry key="Redo (Ctrl+Shift+Z)">Ripeti (Ctrl+Shift+Z)</entry>
+    <entry key="Rules">Regole</entry>
+    <entry key="Save">Salva</entry>
+    <entry key="Scene">Scena</entry>
+    <entry key="The phrases are written in English, and a language that says nothing shows them as they are.">Le frasi sono scritte in inglese: una lingua che non dice nulla le mostra così come sono.</entry>
+    <entry key="Theme">Tema</entry>
+    <entry key="These belong to the editor, not to the game you are making.">Queste appartengono all’editor, non al gioco che stai facendo.</entry>
+    <entry key="Undo (Ctrl+Z)">Annulla (Ctrl+Z)</entry>
+  </section>
+  <section name="game">
+  </section>
+</locale>

@@ -23,6 +23,8 @@
     "test:five": "npm run web && node test/five-minutes.mjs",
     "test:responsive": "npm run build && node test/responsive.mjs",
     "test:cartridge": "npm run web && node test/cartridge-run.mjs",
+    "i18n:extract": "node scripts/i18n-extract.mjs",
+    "i18n:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/i18n-check.mjs",
     "test:phone": "npm run web && node test/phone-page.mjs",
     "dist:linux": "npm run icone && npm run build && electron-builder --linux",
     "dist:win": "npm run icone && npm run build && electron-builder --win",

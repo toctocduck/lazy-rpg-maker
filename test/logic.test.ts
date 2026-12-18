@@ -5172,7 +5172,11 @@ describe('the preferences of the editor', () => {
     const broken = normalizePrefs({ theme: 'not-a-theme' })
     expect(broken.theme).toBe(DEFAULT_PREFS.theme)
     const chosen = normalizePrefs({ theme: 'gruvbox' })
-    expect(chosen).toEqual({ theme: 'gruvbox', leftWidth: null })
+    expect(chosen).toEqual({ theme: 'gruvbox', language: 'en', leftWidth: null })
+    // A language is a code the program knows, or English: a file cannot
+    // leave the window with no words at all.
+    expect(normalizePrefs({ language: 'it' }).language).toBe('it')
+    expect(normalizePrefs({ language: 'xx' }).language).toBe('xx')
     // A width is a width, or it is nothing: the two ends are the ones the grip
     // uses, so a file cannot open a palette wider than the window.
     expect(normalizePrefs({ theme: 'nord', leftWidth: 260 }).leftWidth).toBe(260)
@@ -5194,7 +5198,7 @@ describe('the preferences of the editor', () => {
       kokoroVoiceM: 'bm_george',
       voiceBody: 'F'
     })
-    expect(old).toEqual({ theme: 'nord', leftWidth: null })
+    expect(old).toEqual({ theme: 'nord', language: 'en', leftWidth: null })
   })
 })
 

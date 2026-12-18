@@ -1,10 +1,9 @@
 // The preferences of the software itself: not of the project.
 //
-// A project says how a game looks; this file says how the workshop looks,
-// which colours it wears. They live in a small file in the user folder, beside
-// the automatic save, because a preference belongs to the person, not to the
-// game they are making. The workshop speaks English only, so there is no
-// language here to choose.
+// A project says how a game looks; this file says how the workshop looks, which
+// colours it wears and which language it speaks. They live in a small file in the
+// user folder, beside the automatic save, because a preference belongs to the
+// person, not to the game they are making.
 
 /** A palette for the editor. The values are colours, not code: the names are
  *  the ones the schemes go by. */
@@ -143,6 +142,12 @@ export const DEFAULT_THEME: ThemeId = 'midnight'
 export interface AppPrefs {
   theme: ThemeId
   /**
+   * What the workshop speaks, by the code of a file in `locales/`. English is the
+   * code itself and needs no file; a code nobody registered is English too, so a
+   * language that was removed cannot leave an empty window.
+   */
+  language: string
+  /**
    * How wide the palette of the map opens, in pixels, or null for the width the
    * window suggests. It is a preference and not a part of the game: a long list
    * of characters wants a wider column, and the column belongs to the workshop.
@@ -152,6 +157,7 @@ export interface AppPrefs {
 
 export const DEFAULT_PREFS: AppPrefs = {
   theme: DEFAULT_THEME,
+  language: 'en',
   leftWidth: null
 }
 
@@ -178,6 +184,7 @@ export function normalizePrefs(raw: unknown): AppPrefs {
   // what the next save of the preferences puts on the disk.
   return {
     theme,
+    language: typeof data.language === 'string' && data.language ? data.language : DEFAULT_PREFS.language,
     leftWidth: paletteWidthOf(data.leftWidth)
   }
 }
