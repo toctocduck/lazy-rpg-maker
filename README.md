@@ -95,6 +95,66 @@ No install and no internet are needed to play any of them. Saves live in the
 browser, and a save can also be written to a JSON file. See
 [docs/RETROARCH.md](docs/RETROARCH.md) for the cartridge.
 
+## To do
+
+The work that has been agreed and is not in yet, in the order it was agreed. Each
+line is one commit, or a short series of them, and each one is judged by the same
+question: does a person who has never read anything get there on their own?
+
+**The panels of the palette**
+
+- [x] A shelf of the maker's own: a group of assets kept under the hand, beside the
+      four that come with the program.
+- [x] A panel taken out of the column, dragged by its title, resized by its corner,
+      and remembered where it was left.
+- [ ] A single shelf taken out on its own (the four, the buildings, the imported
+      sprites, the shelves of one's own): today the whole group comes out at once.
+- [ ] Dragging a thing from a shelf onto the map. Pressing it and then pressing the
+      cell stays the ordinary way.
+- [ ] Three layouts to choose from in the Preferences — *Column* (today), *Panels*
+      and *Minimal* — so a person coming from another maker finds their desk.
+- [ ] The chapter of `docs/MANUAL.md` that covers all of it, with screenshots.
+
+**Sets of cutscenes**
+
+- [ ] An `emote` step: a sign over a head for a moment — `!`, `?`, `♥`, `…` — which
+      is the whole of the "the monster noticed you" of the games this one is shaped
+      after. The art does not exist yet.
+- [ ] A `fight` step: a battle in the middle of a script, which resumes when the
+      battle ends. It *adds to* the worlds that exist: talking to a foe that has no
+      script still starts the fight the way it does today.
+- [ ] A new optional field on a character: the scene that plays when the hero faces
+      it. Read as absent when missing, so nothing is migrated.
+- [ ] Five recipes made of steps, two fields each, the rest pre-filled: *Fight*,
+      *Encounter*, *Conversation*, *Arrival*, *Gift*. Reachable from a new scene, from
+      "Add a step", and from a **Make the fight** button on the character.
+
+**Themes**
+
+- [ ] Five familiar palettes, each a tint the window does not have today: *Maker MV*
+      (blue, square corners), *Millennium* (the grey of the windows of 1999), *Game
+      Boy* (four greens), *Famicom* (red on grey), *Super Famicom* (lavender).
+- [ ] The list of themes split in *Schemes* and *Familiar*, and a test that fails a
+      new theme that only copies an old one.
+
+**The checks**
+
+- [ ] A check for the finish of the screen (GBC, Game Boy, SNES, GBA) that says when
+      two things on the map have become the same colour, with a **Fix it** that
+      changes the finish or clears the cell.
+
+**Languages**
+
+- [ ] `locales/it.xml` is at 31 phrases of 1524. The page writes them (the pencil
+      beside the language in the Preferences); `npm run i18n:check -- --strict` goes
+      green the day it is complete.
+- [ ] The export does not carry the `game` section (45 phrases: "The bag is full",
+      "Gotcha!"): an HTML game, a phone game and a `.jsgame` speak English only.
+- [ ] The desktop side of the page of the texts is covered by the typecheck alone,
+      because the end-to-end test drives the web build. It wants one run by hand:
+      the pencil opens a window, Save writes `userData/locales/<code>.xml`, and
+      reopening the program finds the language there.
+
 ## Documentation
 
 | Document | What it covers |
