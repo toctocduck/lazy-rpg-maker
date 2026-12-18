@@ -133,9 +133,11 @@ question: does a person who has never read anything get there on their own?
 
 **Sets of cutscenes**
 
-- [ ] An `emote` step: a sign over a head for a moment — `!`, `?`, `♥`, `…` — which
+- [x] An `emote` step: a sign over a head for a moment — `!`, `?`, `♥`, `…` — which
       is the whole of the "the monster noticed you" of the games this one is shaped
-      after. The art does not exist yet.
+      after. The sign is drawn in `shared/art.ts` as a bubble of paper with the
+      mark in ink inside it, hung from the top of the head of the character it
+      names, with a rise through the step and a fade at the end of it.
 - [ ] A `fight` step: a battle in the middle of a script, which resumes when the
       battle ends. It *adds to* the worlds that exist: talking to a foe that has no
       script still starts the fight the way it does today.

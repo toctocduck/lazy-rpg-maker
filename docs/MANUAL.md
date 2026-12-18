@@ -663,6 +663,7 @@ order, each with its own length in seconds.
 | **Disappear** | takes it out: fade, slide away, shrink |
 | **Walk to** | walks a character to a cell, and it stays there |
 | **Look** | turns a character towards a direction |
+| **A sign over the head** | a sign above a character for a moment: surprise, a question, affection, or a silence |
 | **Wait** | does nothing, for a while |
 | **Fade the screen** | to black or white, by any amount |
 | **Shake the screen** | moves the world about |
@@ -670,6 +671,13 @@ order, each with its own length in seconds.
 | **A card of words** | a line of text, big and centred, fading in and out on its own length |
 | **A picture** | a PNG of the project, filling the frame (see [below](#92-pictures)) |
 | **Change the music** | changes the song from this step on |
+
+A sign over a head is the short way to say what a line would take a paragraph to
+say: **Surprise** (`!`), **A question** (`?`), **Affection** (a heart) and **A
+silence** (three dots). The step names *Who* wears it and how many seconds it
+stays; the bubble rises a couple of pixels while it shows, and fades at the end.
+It is the sign the games of this trade put over a head when the monster notices
+the hero, and it needs no picture of its own: it is drawn by the program.
 
 A cutscene never rewrites the world: what it makes appear, disappear or grow is
 put back when it ends. A walk is the exception, because a walk is meant to change
