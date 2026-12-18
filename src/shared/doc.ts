@@ -1828,6 +1828,11 @@ export interface Character {
   /** A scene this one starts when the hero talks to it: the fight scene. */
   battleSceneId: string | null
   /**
+   * A scene this one plays the first time the hero comes up to it, before any
+   * talk. Absent in a file written before there was one, which reads as null.
+   */
+  faceSceneId: string | null
+  /**
    * True when this one is a fighter met in the open, which matters in the style
    * that fights on the map. The scene above is what the other styles use, so the
    * two live side by side and neither is guessed from the other.
@@ -2817,6 +2822,7 @@ export function placeCharacter(
     gives: null,
     regrow: 0,
     battleSceneId: null,
+    faceSceneId: null,
     fighter: false,
     combatSheetId: null,
     ride: defaultRide(kind)
@@ -3327,6 +3333,7 @@ export function removeScene(project: Project, id: string): boolean {
   }
   for (const character of here(project).characters) {
     if (character.battleSceneId === id) character.battleSceneId = null
+    if (character.faceSceneId === id) character.faceSceneId = null
   }
   return project.scenes.length !== before
 }
@@ -4180,7 +4187,10 @@ export function checkProject(project: Project): Issue[] {
   const used = new Set(
     project.places.flatMap((place) => [
       ...place.portals.map((portal) => portal.sceneId),
-      ...place.characters.map((character) => character.battleSceneId)
+      ...place.characters.flatMap((character) => [
+        character.battleSceneId,
+        character.faceSceneId
+      ])
     ])
   )
   for (const scene of project.scenes) {
@@ -4623,6 +4633,10 @@ function normalizeCharacters(
       battleSceneId:
         typeof raw.battleSceneId === 'string' && sceneIds.has(raw.battleSceneId)
           ? raw.battleSceneId
+          : null,
+      faceSceneId:
+        typeof raw.faceSceneId === 'string' && sceneIds.has(raw.faceSceneId)
+          ? raw.faceSceneId
           : null,
       fighter: raw.fighter === true,
       combatSheetId:
@@ -5807,6 +5821,7 @@ export function normalizeProject(data: unknown): Project {
       sheetId: null,
       doll: null,
       voice: null,
+      faceSceneId: null,
       gives: null,
       regrow: 0,
       battleSceneId: null,

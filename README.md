@@ -143,8 +143,11 @@ question: does a person who has never read anything get there on their own?
       script still starts the fight the way it does today. A scripted battle is not
       followed by the battle scene of the foe, because the script is already saying
       what happens next; and a foe that cannot fight costs the step nothing.
-- [ ] A new optional field on a character: the scene that plays when the hero faces
-      it. Read as absent when missing, so nothing is migrated.
+- [x] A new optional field on a character: the scene that plays when the hero faces
+      it. Read as absent when missing, so nothing is migrated. It plays once, the
+      first time the hero presses the action key on that character, and after it
+      the card's own talk is what the key does; a save remembers the meetings that
+      have happened, and forgets the ones of people who no longer have a scene.
 - [ ] Five recipes made of steps, two fields each, the rest pre-filled: *Fight*,
       *Encounter*, *Conversation*, *Arrival*, *Gift*. Reachable from a new scene, from
       "Add a step", and from a **Make the fight** button on the character.

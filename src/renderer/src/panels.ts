@@ -86,6 +86,7 @@ export interface PanelHandlers {
   setCombatSheet(id: string, sheetId: string | null): void
   /** The battle scene a foe starts when the hero talks to it. */
   setBattleScene(id: string, sceneId: string | null): void
+  setFaceScene(id: string, sceneId: string | null): void
   setFighter(id: string, value: boolean): void
   removeSelected(): void
   /** Keeps a copy of the rectangle the Select tool has marked. */
@@ -611,6 +612,7 @@ function spriteFor(
     gives: null,
     regrow: 0,
     battleSceneId: null,
+    faceSceneId: null,
     fighter: false,
     combatSheetId: null,
     doll,
@@ -833,6 +835,25 @@ export function talkFields(
       note(container, t('The action key swings at this one, and walking past it costs a heart.'))
     }
   }
+  const stories = project.scenes.filter((scene) => scene.kind !== 'battle')
+  const meeting = select(
+    [
+      { value: '', label: t('Nothing: it talks, or it fights') },
+      ...stories.map((scene) => ({ value: scene.id, label: scene.name }))
+    ],
+    selected.faceSceneId ?? ''
+  )
+  meeting.addEventListener('change', () =>
+    handlers.setFaceScene(selected.id, meeting.value || null)
+  )
+  container.append(label(t('When the hero comes up to it'), meeting))
+  if (selected.faceSceneId) {
+    note(
+      container,
+      t('Once: the scene plays the first time, and the talk comes after it.')
+    )
+  }
+
   const battles = project.scenes.filter((scene) => scene.kind === 'battle')
   const fight = select(
     [

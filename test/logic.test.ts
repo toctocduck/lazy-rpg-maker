@@ -3487,6 +3487,7 @@ describe('the opening, the menu and the saves', () => {
       ],
       purse: { c1: 10, ghost: 4 },
       opened: ['nowhere'],
+      faced: ['nobody'],
       quests: {},
       minutes: 0
     }
@@ -3497,6 +3498,7 @@ describe('the opening, the menu and the saves', () => {
     expect(state.hp).toBe(3)
     expect(state.bag).toEqual([{ id: 'i1', count: 3 }])
     expect(state.opened).toEqual([])
+    expect(state.faced).toEqual([])
     expect(state.purse).toEqual({})
   })
 

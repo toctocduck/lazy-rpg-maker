@@ -421,10 +421,19 @@ because a field that does nothing is a lie.
 | **The hero can ride this** | the vehicle fields: speed, and whether it floats |
 | **What it holds** | an item or a handful of coins, given once |
 | **Appears when** | a gate on a flag or on an errand |
+| **When the hero comes up to it** | a scene that plays once, the first time the action key is pressed on this one; after it, the talk |
 | **Fight scene** | a battle scene starts instead of the dialogue |
 | **Combat sprite** | the sheet the fight draws, when the chosen mechanic asks for one |
 | **Write the conversation** | the branching dialogue; the button says *The conversation* once one exists |
 | **How this one looks** | the doll (see [Dolls](#22-dolls-the-hero-the-player-makes)) |
+
+**When the hero comes up to it** is the meeting a maker writes: a scene that plays
+the first time the hero speaks to this person — the mage who was waiting for you,
+the guard who explains the door — and never again. After it the card speaks for
+itself: the lines, or the conversation, or the fight. The scene plays before the
+fight too, because a scene that introduces a foe belongs before the noise. A save
+remembers the meetings that have happened, and a person whose scene is taken off
+the card goes back to being somebody to meet for the first time.
 
 A name is worth giving to anybody an errand or a chapter names: a sentence of the
 errand grammar finds a person by it, and the box of a dialogue shows it over the

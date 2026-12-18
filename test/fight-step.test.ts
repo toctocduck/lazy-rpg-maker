@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { DEFAULT_RULES, normalizeProject, type Project, type SceneStep } from '../src/shared/doc'
+import { DEFAULT_RULES, normalizeProject, type Project } from '../src/shared/doc'
 import { advance, createState, fightConfirm, startScene, talk } from '../src/shared/game'
 
 const still = { up: false, down: false, left: false, right: false }

@@ -1172,6 +1172,15 @@ const handlers: PanelHandlers = {
     renderCardNow()
     scheduleSave()
   },
+  setFaceScene(id, sceneId) {
+    const character = here(state.project).characters.find((c) => c.id === id)
+    if (!character) return
+    begin(t('Changed the card'))
+    character.faceSceneId = sceneId
+    state.history.commit(state.project)
+    renderCardNow()
+    scheduleSave()
+  },
   setFighter(id, value) {
     const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return

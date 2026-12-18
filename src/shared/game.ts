@@ -373,6 +373,8 @@ export interface GameState {
   purse: Record<string, number>
   /** The props whose gift has already been taken: a chest gives once. */
   opened: string[]
+  /** The people whose scene of the first meeting has already played. */
+  faced: string[]
   /** The day each animal was last fed, and the day it last gave its own thing. */
   fed: Record<string, number>
   gathered: Record<string, number>
@@ -573,6 +575,7 @@ export function createState(
     bag: startingBag(project),
     purse: startingPurse(project),
     opened: [],
+    faced: [],
     fed: {},
     gathered: {},
     bonds: {},
@@ -3841,6 +3844,16 @@ export function talk(state: GameState, project: Project): boolean {
     // Somebody with an errand to give has three things to say.
     const errand = questByGiver(project, who.id)
     if (errand && talkQuest(state, project, errand)) return true
+    // The meeting a maker wrote: a scene that plays the first time the hero
+    // comes up to this one, and never again. After it, the talk is the talk.
+    if (
+      who.faceSceneId &&
+      !state.faced.includes(who.id) &&
+      startScene(state, project, who.faceSceneId)
+    ) {
+      state.faced.push(who.id)
+      return true
+    }
     // A foe does not chat: it starts the fight. With the turn mechanic the fight
     // is played on a screen of its own and the scene is its ending.
     if (who.battleSceneId && startFight(state, project, who)) return true

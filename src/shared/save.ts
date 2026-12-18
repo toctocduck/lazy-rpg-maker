@@ -42,6 +42,8 @@ export interface SaveData {
   purse: Record<string, number>
   /** The props whose gift was already taken: a chest gives once, even later. */
   opened: string[]
+  /** The people whose scene of the first meeting has already played. */
+  faced: string[]
   /**
    * When each growing thing was picked, in seconds of play. A field that was
    * emptied comes back on its own after the hours it was given.
@@ -345,6 +347,14 @@ export function readSave(data: unknown): SaveData | null {
     }
   }
 
+  const faced: string[] = []
+  if (Array.isArray(raw.faced)) {
+    for (const id of raw.faced) {
+      if (typeof id === 'string' && id) faced.push(id)
+      if (faced.length >= 500) break
+    }
+  }
+
   const counted = (source: unknown): Record<string, number> => {
     const seen: Record<string, number> = {}
     if (!source || typeof source !== 'object') return seen
@@ -416,6 +426,7 @@ export function readSave(data: unknown): SaveData | null {
     bag,
     purse,
     opened,
+    faced,
     picked,
     fed,
     gathered,
@@ -452,6 +463,7 @@ export function captureSave(state: GameState): SaveData {
     bag: state.bag.map((entry) => ({ ...entry })),
     purse: { ...state.purse },
     opened: [...state.opened],
+    faced: [...state.faced],
     picked: { ...state.picked },
     fed: { ...state.fed },
     gathered: { ...state.gathered },
@@ -555,6 +567,15 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
     )
   )
   state.opened = data.opened.filter((id) => givers.has(id))
+
+  // A first meeting already played stays played, as long as the person is still
+  // in the world with a scene to play.
+  const meetings = new Set(
+    project.places.flatMap((place) =>
+      place.characters.filter((character) => character.faceSceneId).map((character) => character.id)
+    )
+  )
+  state.faced = data.faced.filter((id) => meetings.has(id))
 
   // The field: only what still makes sense in this world. A crop whose item is
   // gone, or a cell in a place that no longer exists, is dropped instead of
