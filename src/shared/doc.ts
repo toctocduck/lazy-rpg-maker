@@ -1971,6 +1971,9 @@ export type PortalKind =
   // A place as much as a means of travel: it opens into a scene of its own, the
   // way the S.S. Anne did.
   | 'ship'
+  // A door in a wall that does not open: it is there to be looked at, and it says
+  // why nobody is coming out of it.
+  | 'shut'
 
 export type TransitionId =
   | 'none'
@@ -2027,6 +2030,14 @@ export interface PortalDefinition {
 
 export const PORTALS: Record<PortalKind, PortalDefinition> = {
   door: { name: 'Door', duration: 0.45, transition: 'fade-black', card: null, indoor: false },
+  // A door that does not open: no trip, no arrival, only a line.
+  shut: {
+    name: 'A door that does not open',
+    duration: 0.25,
+    transition: 'none',
+    card: null,
+    indoor: false
+  },
   'stairs-up': {
     name: 'Stairs up',
     duration: 0.45,
@@ -2119,7 +2130,8 @@ export const PORTAL_KINDS: PortalKind[] = [
   'ferry',
   'bus',
   'taxi',
-  'ship'
+  'ship',
+  'shut'
 ]
 
 export interface Portal {
@@ -2142,6 +2154,12 @@ export interface Portal {
    * house goes to the house's own place; a stair inside a tower stays here.
    */
   placeId: string | null
+  /**
+   * What a shut door says when the hero walks into it, one line per press, in
+   * order: "Chiusa, nessuno in casa." A door that opens says nothing here.
+   * Optional: a world written before shut doors existed has no lines to read.
+   */
+  lines?: string[]
 }
 
 // ---------------------------------- Scenes -----------------------------------
@@ -3544,7 +3562,10 @@ export function cloneCharacter(character: Character): Character {
 
 /** An independent copy of one door. */
 export function clonePortal(portal: Portal): Portal {
-  return { ...portal }
+  // The lines are copied only when there are some: a world written before shut
+  // doors existed has none, and a copy that invented an empty list would read as
+  // a different world to the comparison the editor makes on every save.
+  return portal.lines ? { ...portal, lines: [...portal.lines] } : { ...portal }
 }
 
 /** An independent copy of a gate: a test carries a value, and values are shared. */
@@ -4111,6 +4132,9 @@ export function checkProject(project: Project): Issue[] {
       }
       seen.set(cell, like)
 
+      // A door that does not open has nowhere to arrive, so there is nothing to
+      // check on the other side of it.
+      if (portal.kind === 'shut') continue
       const arrival = placeById(project, portal.placeId)
       const target = tileAt(arrival.map, portal.toCol, portal.toRow)
       if (isSolidTile(target)) {
@@ -5325,7 +5349,8 @@ function normalizePortals(data: unknown, map: GameMap, sceneIds: Set<string>): P
         typeof raw.sceneId === 'string' && sceneIds.has(raw.sceneId) ? raw.sceneId : null,
       // The place is checked once every place has an id: a door to nowhere is
       // read as a door that stays here.
-      placeId: typeof raw.placeId === 'string' ? raw.placeId : null
+      placeId: typeof raw.placeId === 'string' ? raw.placeId : null,
+      lines: normalizeLines(raw.lines)
     })
     if (portals.length >= MAX_PORTALS) break
   }

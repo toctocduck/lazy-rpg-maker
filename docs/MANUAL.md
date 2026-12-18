@@ -707,7 +707,7 @@ the scene of arrival is on screen, so the other side is always chosen by hand.
 
 ### 8.1 The kinds
 
-Thirteen, and they are not all the same sort of thing:
+Fourteen, and they are not all the same sort of thing:
 
 | Kind | What it is |
 | --- | --- |
@@ -719,6 +719,7 @@ Thirteen, and they are not all the same sort of thing:
 | **Edge of the map** | a path into another scene: it leaves at the border and comes back in through the opposite border, at the same distance along it. It is drawn as an arrow and nothing else, so the ground shows through |
 | **Train**, **ferry**, **bus**, **taxi** | transport only: you step in, the trip happens as a line on the black, you step out |
 | **Ship** | a place as well as a way in: it opens into a scene of its own, with the cabins as doors inside it |
+| **A door that does not open** | a door in a wall that leads nowhere and says why: it is asked for a few lines, and it reads one of them at each press, in order |
 
 **A door in a wall.** A portal may stand on a cell the hero cannot walk on: the
 mouth of a cave cut into a **Cliff face**, a gate in **Brown rock**, a door in the
@@ -727,6 +728,14 @@ walking into it is the whole gesture, and the trip starts on the bump. The same
 rule has no second setting and no switch to find: a portal on open ground keeps
 working the way it always did, by being stepped on, and a wall without a door on
 it still stops the hero and says nothing.
+
+**A door that does not open.** Every house on a map has a door, and most of them
+are nobody's business. This kind is drawn as a door with a board nailed across it,
+it stands in a wall like any other, and walking into it costs nothing: the hero
+stays where he is and reads one line. Write two or three — *"Chiusa, nessuno in
+casa"*, *"Casa occupata, meglio andare"*, *"Meglio non fingersi un carabiniere"* —
+and the presses go through them one after the other. A door of this kind has no
+arrival to choose and no scene to play; the wizard asks only for the lines.
 
 The far end of such a door may stand in a wall too, which is how a cave mouth
 leads to a cave mouth. Landing inside the rock would bury the hero, so the trip

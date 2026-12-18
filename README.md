@@ -248,6 +248,14 @@ question: does a person who has never read anything get there on their own?
       holds the new numbers and the rule that an oversized file keeps the first of
       each.
 
+- [x] A door that does not open: a new kind of portal, drawn as a door with a
+      board nailed across it, which stands in a wall, costs no trip and says one
+      of its lines at each press — "Chiusa, nessuno in casa", "Casa occupata,
+      meglio andare". Every house on a map can have a door now, and the ones that
+      are nobody's business answer instead of being a blank wall. The wizard asks
+      only for the lines; `test/shut-door.test.ts` holds the bump, the lines in
+      order and the door that says something even when nobody wrote a line.
+
 **The checks**
 
 - [ ] The four finishes of the screen want a pass of their own. Today each one

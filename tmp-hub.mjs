@@ -1,0 +1,13 @@
+import { chromium } from 'playwright'
+const browser = await chromium.launch()
+const page = await browser.newPage({ viewport: { width: 960, height: 640 } })
+await page.goto('file:///tmp/hub.html')
+await page.waitForTimeout(1200)
+await page.keyboard.press('Enter')
+await page.waitForTimeout(700)
+await page.keyboard.press('Enter')
+await page.waitForTimeout(4200)
+await page.screenshot({ path: '/tmp/hub1.png' })
+await page.waitForTimeout(2500)
+await page.screenshot({ path: '/tmp/hub2.png' })
+await browser.close()

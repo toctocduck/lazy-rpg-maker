@@ -46,6 +46,8 @@
     <entry key="A cutscene never edits the world: what it makes appear or disappear is put back when it ends. A walk, on the other hand, does move the character." where="the window of the workshop"></entry>
     <entry key="A doll is drawn by the maker: nothing to import, nothing to keep in step." where="the window of the workshop"></entry>
     <entry key="A door stands here. Pick another cell." where="the window of the workshop"></entry>
+    <entry key="A door that does not open" where="shared/doc.ts"></entry>
+    <entry key="A door that does not open is a door in a wall: the hero walks into it, reads a line, and stays where he is." where="the window of the workshop"></entry>
     <entry key="A favour from the mage" where="shared/starter-world.ts"></entry>
     <entry key="A fight" where="the window of the workshop"></entry>
     <entry key="A fight cannot open: there is no battle scene." where="the window of the workshop"></entry>
@@ -248,6 +250,7 @@
     <entry key="Checks" where="the window of the workshop"></entry>
     <entry key="Chestnut" where="the window of the workshop"></entry>
     <entry key="Chicken" where="shared/doc.ts"></entry>
+    <entry key="Chiusa, nessuno in casa." where="the window of the workshop"></entry>
     <entry key="Choir" where="shared/banks.ts"></entry>
     <entry key="Choose" where="the page of the window"></entry>
     <entry key="Choose up to {max}: the drum track plus melody tracks." where="the window of the workshop"></entry>
@@ -1387,6 +1390,7 @@
     <entry key="What it holds" where="the window of the workshop"></entry>
     <entry key="What it needs:" where="the window of the workshop"></entry>
     <entry key="What it says" where="the window of the workshop"></entry>
+    <entry key="What it says, one line per press" where="the window of the workshop"></entry>
     <entry key="What kind of cutscene" where="the window of the workshop"></entry>
     <entry key="What the language is called" where="the window of the workshop"></entry>
     <entry key="What the market pays" where="the window of the workshop"></entry>

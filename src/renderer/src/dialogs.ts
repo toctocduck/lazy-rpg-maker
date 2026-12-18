@@ -1436,6 +1436,8 @@ let draft: {
   transition: TransitionId | null
   sceneId: string | null
   placeId: string | null
+  /** What a door that does not open says, one line per press. */
+  lines: string[]
 } | null = null
 
 export interface PortalWizardHandlers {
@@ -1508,7 +1510,8 @@ export function openPortalWizard(
     toDirection: 'down',
     transition: null,
     sceneId: null,
-    placeId: null
+    placeId: null,
+    lines: []
   }
   if (kind === 'edge') {
     const next = project.places.find((place) => place.id !== here(project).id) ?? here(project)
@@ -1603,7 +1606,54 @@ function drawPortalWizard(
     )
   }
 
-  // 2. Edge portals
+  // 2. A door that does not open says why: no destination, one line per press.
+  if (draft.kind === 'shut') {
+    const lines = make('textarea', 'lines') as HTMLTextAreaElement
+    lines.rows = 4
+    lines.value = draft.lines.join('\n')
+    lines.placeholder = t('Chiusa, nessuno in casa.')
+    lines.addEventListener('input', () => {
+      if (!draft) return
+      draft.lines = lines.value
+        .split('\n')
+        .map((one) => one.trim())
+        .filter((one) => one.length > 0)
+      create.disabled = draft.lines.length === 0
+    })
+    body.append(field(t('What it says, one line per press'), lines))
+    body.append(
+      make(
+        'p',
+        'muted',
+        t('A door that does not open is a door in a wall: the hero walks into it, reads a line, and stays where he is.')
+      )
+    )
+    const row = make('div', 'row end')
+    const cancel = button('ghost', t('Cancel'))
+    cancel.addEventListener('click', () => handlers.cancel())
+    const create = button('primary', t('Create the portal'))
+    create.disabled = draft.lines.length === 0
+    create.addEventListener('click', () => {
+      if (!draft) return
+      handlers.create({
+        kind: draft.kind,
+        col: start.col,
+        row: start.row,
+        toCol: start.col,
+        toRow: start.row,
+        toDirection: draft.toDirection,
+        transition: 'none',
+        sceneId: null,
+        placeId: null,
+        lines: [...draft.lines]
+      })
+    })
+    row.append(cancel, create)
+    body.append(row)
+    return
+  }
+
+  // 3. Edge portals
   if (draft.kind === 'edge') {
     const from = mapBox(here(project).map)
     if (!onBoxBorder(from, start.col, start.row)) {
@@ -1826,7 +1876,8 @@ function drawPortalWizard(
       toDirection: draft.toDirection,
       transition: draft.transition,
       sceneId: draft.sceneId,
-      placeId: draft.placeId
+      placeId: draft.placeId,
+      lines: []
     })
   })
   row.append(cancel, create)

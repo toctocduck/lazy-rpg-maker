@@ -1745,7 +1745,28 @@ export function transitionOf(project: Project, portal: Portal): TransitionId {
 }
 
 /** Takes the hero to the other end of a portal, screen effects and all. */
+/**
+ * A door that does not open. The hero walks into it — it stands in a wall, so the
+ * bump is the gesture — and the door answers: one line per press, in the order they
+ * were written, so a house with three excuses does not say the same one twice.
+ */
+function knockAtShutDoor(state: GameState, portal: Portal): void {
+  const lines = portal.lines ?? []
+  if (!lines.length) {
+    tell(state, "It does not open.")
+    return
+  }
+  const which = Math.abs(Math.floor(state.hero.steps)) % lines.length
+  tell(state, lines[which])
+}
+
 export function startTrip(state: GameState, project: Project, portal: Portal): void {
+  // A door that does not open: it says its line and nothing moves. No trip, no
+  // riding lost, no arrival scene.
+  if (portal.kind === 'shut') {
+    knockAtShutDoor(state, portal)
+    return
+  }
   // A door is a door for the hero on foot: the horse stays where it is, so a
   // portal can never leave somebody riding something that is not there.
   state.riding = null

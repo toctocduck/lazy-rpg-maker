@@ -2048,6 +2048,24 @@ function drawDoorPortal(ctx: Ctx, frame: number): void {
   rect(ctx, 1, 15, 14, 1, P.ink)
 }
 
+/**
+ * A door that does not open: the door, with a keyhole instead of a handle and a
+ * board nailed across it. The picture says "chiusa" before the line does.
+ */
+function drawShutPortal(ctx: Ctx, _frame: number): void {
+  rect(ctx, 1, 2, 14, 13, P.woodDark)
+  rect(ctx, 2, 4, 12, 10, P.ink)
+  rect(ctx, 2, 4, 12, 1, P.wood)
+  // The board, nailed on the slant: two nails, four pixels of wood.
+  rect(ctx, 3, 8, 10, 2, P.woodDark)
+  rect(ctx, 3, 9, 10, 1, P.wood)
+  rect(ctx, 4, 8, 1, 2, P.ink)
+  rect(ctx, 11, 8, 1, 2, P.ink)
+  // The keyhole, in the middle of the board.
+  rect(ctx, 7, 11, 2, 2, P.gold)
+  rect(ctx, 1, 15, 14, 1, P.ink)
+}
+
 /** Three steps climbing away from you. */
 function drawStairsUpPortal(ctx: Ctx, _frame: number): void {
   rect(ctx, 1, 12, 14, 3, P.stoneDark)
@@ -2229,7 +2247,8 @@ const PORTAL_DRAWINGS: Record<PortalKind, PortalDrawing> = {
   ferry: drawFerryPortal,
   bus: drawBusPortal,
   taxi: drawTaxiPortal,
-  ship: drawShipPortal
+  ship: drawShipPortal,
+  shut: drawShutPortal
 }
 
 /** How many frames of animation each portal has. */
@@ -2246,7 +2265,8 @@ export const PORTAL_FRAMES: Record<PortalKind, number> = {
   ferry: 2,
   bus: 2,
   taxi: 2,
-  ship: 1
+  ship: 1,
+  shut: 1
 }
 
 const portalCache = new Map<string, HTMLCanvasElement>()
