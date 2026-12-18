@@ -107,6 +107,8 @@ import {
   type TextSize,
   type TextTone,
   type TitleConfig,
+  type PlaceLook,
+  type Weather,
   type TransitionId,
   type UseEffect,
   type WaterRule,
@@ -338,6 +340,10 @@ export interface WorldHandlers {
   selectPlace(id: string): void
   /** The song of a place: a song id, '' for silence, null to keep what plays. */
   setPlaceSong(placeId: string, song: string | null): void
+  /** La luce di una scena: com'è dipinta, o il grigio di un noir. */
+  setPlaceLook(placeId: string, look: PlaceLook): void
+  /** Il tempo di una scena: niente, o la pioggia. */
+  setPlaceWeather(placeId: string, weather: Weather): void
 }
 
 export function buildWorld(project: Project, handlers: WorldHandlers): void {
@@ -401,6 +407,42 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
       'muted small-text',
       t(
         'A song set here starts when the hero enters this scene, and plays until another scene sets its own.'
+      )
+    )
+  )
+
+  // ---- la luce e il tempo di questa scena
+  const look = selectOf(
+    [
+      { value: 'none', label: t('As it is painted') },
+      { value: 'noir', label: t('Black and white, like a noir') }
+    ],
+    place.look ?? 'none'
+  )
+  look.dataset.field = 'Look of the scene'
+  look.addEventListener('change', () =>
+    handlers.setPlaceLook(place.id, look.value === 'noir' ? 'noir' : 'none')
+  )
+  const weather = selectOf(
+    [
+      { value: 'none', label: t('Clear sky') },
+      { value: 'rain', label: t('Rain') }
+    ],
+    place.weather ?? 'none'
+  )
+  weather.dataset.field = 'Weather of the scene'
+  weather.addEventListener('change', () =>
+    handlers.setPlaceWeather(place.id, weather.value === 'rain' ? 'rain' : 'none')
+  )
+  side.append(
+    make('h3', '', t('Light and weather')),
+    field(t('Look'), look),
+    field(t('Weather'), weather),
+    make(
+      'p',
+      'muted small-text',
+      t(
+        'The grey of a noir and the rain cover the whole window while the hero is in this scene, and only in this scene.'
       )
     )
   )

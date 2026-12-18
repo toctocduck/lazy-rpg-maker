@@ -213,6 +213,14 @@ question: does a person who has never read anything get there on their own?
       stone and the spiral of an ammonite in it. The three fill their cell and
       block the way, like the cut stone beside them.
 
+- [x] The light and the weather of a scene: **black and white, like a noir** puts
+      the whole window through a grey filter while the hero is there, and **rain**
+      falls over everything in two frames of short dashes. Both belong to the
+      scene and not to the game, both are set in the Scenes tab, and both are
+      chosen with a word — `look: 'noir'`, `weather: 'rain'` — so a city in grey
+      can stand beside a meadow in colour. `test/noir.test.ts` holds the greys and
+      the two frames.
+
 **The checks**
 
 - [ ] A check for the finish of the screen (GBC, Game Boy, SNES, GBA) that says when

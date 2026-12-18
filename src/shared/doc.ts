@@ -2288,6 +2288,15 @@ export interface Scene {
  * people and its own doors, and it is edited on its own. A world with one place
  * is the smallest game there is; a world with twenty is a country.
  */
+/** Come una scena si vede: com'è dipinta, o nel grigio di un noir. */
+export type PlaceLook = 'none' | 'noir'
+
+/** Che cosa cade su una scena mentre l'eroe la attraversa. */
+export type Weather = 'none' | 'rain'
+
+export const PLACE_LOOKS: PlaceLook[] = ['none', 'noir']
+export const WEATHERS: Weather[] = ['none', 'rain']
+
 export interface Place {
   id: string
   name: string
@@ -2311,6 +2320,13 @@ export interface Place {
    * The empty string means silence on purpose.
    */
   song: string | null
+  /**
+   * La luce della scena: com'è dipinta, o il bianco e nero del noir. Un film
+   * giallo ha una scena grigia, e la città che la circonda resta a colori.
+   */
+  look?: PlaceLook
+  /** Quello che cade dal cielo in questa scena: niente, o la pioggia. */
+  weather?: Weather
 }
 
 export interface Project {
@@ -2468,7 +2484,9 @@ export function createPlace(name: string, cols = DEFAULT_COLS, rows = DEFAULT_RO
     portals: [],
     zones: [],
     parentId: null,
-    song: null
+    song: null,
+    look: 'none',
+    weather: 'none'
   }
 }
 
@@ -3502,6 +3520,10 @@ export function clonePlace(place: Place): Place {
     name: place.name,
     parentId: place.parentId,
     song: place.song,
+    // La luce e il tempo si copiano solo se ci sono: una scena scritta prima che
+    // esistessero non deve guadagnare due campi vuoti passando per una copia.
+    ...(place.look === undefined ? {} : { look: place.look }),
+    ...(place.weather === undefined ? {} : { weather: place.weather }),
     map: { cols: place.map.cols, rows: place.map.rows, ground: [...place.map.ground] },
     characters: place.characters.map((c) => cloneCharacter(c)),
     zones: place.zones.map((zone) => ({ ...zone })),
@@ -5892,7 +5914,9 @@ export function normalizeProject(data: unknown): Project {
       typeof source.song === 'string' && (source.song === '' || songIds.has(source.song))
         ? source.song
         : null
-    places.push({ id, name, map, characters, zones, portals, parentId, song })
+    const look: PlaceLook = source.look === 'noir' ? 'noir' : 'none'
+    const weather: Weather = source.weather === 'rain' ? 'rain' : 'none'
+    places.push({ id, name, map, characters, zones, portals, parentId, song, look, weather })
   })
   if (!places.length) places.push(createPlace(t('New scene')))
 

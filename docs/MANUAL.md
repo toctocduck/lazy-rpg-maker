@@ -278,6 +278,25 @@ A scene is not removed from here: a portal, a zone or a quest that still names i
 would be left pointing at nothing. Empty it instead, or leave it unreachable — the
 checks say when a scene cannot be reached.
 
+### 5.1 The light and the weather of a scene
+
+A scene can be seen two ways. **As it is painted** is the ordinary one. **Black and
+white, like a noir** puts the whole window through a grey filter while the hero is
+in that scene: the colours of the palette become the inks of a detective film,
+with the middling tones pressed apart so that what was pale stays pale and what
+was dark becomes a line. It is a property of the scene, not of the game, so a grey
+city can sit next to a meadow in colour and neither borrows the other's light.
+
+The weather is the second property, and it is drawn **over everything**: over the
+map, over the boxes, over the titles. **Rain** is two frames of a hundred short
+dashes, a pixel wide, falling at a slant and changing places every fifth of a
+second — enough for the eye to read water, and cheap enough for a handheld. With
+no weather the scene is as dry as it was.
+
+Both are set in the *Scenes* tab, under **Light and weather**, and both are saved
+with the scene. Neither touches the desk: the editor goes on painting the ground
+it is painting, because a maker choosing a colour must see the colour.
+
 ## 6. Painting a scene
 
 The canvas is the map. What you can put on it comes from the palette on the left,

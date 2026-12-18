@@ -167,6 +167,7 @@
     <entry key="Appearance" where="the window of the workshop"></entry>
     <entry key="Appears when" where="the window of the workshop"></entry>
     <entry key="Arrows, WASD or a controller" where="the page of the window"></entry>
+    <entry key="As it is painted" where="the window of the workshop"></entry>
     <entry key="As you like." where="the window of the workshop"></entry>
     <entry key="Ask an AI for help" where="the window of the workshop"></entry>
     <entry key="Asked by {name}" where="shared/trame.ts"></entry>
@@ -197,6 +198,7 @@
     <entry key="Begin the story" where="shared/render.ts"></entry>
     <entry key="Bell" where="shared/banks.ts"></entry>
     <entry key="Black" where="the window of the workshop"></entry>
+    <entry key="Black and white, like a noir" where="the window of the workshop"></entry>
     <entry key="Blinds" where="the window of the workshop"></entry>
     <entry key="Blocked at the edge" where="the window of the workshop"></entry>
     <entry key="Blocked, with a message" where="the window of the workshop"></entry>
@@ -254,6 +256,7 @@
     <entry key="Clap" where="shared/music.ts"></entry>
     <entry key="Claude" where="shared/ai.ts"></entry>
     <entry key="Clean, as drawn" where="shared/look.ts"></entry>
+    <entry key="Clear sky" where="the window of the workshop"></entry>
     <entry key="Click a cell to write; drag to the right to make it longer; click it again to take it away. Arrows move, Enter writes, Page Up and Down change channel." where="the window of the workshop"></entry>
     <entry key="Click a zone to name it, and drag on the map to mark another one." where="the window of the workshop"></entry>
     <entry key="Click the map where the door goes: the building grows upward from it." where="the window of the workshop"></entry>
@@ -577,6 +580,7 @@
     <entry key="Let the music play on" where="the window of the workshop"></entry>
     <entry key="Letter" where="the window of the workshop"></entry>
     <entry key="Light" where="the window of the workshop"></entry>
+    <entry key="Light and weather" where="the window of the workshop"></entry>
     <entry key="Light, like a handheld" where="the window of the workshop"></entry>
     <entry key="Line {n} of {name} cannot be reached: nothing leads to it." where="the window of the workshop"></entry>
     <entry key="Listen" where="the window of the workshop"></entry>
@@ -874,6 +878,7 @@
     <entry key="Quests" where="the window of the workshop"></entry>
     <entry key="Quit" where="main/index.ts"></entry>
     <entry key="Radio" where="the window of the workshop"></entry>
+    <entry key="Rain" where="the window of the workshop"></entry>
     <entry key="Reach a place" where="shared/doc.ts"></entry>
     <entry key="Read a save file…" where="shared/render.ts"></entry>
     <entry key="Read a standard MIDI file into this song" where="the window of the workshop"></entry>
@@ -1132,6 +1137,7 @@
     <entry key="The glowing stones shift the world between the present and the past." where="shared/template-vuvuzela.ts"></entry>
     <entry key="The golem is in the past, on the east road. Two blows of the blade bring it down." where="shared/template-vuvuzela.ts"></entry>
     <entry key="The golem of the past" where="shared/template-vuvuzela.ts"></entry>
+    <entry key="The grey of a noir and the rain cover the whole window while the hero is in this scene, and only in this scene." where="the window of the workshop"></entry>
     <entry key="The grid dims the notes outside the scale, and a click outside lands on the nearest one." where="the window of the workshop"></entry>
     <entry key="The harvest" where="shared/template-cozy-farm.ts"></entry>
     <entry key="The helper is docked in the desktop version. Here it opens in a tab of its own." where="the window of the workshop"></entry>
@@ -1367,6 +1373,7 @@
     <entry key="Watering" where="the window of the workshop"></entry>
     <entry key="Watering can" where="shared/template-cozy-farm.ts"></entry>
     <entry key="Weaken a beast with your moves, then choose Ball. Have you beaten one yet?" where="shared/template-combat-beasts.ts"></entry>
+    <entry key="Weather" where="the window of the workshop"></entry>
     <entry key="Web page" where="main/index.ts"></entry>
     <entry key="What can be answered" where="the window of the workshop"></entry>
     <entry key="What covers the body" where="the window of the workshop"></entry>

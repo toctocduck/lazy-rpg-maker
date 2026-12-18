@@ -111,7 +111,7 @@ import {
 import { directionRow, frameBox, shapeFor } from './assets'
 import { CURSOR_MIDDLE, CURSOR_ZONE, cursorAt, fightChoices, type Fight } from './fight'
 import { pictureImage, sheetImage } from './sheets'
-import { finishPixels } from './look'
+import { finishPixels, noirPixels } from './look'
 import { PALETTE } from './palette'
 import {
   drawPixelText,
@@ -2754,9 +2754,15 @@ export function drawScene(
   options: SceneOptions
 ): void {
   const finish = project.rules.finish ?? 'none'
+  // La luce e il tempo della scena: due cose che si vedono sopra il disegno.
+  const place = here(project)
+  const noir = (place.look ?? 'none') === 'noir'
+  const rain = (place.weather ?? 'none') === 'rain'
   const worldWidth = options.cols * TILE_SIZE
   const worldHeight = options.rows * TILE_SIZE
-  const small = finish === 'none' ? null : finishCanvas(worldWidth, worldHeight)
+  // Il bianco e nero è un filtro sui pixel, quindi la scena passa per la stessa
+  // cartolina della finitura: disegnata alle sue misure, poi convertita.
+  const small = finish === 'none' && !noir ? null : finishCanvas(worldWidth, worldHeight)
   const smallInk = small?.getContext('2d') ?? null
   // A finish is a post card: the whole frame is drawn at the world's size, and
   // only then is it put through the inks and stretched to the window.
@@ -2843,12 +2849,48 @@ export function drawScene(
   // than the frame is covered too.
   drawOverlay(ctx, project, state, worldWidth, worldHeight)
 
-  if (finished && smallInk) {
+  if (smallInk && (finished || noir)) {
     const frame = smallInk.getImageData(0, 0, worldWidth, worldHeight)
-    finishPixels(frame.data, worldWidth, worldHeight, finish)
+    if (finished) finishPixels(frame.data, worldWidth, worldHeight, finish)
+    // Una scena può avere tutte e due: una finitura a pochi inchi, in grigio.
+    if (noir) noirPixels(frame.data, worldWidth, worldHeight)
     smallInk.putImageData(frame, 0, 0)
     root.setTransform(1, 0, 0, 1, 0, 0)
     root.imageSmoothingEnabled = false
     root.drawImage(smallInk.canvas, 0, 0, root.canvas.width, root.canvas.height)
   }
+  // La pioggia cade sopra ogni cosa: sul mondo, sulle caselle, sui titoli. È il
+  // tempo della scena, non un oggetto della scena.
+  if (rain) drawRain(root, options.now)
+}
+
+/**
+ * Due fotogrammi di pioggia, in trasparenza: le gocce sono trattini di un pixel,
+ * corti e obliqui, e il secondo fotogramma le sposta di quel tanto che basta a
+ * farle sembrare vive. Niente di casuale: la stessa goccia cade sempre dove
+ * cadeva, così il disegno non balla da un fotogramma all'altro.
+ */
+function drawRain(ctx: CanvasRenderingContext2D, now: number): void {
+  const width = ctx.canvas.width
+  const height = ctx.canvas.height
+  if (!width || !height) return
+  ctx.save()
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  const frame = Math.floor(now / 180) % 2
+  const drops = Math.max(40, Math.round((width * height) / 2400))
+  ctx.fillStyle = 'rgba(198, 226, 255, 0.34)'
+  for (let i = 0; i < drops; i += 1) {
+    const x = (i * 53 + frame * 11) % width
+    const y = (i * 97 + frame * 37) % height
+    ctx.fillRect(x, y, 1, 6)
+    ctx.fillRect(x - 1, y + 6, 1, 3)
+  }
+  // Qualche goccia più vicina, più chiara e più lunga: la pioggia ha due piani.
+  ctx.fillStyle = 'rgba(232, 244, 255, 0.5)'
+  for (let i = 0; i < drops >> 2; i += 1) {
+    const x = (i * 131 + frame * 23 + 17) % width
+    const y = (i * 61 + frame * 49 + 9) % height
+    ctx.fillRect(x, y, 1, 11)
+  }
+  ctx.restore()
 }

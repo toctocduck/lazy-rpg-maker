@@ -261,3 +261,25 @@ export function finishPixels(
     }
   }
 }
+
+/**
+ * Il bianco e nero del noir, in place: la stessa idea di `finishPixels`, ma una
+ * sola cosa da dire — il grigio. La curva stringe i mezzi toni, perché un
+ * detective non vede sfumature: quello che era chiaro resta chiaro, quello che
+ * era scuro diventa una linea, e i colori spariscono del tutto.
+ */
+export const NOIR_CONTRAST = 1.18
+
+export function noirPixels(data: Uint8ClampedArray, width: number, height: number): void {
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const at = (y * width + x) * 4
+      // La luna del cinema: i pesi veri dell'occhio, non la media dei tre canali.
+      const luma = 0.299 * data[at] + 0.587 * data[at + 1] + 0.114 * data[at + 2]
+      const pushed = Math.max(0, Math.min(255, (luma - 128) * NOIR_CONTRAST + 128))
+      data[at] = pushed
+      data[at + 1] = pushed
+      data[at + 2] = pushed
+    }
+  }
+}

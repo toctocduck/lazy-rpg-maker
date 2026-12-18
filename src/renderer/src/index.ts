@@ -1631,6 +1631,26 @@ const worldHandlers: WorldHandlers = {
     buildWorld(state.project, worldHandlers)
     scheduleSave()
   },
+  setPlaceLook(placeId, look) {
+    const place = placeById(state.project, placeId)
+    if (!place || (place.look ?? 'none') === look) return
+    begin(t('Changed the world'))
+    place.look = look
+    state.history.commit(state.project)
+    buildWorld(state.project, worldHandlers)
+    scheduleSave()
+    editor.requestDraw()
+  },
+  setPlaceWeather(placeId, weather) {
+    const place = placeById(state.project, placeId)
+    if (!place || (place.weather ?? 'none') === weather) return
+    begin(t('Changed the world'))
+    place.weather = weather
+    state.history.commit(state.project)
+    buildWorld(state.project, worldHandlers)
+    scheduleSave()
+    editor.requestDraw()
+  },
 }
 
 const rulesHandlers: RulesHandlers = {
