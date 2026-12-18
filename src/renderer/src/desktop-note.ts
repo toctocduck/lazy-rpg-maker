@@ -24,15 +24,34 @@ export function desktopNote(what: string): HTMLElement | null {
   const note = document.createElement('p')
   note.className = 'desktop-note'
   note.append(document.createTextNode(`${what} `))
+  note.append(desktopLink(t('Get the desktop version')))
+  return note
+}
+
+/** The one link, with the guard that keeps the page from being replaced by it. */
+function desktopLink(label: string): HTMLAnchorElement {
   const link = document.createElement('a')
   link.href = DESKTOP_DOWNLOAD
-  link.textContent = t('Get the desktop version')
+  link.textContent = label
   link.title = t('It saves into files you choose, keeps your recent projects, and writes translations where they belong.')
   link.addEventListener('click', (event) => {
     // A link in the page's own frame would replace the maker with a shop window.
     event.preventDefault()
     void window.lazy.system.openLink(DESKTOP_DOWNLOAD)
   })
-  note.append(link)
-  return note
+  return link
+}
+
+/**
+ * The same truth in the width of one glyph: the mark of the desktop version,
+ * where a paragraph would not fit — a header, a button, a corner of a window.
+ * It returns null on the desktop, like the note: there is nothing to mark there.
+ */
+export function desktopBadge(what: string): HTMLElement | null {
+  if (isElectron) return null
+  const badge = desktopLink('⤓')
+  badge.classList.add('desktop-badge')
+  badge.title = `${what} ${t('This is the browser version: get the desktop one.')}`
+  badge.setAttribute('aria-label', badge.title)
+  return badge
 }

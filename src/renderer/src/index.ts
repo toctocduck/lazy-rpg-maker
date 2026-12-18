@@ -138,7 +138,7 @@ import {
 } from './panels'
 import { findAi } from '../../shared/ai'
 import { isElectron } from './runtime'
-import { desktopNote } from './desktop-note'
+import { desktopBadge, desktopNote } from './desktop-note'
 import { setSamplePlayer } from '../../shared/sound'
 import { playSample } from './sampled'
 import { buildMusic, musicKeys, stopMusicWindow, type MusicHandlers } from './music'
@@ -2065,14 +2065,14 @@ function showAiDock(id: string): void {
 
     page.append(view)
   } else {
-    // A plain page has no <webview>: a sandboxed iframe is the same wall, and
-    // the "open in browser" button covers the sites that refuse to be framed.
+    // Nobody's page can be docked in a page: the sites that write dialogue refuse
+    // to be framed, and an empty rectangle is worse than the truth. The desktop
+    // version docks it; here the window says so and hands over the browser.
     element('ai-open').classList.remove('hidden')
-    const view = document.createElement('iframe')
-    view.setAttribute('src', site.url)
-    view.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-modals')
-    view.setAttribute('referrerpolicy', 'no-referrer')
-    page.append(view)
+    const note = desktopNote(
+      t('The helper is docked in the desktop version. Here it opens in a tab of its own.')
+    )
+    if (note) page.append(note)
   }
 }
 
@@ -2510,9 +2510,14 @@ async function exportProject(): Promise<void> {
     state.project.name
   )
   if (result.path) {
-    showToast(result.message ?? t('Project saved.'), t('Show in folder'), () => {
-      void window.lazy.system.showFile(result.path as string)
-    })
+    // A folder to show is a thing only the desktop has: a download has none.
+    if (isElectron) {
+      showToast(result.message ?? t('Project saved.'), t('Show in folder'), () => {
+        void window.lazy.system.showFile(result.path as string)
+      })
+    } else {
+      showToast(result.message ?? t('Project saved.'))
+    }
   } else if (result.message) {
     showToast(result.message)
   }
@@ -3324,6 +3329,13 @@ async function boot(): Promise<void> {
 
   wirePaletteGrip()
   wireFileDrops()
+
+  // The mark of the desktop version, in the header and never on the desktop:
+  // one glyph that links to the program which can do the rest.
+  const badge = desktopBadge(
+    t('Files you choose, pages inside the window and translations beside the program belong to the desktop version.')
+  )
+  if (badge) document.querySelector('.top-actions')?.append(badge)
   const canvas = element<HTMLCanvasElement>('map')
   editor = new MapEditor(canvas, {
     project: () => state.project,

@@ -16,6 +16,13 @@ async function noteIn(userAgent: string): Promise<HTMLElement | null> {
   return module.desktopNote('This is the browser version.')
 }
 
+async function badgeIn(userAgent: string): Promise<HTMLElement | null> {
+  vi.resetModules()
+  vi.stubGlobal('navigator', { userAgent, language: 'en' })
+  const module = await import('../src/renderer/src/desktop-note')
+  return module.desktopBadge('Some things')
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.resetModules()
@@ -38,5 +45,21 @@ describe('what the browser cannot do', () => {
 
   it('is not said in the desktop window', async () => {
     expect(await noteIn(ELECTRON)).toBeNull()
+  })
+
+  it('has a glyph for the places where a line would not fit', async () => {
+    const badge = await badgeIn(BROWSER)
+    expect(badge).toBeTruthy()
+    expect(badge?.classList.contains('desktop-badge')).toBe(true)
+    expect(badge?.textContent).toBe('⤓')
+    expect(badge?.getAttribute('href')).toBe(
+      'https://github.com/toctocduck/lazy-rpg-maker/releases/latest'
+    )
+    expect(badge?.getAttribute('title')).toContain('Some things')
+    expect(badge?.getAttribute('title')).toContain('browser version')
+  })
+
+  it('is no glyph at all in the desktop window', async () => {
+    expect(await badgeIn(ELECTRON)).toBeNull()
   })
 })
