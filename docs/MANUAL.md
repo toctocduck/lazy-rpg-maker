@@ -495,6 +495,27 @@ The checks say when a walker stands outside its own area, which is what happens
 after the area is dragged away from it: the picture looks right and this one never
 takes a step.
 
+### 7.2.2 A person in another scene
+
+A shopkeeper is sometimes wanted in the square and in the shop of the next town,
+and a program that only offers *Duplicate* answers that with two people — two
+conversations to keep in step, two cards, and a save that remembers the wrong one.
+
+A right click on a person offers **Move to another scene…**: pick the scene, press
+**Move them**, and it is the same person there, with the same name, the same talk,
+the same sprite and the same errand. The scene they left no longer lists them, and
+the move is one step of the undo history, so **Ctrl+Z** brings them back.
+
+Two things are worth knowing. They land on the first free cell of the new scene,
+near its hero when it has one, and the window follows them there with the card
+open: drag them where they belong. And the **area they walked in** stays behind,
+because an area belongs to the map it was drawn on — a number from the old scene
+would point at whatever area of the new one happened to carry it. The card of the
+new scene is where another area is given.
+
+The hero is not carried this way: there is one body in the world, and where the
+player starts is the business of a portal that walks them in.
+
 ### 7.3 Vehicles
 
 The horse, the boat, the electric scooter and the courier e-bike are vehicles.
@@ -1858,6 +1879,8 @@ The map is usable with a mouse, a keyboard, or a controller in play.
 | Place a character | click it, then click the map — or drag it there | `Enter` | — | — |
 | Carry a ground, a person, a sprite or a building to the map | drag it from the palette and let it go | — | — | — |
 | Move a character | drag it | — | — | — |
+| Move a character to another scene | right click them, then *Move to another scene…* | — | — | — |
+| The menu of a character | right click them | — | — | — |
 | Place a portal | pick a kind, then click the cell | `P`, then `Enter` | — | — |
 | Remove a portal | right click it with the portal tool | `Esc` cancels | — | — |
 | The size of the map, the transition | *The map* view | — | — | — |

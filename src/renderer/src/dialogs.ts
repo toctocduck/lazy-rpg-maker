@@ -3358,6 +3358,76 @@ function openAddLanguage(handlers: PrefsHandlers): void {
   )
 }
 
+export interface MoveCharacterHandlers {
+  /** Carries the person to this scene, and says whether they fitted. */
+  move(placeId: string): void
+  cancel(): void
+}
+
+/**
+ * The window that asks where a person goes.
+ *
+ * A right click on somebody offers it, because a shopkeeper may be wanted in the
+ * square and in the shop of the next town, and making them again there would
+ * leave two of them with two conversations to keep in step. This asks the one
+ * question a person cannot answer by dragging: which scene. The cell is the
+ * first free one of that scene, and the map in hand opens on them, so the card
+ * is where the last two steps happen.
+ */
+export function openMoveCharacter(
+  project: Project,
+  characterId: string,
+  handlers: MoveCharacterHandlers
+): void {
+  const body = el('move-body')
+  body.replaceChildren()
+  const from = project.places.find((place) => place.characters.some((one) => one.id === characterId))
+  const who = from?.characters.find((one) => one.id === characterId)
+  if (!from || !who) return
+  const others = project.places.filter((place) => place.id !== from.id)
+  if (!others.length) {
+    const back = button('ghost', t('Close'))
+    back.id = 'move-cancel'
+    back.addEventListener('click', () => handlers.cancel())
+    const row = make('div', 'row end')
+    row.append(back)
+    body.append(
+      make('p', 'muted', t('This world has one scene: there is nowhere else to go yet.')),
+      row
+    )
+    openDialog('move-overlay')
+    return
+  }
+
+  const where = selectOf(
+    others.map((place) => ({ value: place.id, label: place.name })),
+    others[0].id
+  )
+  where.id = 'move-scene'
+  const go = button('primary', t('Move them'))
+  go.id = 'move-go'
+  go.addEventListener('click', () => handlers.move(where.value))
+  const back = button('ghost', t('Cancel'))
+  back.id = 'move-cancel'
+  back.addEventListener('click', () => handlers.cancel())
+  const row = make('div', 'row end')
+  row.append(back, go)
+
+  body.append(
+    make('p', 'muted', t('Carry {name} to another scene.', { name: nameOf(project, who) })),
+    field(t('The scene they go to'), where, 'The scene they go to'),
+    make(
+      'p',
+      'muted',
+      t(
+        'They keep their name, their talk and their sprite: it is the same person, listed in another scene. The area they walked in belongs to this one, so the card of the new scene is where another is given.'
+      )
+    ),
+    row
+  )
+  openDialog('move-overlay')
+}
+
 export function menuStyleName(style: MenuStyle): string {
   return style === 'full' ? t('The whole screen') : t('A panel on the side')
 }

@@ -220,6 +220,7 @@
     <entry key="Bus" where="shared/doc.ts"></entry>
     <entry key="Cancel" where="the window of the workshop"></entry>
     <entry key="Cardteller of the Year" where="shared/starter-world.ts"></entry>
+    <entry key="Carry {name} to another scene." where="the window of the workshop"></entry>
     <entry key="Cartridge for RetroArch" where="main/index.ts"></entry>
     <entry key="Cartridge saved: add it to the games folder of your frontend." where="main/index.ts"></entry>
     <entry key="Cave" where="shared/buildings.ts"></entry>
@@ -258,7 +259,7 @@
     <entry key="Click the map where the door goes: the building grows upward from it." where="the window of the workshop"></entry>
     <entry key="Click the map, or type the numbers below." where="the window of the workshop"></entry>
     <entry key="Click where the portal starts, then where it comes out." where="the window of the workshop"></entry>
-    <entry key="Close" where="the page of the window"></entry>
+    <entry key="Close" where="the window of the workshop"></entry>
     <entry key="Close the helper" where="the page of the window"></entry>
     <entry key="Close this window and drag it on the map to put it anywhere else. It is already in the scene." where="the window of the workshop"></entry>
     <entry key="Closed hat" where="shared/music.ts"></entry>
@@ -634,8 +635,12 @@
     <entry key="Morning 4:00 to 9:59, day 10:00 to 17:59, night 18:00 to 3:59." where="the window of the workshop"></entry>
     <entry key="Move down" where="the window of the workshop"></entry>
     <entry key="Move the camera" where="the window of the workshop"></entry>
+    <entry key="Move them" where="the window of the workshop"></entry>
+    <entry key="Move to another scene" where="the page of the window"></entry>
+    <entry key="Move to another scene…" where="the window of the workshop"></entry>
     <entry key="Move up" where="the window of the workshop"></entry>
     <entry key="Moved a thing" where="the window of the workshop"></entry>
+    <entry key="Moved {name} to {scene}" where="the window of the workshop"></entry>
     <entry key="Movement" where="the window of the workshop"></entry>
     <entry key="Moves a quest" where="the window of the workshop"></entry>
     <entry key="Music" where="the window of the workshop"></entry>
@@ -1203,9 +1208,11 @@
     <entry key="The route will only get wilder from here." where="shared/template-combat-beasts.ts"></entry>
     <entry key="The rules of {name} are in place." where="the window of the workshop"></entry>
     <entry key="The same cells, two ages. What is a house now was a field then." where="shared/template-vuvuzela.ts"></entry>
+    <entry key="The same person, with their name, their talk and their sprite." where="the window of the workshop"></entry>
     <entry key="The sampled set is not here: only the built-in voices play." where="the window of the workshop"></entry>
     <entry key="The scene it stands in" where="the window of the workshop"></entry>
     <entry key="The scene music overrides it, and a scene without music keeps it playing." where="the window of the workshop"></entry>
+    <entry key="The scene they go to" where="the window of the workshop"></entry>
     <entry key="The scene {name} has a picture card with no picture in it." where="the window of the workshop"></entry>
     <entry key="The scene {name} is not used by any portal." where="the window of the workshop"></entry>
     <entry key="The season a new game starts in" where="the window of the workshop"></entry>
@@ -1261,6 +1268,7 @@
     <entry key="There is no “{name}” among the items of this world." where="shared/quest-line.ts"></entry>
     <entry key="There was no room for more sprite sheets." where="the window of the workshop"></entry>
     <entry key="These belong to the editor, not to the game you are making." where="the page of the window"></entry>
+    <entry key="They keep their name, their talk and their sprite: it is the same person, listed in another scene. The area they walked in belongs to this one, so the card of the new scene is where another is given." where="the window of the workshop"></entry>
     <entry key="Thin" where="the window of the workshop"></entry>
     <entry key="Things you can carry" where="the window of the workshop"></entry>
     <entry key="This channel is" where="the window of the workshop"></entry>
@@ -1285,6 +1293,7 @@
     <entry key="This world has no money yet, so “{name}” cannot be the reward." where="shared/quest-line.ts"></entry>
     <entry key="This world has no songs yet. The Music window makes the first one." where="the window of the workshop"></entry>
     <entry key="This world has no songs yet: the music window makes the first one." where="the window of the workshop"></entry>
+    <entry key="This world has one scene: there is nowhere else to go yet." where="the window of the workshop"></entry>
     <entry key="This world uses coins" where="the window of the workshop"></entry>
     <entry key="This world, as it stands" where="the window of the workshop"></entry>
     <entry key="Three pixel faces are drawn by the maker; Unscii is public domain. No font file is needed. The credits are in the README." where="the window of the workshop"></entry>
@@ -1547,6 +1556,7 @@
     <entry key="{name} is at most {value}" where="the window of the workshop"></entry>
     <entry key="{name} is gone. Its things are still in the palette." where="the window of the workshop"></entry>
     <entry key="{name} is in the world. Go on with the line." where="the window of the workshop"></entry>
+    <entry key="{name} is in {scene} now." where="the window of the workshop"></entry>
     <entry key="{name} is not a vehicle, so nobody can ride it: remove the ride." where="the window of the workshop"></entry>
     <entry key="{name} is not {value}" where="the window of the workshop"></entry>
     <entry key="{name} is open." where="the window of the workshop"></entry>
@@ -1571,6 +1581,7 @@
     <entry key="{n} hearts" where="the window of the workshop"></entry>
     <entry key="{n} nodes" where="shared/trame.ts"></entry>
     <entry key="{n} steps" where="the window of the workshop"></entry>
+    <entry key="{scene} has no free cell for {name}: clear one, or paint a floor." where="the window of the workshop"></entry>
     <entry key="{seconds} seconds" where="the window of the workshop"></entry>
     <entry key="{second} covers the same cells as {first}, so it never comes up." where="the window of the workshop"></entry>
     <entry key="{skipped} of them are too large for a cell of the map (16 × 24) and were left out." where="the window of the workshop"></entry>

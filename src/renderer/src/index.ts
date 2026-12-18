@@ -24,6 +24,7 @@ import {
   checkProject,
   groundRepair,
   duplicateCharacter,
+  moveCharacterToPlace,
   openingSteps,
   buildInsideScene,
   addZone,
@@ -172,12 +173,14 @@ import {
   onLeaveView,
   openDialog,
   showView,
+  openMoveCharacter,
   openPortalWizard,
   openQuestWizard,
   showRulesTab,
   showStep,
   openGroupPicker,
   type BagHandlers,
+  type MoveCharacterHandlers,
   type PrefsHandlers,
   type QuestHandlers,
   type RulesHandlers,
@@ -2437,6 +2440,44 @@ function openPortalWizardAt(cell: { col: number; row: number }): void {
   })
 }
 
+/**
+ * What the window of a move reports back: carry the person, or leave the world
+ * as it was. The move is one step of the undo history, and the scene in hand
+ * follows it, so the maker sees where the person landed.
+ */
+function moveHandlers(who: Character): MoveCharacterHandlers {
+  const id = who.id
+  return {
+    move(placeId: string) {
+      const project = state.project
+      const target = project.places.find((place) => place.id === placeId)
+      if (!target) return
+      const name = nameOf(project, who)
+      begin(t('Moved {name} to {scene}', { name, scene: target.name }))
+      const spot = moveCharacterToPlace(project, id, placeId)
+      closeDialog('move-overlay')
+      state.history.commit(project)
+      if (!spot) {
+        showToast(
+          t('{scene} has no free cell for {name}: clear one, or paint a floor.', {
+            scene: target.name,
+            name
+          })
+        )
+        return
+      }
+      switchPlace(placeId)
+      select(id)
+      syncPanels()
+      scheduleSave()
+      showToast(t('{name} is in {scene} now.', { name, scene: target.name }))
+    },
+    cancel() {
+      closeDialog('move-overlay')
+    }
+  }
+}
+
 function openCharacterMenu(who: Character, at: { x: number; y: number }): void {
   const title = nameOf(state.project, who)
   const items: MenuItem[] = []
@@ -2461,6 +2502,15 @@ function openCharacterMenu(who: Character, at: { x: number; y: number }): void {
       hint: t('Same look and the same talk, to change here.'),
       run: () => handlers.duplicateCharacter(who.id)
     })
+    // A person can be needed in two scenes, and one of them is where they are
+    // not: carrying them is the answer, making a second one only looks like it.
+    if (state.project.places.length > 1) {
+      items.push({
+        label: t('Move to another scene…'),
+        hint: t('The same person, with their name, their talk and their sprite.'),
+        run: () => openMoveCharacter(state.project, who.id, moveHandlers(who))
+      })
+    }
   }
   items.push({
     label: t('Remove from the world'),

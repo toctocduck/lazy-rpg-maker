@@ -2972,6 +2972,76 @@ export function removeCharacter(project: Project, id: string): boolean {
   return here(project).characters.length !== before
 }
 
+/**
+ * The nearest cell of a scene where a person can stand: in the map, not a wall,
+ * and with nobody already there.
+ *
+ * It works on the scene it is given and not on the one open, because a person
+ * moved to another scene has to land on that scene's ground. A character whose
+ * position is not a whole cell is counted with a hand's width of room around it,
+ * which is what `characterAt` does for the map in hand.
+ */
+function freeCellInPlace(place: Place, col: number, row: number): { col: number; row: number } | null {
+  const taken = (c: number, r: number): boolean =>
+    place.characters.some((one) => Math.abs(one.x - c) < 1 && Math.abs(one.y - r) < 1)
+  const fits = (c: number, r: number): boolean =>
+    inMap(place.map, c, r) && !isSolidTile(tileAt(place.map, c, r)) && !taken(c, r)
+  const limit = Math.max(place.map.cols, place.map.rows)
+  for (let radius = 0; radius <= limit; radius++) {
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        // The ring itself: the inside was asked on the way out.
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue
+        if (fits(col + dx, row + dy)) return { col: col + dx, row: row + dy }
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * Carries a character to another scene, whole: the same id, and with it the same
+ * name, the same talk, the same sprite, the same errand.
+ *
+ * A copy would be two people to keep in step — two conversations, two cards, a
+ * save that remembers the wrong one — so the person themselves travels, and the
+ * scene they left no longer lists them. The hero is not one of these: there is one
+ * body in the world, and where the player starts is the business of the portal
+ * that walks them in.
+ *
+ * The area they walked in stays behind, because an area belongs to the map it was
+ * drawn on, and an id from the old scene would point at whatever area of the new
+ * one happens to carry the same number.
+ *
+ * They land on the first free cell near the hero of that scene, or near its
+ * middle when it has none; from there the card drags them where they belong.
+ */
+export function moveCharacterToPlace(
+  project: Project,
+  characterId: string,
+  placeId: string
+): { placeId: string; col: number; row: number } | null {
+  const from = project.places.find((place) => place.characters.some((one) => one.id === characterId)) ?? null
+  const to = project.places.find((place) => place.id === placeId) ?? null
+  if (!from || !to || from.id === to.id) return null
+  const who = from.characters.find((one) => one.id === characterId)
+  if (!who || who.kind === 'hero') return null
+
+  const local = to.characters.find((one) => one.kind === 'hero') ?? null
+  const anchor = local
+    ? { col: Math.round(local.x), row: Math.round(local.y) }
+    : { col: Math.floor(to.map.cols / 2), row: Math.floor(to.map.rows / 2) }
+  const cell = freeCellInPlace(to, anchor.col, anchor.row)
+  if (!cell) return null
+
+  from.characters = from.characters.filter((one) => one.id !== characterId)
+  who.x = cell.col
+  who.y = cell.row
+  who.walkZoneId = null
+  to.characters.push(who)
+  return { placeId: to.id, col: cell.col, row: cell.row }
+}
+
 /** The portal you are standing on, or null. */
 export function portalAt(project: Project, col: number, row: number): Portal | null {
   for (const portal of here(project).portals) {
