@@ -344,20 +344,27 @@ export function openAllPanels(): void {
   const out = entries.filter((entry) => entry.group.dataset.panel && !entry.group.classList.contains('floating'))
   for (const entry of out) detach(entry)
   if (!out.length) return
-  const stage = document.querySelector<HTMLElement>('.stage')
+  const stage = document.getElementById('map') ?? document.querySelector<HTMLElement>('.stage')
   const box = stage?.getBoundingClientRect() ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }
+  // The bar with the scene's name lies over the map: the mosaic starts under it,
+  // so the four windows do not bury the scene they are painting.
+  const bar = document.querySelector('.place-bar')?.getBoundingClientRect().bottom
+  const top = Math.max(box.top, Math.round(bar ?? box.top))
   const gap = 14
+  // A strip of the map stays uncovered at the bottom: the desk still shows the
+  // thing it edits.
   const kept = 96
   const cols = box.width > 760 ? 2 : 1
   const rows = Math.ceil(out.length / cols)
   const w = Math.round(Math.min(MAX_PANEL.w, 400, (box.width - gap * (cols + 1)) / cols))
-  const h = Math.round(Math.min(DEFAULT_PANEL.h, (box.height - kept - gap * (rows + 1)) / rows))
+  const room = box.top + box.height - top
+  const h = Math.round(Math.min(DEFAULT_PANEL.h, (room - kept - gap * (rows + 1)) / rows))
   const left = Math.round(box.left + Math.max(gap, (box.width - (cols * w + (cols - 1) * gap)) / 2))
   out.forEach((entry, index) => {
     entry.spot = {
       docked: false,
       x: left + (index % cols) * (w + gap),
-      y: Math.round(box.top + gap + Math.floor(index / cols) * (h + gap)),
+      y: Math.round(top + gap + Math.floor(index / cols) * (h + gap)),
       w,
       h
     }

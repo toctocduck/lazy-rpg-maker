@@ -450,6 +450,53 @@ const chapterSavedOk =
   chapterNew.numbers.join() === '1,2,3' &&
   chapterNew.gates[2].includes('unlocks nothing, yet')
 
+// The three desks: the panels are windows over the map, and a window must not
+// bury the dialog opened on top of it — the pointer over Close has to find the
+// dialog, not a panel. The map also gets back the width the column had.
+await page.click('#scene-view')
+await page.waitForTimeout(500)
+await page.evaluate(`document.getElementById('prefs').click()`)
+await page.waitForTimeout(400)
+const columnWidth = await page.evaluate(
+  `Math.round(document.getElementById('map').getBoundingClientRect().width)`
+)
+await page.evaluate(
+  `(() => { const s = document.getElementById('prefs-layout'); s.value = 'panels'; s.dispatchEvent(new Event('change', { bubbles: true })) })()`
+)
+await page.waitForTimeout(800)
+const panels = JSON.parse(
+  await page.evaluate(`JSON.stringify({
+    width: Math.round(document.getElementById('map').getBoundingClientRect().width),
+    floating: [...document.querySelectorAll('.group.floating')].map((one) => one.dataset.panel),
+    closeReachable: (() => {
+      const box = document.getElementById('prefs-close').getBoundingClientRect()
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+      return !!top && !!top.closest('#prefs-overlay')
+    })()
+  })`)
+)
+await page.click('#prefs-close')
+await page.waitForTimeout(400)
+const prefsClosed = await page.evaluate(
+  `document.getElementById('prefs-overlay').classList.contains('hidden')`
+)
+// Back to the column: the four windows are docked, the palette is at the left.
+await page.evaluate(`document.getElementById('prefs').click()`)
+await page.waitForTimeout(300)
+await page.evaluate(
+  `(() => { const s = document.getElementById('prefs-layout'); s.value = 'column'; s.dispatchEvent(new Event('change', { bubbles: true })) })()`
+)
+await page.waitForTimeout(700)
+const column = JSON.parse(
+  await page.evaluate(`JSON.stringify({
+    floating: document.querySelectorAll('.group.floating').length,
+    palette: Math.round(document.querySelector('aside.palette').getBoundingClientRect().width)
+  })`)
+)
+await page.evaluate(`document.getElementById('prefs-close').click()`)
+await page.waitForTimeout(300)
+console.log('desks:', JSON.stringify({ columnWidth, panels, prefsClosed, column }))
+
 // Switch to the music view (DOM-only) to prove the tabs work on the web build.
 await page.click('#more-views')
 await page.waitForTimeout(300)
@@ -478,6 +525,11 @@ process.exit(
     paletteOk &&
     chapterOk &&
     chapterSavedOk &&
+    panels.floating.length === 4 &&
+    panels.closeReachable &&
+    panels.width > columnWidth &&
+    prefsClosed &&
+    column.floating === 0 &&
     musicVisible
     ? 0
     : 1

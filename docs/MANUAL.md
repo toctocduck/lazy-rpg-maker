@@ -284,7 +284,8 @@ The canvas is the map. What you can put on it comes from the palette on the left
 and the border between the two is a grip: drag it and the column is as wide as your
 list of characters wants, double click it and the column is the window's again. The
 window remembers the width, because it is a preference of the workshop and not a
-part of the game.
+part of the game. The palette can also be windows over the map, or a drawer behind
+a button of the header: [the layout of the desk](#211-the-layout-of-the-desk).
 
 The wheel zooms on the cell under the pointer. **Ctrl** and the wheel move the map
 sideways, **Shift** and the wheel move it up and down, and the zoom stays where it
@@ -1597,6 +1598,47 @@ and a farm with no bed keeps midnight.
 The gear in the corner opens the **preferences**, which belong to you and not to
 the game: the window says so on its first line, *These belong to the editor, not to
 the game you are making*. A rule, on the other side, speaks about the game only.
+
+### 21.1 The layout of the desk
+
+The first choice in the window is **The layout of the desk**, and the three answers
+are three ways of putting the same four groups — Paint, Tools, Assets, Portals —
+around the map. They are furniture of the workshop: the game you export knows
+nothing of them.
+
+**Column** is the desk the program opens on. The palette stands at the left of
+the map, one group under the other, and the border between them is a grip: drag
+it and the column is as wide as your list of characters wants, double click it and
+the column is the window's width again. The card of what you picked is at the
+right. A group taken out with its pin (the ⇱ in its heading) stays out while the
+column is the desk in use: the column respects the pins, because that is what a
+pin is for.
+
+**Panels** takes the four groups out of the column at once and lays them over the
+map as a mosaic of windows, two columns, with a strip of map left uncovered at the
+bottom, and the bar with the scene's name clear above them. Each one is dragged by
+its title and resized by its corner, like the single panel of a pin; where you
+leave them is remembered, and the window opens on them again there. The pins are
+not in the headings on this desk: a window has no column to go back to, and the
+way back to a column is this very line of the Preferences.
+
+![The desk in the Panels layout: four windows over the map](../screenshots/desk-panels.png)
+
+**Minimal** gives the map the whole width of the window: no column, no windows,
+nothing but the scene and the card. The palette is a drawer behind the button in
+the header (the one that looks like a list beside a frame), and the drawer closes
+on a press outside it or on **Escape**, since it covers what you are painting.
+
+![The desk in the Minimal layout, with the palette as a drawer](../screenshots/desk-minimal.png)
+
+The drawer of the minimal desk, and the mosaic of the panels, are on the web and
+on Android too: nothing in this chapter needs the desktop program.
+
+The choice is written down with the other preferences, so the window opens on the
+desk you left it on. Changing the layout moves the groups the layout is about: a
+desk chosen in this window docks what was out, and then arranges what it needs.
+
+### 21.2 The themes
 
 The **themes** are the palettes people already know: Midnight, Monokai, Tokyo
 Night, Everforest, Gruvbox, Nord, Solarized light. They change the editor only:

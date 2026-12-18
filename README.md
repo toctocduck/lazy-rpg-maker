@@ -123,7 +123,13 @@ question: does a person who has never read anything get there on their own?
       behind a button in the header, which also closes on a press outside it.
       The choice is written down with the other preferences and is there when the
       window opens again.
-- [ ] The chapter of `docs/MANUAL.md` that covers all of it, with screenshots.
+- [x] The chapter of `docs/MANUAL.md` that covers all of it, with screenshots.
+      *21.1 The layout of the desk* (§21.1, linked from the chapter on painting)
+      tells the three desks in words and shows *Panels* and *Minimal* as the
+      program drew them: `scripts/screenshots.mjs` writes the two pictures with
+      the same run that refreshes the ones in this file, by choosing the layout
+      in the window like a person would. The manual had no pictures before this
+      chapter: these two are the first.
 
 **Sets of cutscenes**
 

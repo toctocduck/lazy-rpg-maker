@@ -4,8 +4,9 @@
 //
 // It serves the built web renderer — build first, `node scripts/copia-runtime-web.mjs`
 // copies the runtime in — drives it at the size the pictures are read at, and
-// writes screenshots/editor.png, screenshots/quests.png, screenshots/chapters.png and
-// screenshots/play.png.
+// writes screenshots/editor.png, screenshots/quests.png, screenshots/chapters.png,
+// screenshots/play.png and the three desks of the manual: screenshots/desk-panels.png
+// and screenshots/desk-minimal.png (the column is editor.png).
 // Nothing here is mocked: the village is the one the button opens, and the errand
 // is read from the one line the picture shows.
 import { createServer } from 'node:http'
@@ -74,6 +75,33 @@ const shot = async (name) => {
 
 // The editor: the map, the two buttons that matter, nothing selected.
 const editor = await shot('editor.png')
+
+// The three desks the Preferences offer (§21): the column the picture above
+// already shows, the panels out as windows over the map, and the map alone with
+// the palette a press away. The choice is made the way a person makes it, in the
+// window, and put back to the column before the pictures that follow.
+const desk = async (layout, picture) => {
+  await page.click('#prefs')
+  await page.waitForTimeout(300)
+  await page.evaluate((wanted) => {
+    const select = document.getElementById('prefs-layout')
+    select.value = wanted
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  }, layout)
+  await page.waitForTimeout(800)
+  await page.click('#prefs-close')
+  await page.waitForTimeout(500)
+  await page.evaluate(() => document.getElementById('toast')?.classList.add('hidden'))
+  await page.waitForTimeout(200)
+  if (!picture) return null
+  if (layout === 'minimal') {
+    await page.click('#palette-toggle')
+    await page.waitForTimeout(500)
+  }
+  return shot(`desk-${layout}.png`)
+}
+const desks = [await desk('panels', true), await desk('minimal', true)]
+await desk('column', false)
 
 // The errands: one line, and the errand it already says it will make. The line
 // names things this village has — the key the chest gives, the mage, gold — so
@@ -164,7 +192,7 @@ console.log('preview:', JSON.stringify(preview, null, 2))
 console.log('chapterLine:', chapterLine)
 console.log('chapterRead:', JSON.stringify(chapterRead, null, 2))
 console.log('playing:', JSON.stringify(playing))
-console.log('written:', JSON.stringify([editor, quests, chapters, play], null, 2))
+console.log('written:', JSON.stringify([editor, ...desks, quests, chapters, play], null, 2))
 console.log('errors:', errors.length ? errors : 'none')
 
 await browser.close()
@@ -180,8 +208,9 @@ const ok =
   chapterRead.make &&
   chapterRead.cards === 2 &&
   chapterRead.rows.some((row) => row.includes('The village')) &&
-  chapterRead.rows.some((row) => row.includes('opens when')) &&
-  chapterRead.rows.some((row) => row.includes('unlocks')) &&
+  // The row wears the label as the pane writes it: "Opens when" with a capital.
+  chapterRead.rows.some((row) => /opens when/i.test(row)) &&
+  chapterRead.rows.some((row) => /unlocks/i.test(row)) &&
   playing.open &&
-  [editor, quests, chapters, play].every((one) => one.size === '1440x900')
+  [editor, ...desks, quests, chapters, play].every((one) => one.size === '1440x900')
 process.exit(ok ? 0 : 1)
