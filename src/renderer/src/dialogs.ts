@@ -1846,6 +1846,11 @@ export function issueText(issue: Issue): string {
               issue.values
             )
           : t('{name} belongs on land, and it is standing somewhere else.', issue.values)
+    case 'scenery-in-building':
+      return t(
+        '{name} is painted inside a building: the lawn under it leaves a hole in the wall.',
+        issue.values
+      )
     case 'hero-never-moves':
       return t('The hero is set to never move: the player could not take a step.')
     case 'hero-water-clash':
@@ -2938,10 +2943,15 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       }
       // A line that can be mended where it stands carries the button that does
       // it. What cannot be mended without a choice keeps only its sentence.
-      const repair = questRepair(project, issue)
-      if (repair) {
+      const mendTitle =
+        issue.key === 'scenery-in-building'
+          ? t('Put the wall or the roof of this cell back.')
+          : questRepair(project, issue)
+            ? t('Write the three lines this errand would have been made with.')
+            : null
+      if (mendTitle) {
         const mend = button('ghost small fix', t('Fix it'))
-        mend.title = t('Write the three lines this errand would have been made with.')
+        mend.title = mendTitle
         mend.addEventListener('click', () => handlers.mend(issue))
         item.append(mend)
       }

@@ -776,9 +776,11 @@ there any more, which is what a file written elsewhere can bring in, when a rewa
 is something the world no longer has, and when a walk names a scene or a cell that
 is not there.
 
-One of those lines carries a button. An errand with no dialogue gets *Fix it*,
-which writes the three speeches it would have been made with; nothing else has a
-button, because everything else is a choice and not a repair.
+Two of those lines carry a button, where there is one way to mend them and nothing
+is lost. An errand with no dialogue gets *Fix it*, which writes the three speeches
+it would have been made with; a tree or a bush painted where a house stands gets
+back the wall or the roof of that cell. Nothing else has a button, because
+everything else is a choice and not a repair.
 
 Whether an errand is sound — its shape, its giver, the people and things it
 names — is asked of one function, `validateQuest`, and it is the same answer
@@ -1558,7 +1560,8 @@ The last tab lists the combinations that would produce a broken or pointless gam
 before they bite: a portal that comes out inside a wall, two portals on one cell,
 an edge portal that is not on an edge, hearts in a world where nothing can cause
 them, drowning that sends you back to the start of the map however far you had
-walked, a scene no portal can reach.
+walked, a scene no portal can reach, a tree painted where a house stands, whose
+lawn shows through the wall as a hole.
 
 A check never stops you: it tells you, and you decide. The Rules button grows a
 red dot when there is an error.

@@ -22,6 +22,7 @@ import {
   TILES,
   battleSceneSteps,
   checkProject,
+  groundRepair,
   duplicateCharacter,
   openingSteps,
   buildInsideScene,
@@ -1538,6 +1539,17 @@ const rulesHandlers: RulesHandlers = {
   },
   mend(issue) {
     const project = state.project
+    // A hole in a building is mended on the map, and the maker is taken to the
+    // cell: a wall put back where nobody is looking is a change nobody saw.
+    const hole = groundRepair(project, issue)
+    if (hole) {
+      rulesHandlers.gotoCell(hole.placeId, hole.col, hole.row)
+      editor.paintCell(hole.col, hole.row, hole.ground)
+      // The window is built again so the line the maker just mended is not left
+      // in a list that no longer agrees with the map.
+      buildRules(project, rulesHandlers)
+      return
+    }
     const repair = questRepair(project, issue)
     if (!repair) return
     const quest = project.quests.find((one) => one.id === repair.questId)

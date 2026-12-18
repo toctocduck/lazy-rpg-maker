@@ -9,6 +9,8 @@ import {
   TILE_INDEX,
   canPlaceCharacter,
   checkProject,
+  groundRepair,
+  holeInBuilding,
   here,
   placeCharacter,
   placeCode,
@@ -226,6 +228,51 @@ describe('the rules of the shelves, in the checks', () => {
     placeCharacter(project, 'tree', 5, 5)
     const keys = checkProject(project).map((issue) => issue.key)
     expect(keys).toContain('decoration-wrong-ground')
+  })
+
+  it('flags a tree painted inside a building, and says where the hole is', () => {
+    const project = world()
+    // A house is roof on top and wall at the bottom: a tree in the middle of the
+    // roof leaves the lawn it grows on showing through.
+    stampBuilding(project, 'house', 15, 15)
+    setTile(here(project).map, 15, 12, TILE_INDEX.tree)
+    const issue = checkProject(project).find((one) => one.key === 'scenery-in-building')
+    expect(issue).toBeTruthy()
+    expect(issue?.values.name).toBe('Tree')
+    expect(issue?.at).toEqual({ placeId: here(project).id, col: 15, row: 12 })
+  })
+
+  it('leaves a tree standing beside a wall alone', () => {
+    const project = world()
+    stampBuilding(project, 'house', 15, 15)
+    // One side against the wall is a tree in a garden, not a hole in a house.
+    setTile(here(project).map, 18, 13, TILE_INDEX.bush)
+    const keys = checkProject(project).map((one) => one.key)
+    expect(keys).not.toContain('scenery-in-building')
+  })
+
+  it('mends a hole in a building with the ground it took the place of', () => {
+    const project = world()
+    stampBuilding(project, 'house', 15, 15)
+    setTile(here(project).map, 15, 12, TILE_INDEX.tree)
+    const issue = checkProject(project).find((one) => one.key === 'scenery-in-building')
+    const repair = issue ? groundRepair(project, issue) : null
+    expect(repair).toEqual({ placeId: here(project).id, col: 15, row: 12, ground: TILE_INDEX.roof })
+    if (repair) setTile(here(project).map, repair.col, repair.row, repair.ground)
+    const keys = checkProject(project).map((one) => one.key)
+    expect(keys).not.toContain('scenery-in-building')
+  })
+
+  it('reads a hole the same way twice, so the repair and its sentence agree', () => {
+    const project = world()
+    const map = here(project).map
+    // A hole between a wall and a roof: three sides against a building, two of
+    // them roof.
+    setTile(map, 4, 4, TILE_INDEX.roof)
+    setTile(map, 6, 4, TILE_INDEX.roof)
+    setTile(map, 5, 3, TILE_INDEX.wall)
+    setTile(map, 5, 4, TILE_INDEX.flowers)
+    expect(holeInBuilding(map, 5, 4)).toBe(TILE_INDEX.roof)
   })
 
   it('keeps vehicles silent out of the box', () => {

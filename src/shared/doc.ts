@@ -2898,7 +2898,11 @@ export const TILE_INDEX = {
   water: 4,
   stone: 5,
   wall: 6,
+  tree: 7,
+  flowers: 8,
   roof: 9,
+  bush: 11,
+  rock: 12,
   soil: 13,
   asphalt: 14,
   sidewalk: 15,
@@ -3489,6 +3493,7 @@ export type IssueKey =
   | 'vehicle-sinks'
   | 'npc-ridden'
   | 'decoration-wrong-ground'
+  | 'scenery-in-building'
   | 'farm-seed-empty'
   | 'farm-no-tools'
   | 'farm-no-bed'
@@ -3762,6 +3767,68 @@ export function validateChapter(project: Project, chapter: ChapterFacts): Issue[
   return issues
 }
 
+/**
+ * The grounds that are also scenery: a tree, a bed of flowers, a bush and a rock
+ * appear twice in this project, once in the palette of grounds and once in the
+ * palette of objects, and the drawing of each of them starts with a whole cell of
+ * lawn so the thing does not float on nothing.
+ */
+const SCENERY_GROUNDS: number[] = [TILE_INDEX.tree, TILE_INDEX.flowers, TILE_INDEX.bush, TILE_INDEX.rock]
+
+/** The grounds a building is made of: its wall and its roof. */
+const BUILDING_GROUNDS: number[] = [TILE_INDEX.wall, TILE_INDEX.roof, TILE_INDEX.wall2]
+
+/**
+ * The ground a cell belongs to when it is a hole in a building, or null when it
+ * is not one.
+ *
+ * A building is not stored anywhere: it is the wall and roof grounds a maker
+ * painted, so the only way to know a cell is inside one is to look around it. A
+ * cell of scenery with three of its four sides against a wall is inside; what it
+ * took the place of is the ground most of those sides are made of. The answer is
+ * the same on every read, so the repair the checks window offers and the sentence
+ * it shows can never disagree.
+ */
+export function holeInBuilding(map: GameMap, col: number, row: number): number | null {
+  if (!SCENERY_GROUNDS.includes(tileAt(map, col, row))) return null
+  const sides = [
+    tileAt(map, col, row - 1),
+    tileAt(map, col, row + 1),
+    tileAt(map, col - 1, row),
+    tileAt(map, col + 1, row)
+  ].filter((ground) => BUILDING_GROUNDS.includes(ground))
+  if (sides.length < 3) return null
+  // Read in the order of the palette, not in the order the sides came in, so a
+  // hole between a wall and a roof gives one answer and not two.
+  let best = sides[0]
+  let bestCount = 0
+  for (const ground of BUILDING_GROUNDS) {
+    const count = sides.filter((one) => one === ground).length
+    if (count > bestCount) {
+      best = ground
+      bestCount = count
+    }
+  }
+  return best
+}
+
+/**
+ * The repair a hole in a building can make by itself: the cell goes back to the
+ * wall or the roof it stands in. One answer and nothing lost — a tree is still in
+ * the palette of objects, and the cell that is left is the building the maker
+ * was painting anyway.
+ */
+export function groundRepair(
+  project: Project,
+  issue: Issue
+): { placeId: string; col: number; row: number; ground: number } | null {
+  if (issue.key !== 'scenery-in-building' || !issue.at) return null
+  const place = placeById(project, issue.at.placeId)
+  if (!place) return null
+  const ground = holeInBuilding(place.map, issue.at.col, issue.at.row)
+  return ground === null ? null : { placeId: place.id, col: issue.at.col, row: issue.at.row, ground }
+}
+
 export function checkProject(project: Project): Issue[] {
   const issues: Issue[] = []
   // The people of every scene, because a fight, an errand or a gate can name
@@ -3810,6 +3877,25 @@ export function checkProject(project: Project): Issue[] {
       // it is a door that happens to look like a ship, and the author should know.
       if (PORTALS[portal.kind]?.indoor && portal.placeId === null) {
         issues.push({ level: 'error', key: 'portal-no-interior', values: { kind: like } })
+      }
+    }
+  }
+
+  // A tree or a bush painted where a house stands leaves the lawn it grows on
+  // showing through the wall: a hole in the building, and one a maker loses sight
+  // of as soon as the window scrolls away from it.
+  for (const place of project.places) {
+    for (let row = 0; row < place.map.rows; row += 1) {
+      for (let col = 0; col < place.map.cols; col += 1) {
+        const ground = tileAt(place.map, col, row)
+        if (!SCENERY_GROUNDS.includes(ground)) continue
+        if (holeInBuilding(place.map, col, row) === null) continue
+        issues.push({
+          level: 'info',
+          key: 'scenery-in-building',
+          values: { name: t(TILES[ground]?.name ?? '') },
+          at: { placeId: place.id, col, row }
+        })
       }
     }
   }
