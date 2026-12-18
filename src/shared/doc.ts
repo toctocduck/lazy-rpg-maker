@@ -2167,6 +2167,11 @@ export type SceneStep =
   | { kind: 'face'; characterId: string; direction: Direction }
   /** A sign over a head for a moment: "!", "?", a heart, or an ellipsis. */
   | { kind: 'emote'; characterId: string; sign: EmoteSign; duration: number }
+  /**
+   * A battle in the middle of the script, against somebody standing in the
+   * scene. The script waits for it, and says what happens next.
+   */
+  | { kind: 'fight'; characterId: string }
   | { kind: 'wait'; duration: number }
   | { kind: 'fade'; colour: 'black' | 'white'; alpha: number; duration: number }
   | { kind: 'shake'; strength: number; duration: number }
@@ -2190,6 +2195,7 @@ export const STEP_KINDS: SceneStepKind[] = [
   'move',
   'face',
   'emote',
+  'fight',
   'wait',
   'fade',
   'shake',
@@ -5221,6 +5227,12 @@ function normalizeSteps(
           characterId,
           direction: isDirection(raw.direction) ? raw.direction : 'down'
         })
+        break
+      case 'fight':
+        // A battle against nobody is no battle at all, and the script would wait
+        // for it forever.
+        if (!characterId) continue
+        steps.push({ kind: 'fight', characterId })
         break
       case 'emote':
         // A sign over nobody is nothing: the step goes, like the other ones that

@@ -1936,6 +1936,12 @@ function beginStep(state: GameState, project: Project, index: number): void {
   } else if (step.kind === 'face') {
     const who = characterById(project, step.characterId)
     if (who) actorView(state, who.id).direction = step.direction
+  } else if (step.kind === 'fight') {
+    // The script gives the picture to the battle and waits. A foe who cannot
+    // fight — no battle scene, or a style the game does not play — leaves the
+    // scene to carry on as if the step were a wait of no length.
+    const foe = characterById(project, step.characterId)
+    run.waiting = foe ? startFight(state, project, foe, false) : false
   } else if (step.kind === 'music') {
     // Music is a wish, not a sound: the host reads this and plays it.
     state.song = step.songId
@@ -2359,7 +2365,10 @@ export function advanceScene(state: GameState, project: Project, seconds: number
       return
     }
     if (run.waiting) {
+      // A line waits for the player to read it, a scripted battle for the battle
+      // to be over, and the cut of the screen that opens either of them.
       if (state.dialogue) return
+      if (state.fight || state.transition) return
       beginStep(state, project, run.step + 1)
       continue
     }
@@ -3506,8 +3515,17 @@ export function playableFight(kind: string): boolean {
   return kind === 'turn-types' || kind === 'cursor-timing'
 }
 
-/** A foe with a battle scene starts a fight in a style the game can play. */
-function startFight(state: GameState, project: Project, foe: Character): boolean {
+/**
+ * A foe with a battle scene starts a fight in a style the game can play. A fight
+ * that a script asked for is not followed by the battle scene of the foe: the
+ * script itself says what happens next, and its own steps are waiting.
+ */
+function startFight(
+  state: GameState,
+  project: Project,
+  foe: Character,
+  aftermath = true
+): boolean {
   if (!playableFight(project.combat.kind)) return false
   if (!foe.battleSceneId) return false
   const mode: FightMode = project.combat.kind === 'cursor-timing' ? 'cursor' : 'turns'
@@ -3516,7 +3534,8 @@ function startFight(state: GameState, project: Project, foe: Character): boolean
   const name = t(CHARACTERS[foe.kind].name)
   beginFight(state, project, {
     foeId: foe.id,
-    sceneId: foe.battleSceneId,
+    sceneId: aftermath ? foe.battleSceneId : null,
+    scripted: !aftermath,
     foeName: name,
     foeKind: foe.kind,
     foeType: foeTypeOf(foe.kind),
@@ -3733,7 +3752,7 @@ function endFight(state: GameState, project: Project): void {
   const fight = state.fight
   if (!fight) return
   const foe = here(project).characters.find((one) => one.id === fight.foeId) ?? null
-  const sceneId = fight.sceneId ?? foe?.battleSceneId ?? null
+  const sceneId = fight.scripted ? null : fight.sceneId ?? foe?.battleSceneId ?? null
   const phase = fight.phase
   const songBefore = fight.songBefore ?? state.song
   state.fight = null

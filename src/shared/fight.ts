@@ -126,6 +126,11 @@ export interface Fight {
    * can give it back. Never saved: a loaded game starts where the hero stands.
    */
   songBefore?: string | null
+  /**
+   * True for a fight a script asked for: the steps after it are already waiting,
+   * so the battle scene of the foe does not cut in when it is won.
+   */
+  scripted?: boolean
 }
 
 /** The menu under a fight: the four moves, a ball, and running away. */

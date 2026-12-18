@@ -287,6 +287,8 @@ export function stepName(kind: SceneStepKind): string {
       return t('Look')
     case 'emote':
       return t('A sign over the head')
+    case 'fight':
+      return t('A fight')
     case 'wait':
       return t('Wait')
     case 'fade':
@@ -663,6 +665,8 @@ function summary(project: Project, step: SceneStep): string {
       return `${t('Look')}: ${who(step.characterId)} · ${directionName(step.direction)}`
     case 'emote':
       return `${t('A sign over the head')}: ${who(step.characterId)} · ${emoteName(step.sign)} · ${step.duration}s`
+    case 'fight':
+      return `${t('A fight')}: ${who(step.characterId)}`
     case 'wait':
       return `${t('Wait')} ${step.duration}s`
     case 'fade':
@@ -748,7 +752,12 @@ function stepEditor(
                                   sign: '!',
                                   duration: 1.2
                                 }
-                              : { kind: 'wait', duration: 0.5 }
+                              : chosen === 'fight'
+                                ? {
+                                    kind: 'fight',
+                                    characterId: here(project).characters[0]?.id ?? ''
+                                  }
+                                : { kind: 'wait', duration: 0.5 }
     change(fallback)
   })
   box.append(field(t('What happens'), kind))
@@ -935,7 +944,8 @@ function stepEditor(
     step.kind !== 'disappear' &&
     step.kind !== 'move' &&
     step.kind !== 'face' &&
-    step.kind !== 'emote'
+    step.kind !== 'emote' &&
+    step.kind !== 'fight'
   ) {
     return box
   }
@@ -973,6 +983,21 @@ function stepEditor(
       change({ ...step, duration: Math.max(0.1, Number(duration.value) || 0.5) })
     )
     box.append(field(t('Column'), col), field(t('Row'), row), field(t('Seconds'), duration))
+    return box
+  }
+
+  if (step.kind === 'fight') {
+    // The foe is the one the world has, and what it fights with is the battle
+    // scene of its own card: there is nothing else to ask here.
+    if (!here(project).characters.some((one) => one.battleSceneId)) {
+      box.append(
+        make(
+          'p',
+          'muted',
+          t('Nobody in this scene can fight yet: give one of them a battle scene in its card.')
+        )
+      )
+    }
     return box
   }
 
