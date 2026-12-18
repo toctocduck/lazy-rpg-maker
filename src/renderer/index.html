@@ -146,8 +146,13 @@
             />
           </div>
           <div id="recent" class="characters recent hidden"></div>
-          <div id="characters" class="characters"></div>
-          <div id="sheets" class="characters sheets"></div>
+          <!-- Each shelf below is a panel of its own: the pin in its heading
+               takes it out of the column on its own, not the whole group. -->
+          <div id="characters" class="shelves"></div>
+          <div class="shelf" data-shelf="shelf:sheets">
+            <h3 class="palette-heading shelf-head"><span class="shelf-title" data-i18n>Sprites</span></h3>
+            <div id="sheets" class="characters sheets shelf-body"></div>
+          </div>
           <input id="sprite-file" type="file" accept="image/png" class="hidden" />
           <input id="picture-file" type="file" accept="image/png" class="hidden" />
         </div>

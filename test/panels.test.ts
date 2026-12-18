@@ -14,7 +14,7 @@ import {
   normalizePrefs,
   type PanelSpot
 } from '../src/shared/prefs'
-import { floatingIds, floatOf, wireFloats } from '../src/renderer/src/floats'
+import { floatingIds, floatOf, refreshShelfFloats, wireFloats } from '../src/renderer/src/floats'
 
 function buildPalette(): void {
   document.body.innerHTML = `
@@ -62,6 +62,17 @@ describe('the spots of the panels', () => {
     })
     expect(Object.keys(spots)).toEqual(['paint'])
     expect(spots.paint).toEqual({ docked: false, x: DEFAULT_PANEL.x, y: DEFAULT_PANEL.y, w: 300, h: 400 })
+  })
+
+  it('keeps the spot of a single shelf, and forgets a shelf-shaped lie', () => {
+    const spots = normalizePanels({
+      'shelf:cat:prop': { docked: false, x: 300, y: 200, w: 260, h: 380 },
+      'shelf:group:g1': { docked: false, x: 500, y: 200, w: 260, h: 380 },
+      'shelf:not a shelf at all!': { docked: false, x: 1, y: 1 },
+      'shelves': { docked: false, x: 1, y: 1 }
+    })
+    expect(Object.keys(spots).sort()).toEqual(['shelf:cat:prop', 'shelf:group:g1'])
+    expect(spots['shelf:cat:prop']).toEqual({ docked: false, x: 300, y: 200, w: 260, h: 380 })
   })
 })
 
@@ -114,5 +125,90 @@ describe('a panel taken out of the column', () => {
     tools!.querySelector('.group-head')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
     expect(tools!.classList.contains('floating')).toBe(false)
     expect(tools!.parentElement?.classList.contains('palette')).toBe(true)
+  })
+})
+
+describe('a single shelf taken out on its own', () => {
+  function buildPaletteWithShelves(): void {
+    document.body.innerHTML = `
+      <section class="body" data-view="scene">
+        <aside class="palette">
+          <div class="group" data-panel="assets">
+            <div class="group-head"><h2>Assets</h2></div>
+            <div class="shelves" id="characters">
+              <div class="shelf" data-shelf="shelf:cat:prop">
+                <h3 class="palette-heading shelf-head"><span class="shelf-title">Props</span></h3>
+                <div class="shelf-body characters"><button class="character" data-kind="tree">Tree</button></div>
+              </div>
+              <div class="shelf" data-shelf="shelf:buildings">
+                <h3 class="palette-heading shelf-head"><span class="shelf-title">Buildings</span></h3>
+                <div class="shelf-body characters"><button class="character building" data-building="house">House</button></div>
+              </div>
+            </div>
+          </div>
+        </aside>
+        <main class="stage"></main>
+      </section>
+    `
+  }
+
+  it('comes out of the group alone, and the group stays in the column', () => {
+    buildPaletteWithShelves()
+    const told: Array<{ id: string; spot: PanelSpot }> = []
+    wireFloats({}, { remember: (id, spot) => told.push({ id, spot }) })
+
+    const props = floatOf('shelf:cat:prop')!
+    const assets = floatOf('assets')!
+    expect(props).toBeTruthy()
+    expect(assets.classList.contains('floating')).toBe(false)
+
+    document.querySelector<HTMLButtonElement>('.pin[data-pin="shelf:cat:prop"]')!.click()
+    expect(props.classList.contains('floating')).toBe(true)
+    expect(props.parentElement?.id).toBe('floats')
+    // The whole group did not come along: it is still in the column.
+    expect(assets.classList.contains('floating')).toBe(false)
+    expect(assets.parentElement?.classList.contains('palette')).toBe(true)
+    // The other shelf is untouched, and the button survived inside its own body.
+    expect(floatOf('shelf:buildings')!.classList.contains('floating')).toBe(false)
+    expect(props.querySelector('.character[data-kind="tree"]')).toBeTruthy()
+    expect(told.at(-1)?.id).toBe('shelf:cat:prop')
+    expect(told.at(-1)?.spot.docked).toBe(false)
+
+    // And back in, alone again.
+    document.querySelector<HTMLButtonElement>('.pin[data-pin="shelf:cat:prop"]')!.click()
+    expect(props.classList.contains('floating')).toBe(false)
+    expect(props.closest('.group[data-panel="assets"]')).toBeTruthy()
+  })
+
+  it('is wired when a rebuild of the assets adds it, and comes out where it was left', () => {
+    buildPaletteWithShelves()
+    wireFloats({ 'shelf:group:g1': { docked: false, x: 420, y: 140, w: 300, h: 400 } }, { remember: () => {} })
+    expect(floatOf('shelf:group:g1')).toBeNull()
+
+    // The rebuild adds the shelf of the maker's own, after boot.
+    const shelves = document.getElementById('characters')!
+    const root = document.createElement('div')
+    root.className = 'shelf'
+    root.dataset.shelf = 'shelf:group:g1'
+    root.innerHTML = '<h3 class="palette-heading shelf-head"><span class="shelf-title">My shelf</span></h3><div class="shelf-body characters"></div>'
+    shelves.append(root)
+    refreshShelfFloats(shelves)
+
+    const own = floatOf('shelf:group:g1')!
+    expect(own.classList.contains('floating')).toBe(true)
+    expect(own.style.left).toBe('420px')
+    expect(floatingIds()).toEqual(['shelf:group:g1'])
+  })
+
+  it('is forgotten when its shelf is deleted while floating', () => {
+    buildPaletteWithShelves()
+    wireFloats({}, { remember: () => {} })
+    const props = floatOf('shelf:cat:prop')!
+    document.querySelector<HTMLButtonElement>('.pin[data-pin="shelf:cat:prop"]')!.click()
+    expect(props.classList.contains('floating')).toBe(true)
+    props.remove()
+    refreshShelfFloats(document.querySelector('.palette')!)
+    expect(floatingIds()).toEqual([])
+    expect(floatOf('shelf:cat:prop')).toBeNull()
   })
 })

@@ -162,10 +162,19 @@ export const MAX_PANEL = { w: 900, h: 1200 }
 /**
  * The panels that can be taken out of the column. The list is here and not in the
  * window, because a preference written by a version that had a panel this one does
- * not have must be dropped, not kept as a promise.
+ * not have must be dropped, not kept as a promise. The shelves inside the assets
+ * panel are not listed one by one: they carry the prefix `shelf:`, and a shelf the
+ * maker deleted is a spot nobody reads again, so a prefix is enough.
  */
 export const PANEL_IDS = ['paint', 'tools', 'assets', 'portals'] as const
 export type PanelId = (typeof PANEL_IDS)[number]
+
+/** A shelf taken out on its own: `shelf:group:<id>`, `shelf:cat:<category>`, `shelf:buildings`, `shelf:sheets`. */
+export const SHELF_PREFIX = 'shelf:'
+
+function isPanelId(id: string): boolean {
+  return (PANEL_IDS as readonly string[]).includes(id) || new RegExp(`^${SHELF_PREFIX}[a-z0-9:_-]+$`, 'i').test(id)
+}
 
 export interface AppPrefs {
   theme: ThemeId
@@ -225,7 +234,8 @@ function clamp(value: unknown, low: number, high: number, fallback: number): num
 export function normalizePanels(raw: unknown): Record<string, PanelSpot> {
   const data = (raw ?? {}) as Record<string, unknown>
   const spots: Record<string, PanelSpot> = {}
-  for (const id of PANEL_IDS) {
+  for (const id of Object.keys(data)) {
+    if (!isPanelId(id)) continue
     const entry = data[id] as Partial<PanelSpot> | undefined
     if (!entry || typeof entry !== 'object') continue
     if (entry.docked !== false) continue

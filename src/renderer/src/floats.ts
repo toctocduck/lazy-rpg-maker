@@ -15,7 +15,7 @@ import { t } from '../../shared/i18n'
 
 interface FloatEntry {
   id: string
-  /** The `.group` of the palette this panel is. */
+  /** The `.group` of the palette, or the `.shelf` inside one, this panel is. */
   group: HTMLElement
   /** The header, which is the handle. */
   head: HTMLElement
@@ -25,6 +25,8 @@ interface FloatEntry {
   pin: HTMLButtonElement
   grip: HTMLElement | null
   body: HTMLElement | null
+  /** True when wrapBody made the scrolling wrapper; a shelf already has one. */
+  ownsBody: boolean
 }
 
 export interface FloatHandlers {
@@ -35,6 +37,10 @@ export interface FloatHandlers {
 let entries: FloatEntry[] = []
 let layer: HTMLElement | null = null
 let handlers: FloatHandlers = { remember: () => {} }
+/** The spots read at boot: a shelf built later still finds where it was left. */
+let bootSpots: Record<string, PanelSpot> = {}
+/** The elements already wired, so a rebuild wires a shelf only once. */
+const wired = new Set<HTMLElement>()
 
 /** A panel taken out lands here the first time: at the right of the map, clear of the card. */
 function freshSpot(): PanelSpot {
@@ -86,6 +92,13 @@ function sayPin(entry: FloatEntry): void {
  * whose handle has gone is a window that cannot be moved.
  */
 function wrapBody(entry: FloatEntry): void {
+  // A shelf already scrolls in its own body; a group gets one made around its.
+  const existing = entry.group.querySelector<HTMLElement>(':scope > .shelf-body')
+  if (existing) {
+    entry.body = existing
+    entry.ownsBody = false
+    return
+  }
   const body = document.createElement('div')
   body.className = 'group-body'
   for (const child of [...entry.group.children]) {
@@ -94,10 +107,14 @@ function wrapBody(entry: FloatEntry): void {
   }
   entry.group.append(body)
   entry.body = body
+  entry.ownsBody = true
 }
 
 function unwrapBody(entry: FloatEntry): void {
-  if (!entry.body) return
+  if (!entry.body || !entry.ownsBody) {
+    entry.body = null
+    return
+  }
   for (const child of [...entry.body.children]) entry.group.append(child)
   entry.body.remove()
   entry.body = null
@@ -214,8 +231,69 @@ function wireResize(entry: FloatEntry, grip: HTMLElement): void {
  * taken out. Called with the spots of the person using the program, so reopening
  * the workshop finds the desk as it was left.
  */
+/**
+ * Wires one panel — a whole group of the column, or a single shelf inside one —
+ * with its pin, its drag and the spot it is remembered at.
+ */
+function wireEntry(el: HTMLElement, id: string, head: HTMLElement, spot: PanelSpot): void {
+  const pin = document.createElement('button')
+  pin.type = 'button'
+  pin.className = 'pin'
+  pin.dataset.pin = id
+  head.append(pin)
+
+  const entry: FloatEntry = {
+    id,
+    group: el,
+    head,
+    home: { parent: el.parentElement!, next: el.nextSibling },
+    spot,
+    pin,
+    grip: null,
+    body: null,
+    ownsBody: false
+  }
+  entries.push(entry)
+  wired.add(el)
+  sayPin(entry)
+  wireDrag(entry)
+  pin.addEventListener('click', () => {
+    if (entry.group.classList.contains('floating')) dock(entry)
+    else detach(entry)
+    handlers.remember(entry.id, entry.spot)
+  })
+  if (spot.docked === false) detach(entry)
+}
+
+/**
+ * Wires the shelves of the palette that are not wired yet — the ones a rebuild of
+ * the asset list just made — and drops the entries of the shelves that are gone.
+ * Called by the palette after every rebuild, so a shelf taken out stays out even
+ * while its contents are redrawn.
+ */
+export function refreshShelfFloats(root: HTMLElement): void {
+  for (const shelf of [...root.querySelectorAll<HTMLElement>('[data-shelf]')]) {
+    if (wired.has(shelf)) continue
+    const id = shelf.dataset.shelf ?? ''
+    const head = shelf.querySelector<HTMLElement>(':scope > .shelf-head')
+    if (!id || !head) continue
+    wireEntry(shelf, id, head, bootSpots[id] ?? { docked: true, x: 0, y: 0, w: 320, h: 460 })
+  }
+  // A shelf whose element left the page is a shelf the maker deleted: its entry
+  // goes with it, and a spot left behind is read by nobody.
+  entries = entries.filter((entry) => document.contains(entry.group))
+}
+
+/** Removes a floating shelf for good: called when its shelf is deleted. */
+export function forgetFloat(el: HTMLElement): void {
+  el.remove()
+  entries = entries.filter((entry) => entry.group !== el)
+  wired.delete(el)
+}
+
 export function wireFloats(spots: Record<string, PanelSpot>, told: FloatHandlers): void {
   handlers = told
+  bootSpots = spots
   const body = document.querySelector<HTMLElement>('.body[data-view="scene"]')
   const palette = body?.querySelector<HTMLElement>('.palette')
   if (!body || !palette) return
@@ -231,7 +309,7 @@ export function wireFloats(spots: Record<string, PanelSpot>, told: FloatHandlers
     if (!id) continue
     // The header of a group that never had one gets one now: the pin has to sit
     // somewhere, and a heading with a button beside it is all a handle is.
-    let head = group.querySelector<HTMLElement>('.group-head')
+    let head = group.querySelector<HTMLElement>(':scope > .group-head')
     if (!head) {
       head = document.createElement('div')
       head.className = 'group-head'
@@ -243,36 +321,9 @@ export function wireFloats(spots: Record<string, PanelSpot>, told: FloatHandlers
         group.prepend(head)
       }
     }
-    const pin = document.createElement('button')
-    pin.type = 'button'
-    pin.className = 'pin'
-    pin.dataset.pin = id
-    head.append(pin)
-
-    const entry: FloatEntry = {
-      id,
-      group,
-      head,
-      home: { parent: group.parentElement!, next: group.nextSibling },
-      spot: spots[id] ?? { docked: true, x: 0, y: 0, w: 320, h: 460 },
-      pin,
-      grip: null,
-      body: null
-    }
-    entries.push(entry)
-    sayPin(entry)
-    wireDrag(entry)
-    pin.addEventListener('click', () => {
-      if (entry.group.classList.contains('floating')) dock(entry)
-      else detach(entry)
-      handlers.remember(entry.id, entry.spot)
-    })
+    wireEntry(group, id, head, spots[id] ?? { docked: true, x: 0, y: 0, w: 320, h: 460 })
   }
-
-  // What was out, comes back out, in the spot it was left in.
-  for (const entry of entries) {
-    if (entry.spot.docked === false) detach(entry)
-  }
+  refreshShelfFloats(palette)
 
   // A window that changes size is a window whose panels may have to move in: the
   // ones that would fall outside are pulled back, and nothing else is touched.

@@ -411,7 +411,8 @@ header,
 }
 
 /* The pin: one glyph in the corner of a heading, quiet until it is wanted. */
-.group-head .pin {
+.group-head .pin,
+.shelf-head .pin {
   margin-left: auto;
   padding: 0 5px;
   min-width: 20px;
@@ -426,12 +427,15 @@ header,
 }
 
 .group-head .pin:hover,
-.group-head .pin:focus-visible {
+.group-head .pin:focus-visible,
+.shelf-head .pin:hover,
+.shelf-head .pin:focus-visible {
   border-color: var(--edge);
   color: var(--text);
 }
 
-.group-head .pin.on {
+.group-head .pin.on,
+.shelf-head .pin.on {
   color: var(--mint);
 }
 
@@ -447,7 +451,14 @@ header,
   z-index: 40;
 }
 
-.group.floating {
+/* A shelf of the column, docked: the heading, then the grid of things it holds. */
+.shelf {
+  display: flex;
+  flex-direction: column;
+}
+
+.group.floating,
+.shelf.floating {
   position: fixed;
   display: flex;
   flex-direction: column;
@@ -460,16 +471,19 @@ header,
   pointer-events: auto;
 }
 
-.group.floating .group-head {
+.group.floating .group-head,
+.shelf.floating > .shelf-head {
   cursor: grab;
   touch-action: none;
 }
 
-.group.floating[data-dragging='true'] .group-head {
+.group.floating[data-dragging='true'] .group-head,
+.shelf.floating[data-dragging='true'] > .shelf-head {
   cursor: grabbing;
 }
 
-.group.floating > .group-body {
+.group.floating > .group-body,
+.shelf.floating > .shelf-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;

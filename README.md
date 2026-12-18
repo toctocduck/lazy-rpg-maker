@@ -107,8 +107,9 @@ question: does a person who has never read anything get there on their own?
       four that come with the program.
 - [x] A panel taken out of the column, dragged by its title, resized by its corner,
       and remembered where it was left.
-- [ ] A single shelf taken out on its own (the four, the buildings, the imported
-      sprites, the shelves of one's own): today the whole group comes out at once.
+- [x] A single shelf taken out on its own (the four, the buildings, the imported
+      sprites, the shelves of one's own): the pin in each shelf's heading takes
+      that shelf out alone, and its place is remembered like a panel's.
 - [ ] Dragging a thing from a shelf onto the map. Pressing it and then pressing the
       cell stays the ordinary way.
 - [ ] Three layouts to choose from in the Preferences — *Column* (today), *Panels*

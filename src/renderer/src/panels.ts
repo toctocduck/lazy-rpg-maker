@@ -47,6 +47,7 @@ import { shapeFor } from '../../shared/assets'
 import { sheetImage } from '../../shared/sheets'
 import { drawCharacterSprite } from '../../shared/render'
 import { gateEditor } from './conditions'
+import { forgetFloat, refreshShelfFloats } from './floats'
 import { canWearDoll, type Doll } from '../../shared/doll'
 import { t } from '../../shared/i18n'
 import { buildDollEditor } from './doll-editor'
@@ -205,23 +206,27 @@ function paletteHeading(text: string): HTMLHeadingElement {
 
 /**
  * The heading of a shelf the maker built: its name, the way to say what it holds,
- * and the way to be rid of it. The name is a button, so renaming it is a press and
- * not a dialog: what is one word long is not worth a window.
+ * and the way to be rid of it. The heading is made once and filled again on every
+ * rebuild: the pin that takes the shelf out of the column sits in it, and a heading
+ * rebuilt from zero would lose it under the hand. The name is a button, so renaming
+ * is a press and not a dialog: what is one word long is not worth a window.
  */
-function shelfHeading(group: AssetGroup, handlers: PanelHandlers): HTMLHeadingElement {
-  const heading = paletteHeading('')
-  heading.classList.add('shelf-head')
-  const name = button('shelf-name', group.name)
-  name.title = t('Rename this shelf')
-  name.addEventListener('click', () => renameShelf(heading, group, handlers))
-  const add = button('tiny', '+')
-  add.title = t('Say what this shelf holds')
-  add.addEventListener('click', () => handlers.editGroup(group.id))
-  const cut = button('tiny danger', '×')
-  cut.title = t('Delete the shelf: the things in it stay where they were')
-  cut.addEventListener('click', () => handlers.removeGroup(group.id))
-  heading.append(name, add, cut)
-  return heading
+function fillShelfHead(head: HTMLElement, group: AssetGroup, handlers: PanelHandlers): void {
+  let name = head.querySelector<HTMLButtonElement>('.shelf-name')
+  if (!name) {
+    name = button('shelf-name', group.name)
+    name.title = t('Rename this shelf')
+    name.addEventListener('click', () => renameShelf(head, group, handlers))
+    const add = button('tiny', '+')
+    add.title = t('Say what this shelf holds')
+    add.addEventListener('click', () => handlers.editGroup(group.id))
+    const cut = button('tiny danger', '×')
+    cut.title = t('Delete the shelf: the things in it stay where they were')
+    cut.addEventListener('click', () => handlers.removeGroup(group.id))
+    head.append(name, add, cut)
+  } else {
+    name.textContent = group.name
+  }
 }
 
 /** Puts a field where the name was, for as long as it takes to write another. */
@@ -315,13 +320,57 @@ export function buildRecent(
  * for. An empty one is still drawn: it is a place waiting for things, and a shelf
  * that vanishes when it is empty cannot be filled.
  */
+interface ShelfParts {
+  root: HTMLElement
+  head: HTMLElement
+  body: HTMLElement
+}
+
+/**
+ * The shelf of a kind of thing, found wherever it is — in the column, or floating
+ * in front of the map — and made once if it does not exist yet. A shelf taken out
+ * must survive the redraw of its contents, so the element is reused, never rebuilt.
+ */
+function ensureShelf(container: HTMLElement, id: string): ShelfParts {
+  for (const root of document.querySelectorAll<HTMLElement>('.shelf')) {
+    if (root.dataset.shelf !== id) continue
+    const head = root.querySelector<HTMLElement>(':scope > .shelf-head')
+    const body = root.querySelector<HTMLElement>(':scope > .shelf-body')
+    if (head && body) return { root, head, body }
+  }
+  const root = document.createElement('div')
+  root.className = 'shelf'
+  root.dataset.shelf = id
+  const head = document.createElement('h3')
+  head.className = 'palette-heading shelf-head'
+  const title = document.createElement('span')
+  title.className = 'shelf-title'
+  head.append(title)
+  const body = document.createElement('div')
+  body.className = 'shelf-body characters'
+  root.append(head, body)
+  container.append(root)
+  return { root, head, body }
+}
+
+/** Puts the shelf back in line with the others, unless it is out in front. */
+function lineUp(shelf: ShelfParts): void {
+  if (!shelf.root.classList.contains('floating') && shelf.root.parentElement) {
+    shelf.root.parentElement.append(shelf.root)
+  }
+}
+
+function shelfTitle(shelf: ShelfParts, text: string): void {
+  const title = shelf.head.querySelector('.shelf-title')
+  if (title) title.textContent = text
+}
+
 export function buildCharacters(
   container: HTMLElement,
   project: Project,
   handlers: PanelHandlers,
   filter = ''
 ): void {
-  container.replaceChildren()
   const kinds = Object.keys(CHARACTERS) as CharacterKind[]
   // A word, and the shelves keep what matches it: with fifty things to place,
   // reading four shelves to find the dog is the slow way round.
@@ -335,71 +384,105 @@ export function buildCharacters(
     return !!sheet && (!wanted || sheet.name.toLowerCase().includes(wanted))
   }
 
+  // A note left by a filter that has since been cleared is not a thing anymore.
+  for (const child of [...container.children]) {
+    if (child instanceof HTMLElement && child.classList.contains('muted')) child.remove()
+  }
+
+  const seen = new Set<string>()
+  let anyContent = false
+
   for (const group of project.assetGroups) {
-    container.append(shelfHeading(group, handlers))
+    const shelf = ensureShelf(container, `shelf:group:${group.id}`)
+    seen.add(shelf.root.dataset.shelf ?? '')
+    fillShelfHead(shelf.head, group, handlers)
+    lineUp(shelf)
+    const body = shelf.body
+    body.replaceChildren()
     const inside = group.items.filter((item) => {
       const sheetId = sheetOfItem(item)
       return sheetId === null ? shown(item as CharacterKind) : sheetShown(sheetId)
     })
     if (!inside.length) {
-      note(
-        container,
-        wanted ? t('Nothing in this shelf matches.') : t('Empty: press + to say what it holds.')
-      )
+      note(body, wanted ? t('Nothing in this shelf matches.') : t('Empty: press + to say what it holds.'))
       continue
     }
+    anyContent = true
     for (const item of inside) {
       const sheetId = sheetOfItem(item)
       const sheet = sheetId === null ? null : findSheet(project, sheetId)
-      container.append(sheet ? sheetButton(sheet, handlers) : characterButton(item as CharacterKind, handlers))
+      body.append(sheet ? sheetButton(sheet, handlers) : characterButton(item as CharacterKind, handlers))
     }
   }
 
   for (const category of ASSET_CATEGORIES) {
     const inShelf = kinds.filter((k) => KIND_CATEGORY[k] === category && shown(k))
     if (!inShelf.length) continue
-    container.append(paletteHeading(t(CATEGORY_LABELS[category])))
-    for (const kind of inShelf) container.append(characterButton(kind, handlers))
+    const shelf = ensureShelf(container, `shelf:cat:${category}`)
+    seen.add(shelf.root.dataset.shelf ?? '')
+    shelfTitle(shelf, t(CATEGORY_LABELS[category]))
+    lineUp(shelf)
+    const body = shelf.body
+    body.replaceChildren()
+    for (const kind of inShelf) body.append(characterButton(kind, handlers))
+    anyContent = true
   }
 
   const buildings = BUILDING_PRESETS.filter(
     (preset) => !wanted || t(preset.name).toLowerCase().includes(wanted) || preset.id.includes(wanted)
   )
-  if (!buildings.length) {
-    if (!container.children.length) note(container, t('Nothing matches.'))
-    return
-  }
-  container.append(paletteHeading(t('Buildings')))
-  for (const preset of buildings) {
-    const node = button('character building', '', t(preset.name))
-    node.dataset.building = preset.id
-    node.setAttribute('aria-label', t(preset.name))
-    node.title = t('Click the map where the door goes: the building grows upward from it.')
+  if (buildings.length) {
+    const shelf = ensureShelf(container, 'shelf:buildings')
+    seen.add('shelf:buildings')
+    shelfTitle(shelf, t('Buildings'))
+    lineUp(shelf)
+    const body = shelf.body
+    body.replaceChildren()
+    for (const preset of buildings) {
+      const node = button('character building', '', t(preset.name))
+      node.dataset.building = preset.id
+      node.setAttribute('aria-label', t(preset.name))
+      node.title = t('Click the map where the door goes: the building grows upward from it.')
 
-    // The preview is the preset's own paint on a throwaway map, so the picture
-    // in the palette is exactly what lands on the map.
-    const scale = 3
-    const map = {
-      cols: preset.cols,
-      rows: preset.rows,
-      ground: new Array<number>(preset.cols * preset.rows).fill(0)
-    }
-    preset.paint(map, 0, 0)
-    const canvas = smallCanvas(preset.cols * scale, preset.rows * scale)
-    const ctx = canvas.getContext('2d')
-    if (ctx) {
-      ctx.imageSmoothingEnabled = false
-      for (let r = 0; r < preset.rows; r += 1) {
-        for (let c = 0; c < preset.cols; c += 1) {
-          ctx.drawImage(tileImage(map.ground[r * preset.cols + c]), c * scale, r * scale, scale, scale)
+      // The preview is the preset's own paint on a throwaway map, so the picture
+      // in the palette is exactly what lands on the map.
+      const scale = 3
+      const map = {
+        cols: preset.cols,
+        rows: preset.rows,
+        ground: new Array<number>(preset.cols * preset.rows).fill(0)
+      }
+      preset.paint(map, 0, 0)
+      const canvas = smallCanvas(preset.cols * scale, preset.rows * scale)
+      const ctx = canvas.getContext('2d')
+      if (ctx) {
+        ctx.imageSmoothingEnabled = false
+        for (let r = 0; r < preset.rows; r += 1) {
+          for (let c = 0; c < preset.cols; c += 1) {
+            ctx.drawImage(tileImage(map.ground[r * preset.cols + c]), c * scale, r * scale, scale, scale)
+          }
         }
       }
-    }
-    node.append(canvas)
+      node.append(canvas)
 
-    node.addEventListener('click', () => handlers.pickBuilding(preset.id))
-    container.append(node)
+      node.addEventListener('click', () => handlers.pickBuilding(preset.id))
+      body.append(node)
+    }
+    anyContent = true
   }
+
+  if (wanted && !anyContent) note(container, t('Nothing matches.'))
+
+  // A shelf of a group that is gone leaves with it; a floating one goes through
+  // the floats, so its pin and its remembered spot go too. The shelves of the
+  // program (categories, buildings) are rebuilt every time, so they stay.
+  for (const root of [...document.querySelectorAll<HTMLElement>('.shelf[data-shelf]')]) {
+    const id = root.dataset.shelf ?? ''
+    if (seen.has(id) || !id.startsWith('shelf:group:')) continue
+    if (root.classList.contains('floating')) forgetFloat(root)
+    else root.remove()
+  }
+  refreshShelfFloats(container)
 }
 
 /** The sprite sheets the world carries, a row of faces you can place. */
