@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   createPlace,
   here,
+  moveCharacter,
   moveCharacterToPlace,
   nameOf,
   placeCharacter,
@@ -166,5 +167,23 @@ describe('the window that asks the scene', () => {
     expect(document.getElementById('move-scene')).toBeNull()
     document.getElementById('move-cancel')!.click()
     expect(cancelled).toBe(1)
+  })
+})
+
+describe('carrying a person by the cell', () => {
+  it('refuses a cell outside the map, so nobody is left past the edge', () => {
+    const project = twoScenes()
+    const farmer = farmerIn(project)
+    const map = here(project).map
+    // The scene is 20 by 15: the four cells just outside it are not cells.
+    expect(moveCharacter(project, farmer.id, -1, 2)).toBe(false)
+    expect(moveCharacter(project, farmer.id, 2, -1)).toBe(false)
+    expect(moveCharacter(project, farmer.id, map.cols, 2)).toBe(false)
+    expect(moveCharacter(project, farmer.id, 2, map.rows)).toBe(false)
+    const who = here(project).characters.find((one) => one.id === farmer.id)!
+    expect([who.x, who.y]).toEqual([2, 2])
+    // The last cell of the map is a cell.
+    expect(moveCharacter(project, farmer.id, map.cols - 1, map.rows - 1)).toBe(true)
+    expect([who.x, who.y]).toEqual([map.cols - 1, map.rows - 1])
   })
 })

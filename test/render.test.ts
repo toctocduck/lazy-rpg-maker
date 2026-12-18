@@ -13,6 +13,7 @@ import {
   TEXT_SIZES,
   here,
   resizeMap,
+  type Character,
   type Project
 } from '../src/shared/doc'
 import { HERO_MOVES, type Fight } from '../src/shared/fight'
@@ -677,5 +678,71 @@ describe('the bar of the hearts', () => {
     expect(hearts(sheet).length).toBe(0)
     // The world keeps the whole frame: its top is at the top edge.
     expect(Math.min(...sheet.world.map((box) => box.y))).toBeLessThan(0)
+  })
+})
+
+describe('the edge of the map', () => {
+  /** A room of ten by eight with the hero in the middle and nothing else. */
+  function emptyRoom(): { project: Project; state: GameState } {
+    const { project, state } = world()
+    const place = here(project)
+    const cat = place.characters.find((one) => one.kind === 'cat')
+    const spare = cat ? { ...cat, id: 'spare', name: 'Spare' } : null
+    place.map = resizeMap(place.map, 10, 8)
+    place.characters = place.characters.filter((one) => one.kind === 'hero')
+    place.portals = []
+    const hero = place.characters[0]
+    hero.x = 4
+    hero.y = 4
+    if (spare) place.characters.push(spare)
+    state.hero = { ...state.hero, x: 4, y: 4 }
+    return { project, state }
+  }
+
+  /** The pictures the world drew, with the room in this state. */
+  function painted(open: (project: Project) => void): Box[] {
+    const { project, state } = emptyRoom()
+    open(project)
+    const options = { cols: FRAME_COLS, rows: FRAME_ROWS, scale: 1, now: 0 }
+    const { canvas, sheet } = draft(sceneWidth(options), sceneHeight(options))
+    drawScene(canvas.getContext(), project, state, options)
+    return sheet.world
+  }
+
+  const spare = (project: Project): Character =>
+    here(project).characters.find((one) => one.id === 'spare')!
+
+  it('leaves a person standing past it out of the picture', () => {
+    const inside = painted((project) => {
+      spare(project).x = 7
+      spare(project).y = 6
+    })
+    const outside = painted((project) => {
+      // A scene shrunk after somebody was put down leaves them here: the map
+      // has ten columns and eight rows, and this is another row.
+      spare(project).x = 7
+      spare(project).y = 8
+    })
+    expect(outside.length).toBe(inside.length - 1)
+  })
+
+  it('leaves a door past it out of the picture', () => {
+    const door = (col: number, row: number) => (project: Project) => {
+      here(project).portals.push({
+        id: 'g1',
+        kind: 'door',
+        col,
+        row,
+        toCol: 0,
+        toRow: 0,
+        toDirection: 'down',
+        transition: 'fade-black',
+        sceneId: null,
+        placeId: null
+      })
+    }
+    const inside = painted(door(5, 5))
+    const outside = painted(door(10, 5))
+    expect(outside.length).toBe(inside.length - 1)
   })
 })

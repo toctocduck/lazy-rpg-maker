@@ -2960,6 +2960,9 @@ export function moveCharacter(
 ): boolean {
   const character = here(project).characters.find((c) => c.id === id)
   if (!character) return false
+  // A cell of the map, or nothing: a person dropped past the edge of the map
+  // would stand where no one can walk and the game would not draw them.
+  if (!inMap(here(project).map, col, row)) return false
   if (character.x === col && character.y === row) return false
   character.x = col
   character.y = row

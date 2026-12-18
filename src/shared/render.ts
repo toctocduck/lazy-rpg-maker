@@ -670,7 +670,11 @@ function drawPortals(
   view: View,
   now: number
 ): void {
+  const map = here(project).map
   for (const portal of here(project).portals) {
+    // A door outside the map is a door nowhere: a scene shrunk after it was put
+    // down leaves it beyond the edge, and the picture says so by not showing it.
+    if (!inMap(map, portal.col, portal.row)) continue
     if (
       portal.col < view.x - 1 ||
       portal.row < view.y - 1 ||
@@ -758,6 +762,12 @@ function drawCharacters(
     const step = frameFor(character.kind, isHero ? state.hero.steps : actor.walk, state.clock)
     const baseX = isHero ? state.hero.x : character.x + 0.5
     const baseY = isHero ? state.hero.y : character.y + FEET_IN_CELL
+    // Whoever stands outside the map is not in the picture: a scene shrunk after
+    // somebody was put down leaves them past the edge, and the game shows the
+    // edge, not them. The editor still draws them, which is where they are fixed.
+    const cellX = isHero ? state.hero.x : character.x
+    const cellY = isHero ? state.hero.y : character.y
+    if (!inMap(here(project).map, Math.floor(cellX), Math.floor(cellY))) continue
     // The hero the player made wins over the drawing and the sheet of the
     // world: they asked to be that person.
     const look =

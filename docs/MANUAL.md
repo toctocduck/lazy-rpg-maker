@@ -420,6 +420,15 @@ Choosing a row takes that step back and every step after it, in one go: it is th
 fast way out of ten minutes of painting that went the wrong way. Steps that changed
 nothing are not kept, so the list holds work and not clicks.
 
+### 6.6 The edge of the map
+
+The edge of the map is the edge of the picture. A person or a door left past it —
+a scene made smaller after they were put down leaves them there — is not drawn in
+the game and cannot be walked to: the game shows the edge of the map, not what is
+beyond it. The desk still draws them, on the dark beside the map, because that is
+where they are dragged back in; and a person cannot be dropped outside the map in
+the first place.
+
 ## 7. Characters, vehicles and decorations
 
 A character is one object with one card. The card is the same for a person, a

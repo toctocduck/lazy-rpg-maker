@@ -176,6 +176,18 @@ question: does a person who has never read anything get there on their own?
       theme with another one's ten colours — the same promise, kept where a theme is
       added.
 
+**The picture of the game**
+
+- [x] The hearts in a bar of their own: one tile at the top of the window, painted
+      in the colours of the boxes, with the world drawn under it. Nothing of the map
+      lies under the health of the hero any more, and a camera that walks past the
+      top of a map cannot paint over the strip either. With no hearts there is no
+      bar, and the map keeps the whole window.
+- [x] The edge of the map as the edge of the picture: a person or a door left past
+      it — a scene made smaller after they were put down — is not drawn, and a
+      person cannot be dropped there, so a desk that lost its size cannot leave
+      furniture floating in the dark.
+
 **The checks**
 
 - [ ] A check for the finish of the screen (GBC, Game Boy, SNES, GBA) that says when
