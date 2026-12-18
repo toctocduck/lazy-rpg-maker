@@ -688,6 +688,19 @@ Thirteen, and they are not all the same sort of thing:
 | **Train**, **ferry**, **bus**, **taxi** | transport only: you step in, the trip happens as a line on the black, you step out |
 | **Ship** | a place as well as a way in: it opens into a scene of its own, with the cabins as doors inside it |
 
+**A door in a wall.** A portal may stand on a cell the hero cannot walk on: the
+mouth of a cave cut into a **Cliff face**, a gate in **Brown rock**, a door in the
+side of a house. Those cells are solid, so the hero never stands on the portal —
+walking into it is the whole gesture, and the trip starts on the bump. The same
+rule has no second setting and no switch to find: a portal on open ground keeps
+working the way it always did, by being stepped on, and a wall without a door on
+it still stops the hero and says nothing.
+
+The far end of such a door may stand in a wall too, which is how a cave mouth
+leads to a cave mouth. Landing inside the rock would bury the hero, so the trip
+ends on the first free cell beside it — the one in front of the door first, in the
+direction the hero is meant to face — and the hero is never left inside a wall.
+
 The ship nests the way the S.S. Anne did: the gangway opens onto a **deck**, the
 deck is a scene, and the cabins are doors inside that scene. The wizard builds the
 deck when there is none — a 10 × 8 scene with a stone floor, a wall around it, a

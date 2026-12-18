@@ -200,6 +200,12 @@ question: does a person who has never read anything get there on their own?
       one picture facing the room, one seen from behind and the two profiles, and
       the sitter takes the facing of the seat, loses the legs at the seat line and
       is drawn after the chair, in the game and on the desk alike.
+- [x] A door that stands in a wall: the mouth of a cave cut into a cliff, a gate in
+      the rock, a door in the side of a house. Those cells are solid, so the hero
+      never stands on the portal — walking into it is the whole gesture. The far end
+      may stand in a wall too, and the trip then ends on the first free cell beside
+      it, in front of the door, so a cave mouth that leads to a cave mouth cannot
+      bury the hero in the stone. `test/doors.test.ts` holds the six cases.
 - [x] A mountain of raw rock, which the palette could not paint: **Cliff face** is
       rock as it broke, in six faces placed by the seed, with no courses and a
       pixel of clearance from every edge of the cell; **Cliff with bones** and

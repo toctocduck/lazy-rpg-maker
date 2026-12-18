@@ -23,6 +23,7 @@ import {
   inMap,
   zoneAt,
   isWaterAt,
+  isSolidTile,
   openingScene,
   portalAt,
   TILE_INDEX,
@@ -1775,17 +1776,26 @@ function land(
   // Another scene is another world: the ground and the people this function asks
   // about further down all belong to the place of arrival, so the move happens
   // before anything else.
-  if (placeId && placeId !== project.activePlaceId) {
+  const changed = placeId !== null && placeId !== project.activePlaceId
+  if (changed && placeId) {
     project.activePlaceId = placeId
     state.placeId = placeId
-    // A death sends the hero back to the door they came through, not to a
-    // meadow in a scene they may never see again.
-    state.start = { x: toCol + 0.5, y: toRow + FEET_IN_CELL, direction: toDirection }
   }
   // A place can carry its own song: landing in it starts that song, and a
   // place with no song of its own lets whatever was playing play on.
   if (project.music.enabled && here(project).song !== null) {
     state.song = songOfPlace(project, state.song)
+  }
+  // A cave mouth leads to a cave mouth: the other end of a door can stand in a
+  // wall too. Landing in the rock would bury the hero, so the trip ends on the
+  // free cell in front of the door, facing away from it.
+  const spot = landingSpot(project, toCol, toRow, toDirection)
+  toCol = spot.col
+  toRow = spot.row
+  if (changed) {
+    // A death sends the hero back to the door they came through, not to a
+    // meadow in a scene they may never see again.
+    state.start = { x: toCol + 0.5, y: toRow + FEET_IN_CELL, direction: toDirection }
   }
   state.hero.x = toCol + 0.5
   state.hero.y = toRow + FEET_IN_CELL
@@ -1802,6 +1812,39 @@ function land(
   // A landing is the moment worth remembering: the scene the player just walked
   // into, with everything they are carrying.
   saveNow(state)
+}
+
+/**
+ * Where a trip really ends. The cell the door names is used as it is when a hero
+ * can stand on it; a cell of solid rock is not a floor, so the landing moves to
+ * the first free cell beside it, the one in front of the door first.
+ */
+function landingSpot(
+  project: Project,
+  col: number,
+  row: number,
+  facing: Direction
+): { col: number; row: number } {
+  const map = here(project).map
+  const free = (c: number, r: number): boolean =>
+    inMap(map, c, r) && !isSolidTile(tileAt(map, c, r))
+  if (free(col, row)) return { col, row }
+  const ahead: Record<Direction, [number, number]> = {
+    down: [0, 1],
+    up: [0, -1],
+    left: [-1, 0],
+    right: [1, 0]
+  }
+  const [dx, dy] = ahead[facing]
+  if (free(col + dx, row + dy)) return { col: col + dx, row: row + dy }
+  for (let radius = 1; radius <= 6; radius++) {
+    for (let r = row - radius; r <= row + radius; r++) {
+      for (let c = col - radius; c <= col + radius; c++) {
+        if (free(c, r)) return { col: c, row: r }
+      }
+    }
+  }
+  return { col, row }
 }
 
 function advanceTrip(state: GameState, project: Project, dt: number): void {
@@ -2640,7 +2683,9 @@ export function advance(
     takePortal(state, project)
     maybeEncounter(state, project)
     maybeSightFight(state, project)
-  } else {
+  } else if (!bumpIntoPortal(state, project)) {
+    // A wall that holds a door has nothing to say about the ground: the door
+    // took the step. The rest of the walls answer as they always did.
     warnAboutGround(state, project, nextX, nextY, walker?.moves ?? 'both')
   }
   // Walking is what leaves the hero open: the fight in the open is played here,
@@ -3005,6 +3050,23 @@ export function meleeStep(
       return
     }
   }
+}
+
+/**
+ * Walking into a door that is set in a wall: the mouth of a cave, a gate in a
+ * cliff, a door in the side of a house. The wall is not a floor, so the hero
+ * never stands on one of those portals — the bump is the whole gesture. It
+ * counts only where the cell really is solid, so a door on open ground keeps
+ * working the way it always did, by being stepped on.
+ */
+function bumpIntoPortal(state: GameState, project: Project): boolean {
+  const [col, row] = cellInFront(state.hero)
+  const map = here(project).map
+  if (!inMap(map, col, row) || !isSolidTile(tileAt(map, col, row))) return false
+  const portal = portalAt(project, col, row)
+  if (!portal) return false
+  startTrip(state, project, portal)
+  return true
 }
 
 /** Steps on a portal, unless it is the one we have just arrived on. */
