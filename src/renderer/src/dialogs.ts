@@ -2,6 +2,7 @@
 // Plain forms: they read the project and report changes, they draw nothing.
 
 import { LAYOUTS, THEMES, type AppPrefs } from '../../shared/prefs'
+import { RECIPES, buildRecipe, recipeOf } from './recipes'
 import {
   here,
   placeById,
@@ -593,6 +594,8 @@ export interface SceneHandlers {
   setSceneSong(id: string, song: string | null): void
   pickSceneSong(id: string): void
   addStep(sceneId: string): void
+  /** Appends the steps a recipe wrote, as ordinary steps of the scene. */
+  addRecipe(sceneId: string, steps: SceneStep[]): void
   addGroup(sceneId: string): void
   addStepToGroup(sceneId: string, groupPath: StepPath): void
   removeStep(sceneId: string, path: StepPath): void
@@ -1032,6 +1035,67 @@ function stepEditor(
   return box
 }
 
+/**
+ * The recipes beside the steps: a list, the two fields the chosen one asks for,
+ * and a press that writes its steps into the scene. What it writes are ordinary
+ * steps from that moment on, and every one of them can be changed.
+ */
+function recipeBox(project: Project, scene: Scene, handlers: SceneHandlers): HTMLElement {
+  const box = make('div', 'recipe-box')
+  const fields = make('div', 'recipe-fields')
+  let chosen = RECIPES[0]
+
+  const pick = selectOf(
+    RECIPES.map((one) => ({ value: one.id, label: t(one.name) })),
+    chosen.id
+  )
+  pick.dataset.recipe = 'pick'
+  // A recipe is about somebody else: the hero is the audience, not the subject.
+  const subject =
+    here(project).characters.find((one) => one.kind !== 'hero') ?? here(project).characters[0]
+  const who = selectOf(characterOptions(project), subject?.id ?? '')
+  const words = textInput('')
+  words.placeholder = t('Empty: the recipe writes its own words')
+  const sign = selectOf(
+    EMOTE_SIGNS.map((entry) => ({
+      value: entry,
+      label: `${emoteGlyph(entry)} · ${emoteName(entry)}`
+    })),
+    chosen.sign
+  )
+
+  const draw = (): void => {
+    fields.replaceChildren()
+    for (const one of chosen.fields) {
+      if (one === 'who') fields.append(field(t('Who'), who))
+      else if (one === 'words') fields.append(field(t('The words'), words))
+      else fields.append(field(t('The sign'), sign))
+    }
+  }
+
+  pick.addEventListener('change', () => {
+    chosen = recipeOf(pick.value) ?? RECIPES[0]
+    draw()
+  })
+
+  const add = button('ghost small add-recipe', t('Write the steps'))
+  add.disabled = scene.steps.length >= MAX_STEPS
+  add.addEventListener('click', () => {
+    handlers.addRecipe(
+      scene.id,
+      buildRecipe(project, chosen.id, {
+        who: who.value,
+        words: words.value,
+        sign: sign.value as EmoteSign
+      })
+    )
+  })
+
+  draw()
+  box.append(field(t('A recipe'), pick), fields, add)
+  return box
+}
+
 export function buildScenes(project: Project, handlers: SceneHandlers): void {
   const list = el('scene-list')
   const detail = el('scene-steps')
@@ -1182,7 +1246,7 @@ export function buildScenes(project: Project, handlers: SceneHandlers): void {
   const addGroup = button('ghost small add-group', t('New group'))
   addGroup.disabled = scene.steps.length >= MAX_STEPS
   addGroup.addEventListener('click', () => handlers.addGroup(scene.id))
-  detail.append(addStep, addGroup)
+  detail.append(addStep, addGroup, recipeBox(project, scene, handlers))
 
   const clip = getStepClipboard()
   if (clip.length) {

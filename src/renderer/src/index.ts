@@ -184,6 +184,7 @@ import {
   type SceneHandlers,
   type WorldHandlers
 } from './dialogs'
+import { buildRecipe } from './recipes'
 
 const element = <T extends HTMLElement>(id: string): T => {
   const found = document.getElementById(id)
@@ -1172,6 +1173,27 @@ const handlers: PanelHandlers = {
     renderCardNow()
     scheduleSave()
   },
+  makeFight(id) {
+    const character = here(state.project).characters.find((c) => c.id === id)
+    if (!character) return
+    begin(t('Changed a cutscene'))
+    const scene: Scene = {
+      id: nextSceneId(state.project),
+      name: t('The fight with {name}', { name: nameOf(state.project, character) }),
+      chainId: null,
+      steps: buildRecipe(state.project, 'fight', { who: id, words: '', sign: '!' }),
+      transition: null,
+      kind: 'story',
+      song: null
+    }
+    state.project.scenes.push(scene)
+    // A fight the maker asked for is the meeting of that character: the hero
+    // comes up to it, the words are said, the battle happens.
+    character.faceSceneId = scene.id
+    state.history.commit(state.project)
+    renderCardNow()
+    scheduleSave()
+  },
   setFaceScene(id, sceneId) {
     const character = here(state.project).characters.find((c) => c.id === id)
     if (!character) return
@@ -1455,6 +1477,18 @@ const sceneHandlers: SceneHandlers = {
     if (!scene || scene.steps.length >= MAX_STEPS) return
     begin(t('Changed a cutscene'))
     scene.steps.push({ kind: 'wait', duration: 0.5 })
+    state.history.commit(state.project)
+    showStep([scene.steps.length - 1])
+    buildScenes(state.project, sceneHandlers)
+    scheduleSave()
+  },
+  addRecipe(sceneId, steps) {
+    const scene = state.project.scenes.find((entry) => entry.id === sceneId)
+    if (!scene || !steps.length) return
+    const room = MAX_STEPS - scene.steps.length
+    if (room <= 0) return
+    begin(t('Changed a cutscene'))
+    scene.steps.push(...steps.slice(0, room).map((step) => cloneStep(step)))
     state.history.commit(state.project)
     showStep([scene.steps.length - 1])
     buildScenes(state.project, sceneHandlers)

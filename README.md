@@ -148,9 +148,12 @@ question: does a person who has never read anything get there on their own?
       first time the hero presses the action key on that character, and after it
       the card's own talk is what the key does; a save remembers the meetings that
       have happened, and forgets the ones of people who no longer have a scene.
-- [ ] Five recipes made of steps, two fields each, the rest pre-filled: *Fight*,
-      *Encounter*, *Conversation*, *Arrival*, *Gift*. Reachable from a new scene, from
-      "Add a step", and from a **Make the fight** button on the character.
+- [x] Five recipes made of steps, two fields each, the rest pre-filled: *Fight*,
+      *Encounter*, *Conversation*, *Arrival*, *Gift*. Reachable from a scene, under the
+      list of its steps, and from a **Make the fight** button on the character, which
+      writes the fight and gives it to that person as the scene of a first meeting.
+      They live in `renderer/src/recipes.ts` and write ordinary steps, so a recipe is
+      a starting point and nothing more.
 
 **Themes**
 

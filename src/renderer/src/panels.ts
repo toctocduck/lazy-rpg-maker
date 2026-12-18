@@ -87,6 +87,8 @@ export interface PanelHandlers {
   /** The battle scene a foe starts when the hero talks to it. */
   setBattleScene(id: string, sceneId: string | null): void
   setFaceScene(id: string, sceneId: string | null): void
+  /** Writes a cutscene with a fight against this one, as its meeting. */
+  makeFight(id: string): void
   setFighter(id: string, value: boolean): void
   removeSelected(): void
   /** Keeps a copy of the rectangle the Select tool has marked. */
@@ -853,6 +855,15 @@ export function talkFields(
       t('Once: the scene plays the first time, and the talk comes after it.')
     )
   }
+  // The recipe for a foe, in one press: a scene with a line, the fight, and a
+  // word after it, playing when the hero comes up to this one.
+  const makeFight = button('ghost small make-fight', t('Make the fight'))
+  makeFight.dataset.act = 'make-fight'
+  makeFight.title = t(
+    'Writes a cutscene with a fight against this one, and lets it play when the hero comes up to it.'
+  )
+  makeFight.addEventListener('click', () => handlers.makeFight(selected.id))
+  container.append(makeFight)
 
   const battles = project.scenes.filter((scene) => scene.kind === 'battle')
   const fight = select(

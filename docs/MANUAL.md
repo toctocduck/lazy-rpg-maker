@@ -679,7 +679,7 @@ order, each with its own length in seconds.
 | **Shake the screen** | moves the world about |
 | **Move the camera** | borrows the camera, to show something else |
 | **A card of words** | a line of text, big and centred, fading in and out on its own length |
-| **A picture** | a PNG of the project, filling the frame (see [below](#92-pictures)) |
+| **A picture** | a PNG of the project, filling the frame (see [below](#93-pictures)) |
 | **Change the music** | changes the song from this step on |
 
 **A fight** is the middle of the trade: a mage who challenges the hero, a foe that
@@ -709,7 +709,29 @@ battle music belongs to the engagement, and the room is itself again afterwards.
 
 Steps can be grouped and folded, and copied from one cutscene to another.
 
-### 9.1 Kinds of cutscene
+### 9.1 The recipes
+
+A scene does not have to be written a step at a time. Under the list of its
+steps there is a **recipe**: two fields, everything else pre-filled, and a press
+that writes the steps into the scene. What it writes are ordinary steps from
+that moment — change them, move them, throw them away.
+
+| Recipe | The two fields | What it writes |
+| --- | --- | --- |
+| **Fight** | who, the words | a line, the battle against that person, and a word after it |
+| **Encounter** | who, the sign | the sign over a head, a line, and the battle |
+| **Conversation** | who, the words | the person, the hero, and the person again |
+| **Arrival** | the words, who | a card of words, and somebody walking in |
+| **Gift** | who, the words | the words of the gift, and a heart over the head |
+
+The words left empty are the words of the recipe, so a scene can be made in two
+presses and written afterwards. On the card of a character that can fight, **Make
+the fight** does the whole thing: it writes the fight recipe for that person and
+gives the scene to them as the scene of a first meeting — the hero comes up, the
+words are said, the battle happens (see [the fields of a
+character](#71-the-fields-of-a-character)).
+
+### 9.2 Kinds of cutscene
 
 A cutscene has a kind, and the window says which:
 
@@ -721,7 +743,7 @@ A cutscene has a kind, and the window says which:
 
 The same three are written as *story*, *battle* and *title* in the project file.
 
-### 9.2 Pictures
+### 9.3 Pictures
 
 A cutscene can be made of pictures: PNG files of any size, imported from the disk
 and carried inside the project as data, so the exported game is still one file.

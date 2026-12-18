@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_RULES, normalizeProject, type Project } from '../src/shared/doc'
-import { advance, createState, startScene, talk } from '../src/shared/game'
+import { advance, createState, talk } from '../src/shared/game'
 import { applySave, captureSave, readSave } from '../src/shared/save'
 
 const still = { up: false, down: false, left: false, right: false }
