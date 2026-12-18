@@ -328,6 +328,7 @@
     <entry key="Drag a character to move it" where="the page of the window"></entry>
     <entry key="Drag a rectangle on the map, or click a cell to mark the corner a block goes to." where="the window of the workshop"></entry>
     <entry key="Drag on the map to mark one: its name comes up when the hero walks in." where="the window of the workshop"></entry>
+    <entry key="Drag the corner to resize this panel" where="the window of the workshop"></entry>
     <entry key="Drag to make the palette wider or narrower" where="the page of the window"></entry>
     <entry key="Drag to make this pattern longer or shorter" where="the window of the workshop"></entry>
     <entry key="Drag to paint" where="the page of the window"></entry>
@@ -840,6 +841,7 @@
     <entry key="Put it on this shelf" where="the window of the workshop"></entry>
     <entry key="Put somebody on the map first: an errand needs a giver." where="shared/quest-line.ts"></entry>
     <entry key="Put the wall or the roof of this cell back." where="the window of the workshop"></entry>
+    <entry key="Put this panel back in the column" where="the window of the workshop"></entry>
     <entry key="Quest items take no space and cannot be dropped." where="the window of the workshop"></entry>
     <entry key="Quest, and never dropped" where="the window of the workshop"></entry>
     <entry key="Quests" where="the window of the workshop"></entry>
@@ -1010,6 +1012,7 @@
     <entry key="Take it off this shelf" where="the window of the workshop"></entry>
     <entry key="Take this one and the ones after it back" where="the window of the workshop"></entry>
     <entry key="Take this one back" where="the window of the workshop"></entry>
+    <entry key="Take this panel out, and drag it where you want it" where="the window of the workshop"></entry>
     <entry key="Takes an item" where="the window of the workshop"></entry>
     <entry key="Talk to somebody" where="shared/doc.ts"></entry>
     <entry key="Talking to this one starts the fight instead of a conversation." where="the window of the workshop"></entry>

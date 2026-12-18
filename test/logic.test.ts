@@ -5172,7 +5172,7 @@ describe('the preferences of the editor', () => {
     const broken = normalizePrefs({ theme: 'not-a-theme' })
     expect(broken.theme).toBe(DEFAULT_PREFS.theme)
     const chosen = normalizePrefs({ theme: 'gruvbox' })
-    expect(chosen).toEqual({ theme: 'gruvbox', language: 'en', leftWidth: null })
+    expect(chosen).toEqual({ theme: 'gruvbox', language: 'en', leftWidth: null, panels: {} })
     // A language is a code the program knows, or English: a file cannot
     // leave the window with no words at all.
     expect(normalizePrefs({ language: 'it' }).language).toBe('it')
@@ -5198,7 +5198,7 @@ describe('the preferences of the editor', () => {
       kokoroVoiceM: 'bm_george',
       voiceBody: 'F'
     })
-    expect(old).toEqual({ theme: 'nord', language: 'en', leftWidth: null })
+    expect(old).toEqual({ theme: 'nord', language: 'en', leftWidth: null, panels: {} })
   })
 })
 

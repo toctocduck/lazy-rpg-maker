@@ -103,12 +103,12 @@
 
     <section class="view body" data-view="scene">
       <aside class="palette">
-        <div class="group">
+        <div class="group" data-panel="paint">
           <h2 data-i18n>Paint</h2>
           <div id="tiles" class="tiles"></div>
         </div>
 
-        <div class="group">
+        <div class="group" data-panel="tools">
           <h2 data-i18n>Tools</h2>
           <div class="tools">
             <button id="tool-brush" class="tool active" data-tool="brush" data-i18n-title title="Brush (B)" data-i18n>
@@ -129,7 +129,7 @@
           </div>
         </div>
 
-        <div class="group">
+        <div class="group" data-panel="assets">
           <div class="group-head">
             <h2 data-i18n>Assets</h2>
             <button id="group-new" class="ghost small" data-i18n>New shelf</button>
@@ -152,7 +152,7 @@
           <input id="picture-file" type="file" accept="image/png" class="hidden" />
         </div>
 
-        <div class="group">
+        <div class="group" data-panel="portals">
           <h2 data-i18n>Portals</h2>
           <div id="portals" class="portals"></div>
           <p class="tiny-note" data-i18n>Pick a kind, then a cell: the wizard asks where it comes out.</p>

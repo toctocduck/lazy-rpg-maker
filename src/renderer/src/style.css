@@ -410,6 +410,91 @@ header,
   color: var(--muted);
 }
 
+/* The pin: one glyph in the corner of a heading, quiet until it is wanted. */
+.group-head .pin {
+  margin-left: auto;
+  padding: 0 5px;
+  min-width: 20px;
+  height: 20px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.group-head .pin:hover,
+.group-head .pin:focus-visible {
+  border-color: var(--edge);
+  color: var(--text);
+}
+
+.group-head .pin.on {
+  color: var(--mint);
+}
+
+/*
+ * A panel taken out of the column: a window of its own over the map. It is
+ * fixed to the window and not to the page, because that is what dragging it by
+ * the title means, and its header stays put while the list scrolls under it.
+ */
+.floats {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+}
+
+.group.floating {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 45%);
+  pointer-events: auto;
+}
+
+.group.floating .group-head {
+  cursor: grab;
+  touch-action: none;
+}
+
+.group.floating[data-dragging='true'] .group-head {
+  cursor: grabbing;
+}
+
+.group.floating > .group-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+/* The corner a panel is resized from: a small chevron, not a frame of handles. */
+.float-grip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(
+    135deg,
+    transparent 0 55%,
+    var(--edge) 55% 70%,
+    transparent 70% 80%,
+    var(--edge) 80% 95%,
+    transparent 95%
+  );
+}
+
 .tiles {
   display: grid;
   /* As many columns as the panel allows: four on a wide window, three when the

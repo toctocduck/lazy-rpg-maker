@@ -139,6 +139,34 @@ export const THEMES: ThemeDefinition[] = [
 
 export const DEFAULT_THEME: ThemeId = 'midnight'
 
+/**
+ * Where a panel of the palette sits when it is not in the column: a window of the
+ * workshop that the maker dragged where they wanted it. `docked` is the ordinary
+ * state, and a spot nobody ever made is that.
+ */
+export interface PanelSpot {
+  docked: boolean
+  /** The corner of the panel, in pixels from the corner of the window. */
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export const DEFAULT_PANEL: PanelSpot = { docked: true, x: 0, y: 0, w: 300, h: 420 }
+
+/** The narrowest and the widest a floating panel may be, and the same for its height. */
+export const MIN_PANEL = { w: 190, h: 140 }
+export const MAX_PANEL = { w: 900, h: 1200 }
+
+/**
+ * The panels that can be taken out of the column. The list is here and not in the
+ * window, because a preference written by a version that had a panel this one does
+ * not have must be dropped, not kept as a promise.
+ */
+export const PANEL_IDS = ['paint', 'tools', 'assets', 'portals'] as const
+export type PanelId = (typeof PANEL_IDS)[number]
+
 export interface AppPrefs {
   theme: ThemeId
   /**
@@ -153,12 +181,19 @@ export interface AppPrefs {
    * of characters wants a wider column, and the column belongs to the workshop.
    */
   leftWidth: number | null
+  /**
+   * Where the panels of the palette sit, by id. A panel nobody dragged is not in
+   * here at all: the map of spots is the exceptions, which is why a file written
+   * before there were panels opens with the column exactly as it was.
+   */
+  panels: Record<string, PanelSpot>
 }
 
 export const DEFAULT_PREFS: AppPrefs = {
   theme: DEFAULT_THEME,
   language: 'en',
-  leftWidth: null
+  leftWidth: null,
+  panels: {}
 }
 
 /** The narrowest and the widest the palette may be dragged, in pixels. */
@@ -175,6 +210,38 @@ export function findTheme(id: string): ThemeDefinition | null {
   return THEMES.find((theme) => theme.id === id) ?? null
 }
 
+/** A number a window can use, kept inside the ends a hand can reach. */
+function clamp(value: unknown, low: number, high: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback
+  return Math.round(Math.min(high, Math.max(low, value)))
+}
+
+/**
+ * Reads the spots of the panels. A panel this version does not have is dropped, a
+ * number that is not a number falls back to the ordinary spot, and a size smaller
+ * than a finger's width is grown to one: a window dragged to nothing is a window
+ * nobody can drag back.
+ */
+export function normalizePanels(raw: unknown): Record<string, PanelSpot> {
+  const data = (raw ?? {}) as Record<string, unknown>
+  const spots: Record<string, PanelSpot> = {}
+  for (const id of PANEL_IDS) {
+    const entry = data[id] as Partial<PanelSpot> | undefined
+    if (!entry || typeof entry !== 'object') continue
+    if (entry.docked !== false) continue
+    spots[id] = {
+      docked: false,
+      // The corner may be anywhere: it is clamped against the window when the
+      // panel is put up, because only the window knows how big it is.
+      x: clamp(entry.x, -4000, 4000, DEFAULT_PANEL.x),
+      y: clamp(entry.y, -4000, 4000, DEFAULT_PANEL.y),
+      w: clamp(entry.w, MIN_PANEL.w, MAX_PANEL.w, DEFAULT_PANEL.w),
+      h: clamp(entry.h, MIN_PANEL.h, MAX_PANEL.h, DEFAULT_PANEL.h)
+    }
+  }
+  return spots
+}
+
 /** Reads whatever was on disk. Anything broken falls back to the defaults. */
 export function normalizePrefs(raw: unknown): AppPrefs {
   const data = (raw ?? {}) as Partial<AppPrefs>
@@ -185,6 +252,7 @@ export function normalizePrefs(raw: unknown): AppPrefs {
   return {
     theme,
     language: typeof data.language === 'string' && data.language ? data.language : DEFAULT_PREFS.language,
-    leftWidth: paletteWidthOf(data.leftWidth)
+    leftWidth: paletteWidthOf(data.leftWidth),
+    panels: normalizePanels(data.panels)
   }
 }

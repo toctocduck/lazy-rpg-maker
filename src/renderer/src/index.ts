@@ -139,6 +139,7 @@ import { playSample } from './sampled'
 import { buildMusic, musicKeys, stopMusicWindow, type MusicHandlers } from './music'
 import { cancelSongPick, confirmSongPick, openSongPicker } from './songs'
 import { buildTalk, openTalk, type TalkHandlers } from './talks'
+import { wireFloats } from './floats'
 import { closeContextMenu, isContextMenuOpen, openContextMenu, type MenuItem } from './menu'
 import { closePalette, isPaletteOpen, openPalette, wirePalette, type PaletteEntry } from './palette'
 import { closeCharacterSteps, openCharacterSteps, renderCharacterSteps, setCharacterStepsProject } from './steps'
@@ -3092,6 +3093,14 @@ async function loadPrefs(): Promise<void> {
   }
   applyTheme()
   applyPaletteWidth()
+  // The panels are put where the preferences say they were left, and every move
+  // afterwards writes the new spot back: the desk belongs to the person.
+  wireFloats(prefs.panels, {
+    remember(id, spot) {
+      prefs = { ...prefs, panels: { ...prefs.panels, [id]: spot } }
+      void savePrefs()
+    }
+  })
 }
 
 const prefsHandlers: PrefsHandlers = {

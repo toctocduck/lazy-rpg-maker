@@ -408,6 +408,42 @@ async function run(language, port, expected) {
       `${expected.lang}: 17 grounds in the palette`,
       (await page.evaluate('document.querySelectorAll("#tiles .tile").length')) === 17
     )
+    // The panels of the column can be taken out, dragged and put back: the desk
+    // belongs to the person, and a panel out of the column is never lost.
+    check(
+      `${expected.lang}: every panel of the column has a pin`,
+      (await page.evaluate('document.querySelectorAll(".palette .group[data-panel] .pin").length')) === 4
+    )
+    await page.evaluate(`document.querySelector('.pin[data-pin="paint"]').click()`)
+    await sleep(300)
+    check(
+      `${expected.lang}: a panel taken out sits in front of the map`,
+      (await page.evaluate(`(() => {
+        const group = document.querySelector('.group[data-panel="paint"]')
+        const box = group.getBoundingClientRect()
+        return (
+          group.parentElement.id === 'floats' &&
+          getComputedStyle(group).position === 'fixed' &&
+          box.width > 100 &&
+          !!group.querySelector('.float-grip') &&
+          !!group.querySelector('#tiles .tile')
+        )
+      })()`)) === true
+    )
+    await page.evaluate(
+      'document.querySelector(".group[data-panel=\\"paint\\"] .group-head h2").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))'
+    )
+    await sleep(300)
+    check(
+      `${expected.lang}: and a double click on its title gives it back to the column`,
+      (await page.evaluate(`(() => {
+        const groups = [...document.querySelectorAll('.palette .group')]
+        return (
+          !document.querySelector('.group[data-panel="paint"]').classList.contains('floating') &&
+          groups[0].dataset.panel === 'paint'
+        )
+      })()`)) === true
+    )
     check(
       `${expected.lang}: 53 assets to place, in four shelves`,
       (await page.evaluate('document.querySelectorAll("#characters .character[data-kind]").length')) ===
