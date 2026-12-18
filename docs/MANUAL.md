@@ -1693,16 +1693,24 @@ desk chosen in this window docks what was out, and then arranges what it needs.
 
 ### 21.2 The themes
 
-The **themes** are the palettes people already know: Midnight, Monokai, Tokyo
-Night, Everforest, Gruvbox, Nord, Solarized light. They change the editor only:
-none of them ever reaches the game you are making.
+The **themes** are the palettes people already know, listed in the window in two
+families, because choosing a colour and choosing a desk are two questions.
 
-Five of them are desks of another age rather than schemes of a code editor, and
-they say so with their corners as well as their colours: **Maker MV** (the blue
-of the program with the square corners), **Millennium** (the grey of the windows
+**Schemes** are the colours of an editor: Midnight, Monokai, Tokyo Night,
+Everforest, Gruvbox, Nord, Solarized light. A scheme paints the window and may not
+move anything — not a corner, not a border — because the shape of the workshop is
+not a matter of taste.
+
+**Familiar** are the desks of the programs these games were made in: **Maker MV**
+(the blue of the program, square corners), **Millennium** (the grey of the windows
 of 1999), **Game Boy** (the four greens), **Famicom** (red on grey) and **Super
-Famicom** (lavender). A theme that says nothing about corners leaves the window
-with the ones it has, so the list is safe to grow.
+Famicom** (lavender). A familiar desk brings its corners with its colours: under
+the list, its dot is as square as the window will be. It is copied from the program
+it comes from, not from the theme beside it in the file, and a test refuses a new
+theme that is another one's ten colours under another name.
+
+None of them ever reaches the game you are making: a theme is furniture of the
+workshop, and a game exported from it knows nothing about it.
 
 ## 22. Dolls: the hero the player makes
 

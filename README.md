@@ -165,8 +165,15 @@ question: does a person who has never read anything get there on their own?
       carry the corners too: a theme may say `--radius`, the dialogs, the windows,
       the tabs and the tiles read it, and a palette that says nothing about corners
       leaves the window with its own.
-- [ ] The list of themes split in *Schemes* and *Familiar*, and a test that fails a
-      new theme that only copies an old one.
+- [x] The list of themes split in *Schemes* and *Familiar*, and a test that fails a
+      new theme that only copies an old one. The list in the Preferences is two
+      `optgroup`s, and under it a legend of two rows: the seven schemes as circles,
+      and the five familiar desks as dots wearing their own corners, because a desk
+      is known by its corners too. `prefs.ts` says which family each theme is in and
+      exports the two lists; `test/theme-list.test.ts` asks the window for the two
+      groups, their names and their dots, and `test/logic.test.ts` refuses a second
+      theme with another one's ten colours — the same promise, kept where a theme is
+      added.
 
 **The checks**
 
@@ -176,7 +183,7 @@ question: does a person who has never read anything get there on their own?
 
 **Languages**
 
-- [ ] `locales/it.xml` is at 31 phrases of 1524. The page writes them (the pencil
+- [ ] `locales/it.xml` is at 30 phrases of 1580. The page writes them (the pencil
       beside the language in the Preferences); `npm run i18n:check -- --strict` goes
       green the day it is complete.
 - [ ] The export does not carry the `game` section (45 phrases: "The bag is full",

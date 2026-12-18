@@ -1,7 +1,14 @@
 // The windows: world, scenes, rules, quests, items, preferences.
 // Plain forms: they read the project and report changes, they draw nothing.
 
-import { LAYOUTS, THEMES, type AppPrefs } from '../../shared/prefs'
+import {
+  FAMILIAR,
+  LAYOUTS,
+  SCHEMES,
+  type AppPrefs,
+  type ThemeDefinition,
+  type ThemeKind
+} from '../../shared/prefs'
 import { RECIPES, buildRecipe, recipeOf } from './recipes'
 import {
   here,
@@ -3160,6 +3167,14 @@ export interface PrefsHandlers {
 /** What the window is showing, so that a step back can draw it again. */
 let latestPrefs: AppPrefs | null = null
 
+/** The two families of themes, in the order the window shows them. */
+function themeGroups(): Array<{ kind: ThemeKind; title: string; themes: ThemeDefinition[] }> {
+  return [
+    { kind: 'scheme', title: 'Schemes', themes: SCHEMES },
+    { kind: 'familiar', title: 'Familiar', themes: FAMILIAR }
+  ]
+}
+
 /** A pencil: the way into the texts of a language. */
 function pencilIcon(): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -3191,17 +3206,38 @@ export function buildPrefs(prefs: AppPrefs, handlers: PrefsHandlers): void {
     handlers.set('layout', layout.value as AppPrefs['layout'])
   )
 
-  const theme = selectOf(
-    THEMES.map((entry) => ({ value: entry.id, label: entry.name })),
-    prefs.theme
-  )
+  // The colours and the desks are one list with two families in it: a scheme is
+  // a manner of painting, a familiar one is the whole manner of a program of the
+  // era, corners included, and the two are chosen by different people.
+  const theme = make('select')
+  theme.id = 'prefs-theme'
+  for (const group of themeGroups()) {
+    const block = make('optgroup')
+    block.label = t(group.title)
+    for (const entry of group.themes) {
+      const option = make('option', '', entry.name)
+      option.value = entry.id
+      block.append(option)
+    }
+    theme.append(block)
+  }
+  theme.value = prefs.theme
   theme.addEventListener('change', () => handlers.set('theme', theme.value as AppPrefs['theme']))
-  const swatch = make('div', 'theme-swatch')
-  for (const entry of THEMES) {
-    const dot = make('span', 'dot')
-    dot.style.background = entry.vars['--mint'] ?? '#7ec8a0'
-    dot.title = entry.name
-    swatch.append(dot)
+  const legend = make('div', 'theme-legend')
+  for (const group of themeGroups()) {
+    const row = make('div', 'theme-swatch')
+    row.dataset.family = group.kind
+    row.append(make('span', 'swatch-name', t(group.title)))
+    for (const entry of group.themes) {
+      const dot = make('span', 'dot')
+      dot.style.background = entry.vars['--mint'] ?? '#7ec8a0'
+      dot.title = entry.name
+      // The corners are half of what a familiar desk is: the dot shows them.
+      const radius = entry.vars['--radius']
+      if (group.kind === 'familiar' && radius) dot.style.borderRadius = radius
+      row.append(dot)
+    }
+    legend.append(row)
   }
 
   // The language of the window, and the way into its texts beside it: a list of
@@ -3248,8 +3284,12 @@ export function buildPrefs(prefs: AppPrefs, handlers: PrefsHandlers): void {
       t('Column keeps the palette at the left, Panels puts it in windows over the map, and Minimal gives the map the whole width, with the palette a press away in the header.')
     ),
     field(t('Theme'), theme),
-    swatch,
-    make('p', 'muted', t('A theme changes colours, not the layout.')),
+    legend,
+    make(
+      'p',
+      'muted',
+      t('A scheme changes the colours of the window. A familiar desk is the whole look of a program of the era, corners included. Neither moves the layout.')
+    ),
     field(t('Language'), languageRow),
     make(
       'p',

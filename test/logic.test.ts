@@ -190,8 +190,10 @@ import {
 } from '../src/shared/starter-world'
 import {
   DEFAULT_PREFS,
+  FAMILIAR,
   MAX_PALETTE,
   MIN_PALETTE,
+  SCHEMES,
   THEMES,
   normalizePrefs,
   type ThemeId
@@ -5182,6 +5184,47 @@ describe('the preferences of the editor', () => {
     const squared = THEMES.filter((theme) => theme.vars['--radius'])
     expect(squared.length).toBe(5)
     for (const theme of squared) expect(theme.vars['--radius']).toMatch(/^\d+px$/)
+  })
+
+  // Two families in one list, and the promise that a new theme is a new theme: a
+  // desk of the era is copied from the program it comes from, never from the one
+  // beside it in the file.
+  it('splits the themes in schemes and familiar desks, and refuses a copy', () => {
+    // Every theme is in exactly one family, and the two families are the list.
+    expect([...SCHEMES, ...FAMILIAR]).toHaveLength(THEMES.length)
+    expect(new Set([...SCHEMES, ...FAMILIAR].map((theme) => theme.id)).size).toBe(THEMES.length)
+    expect(SCHEMES.every((theme) => theme.kind === 'scheme')).toBe(true)
+    expect(FAMILIAR.every((theme) => theme.kind === 'familiar')).toBe(true)
+    // A scheme paints and nothing else; a desk of the era keeps its corners.
+    expect(SCHEMES.filter((theme) => theme.vars['--radius'])).toEqual([])
+    expect(FAMILIAR.filter((theme) => !theme.vars['--radius'])).toEqual([])
+    // The same ten colours under a second name is a copy, and a copy is what the
+    // next theme must not be: it waits for the numbers of its own program.
+    const signature = (theme: (typeof THEMES)[number]): string =>
+      [
+        '--bg',
+        '--panel',
+        '--panel-2',
+        '--line',
+        '--text',
+        '--muted',
+        '--mint',
+        '--amber',
+        '--danger',
+        '--edge'
+      ]
+        .map((name) => (theme.vars[name] ?? '').toLowerCase())
+        .join(' ')
+    const seen = new Map<string, string>()
+    const copies: string[] = []
+    for (const theme of THEMES) {
+      const first = seen.get(signature(theme))
+      if (first) copies.push(`${theme.id} copies ${first}`)
+      else seen.set(signature(theme), theme.id)
+    }
+    expect(copies).toEqual([])
+    // And two names are two names, not one of them with a number after it.
+    expect(new Set(THEMES.map((theme) => theme.name.toLowerCase())).size).toBe(THEMES.length)
   })
 
   it('starts from sane defaults, and refuses rubbish', () => {

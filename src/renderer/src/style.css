@@ -1772,14 +1772,28 @@ button.wide {
   border: 1px solid var(--line);
 }
 
-/* The rules window: tabs, so eight groups of settings fit without a long scroll. */
+/* The two families of themes: a row of dots for each, named at its left, so the
+   colours and the desks of the era are not one long line of circles. */
 
-.theme-swatch {
-  display: flex;
-  gap: 6px;
+.theme-legend {
+  display: grid;
+  gap: 5px;
   /* Under the select, never on top of it: the dots are a legend, not a lid. */
   margin: 0 0 12px;
   pointer-events: none;
+}
+
+.theme-swatch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.theme-swatch .swatch-name {
+  min-width: 62px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
 }
 
 /* The screen the web editor opens on: black, the name, one line that breathes.
@@ -1886,6 +1900,8 @@ button.start-row:focus-visible {
   border-radius: 50%;
   border: 1px solid var(--line);
 }
+
+/* The rules window: tabs, so eight groups of settings fit without a long scroll. */
 
 .rules-tabs {
   display: flex;

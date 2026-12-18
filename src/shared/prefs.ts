@@ -5,11 +5,23 @@
 // user folder, beside the automatic save, because a preference belongs to the
 // person, not to the game they are making.
 
+/**
+ * The two families a theme belongs to, and they are two promises.
+ *
+ * A **scheme** is colours in the manner of an editor: it may say what the window
+ * is painted with, and it may not touch the shape of anything, because the shape
+ * belongs to the workshop. A **familiar** desk is the whole manner of a program of
+ * the era — colours, corners, the weight of a border — and the program it comes
+ * from is the source of the numbers, not the taste of whoever adds the next one.
+ */
+export type ThemeKind = 'scheme' | 'familiar'
+
 /** A palette for the editor. The values are colours, not code: the names are
  *  the ones the schemes go by. */
 export interface ThemeDefinition {
   id: ThemeId
   name: string
+  kind: ThemeKind
   vars: Record<string, string>
 }
 
@@ -31,6 +43,7 @@ export const THEMES: ThemeDefinition[] = [
   {
     id: 'midnight',
     name: 'Midnight',
+    kind: 'scheme',
     vars: {
       '--bg': '#0f1116',
       '--panel': '#171b22',
@@ -47,6 +60,7 @@ export const THEMES: ThemeDefinition[] = [
   {
     id: 'monokai',
     name: 'Monokai',
+    kind: 'scheme',
     vars: {
       '--bg': '#272822',
       '--panel': '#2d2e27',
@@ -63,6 +77,7 @@ export const THEMES: ThemeDefinition[] = [
   {
     id: 'tokyo-night',
     name: 'Tokyo Night',
+    kind: 'scheme',
     vars: {
       '--bg': '#1a1b26',
       '--panel': '#1f2335',
@@ -79,6 +94,7 @@ export const THEMES: ThemeDefinition[] = [
   {
     id: 'everforest',
     name: 'Everforest',
+    kind: 'scheme',
     vars: {
       '--bg': '#2d353b',
       '--panel': '#343f44',
@@ -95,6 +111,7 @@ export const THEMES: ThemeDefinition[] = [
   {
     id: 'gruvbox',
     name: 'Gruvbox',
+    kind: 'scheme',
     vars: {
       '--bg': '#282828',
       '--panel': '#32302f',
@@ -111,6 +128,7 @@ export const THEMES: ThemeDefinition[] = [
   {
     id: 'nord',
     name: 'Nord',
+    kind: 'scheme',
     vars: {
       '--bg': '#2e3440',
       '--panel': '#3b4252',
@@ -127,6 +145,7 @@ export const THEMES: ThemeDefinition[] = [
   {
     id: 'solarized-light',
     name: 'Solarized light',
+    kind: 'scheme',
     vars: {
       '--bg': '#fdf6e3',
       '--panel': '#eee8d5',
@@ -146,6 +165,7 @@ export const THEMES: ThemeDefinition[] = [
   {
     id: 'maker-mv',
     name: 'Maker MV',
+    kind: 'familiar',
     vars: {
       '--bg': '#1e2a45',
       '--panel': '#25324f',
@@ -163,6 +183,7 @@ export const THEMES: ThemeDefinition[] = [
   {
     id: 'millennium',
     name: 'Millennium',
+    kind: 'familiar',
     vars: {
       '--bg': '#d6d3ce',
       '--panel': '#e8e6e1',
@@ -180,6 +201,7 @@ export const THEMES: ThemeDefinition[] = [
   {
     id: 'game-boy',
     name: 'Game Boy',
+    kind: 'familiar',
     vars: {
       '--bg': '#0f380f',
       '--panel': '#1e4a1e',
@@ -197,6 +219,7 @@ export const THEMES: ThemeDefinition[] = [
   {
     id: 'famicom',
     name: 'Famicom',
+    kind: 'familiar',
     vars: {
       '--bg': '#e8e4dc',
       '--panel': '#f2efe8',
@@ -214,6 +237,7 @@ export const THEMES: ThemeDefinition[] = [
   {
     id: 'super-famicom',
     name: 'Super Famicom',
+    kind: 'familiar',
     vars: {
       '--bg': '#22202e',
       '--panel': '#2b2839',
@@ -229,6 +253,11 @@ export const THEMES: ThemeDefinition[] = [
     }
   }
 ]
+
+/** The two lists the window shows, drawn from the one list above: a person
+ *  choosing a colour and a person choosing a desk are asking two questions. */
+export const SCHEMES: ThemeDefinition[] = THEMES.filter((theme) => theme.kind === 'scheme')
+export const FAMILIAR: ThemeDefinition[] = THEMES.filter((theme) => theme.kind === 'familiar')
 
 export const DEFAULT_THEME: ThemeId = 'midnight'
 
