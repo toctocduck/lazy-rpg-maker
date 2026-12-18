@@ -3297,6 +3297,55 @@ export function besideOf(
   return null
 }
 
+/**
+ * The cells a character answers from: its feet, and the cell above them, where
+ * the top of its drawing is. Every character is a tile and a half tall, so the
+ * hat of a neighbour is in the cell above his feet, and a hero who stands beside
+ * the hat is beside the neighbour.
+ */
+function bodyCells(who: Character): Array<[number, number]> {
+  const col = Math.floor(who.x)
+  const row = Math.floor(who.y)
+  return [
+    [col, row],
+    [col, row - 1]
+  ]
+}
+
+/**
+ * Someone near the hero, on any of the eight cells around him, who answers the
+ * action key. The four sides and the four corners are all next to the hero, and
+ * a tall drawing is next to him from the cell of its head as well: nobody should
+ * have to hunt for the one square of a neighbour that the game listens to.
+ */
+export function nearbyOf(
+  project: Project,
+  hero: Hero,
+  state?: GameState | null
+): Character | null {
+  const col = Math.floor(hero.x)
+  const row = Math.floor(hero.y)
+  const cells: Array<[number, number]> = [
+    [col - 1, row],
+    [col + 1, row],
+    [col, row - 1],
+    [col, row + 1],
+    [col - 1, row - 1],
+    [col + 1, row - 1],
+    [col - 1, row + 1],
+    [col + 1, row + 1]
+  ]
+  for (const [cellCol, cellRow] of cells) {
+    for (const who of here(project).characters) {
+      if (state && !isVisible(state, who)) continue
+      if (!answersTheKey(project, who)) continue
+      const covers = bodyCells(who).some((cell) => cell[0] === cellCol && cell[1] === cellRow)
+      if (covers) return who
+    }
+  }
+  return null
+}
+
 export function inFrontOf(project: Project, hero: Hero, state?: GameState | null): Character | null {
   const [col, row] = cellInFront(hero)
   // Two things can stand in one cell in a broken file: the first one that is
@@ -3905,8 +3954,13 @@ export function talk(state: GameState, project: Project): boolean {
   // still does: the two are the same press.
   if (strike(state, project)) return true
   // What is in front comes first; a thing beside the hero answers as well, so a
-  // chest, a sign or a neighbour is reachable from any of the four sides.
-  const who = inFrontOf(project, state.hero, state) ?? besideOf(project, state.hero, state)
+  // chest, a sign or a neighbour is reachable from any of the four sides. With
+  // nothing on those, the cell of a neighbour's head and the four corners are
+  // still next to the hero, and they answer too.
+  const who =
+    inFrontOf(project, state.hero, state) ??
+    besideOf(project, state.hero, state) ??
+    nearbyOf(project, state.hero, state)
   // A bed ends the day, and it answers before anything else: the hero who walks
   // up to it and presses the key means to sleep, not to chat.
   if (who && who.kind === 'bed' && sleepInBed(state, project)) return true

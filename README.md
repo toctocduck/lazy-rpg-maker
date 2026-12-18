@@ -221,6 +221,13 @@ question: does a person who has never read anything get there on their own?
       can stand beside a meadow in colour. `test/noir.test.ts` holds the greys and
       the two frames.
 
+- [x] The action key of a neighbour, on every cell he touches: the four corners
+      count as well as the four sides, and so does the cell of his hat, because
+      every drawing is a tile and a half tall. `nearbyOf` in `shared/game.ts` asks
+      the eight cells around the hero after the cell in front, so a thing in front
+      still wins. `test/talk-sides.test.ts` holds the sides, the corners, the hat
+      and the neighbour a flag is hiding.
+
 **The checks**
 
 - [ ] A check for the finish of the screen (GBC, Game Boy, SNES, GBA) that says when

@@ -654,6 +654,13 @@ around a sign to read it. Only things that answer count — a person, a chest, a
 a prop with a line. A silent tree beside the hero does not stand between the hero
 and the water.
 
+The four corners count as well, and so does the cell of a **hat**: every drawing is
+a tile and a half tall, so the head of a neighbour reaches into the cell above his
+feet, and a hero standing beside that head is standing beside him. The order is
+fixed — the cell in front, then the four sides, then the corners and the bodies —
+so a thing in front always wins, and the key never picks at random between two
+neighbours.
+
 A conversation is a list of **nodes**. A node is what is said — two lines at most,
 because the box holds two — and what can be answered under it: up to three
 answers, each a card with four things.
