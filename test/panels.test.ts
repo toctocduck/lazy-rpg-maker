@@ -14,7 +14,7 @@ import {
   normalizePrefs,
   type PanelSpot
 } from '../src/shared/prefs'
-import { floatingIds, floatOf, refreshShelfFloats, wireFloats } from '../src/renderer/src/floats'
+import { dockAllPanels, floatingIds, floatOf, openAllPanels, refreshShelfFloats, wireFloats } from '../src/renderer/src/floats'
 
 function buildPalette(): void {
   document.body.innerHTML = `
@@ -62,6 +62,13 @@ describe('the spots of the panels', () => {
     })
     expect(Object.keys(spots)).toEqual(['paint'])
     expect(spots.paint).toEqual({ docked: false, x: DEFAULT_PANEL.x, y: DEFAULT_PANEL.y, w: 300, h: 400 })
+  })
+
+  it('reads the layout of the desk, and answers Column when it is missing', () => {
+    expect(normalizePrefs(null).layout).toBe('column')
+    expect(normalizePrefs({ layout: 'panels' }).layout).toBe('panels')
+    expect(normalizePrefs({ layout: 'minimal' }).layout).toBe('minimal')
+    expect(normalizePrefs({ layout: 'a-desk-from-the-future' }).layout).toBe('column')
   })
 
   it('keeps the spot of a single shelf, and forgets a shelf-shaped lie', () => {
@@ -210,5 +217,24 @@ describe('a single shelf taken out on its own', () => {
     refreshShelfFloats(document.querySelector('.palette')!)
     expect(floatingIds()).toEqual([])
     expect(floatOf('shelf:cat:prop')).toBeNull()
+  })
+})
+
+describe('the desk laid out as a whole', () => {
+  it('takes every panel out at once, and puts them all back', () => {
+    wireFloats({}, { remember: () => {} })
+    const paint = floatOf('paint')!
+    const tools = floatOf('tools')!
+
+    openAllPanels()
+    expect(paint.classList.contains('floating')).toBe(true)
+    expect(tools.classList.contains('floating')).toBe(true)
+    expect(floatingIds()).toEqual(['paint', 'tools'])
+
+    dockAllPanels()
+    expect(paint.classList.contains('floating')).toBe(false)
+    expect(tools.classList.contains('floating')).toBe(false)
+    expect(paint.parentElement?.classList.contains('palette')).toBe(true)
+    expect(floatingIds()).toEqual([])
   })
 })

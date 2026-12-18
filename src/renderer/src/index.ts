@@ -144,7 +144,7 @@ import { playSample } from './sampled'
 import { buildMusic, musicKeys, stopMusicWindow, type MusicHandlers } from './music'
 import { cancelSongPick, confirmSongPick, openSongPicker } from './songs'
 import { buildTalk, openTalk, type TalkHandlers } from './talks'
-import { wireFloats } from './floats'
+import { dockAllPanels, openAllPanels, wireFloats } from './floats'
 import { closeContextMenu, isContextMenuOpen, openContextMenu, type MenuItem } from './menu'
 import { closePalette, isPaletteOpen, openPalette, wirePalette, type PaletteEntry } from './palette'
 import { closeCharacterSteps, openCharacterSteps, renderCharacterSteps, setCharacterStepsProject } from './steps'
@@ -3077,7 +3077,10 @@ function bindKeys(): void {
     else if (event.key === 'e' || event.key === 'E') handlers.setTool('erase')
     else if (event.key === 'm' || event.key === 'M') handlers.setTool('select')
     else if (event.key === 'Escape') {
-      if (isDialogOpen('steps-overlay')) closeCharacterSteps()
+      // The drawer of the minimal desk is the first thing Escape puts away: it
+      // covers the map, and closing it changes nothing in the project.
+      if (document.body.classList.contains('palette-open')) document.body.classList.remove('palette-open')
+      else if (isDialogOpen('steps-overlay')) closeCharacterSteps()
       else if (isDialogOpen('trame-overlay')) closeStoryMap()
       else if (isDialogOpen('talk-overlay')) closeConversation()
       else if (isDialogOpen('song-overlay')) cancelSongPick()
@@ -3127,6 +3130,37 @@ async function loadStarterOrDraft(): Promise<void> {
 
 /** The preferences of the editor: language and palette. */
 let prefs: AppPrefs = normalizePrefs(null)
+
+/**
+ * The desk as the preferences ask for it. Column respects the pins of the panels
+ * (that is what a pin is for), while the other two lay the desk out as a whole:
+ * everything out in windows, or everything back while the map keeps the width.
+ * A change made in the Preferences window docks what the layout left out, so
+ * the two ways of choosing a desk do not argue with each other.
+ */
+function applyLayout(pull: boolean): void {
+  document.body.classList.toggle('layout-panels', prefs.layout === 'panels')
+  document.body.classList.toggle('layout-minimal', prefs.layout === 'minimal')
+  document.body.classList.remove('palette-open')
+  if (prefs.layout === 'panels') openAllPanels()
+  else if (prefs.layout === 'minimal') dockAllPanels()
+  else if (pull) dockAllPanels()
+}
+
+/** The palette as a drawer of the minimal desk: opened by the header, closed by the map. */
+function wirePaletteToggle(): void {
+  const toggle = element('palette-toggle')
+  toggle.addEventListener('click', (event) => {
+    event.stopPropagation()
+    document.body.classList.toggle('palette-open')
+  })
+  document.addEventListener('click', (event) => {
+    if (!document.body.classList.contains('palette-open')) return
+    const palette = document.querySelector('aside.palette')
+    if (palette?.contains(event.target as Node)) return
+    document.body.classList.remove('palette-open')
+  })
+}
 
 /** Puts the chosen palette on the window: the CSS reads these variables. */
 function applyTheme(): void {
@@ -3261,6 +3295,7 @@ const prefsHandlers: PrefsHandlers = {
   set(key, value) {
     prefs = { ...prefs, [key]: value }
     applyTheme()
+    if (key === 'layout') applyLayout(true)
     if (key === 'language') applyLanguage()
     void savePrefs()
     buildPrefs(prefs, prefsHandlers)
@@ -3329,6 +3364,8 @@ async function boot(): Promise<void> {
 
   wirePaletteGrip()
   wireFileDrops()
+  wirePaletteToggle()
+  applyLayout(false)
 
   // The mark of the desktop version, in the header and never on the desktop:
   // one glyph that links to the program which can do the rest.

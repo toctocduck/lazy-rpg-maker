@@ -1,7 +1,7 @@
 // The windows: world, scenes, rules, quests, items, preferences.
 // Plain forms: they read the project and report changes, they draw nothing.
 
-import { THEMES, type AppPrefs } from '../../shared/prefs'
+import { LAYOUTS, THEMES, type AppPrefs } from '../../shared/prefs'
 import {
   here,
   placeById,
@@ -3032,6 +3032,17 @@ export function buildPrefs(prefs: AppPrefs, handlers: PrefsHandlers): void {
   latestPrefs = prefs
   body.replaceChildren()
 
+  // The desk first: where the tools live is a bigger answer than what colour they
+  // are, and it is the one a person coming from another maker looks for.
+  const layout = selectOf(
+    LAYOUTS.map((entry) => ({ value: entry.id, label: t(entry.name) })),
+    prefs.layout
+  )
+  layout.id = 'prefs-layout'
+  layout.addEventListener('change', () =>
+    handlers.set('layout', layout.value as AppPrefs['layout'])
+  )
+
   const theme = selectOf(
     THEMES.map((entry) => ({ value: entry.id, label: entry.name })),
     prefs.theme
@@ -3082,6 +3093,12 @@ export function buildPrefs(prefs: AppPrefs, handlers: PrefsHandlers): void {
   languageRow.append(language, pencil)
 
   body.append(
+    field(t('The layout of the desk'), layout),
+    make(
+      'p',
+      'muted',
+      t('Column keeps the palette at the left, Panels puts it in windows over the map, and Minimal gives the map the whole width, with the palette a press away in the header.')
+    ),
     field(t('Theme'), theme),
     swatch,
     make('p', 'muted', t('A theme changes colours, not the layout.')),

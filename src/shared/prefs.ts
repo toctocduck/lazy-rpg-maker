@@ -140,6 +140,23 @@ export const THEMES: ThemeDefinition[] = [
 export const DEFAULT_THEME: ThemeId = 'midnight'
 
 /**
+ * The three ways the desk can be arranged. A person coming from another maker
+ * looks for their own desk, and the desk is where the tools are: a column at the
+ * left, windows over the map, or nothing but the map until it is asked for.
+ */
+export type LayoutId = 'column' | 'panels' | 'minimal'
+
+export const LAYOUTS: Array<{ id: LayoutId; name: string }> = [
+  { id: 'column', name: 'Column' },
+  { id: 'panels', name: 'Panels' },
+  { id: 'minimal', name: 'Minimal' }
+]
+
+export function layoutOf(raw: unknown): LayoutId {
+  return LAYOUTS.some((one) => one.id === raw) ? (raw as LayoutId) : 'column'
+}
+
+/**
  * Where a panel of the palette sits when it is not in the column: a window of the
  * workshop that the maker dragged where they wanted it. `docked` is the ordinary
  * state, and a spot nobody ever made is that.
@@ -178,6 +195,8 @@ function isPanelId(id: string): boolean {
 
 export interface AppPrefs {
   theme: ThemeId
+  /** How the palette of the scene is arranged: the column, panels, or the map alone. */
+  layout: LayoutId
   /**
    * What the workshop speaks, by the code of a file in `locales/`. English is the
    * code itself and needs no file; a code nobody registered is English too, so a
@@ -200,6 +219,7 @@ export interface AppPrefs {
 
 export const DEFAULT_PREFS: AppPrefs = {
   theme: DEFAULT_THEME,
+  layout: 'column',
   language: 'en',
   leftWidth: null,
   panels: {}
@@ -261,6 +281,7 @@ export function normalizePrefs(raw: unknown): AppPrefs {
   // what the next save of the preferences puts on the disk.
   return {
     theme,
+    layout: layoutOf(data.layout),
     language: typeof data.language === 'string' && data.language ? data.language : DEFAULT_PREFS.language,
     leftWidth: paletteWidthOf(data.leftWidth),
     panels: normalizePanels(data.panels)

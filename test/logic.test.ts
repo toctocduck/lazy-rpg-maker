@@ -5172,7 +5172,11 @@ describe('the preferences of the editor', () => {
     const broken = normalizePrefs({ theme: 'not-a-theme' })
     expect(broken.theme).toBe(DEFAULT_PREFS.theme)
     const chosen = normalizePrefs({ theme: 'gruvbox' })
-    expect(chosen).toEqual({ theme: 'gruvbox', language: 'en', leftWidth: null, panels: {} })
+    expect(chosen).toEqual({ theme: 'gruvbox', language: 'en', leftWidth: null, panels: {}, layout: 'column' })
+    // The desk is one of the three the window knows, or it is the column.
+    expect(normalizePrefs({ layout: 'minimal' }).layout).toBe('minimal')
+    expect(normalizePrefs({ layout: 'panels' }).layout).toBe('panels')
+    expect(normalizePrefs({ layout: 'a-grid' }).layout).toBe('column')
     // A language is a code the program knows, or English: a file cannot
     // leave the window with no words at all.
     expect(normalizePrefs({ language: 'it' }).language).toBe('it')
@@ -5198,7 +5202,7 @@ describe('the preferences of the editor', () => {
       kokoroVoiceM: 'bm_george',
       voiceBody: 'F'
     })
-    expect(old).toEqual({ theme: 'nord', language: 'en', leftWidth: null, panels: {} })
+    expect(old).toEqual({ theme: 'nord', language: 'en', leftWidth: null, panels: {}, layout: 'column' })
   })
 })
 

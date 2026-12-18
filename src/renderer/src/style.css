@@ -460,6 +460,9 @@ header,
 .group.floating,
 .shelf.floating {
   position: fixed;
+  /* The column spaces its groups apart; a window is placed by its coordinates
+     alone, or every panel but the first sits 18px below where it was put. */
+  margin: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -744,6 +747,55 @@ button.tool.active {
   /* A finger on the map paints. Without this the browser takes the drag for a
      scroll of the page and the stroke never happens. */
   touch-action: none;
+}
+
+/* ------------------------------ the layout of the desk ----------------------- */
+
+/* The toggle of the minimal desk: a header button where the palette was. */
+#palette-toggle {
+  display: none;
+}
+
+body.layout-minimal #palette-toggle {
+  display: inline-flex;
+}
+
+/* Panels: the column is gone, the four groups are windows of their own. With the
+   palette and its grip out of the flow there are two children left in the grid —
+   the map and the card — and the map takes what the column gave back. */
+body.layout-panels .body[data-view='scene'],
+body.layout-minimal .body[data-view='scene'] {
+  grid-template-columns: minmax(0, 1fr) clamp(210px, 20vw, 292px);
+}
+
+body.layout-panels .palette,
+body.layout-panels .palette-grip {
+  display: none;
+}
+
+/* Minimal: the map keeps the whole width and the palette is a drawer of its own,
+   opened from the header and closed by the next press on the map. */
+body.layout-minimal .palette-grip {
+  display: none;
+}
+
+body.layout-minimal .palette {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 45;
+  width: min(320px, 88vw);
+  border-right: 1px solid var(--edge);
+  background: var(--panel);
+  box-shadow: 18px 0 40px rgb(0 0 0 / 45%);
+  overflow-y: auto;
+  transform: translateX(-105%);
+  transition: transform 140ms ease;
+}
+
+body.layout-minimal.palette-open .palette {
+  transform: none;
 }
 
 /* A thing from the palette is hanging over the map: the map says it will take it. */

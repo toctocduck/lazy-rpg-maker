@@ -10,7 +10,7 @@
 // The spots live in the preferences, not in the project: where a person keeps
 // their tools is not a fact about the game they are making.
 
-import { MAX_PANEL, MIN_PANEL, type PanelSpot } from '../../shared/prefs'
+import { DEFAULT_PANEL, MAX_PANEL, MIN_PANEL, type PanelSpot } from '../../shared/prefs'
 import { t } from '../../shared/i18n'
 
 interface FloatEntry {
@@ -332,6 +332,44 @@ export function wireFloats(spots: Record<string, PanelSpot>, told: FloatHandlers
       if (entry.group.classList.contains('floating')) place(entry)
     }
   })
+}
+
+/**
+ * Takes every panel of the column out at once: the layout of the desk, not a pin.
+ * They land as a mosaic over the map — two columns, as many rows as there are
+ * panels to hold — instead of all on the same spot, which would hide all but one.
+ * A strip of the map is left at the bottom, so the desk still shows what it edits.
+ */
+export function openAllPanels(): void {
+  const out = entries.filter((entry) => entry.group.dataset.panel && !entry.group.classList.contains('floating'))
+  for (const entry of out) detach(entry)
+  if (!out.length) return
+  const stage = document.querySelector<HTMLElement>('.stage')
+  const box = stage?.getBoundingClientRect() ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }
+  const gap = 14
+  const kept = 96
+  const cols = box.width > 760 ? 2 : 1
+  const rows = Math.ceil(out.length / cols)
+  const w = Math.round(Math.min(MAX_PANEL.w, 400, (box.width - gap * (cols + 1)) / cols))
+  const h = Math.round(Math.min(DEFAULT_PANEL.h, (box.height - kept - gap * (rows + 1)) / rows))
+  const left = Math.round(box.left + Math.max(gap, (box.width - (cols * w + (cols - 1) * gap)) / 2))
+  out.forEach((entry, index) => {
+    entry.spot = {
+      docked: false,
+      x: left + (index % cols) * (w + gap),
+      y: Math.round(box.top + gap + Math.floor(index / cols) * (h + gap)),
+      w,
+      h
+    }
+    place(entry)
+  })
+}
+
+/** Puts every panel back in the column, the shelves included: a clean desk. */
+export function dockAllPanels(): void {
+  for (const entry of entries) {
+    if (entry.group.classList.contains('floating')) dock(entry)
+  }
 }
 
 /** The panel that is out, by id, for the tests and for the commands of the palette. */

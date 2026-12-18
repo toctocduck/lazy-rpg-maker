@@ -115,8 +115,14 @@ question: does a person who has never read anything get there on their own?
       that shelf out alone, and its place is remembered like a panel's.
 - [x] Dragging a thing from a shelf onto the map. Pressing it and then pressing the
       cell stays the ordinary way: a drop is that same press, in one gesture.
-- [ ] Three layouts to choose from in the Preferences — *Column* (today), *Panels*
+- [x] Three layouts to choose from in the Preferences — *Column* (today), *Panels*
       and *Minimal* — so a person coming from another maker finds their desk.
+      *Panels* takes the four groups out of the column and lays them as a mosaic of
+      windows over the map, each one where it is dragged and sized afterward;
+      *Minimal* gives the map the whole width and keeps the palette as a drawer
+      behind a button in the header, which also closes on a press outside it.
+      The choice is written down with the other preferences and is there when the
+      window opens again.
 - [ ] The chapter of `docs/MANUAL.md` that covers all of it, with screenshots.
 
 **Sets of cutscenes**
