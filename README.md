@@ -113,8 +113,8 @@ question: does a person who has never read anything get there on their own?
 - [x] A single shelf taken out on its own (the four, the buildings, the imported
       sprites, the shelves of one's own): the pin in each shelf's heading takes
       that shelf out alone, and its place is remembered like a panel's.
-- [ ] Dragging a thing from a shelf onto the map. Pressing it and then pressing the
-      cell stays the ordinary way.
+- [x] Dragging a thing from a shelf onto the map. Pressing it and then pressing the
+      cell stays the ordinary way: a drop is that same press, in one gesture.
 - [ ] Three layouts to choose from in the Preferences — *Column* (today), *Panels*
       and *Minimal* — so a person coming from another maker finds their desk.
 - [ ] The chapter of `docs/MANUAL.md` that covers all of it, with screenshots.

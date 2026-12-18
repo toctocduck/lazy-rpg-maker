@@ -48,6 +48,7 @@ import { sheetImage } from '../../shared/sheets'
 import { drawCharacterSprite } from '../../shared/render'
 import { gateEditor } from './conditions'
 import { forgetFloat, refreshShelfFloats } from './floats'
+import { DRAG_TYPE, encodeDrag, type PaletteDrag } from '../../shared/drag'
 import { canWearDoll, type Doll } from '../../shared/doll'
 import { t } from '../../shared/i18n'
 import { buildDollEditor } from './doll-editor'
@@ -147,6 +148,21 @@ function button(className: string, label: string, title?: string): HTMLButtonEle
   return node
 }
 
+/**
+ * Makes a button of the palette something that can be carried to the map: the
+ * press that picks it stays the ordinary way, and the drag is the same thing in
+ * one gesture.
+ */
+function carry(node: HTMLElement, item: PaletteDrag): void {
+  node.draggable = true
+  node.addEventListener('dragstart', (event) => {
+    const transfer = (event as DragEvent).dataTransfer
+    if (!transfer) return
+    transfer.effectAllowed = 'copy'
+    transfer.setData(DRAG_TYPE, encodeDrag(item))
+  })
+}
+
 /** A select with a first "nothing chosen" entry. */
 function select(
   options: Array<{ value: string; label: string }>,
@@ -193,6 +209,7 @@ export function buildTiles(container: HTMLElement, handlers: PanelHandlers): voi
     node.append(canvas)
 
     node.addEventListener('click', () => handlers.pickTile(index))
+    carry(node, { what: 'tile', value: index })
     container.append(node)
   })
 }
@@ -278,6 +295,7 @@ function sheetButton(sheet: Sheet, handlers: PanelHandlers): HTMLButtonElement {
   node.append(canvas)
 
   node.addEventListener('click', () => handlers.pickSheet(sheet.id))
+  carry(node, { what: 'sheet', value: sheet.id })
   return node
 }
 
@@ -292,6 +310,7 @@ function characterButton(kind: CharacterKind, handlers: PanelHandlers): HTMLButt
   node.append(canvas)
 
   node.addEventListener('click', () => handlers.pickKind(kind))
+  carry(node, { what: 'kind', value: kind })
   return node
 }
 
@@ -466,6 +485,7 @@ export function buildCharacters(
       node.append(canvas)
 
       node.addEventListener('click', () => handlers.pickBuilding(preset.id))
+      carry(node, { what: 'building', value: preset.id })
       body.append(node)
     }
     anyContent = true

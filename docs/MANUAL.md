@@ -368,6 +368,13 @@ removed. A zone is dragged out with the zone tool, and its card renames it, colo
 it on the map and removes it. A building is placed with the stamp tool, and once
 placed it is ordinary ground and a door.
 
+A thing can also be carried straight to the map: drag a ground, a person, an
+imported sprite or a building from the palette, and let it go on the cell. The map
+outlines itself while the thing hangs over it, and the drop is exactly the press
+it would have been: one ground painted, one person placed, one building stamped.
+Picking a thing and then pressing the cell stays the ordinary way, and the only
+way with a finger.
+
 **Select** — the arrow, or the key **M** — takes a rectangle of the map instead of
 one thing. Drag a corner to the opposite one, or press **Enter** on a cell and move
 the cursor with the arrows, then **Enter** again: the rectangle is the block between
@@ -1721,7 +1728,8 @@ The map is usable with a mouse, a keyboard, or a controller in play.
 | Erase | right click, or the Erase tool | `X` erases under the cursor, `E` takes the Erase tool | — | — |
 | Fill an area | Fill tool, then click | `G`, then `space` | — | — |
 | Pick a ground | click it in the palette | `1`–`9`, `Tab` / `Shift+Tab` | — | — |
-| Place a character | click it, then click the map | `Enter` | — | — |
+| Place a character | click it, then click the map — or drag it there | `Enter` | — | — |
+| Carry a ground, a person, a sprite or a building to the map | drag it from the palette and let it go | — | — | — |
 | Move a character | drag it | — | — | — |
 | Place a portal | pick a kind, then click the cell | `P`, then `Enter` | — | — |
 | Remove a portal | right click it with the portal tool | `Esc` cancels | — | — |

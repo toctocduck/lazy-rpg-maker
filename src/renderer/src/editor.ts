@@ -28,6 +28,7 @@ import { canStamp, doorOffset, findBuilding } from '../../shared/buildings'
 import { gateHolds, type Gate } from '../../shared/game'
 import { boxOf, type Box } from '../../shared/region'
 import { drawCharacterSprite } from '../../shared/render'
+import { decodeDrag, DRAG_TYPE, type PaletteDrag } from '../../shared/drag'
 
 export type Tool = 'brush' | 'fill' | 'character' | 'portal' | 'zone' | 'stamp' | 'erase' | 'select'
 
@@ -45,6 +46,8 @@ export interface EditorHost {
   stampAt(cell: { col: number; row: number }): void
   /** Places the picked character on the cell, if the cell suits it. */
   placeAt(cell: { col: number; row: number }): void
+  /** Picks the thing let go on the map: a tile, a kind, a sheet or a building. */
+  dropItem(item: PaletteDrag): void
   /** The sprite sheet picked in the palette, or null for the app's drawing. */
   pickedSheet(): string | null
   /** The cell a portal is being placed on: the wizard does the rest. */
@@ -120,6 +123,24 @@ export class MapEditor {
     this.canvas.addEventListener('wheel', this.onWheel, { passive: false })
     this.canvas.addEventListener('contextmenu', (event) => event.preventDefault())
     window.addEventListener('resize', () => this.requestDraw())
+
+    // A thing carried from the palette: the canvas takes it only when it is ours,
+    // and shows that the map is ready for it while it hangs over.
+    this.canvas.addEventListener('dragover', (event) => {
+      if (!event.dataTransfer?.types.includes(DRAG_TYPE)) return
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'copy'
+      this.canvas.classList.add('dropping')
+    })
+    this.canvas.addEventListener('dragleave', () => this.canvas.classList.remove('dropping'))
+    this.canvas.addEventListener('drop', (event) => {
+      this.canvas.classList.remove('dropping')
+      const item = decodeDrag(event.dataTransfer?.getData(DRAG_TYPE) ?? '')
+      if (!item) return
+      event.preventDefault()
+      this.host.dropItem(item)
+      this.dropAt(event.clientX, event.clientY)
+    })
   }
 
   /** Fits the whole world in the window: what you want right after opening. */
@@ -500,11 +521,34 @@ export class MapEditor {
 
   // ---------------------------------- mouse ----------------------------------
 
-  private cellFromEvent(event: PointerEvent | WheelEvent): Cell {
+  /** The cell under a point of the page, in the world's own cells. */
+  cellAt(clientX: number, clientY: number): Cell {
     const rect = this.canvas.getBoundingClientRect()
-    const worldX = this.offsetX + (event.clientX - rect.left) / this.zoom
-    const worldY = this.offsetY + (event.clientY - rect.top) / this.zoom
+    const worldX = this.offsetX + (clientX - rect.left) / this.zoom
+    const worldY = this.offsetY + (clientY - rect.top) / this.zoom
     return { col: Math.floor(worldX / TILE_SIZE), row: Math.floor(worldY / TILE_SIZE) }
+  }
+
+  private cellFromEvent(event: PointerEvent | WheelEvent): Cell {
+    return this.cellAt(event.clientX, event.clientY)
+  }
+
+  /**
+   * A thing let go on the map, at this point of the page: a left press on the
+   * cell it landed on. The gesture is over before the press returns, or the next
+   * stroke would belong to a pointer that no longer exists.
+   */
+  dropAt(clientX: number, clientY: number): Cell {
+    const cell = this.cellAt(clientX, clientY)
+    this.press(cell, { button: 0, clientX, clientY })
+    if (this.dragging === 'paint' || this.dragging === 'character') this.host.end()
+    this.dragging = null
+    this.draggingId = null
+    this.lastPainted = null
+    this.zoneFrom = null
+    this.zoneTo = null
+    this.requestDraw()
+    return cell
   }
 
   /** The client point at the middle of a cell: the inverse of cellFromEvent,
@@ -533,7 +577,14 @@ export class MapEditor {
       }
     }
 
-    const cell = this.cellFromEvent(event)
+    this.press(this.cellFromEvent(event), event)
+  }
+
+  /**
+   * The whole of a press, once the cell is known: a pointer of its own, or a
+   * thing let go on the map, which is the same gesture in one movement.
+   */
+  private press(cell: Cell, event: { button: number; clientX: number; clientY: number }): void {
     const project = this.host.project()
     const inside = inMap(here(project).map, cell.col, cell.row)
 

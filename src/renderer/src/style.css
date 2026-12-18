@@ -743,6 +743,12 @@ button.tool.active {
   touch-action: none;
 }
 
+/* A thing from the palette is hanging over the map: the map says it will take it. */
+#map.dropping {
+  outline: 2px dashed var(--mint);
+  outline-offset: -6px;
+}
+
 .hint {
   position: absolute;
   bottom: 12px;

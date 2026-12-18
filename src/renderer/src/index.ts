@@ -3293,6 +3293,14 @@ async function boot(): Promise<void> {
     pickedKind: () => state.kind,
     pickedSheet: () => state.sheet,
     pickedBuilding: () => state.building,
+    // A thing let go on the map: the palette picks it and the canvas presses the
+    // cell, so a drag and a press-then-press end in exactly the same place.
+    dropItem: (item) => {
+      if (item.what === 'tile') handlers.pickTile(item.value)
+      else if (item.what === 'kind') handlers.pickKind(item.value)
+      else if (item.what === 'sheet') handlers.pickSheet(item.value)
+      else handlers.pickBuilding(item.value)
+    },
     placeAt: (cell) => {
       const kind = state.kind
       // A door is the way out: a decoration dropped on it would cover it and
