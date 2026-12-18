@@ -66,7 +66,10 @@ export function buildSpriteSplit(options: SplitDialogOptions): Promise<ShelfChoi
     }
 
     const places = `${options.width} × ${options.height}`
-    let text = t('{count} sprites in {size} pixels.', { count: options.found, size: places })
+    let text =
+      options.found === 1
+        ? t('1 sprite in {size} pixels.', { size: places })
+        : t('{count} sprites in {size} pixels.', { count: options.found, size: places })
     if (options.skipped > 0) {
       text += ` ${t(
         '{skipped} of them are too large for a cell of the map (16 × 24) and were left out.',

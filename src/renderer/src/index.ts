@@ -3152,6 +3152,44 @@ function applyPaletteWidth(): void {
 }
 
 /**
+ * A picture dropped on the window is a sheet, never a page to open. Left alone,
+ * the browser replaces the workshop with the file — and a folder with the list
+ * of the files inside it, which looks like the program has come undone.
+ */
+function wireFileDrops(): void {
+  const carriesFiles = (event: DragEvent): boolean =>
+    event.dataTransfer?.types.includes('Files') === true
+  window.addEventListener('dragover', (event) => {
+    if (!carriesFiles(event)) return
+    event.preventDefault()
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+  })
+  window.addEventListener('drop', (event) => {
+    if (!carriesFiles(event)) return
+    event.preventDefault()
+    const transfer = event.dataTransfer
+    if (!transfer) return
+    const folders = [...transfer.items].some(
+      (item) => item.kind === 'file' && item.webkitGetAsEntry?.()?.isDirectory === true
+    )
+    if (folders) {
+      showToast(t('A folder is not a sheet: drop a PNG, or use Import a sprite…'))
+      return
+    }
+    const pictures = [...transfer.files].filter(
+      (file) => file.type === 'image/png' || /\.png$/i.test(file.name)
+    )
+    if (!pictures.length) {
+      showToast(t('Only PNG pictures can be dropped here.'))
+      return
+    }
+    void (async () => {
+      for (const picture of pictures) await importSpriteFile(picture)
+    })()
+  })
+}
+
+/**
  * The grip between the palette and the map: dragging it widens or narrows the
  * column, letting go writes the width into the preferences and a double click
  * gives the column back to the window. The two ends are the whole safeguard
@@ -3285,6 +3323,7 @@ async function boot(): Promise<void> {
   if (splash) await splash.hide()
 
   wirePaletteGrip()
+  wireFileDrops()
   const canvas = element<HTMLCanvasElement>('map')
   editor = new MapEditor(canvas, {
     project: () => state.project,

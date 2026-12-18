@@ -134,6 +134,17 @@ it stays pixel-perfect; a sprite that no whole number brings into the cell is
 counted and left out, with the number said in the window. The detection lives in
 `src/shared/sprite-grid.ts` and is tested without a browser.
 
+An exported animation is often pressed edge to edge, with no transparent line
+between one frame and the next (Aseprite writes its sheets that way). When the
+picture cannot be cut, the same detector looks for the step at which its alpha
+repeats — the width of one frame — and cuts there, taking every cell whole so the
+frames of one animation stay lined up. A picture that repeats *exactly*, every
+cell identical, is wallpaper and not animation, and stays one sprite.
+
+A PNG can also be dropped on the window: the same import runs, and the drop never
+replaces the workshop with the file. A folder is refused with a word, because a
+folder is a list of files, not a sheet.
+
 ## The third source: a doll
 
 A sprite can also arrive as **a recipe** instead of a file. The hero, the farmer

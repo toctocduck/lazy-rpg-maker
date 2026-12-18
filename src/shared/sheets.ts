@@ -145,6 +145,32 @@ export function sheetImage(id: string, png: string): HTMLImageElement | null {
 }
 
 /**
+ * Calls back once the picture is decoded — today, if it already is. A sheet has
+ * just been imported when it has no picture yet, and a button that stays an
+ * empty square until the palette is rebuilt is a sheet somebody thinks is lost.
+ */
+export function whenSheetImage(
+  id: string,
+  png: string,
+  ready: (image: HTMLImageElement) => void
+): void {
+  const key = keyOf(id, png)
+  if (broken.has(key)) return
+  const known = images.get(key)
+  if (known) {
+    if (known.complete && known.naturalWidth > 0) ready(known)
+    return
+  }
+  const image = new Image()
+  image.onload = () => {
+    images.set(key, image)
+    ready(image)
+  }
+  image.onerror = () => broken.add(key)
+  image.src = png
+}
+
+/**
  * A picture is a PNG of any size and it shares the cache with the sheets: the
  * same lazy load, the same refusal to try a broken file twice.
  */

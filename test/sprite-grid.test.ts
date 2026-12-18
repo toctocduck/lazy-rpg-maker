@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { detectSprites, fitScale, type AlphaAt } from '../src/shared/sprite-grid'
+import { detectSprites, fitScale, guessGrid, type AlphaAt } from '../src/shared/sprite-grid'
 
 /** A picture written as text: `#` is a pixel, `.` is nothing. */
 function picture(rows: string[]): { alphaAt: AlphaAt; width: number; height: number } {
@@ -107,5 +107,64 @@ describe('the whole number of times a sprite shrinks into a cell', () => {
     expect(fitScale(17, 24)).toBeNull()
     expect(fitScale(200, 200)).toBeNull()
     expect(fitScale(0, 16)).toBeNull()
+  })
+})
+
+/** A sheet of frames pressed edge to edge: no transparent line anywhere. */
+function framed(cols: number, rows: number, cell: number): { alphaAt: AlphaAt; width: number; height: number } {
+  const width = cols * cell
+  const height = rows * cell
+  const alphaAt: AlphaAt = (x, y) => {
+    const fx = x % cell
+    const fy = y % cell
+    const index = Math.floor(y / cell) * cols + Math.floor(x / cell)
+    // Every frame is a full cell with one transparent pixel, in a place that
+    // belongs to the frame: frames differ, so this is animation and not paper.
+    const notchX = index % cell
+    const notchY = Math.floor(index / cols) % cell
+    return fx === notchX && fy === notchY ? 0 : 255
+  }
+  return { alphaAt, width, height }
+}
+
+describe('a sheet of frames with no empty line at all', () => {
+  it('is read as a grid of frames, at the step where the picture repeats', () => {
+    const { alphaAt, width, height } = framed(4, 4, 8)
+    expect(guessGrid(alphaAt, width, height)).toEqual({
+      cols: 4,
+      rows: 4,
+      cellWidth: 8,
+      cellHeight: 8
+    })
+  })
+
+  it('is cut into its frames by the detector, cells whole and in reading order', () => {
+    const { alphaAt, width, height } = framed(4, 4, 8)
+    const sprites = detectSprites(alphaAt, width, height)
+    expect(sprites).toHaveLength(16)
+    expect(sprites[0]).toEqual({ x: 0, y: 0, w: 8, h: 8 })
+    expect(sprites[5]).toEqual({ x: 8, y: 8, w: 8, h: 8 })
+    expect(sprites[15]).toEqual({ x: 24, y: 24, w: 8, h: 8 })
+  })
+
+  it('is not a grid when every cell is the same pixel over and over', () => {
+    const cell = 8
+    const size = 32
+    const alphaAt: AlphaAt = (x, y) => (x % cell === 0 && y % cell === 0 ? 0 : 255)
+    expect(guessGrid(alphaAt, size, size)).toBeNull()
+  })
+
+  it('is not a grid when the picture does not repeat', () => {
+    const { alphaAt } = picture([
+      '........',
+      '.####...',
+      '.#..#...',
+      '.####...',
+      '........',
+      '...##...',
+      '...#....',
+      '..#..#..'
+    ])
+    expect(guessGrid(alphaAt, 8, 8)).toBeNull()
   })
 })

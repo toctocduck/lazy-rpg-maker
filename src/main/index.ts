@@ -152,12 +152,14 @@ function createWindow(): void {
   })
 
   // A link clicked in the interface must not turn the workshop into somebody
-  // else's page. The window stays on its own file: an http or https address goes
-  // to the browser instead, the way a new window already does.
+  // else's page, and a picture dropped on the window must not replace it with the
+  // picture — nor a folder with the list of the files inside it. The window lives
+  // on its own page and nowhere else; https addresses go to the browser instead.
   win.webContents.on('will-navigate', (event, url) => {
-    if (/^(file:|about:|data:)/i.test(url)) return
     const devUrl = process.env['ELECTRON_RENDERER_URL']
     if (devUrl && url.startsWith(devUrl)) return
+    if (/^file:/i.test(url) && new URL(url).pathname.endsWith('/index.html')) return
+    if (/^about:/i.test(url)) return
     event.preventDefault()
     if (/^https:\/\//i.test(url)) void shell.openExternal(url)
   })

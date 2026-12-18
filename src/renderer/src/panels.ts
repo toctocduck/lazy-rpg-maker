@@ -44,7 +44,7 @@ import { portalExitDirection } from '../../shared/doc'
 import { BUILDING_PRESETS } from '../../shared/buildings'
 import { ART_TILE, CHARACTER_HEIGHT, characterImage, portalImage, tileImage } from '../../shared/art'
 import { shapeFor } from '../../shared/assets'
-import { sheetImage } from '../../shared/sheets'
+import { sheetImage, whenSheetImage } from '../../shared/sheets'
 import { drawCharacterSprite } from '../../shared/render'
 import { gateEditor } from './conditions'
 import { forgetFloat, refreshShelfFloats } from './floats'
@@ -286,12 +286,17 @@ function sheetButton(sheet: Sheet, handlers: PanelHandlers): HTMLButtonElement {
 
   const canvas = smallCanvas(ART_TILE, CHARACTER_HEIGHT)
   const ctx = canvas.getContext('2d')
-  const image = sheetImage(sheet.id, sheet.png)
-  if (ctx && image) {
-    const shape = shapeFor(sheet.kind)
+  const shape = shapeFor(sheet.kind)
+  const paint = (image: HTMLImageElement): void => {
+    if (!ctx) return
     ctx.imageSmoothingEnabled = false
     ctx.drawImage(image, 0, 0, shape.cellWidth, shape.cellHeight, 0, 0, ART_TILE, CHARACTER_HEIGHT)
   }
+  const image = sheetImage(sheet.id, sheet.png)
+  if (image) paint(image)
+  // A sheet imported a moment ago has no picture yet: its button fills itself in
+  // when the PNG arrives, instead of staying an empty square until the next rebuild.
+  else whenSheetImage(sheet.id, sheet.png, paint)
   node.append(canvas)
 
   node.addEventListener('click', () => handlers.pickSheet(sheet.id))

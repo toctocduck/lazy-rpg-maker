@@ -666,6 +666,9 @@ header,
 
 .tools {
   display: flex;
+  /* Five tools in a column one word wide: they wrap instead of pushing the whole
+     palette into a horizontal scrollbar. */
+  flex-wrap: wrap;
   gap: 6px;
 }
 

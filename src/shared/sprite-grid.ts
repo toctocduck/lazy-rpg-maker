@@ -132,7 +132,107 @@ export function detectSprites(alphaAt: AlphaAt, width: number, height: number): 
     sprites.push(box)
   }
   sprites.sort((a, b) => a.y - b.y || a.x - b.x)
-  return sprites
+  if (sprites.length > 1) return sprites
+
+  // Nothing was cut: the picture may still be a sheet of frames pressed edge to
+  // edge, which is how an exported animation arrives. The cells are taken whole,
+  // never trimmed, so the frames of one animation stay lined up with each other.
+  const grid = guessGrid(alphaAt, width, height)
+  if (!grid) return sprites
+  const cells: SpriteRect[] = []
+  for (let row = 0; row < grid.rows; row++) {
+    for (let col = 0; col < grid.cols; col++) {
+      cells.push({
+        x: col * grid.cellWidth,
+        y: row * grid.cellHeight,
+        w: grid.cellWidth,
+        h: grid.cellHeight
+      })
+    }
+  }
+  return cells
+}
+
+/**
+ * A sheet of animation frames: the same picture cut in even cells, with no
+ * transparent line between them. The frames of one animation look alike, so the
+ * alpha repeats at the width of a frame — which is what says where the cells are.
+ */
+export interface SpriteGrid {
+  cols: number
+  rows: number
+  cellWidth: number
+  cellHeight: number
+}
+
+/** Two frames of an animation are alike; a texture is the same pixel over and over. */
+const SAME_FRAME = 0.96
+
+/** The step at which the picture repeats, or 0 when it does not repeat. */
+function periodOf(alphaAt: AlphaAt, width: number, height: number, axis: 0 | 1): number {
+  const lines = axis === 0 ? width : height
+  const span = axis === 0 ? height : width
+  const step = (shift: number): number => {
+    let same = 0
+    let total = 0
+    for (let other = 0; other < span; other++) {
+      for (let line = 0; line + shift < lines; line++) {
+        const ax = axis === 0 ? line : other
+        const ay = axis === 0 ? other : line
+        const bx = axis === 0 ? line + shift : other
+        const by = axis === 0 ? other : line + shift
+        total++
+        if ((alphaAt(ax, ay) > SPRITE_ALPHA) === (alphaAt(bx, by) > SPRITE_ALPHA)) same++
+      }
+    }
+    return total ? same / total : 0
+  }
+  for (let shift = 8; shift * 2 <= lines; shift++) {
+    if (lines % shift !== 0) continue
+    if (step(shift) >= SAME_FRAME) return shift
+  }
+  return 0
+}
+
+/**
+ * Reads a picture that carries no empty line at all as a grid of frames: the
+ * smallest step at which the alpha repeats, in each direction. Null when the
+ * picture repeats nowhere, or when every cell is identical — that is a texture,
+ * not a set of frames.
+ */
+export function guessGrid(alphaAt: AlphaAt, width: number, height: number): SpriteGrid | null {
+  if (width < 16 || height < 16) return null
+  const cellWidth = periodOf(alphaAt, width, height, 0) || width
+  const cellHeight = periodOf(alphaAt, width, height, 1) || height
+  const cols = width / cellWidth
+  const rows = height / cellHeight
+  if (cols * rows <= 1 || cols * rows > 64) return null
+  if (cellWidth < 8 || cellHeight < 8) return null
+  // A picture that repeats exactly is wallpaper, not animation: the frames of an
+  // animation always differ somewhere, or there would be nothing to see.
+  const same = (a: { x: number; y: number }, b: { x: number; y: number }): boolean => {
+    for (let y = 0; y < cellHeight; y++) {
+      for (let x = 0; x < cellWidth; x++) {
+        const one = alphaAt(a.x + x, a.y + y) > SPRITE_ALPHA
+        const other = alphaAt(b.x + x, b.y + y) > SPRITE_ALPHA
+        if (one !== other) return false
+      }
+    }
+    return true
+  }
+  let alike = 0
+  let pairs = 0
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const next = { x: (col + 1) % cols, y: row }
+      pairs++
+      if (same({ x: col * cellWidth, y: row * cellHeight }, { x: next.x * cellWidth, y: next.y * cellHeight })) {
+        alike++
+      }
+    }
+  }
+  if (pairs > 0 && alike === pairs) return null
+  return { cols, rows, cellWidth, cellHeight }
 }
 
 export interface SpriteFit {

@@ -412,7 +412,7 @@ async function run(language, port, expected) {
     // belongs to the person, and a panel out of the column is never lost.
     check(
       `${expected.lang}: every panel of the column has a pin`,
-      (await page.evaluate('document.querySelectorAll(".palette .group[data-panel] .pin").length')) === 4
+      (await page.evaluate('document.querySelectorAll(".palette > .group[data-panel] > .group-head > .pin").length')) === 4
     )
     await page.evaluate(`document.querySelector('.pin[data-pin="paint"]').click()`)
     await sleep(300)
@@ -453,11 +453,11 @@ async function run(language, port, expected) {
       `${expected.lang}: characters, props, vehicles, decorations, then the building presets`,
       (await page.evaluate('document.querySelectorAll("#characters .building").length')) === 5 &&
         (await page.evaluate(
-          '[...document.querySelectorAll("#characters .palette-heading")].map((node) => node.textContent).join(",")'
+          '[...document.querySelectorAll("#characters .shelf .shelf-title")].map((node) => node.textContent).filter(Boolean).join(",")'
         )) ===
           ['Characters', 'Props', 'Vehicles', 'Decorations', 'Buildings'].join(',') ||
         (await page.evaluate(
-          '[...document.querySelectorAll("#characters .palette-heading")].map((node) => node.textContent).join(",")'
+          '[...document.querySelectorAll("#characters .shelf .shelf-title")].map((node) => node.textContent).filter(Boolean).join(",")'
         )) === ['Personaggi', 'Oggetti di scena', 'Veicoli', 'Decorazioni', 'Edifici'].join(',')
     )
     check(
