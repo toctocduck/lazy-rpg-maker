@@ -648,6 +648,12 @@ nobody can see yet is still a prop you can find and edit.
 A list of lines is enough for a neighbour. A character who matters gets a
 conversation, and every card has the button that opens it.
 
+The name under the box is **the name of the person**: the one written in the
+card of the character, or the name of the sheet they wear, and only when neither
+exists the name of the kind of thing they are — a farmer, a cat, a chest. It is
+the same name in a conversation, in a line, and in an errand: five people in a
+piazza are five names, not five times "Farmer".
+
 The action key works from any of the four sides of a thing that has something to
 say: standing beside it and facing away from it is enough, so nobody has to walk
 around a sign to read it. Only things that answer count — a person, a chest, a bed,

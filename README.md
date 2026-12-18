@@ -228,6 +228,13 @@ question: does a person who has never read anything get there on their own?
       still wins. `test/talk-sides.test.ts` holds the sides, the corners, the hat
       and the neighbour a flag is hiding.
 
+- [x] The name under the box is the name of the person: their own, then the name
+      of their sheet, and only then the kind of thing they are. A piazza of five
+      people called "Farmer" was what the engine said, because it read the drawing
+      and forgot the card. `nameOf` was already the answer and the engine was not
+      asking it; now it does, in a line, in a conversation and in an errand.
+      `test/speaker-name.test.ts` holds the four cases.
+
 **The checks**
 
 - [ ] The four finishes of the screen want a pass of their own. Today each one

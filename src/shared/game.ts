@@ -24,6 +24,7 @@ import {
   zoneAt,
   isWaterAt,
   isSolidTile,
+  nameOf,
   openingScene,
   portalAt,
   TILE_INDEX,
@@ -904,11 +905,20 @@ function takeItems(state: GameState, id: string, count: number): void {
   state.bagIndex = Math.min(state.bagIndex, Math.max(0, state.bag.length - 1))
 }
 
+/**
+ * The name a neighbour says under the box: their own when the maker gave them one,
+ * the name of the sheet they wear, and only then what kind of thing they are. A
+ * piazza of five people called "Farmer" is a piazza of nobody.
+ */
+function spokenName(project: Project, who: Character): string {
+  return nameOf(project, who)
+}
+
 /** Puts a line in the box, under the name of one character. */
-function speak(state: GameState, who: Character, lines: string[]): boolean {
+function speak(state: GameState, project: Project, who: Character, lines: string[]): boolean {
   if (!lines.length) return false
   state.dialogue = {
-    speaker: CHARACTERS[who.kind].name,
+    speaker: spokenName(project, who),
     kind: who.kind,
     lines: [...lines],
     index: 0
@@ -929,14 +939,14 @@ function talkQuest(state: GameState, project: Project, quest: Quest): boolean {
   if (now === 'done') return false
   if (now === 'offered') {
     state.quests[quest.id] = 'active'
-    return speak(state, who, quest.offer)
+    return speak(state, project, who, quest.offer)
   }
   if (now === 'ready') return closeQuest(state, project, quest)
   // Active: a fetch is settled here, because the things change hands.
   if (quest.kind === 'fetch' && questHasItems(state, quest)) {
     return closeQuest(state, project, quest)
   }
-  return speak(state, who, quest.remind)
+  return speak(state, project, who, quest.remind)
 }
 
 /** The end: the things are handed over, the reward is given, the thanks said. */
@@ -974,7 +984,7 @@ function closeQuest(state: GameState, project: Project, quest: Quest): boolean {
   }
 
   state.quests[quest.id] = 'done'
-  return speak(state, who, quest.done.length ? quest.done : [t('Thank you.')])
+  return speak(state, project, who, quest.done.length ? quest.done : [t('Thank you.')])
 }
 
 /**
@@ -3548,7 +3558,7 @@ function enterNode(
     return true
   }
   state.dialogue = {
-    speaker: CHARACTERS[who.kind].name,
+    speaker: spokenName(project, who),
     kind: who.kind,
     lines: node.lines.length ? [...node.lines] : [''],
     index: 0,
@@ -4023,7 +4033,7 @@ export function talk(state: GameState, project: Project): boolean {
   // lines stay as the fallback of a world that was written before branches.
   if (startConversation(state, project, who)) return true
   const lines = who.lines.length ? who.lines : defaultLines(who.kind)
-  return speak(state, who, lines)
+  return speak(state, project, who, lines)
 }
 
 /**
