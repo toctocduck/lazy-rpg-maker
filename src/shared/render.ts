@@ -51,6 +51,7 @@ import {
   journalEntries,
   openChapter,
   menuEntries,
+  partyLine,
   pauseEntries,
   pickRows,
   cropKey,
@@ -832,6 +833,11 @@ interface Standing {
   seat?: number
   /** The greens of the moment, for whatever is drawn with leaves. */
   season?: Season
+  /**
+   * True for a follower of the line. On the same line as the hero — the two
+   * cells of a corner — the tail is drawn first, so the hero is over it.
+   */
+  tail?: boolean
 }
 
 /**
@@ -969,6 +975,29 @@ function drawCharacters(
     standing.push(entry)
   }
 
+  // The party: the ones who walk with the hero, in the cells the line gave them.
+  // Each is drawn from its own card, so a follower has its own doll or sheet, its
+  // own facing and its own legs, and follows the walk of the hero because the
+  // line steps on the beat of the hero's cell.
+  for (const follower of partyLine(state, project)) {
+    const walkX = (follower.col + 0.5) * TILE_SIZE
+    const walkY = (follower.row + FEET_IN_CELL) * TILE_SIZE
+    standing.push({
+      character: follower.character,
+      x: walkX,
+      y: walkY,
+      direction: follower.direction,
+      step: frameFor(follower.character.kind, state.hero.steps, state.clock),
+      opacity: 1,
+      scale: 1,
+      offsetX: 0,
+      offsetY: 0,
+      sortY: walkY,
+      tail: true,
+      season
+    })
+  }
+
   // The mount carries the hero: same cell, same direction, same step. Which of
   // the two is drawn first depends on where you are looking from: sideways the
   // rider is in front of the animal, and facing the camera, or away from it,
@@ -991,7 +1020,9 @@ function drawCharacters(
   }
 
   // Lower characters are drawn last, so they overlap the ones behind them.
-  standing.sort((a, b) => a.sortY - b.sortY)
+  standing.sort(
+    (a, b) => a.sortY - b.sortY || Number(b.tail === true) - Number(a.tail === true)
+  )
 
   for (const item of standing) {
     if (

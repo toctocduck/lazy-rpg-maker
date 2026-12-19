@@ -2271,6 +2271,16 @@ export type SceneStep =
    * games of the trade change the hero between chapters.
    */
   | { kind: 'play-as'; characterId: string }
+  /**
+   * Somebody joins the party: from this step on they walk behind the hero, and
+   * they are no longer a body of the place, so they are not drawn twice.
+   */
+  | { kind: 'join'; characterId: string }
+  /**
+   * Somebody leaves the party: they are put back in the place, standing in the
+   * cell the line had them in.
+   */
+  | { kind: 'leave'; characterId: string }
   /** A sign over a head for a moment: "!", "?", a heart, or an ellipsis. */
   | { kind: 'emote'; characterId: string; sign: EmoteSign; duration: number }
   /**
@@ -2301,6 +2311,8 @@ export const STEP_KINDS: SceneStepKind[] = [
   'move',
   'face',
   'play-as',
+  'join',
+  'leave',
   'emote',
   'fight',
   'wait',
@@ -5104,6 +5116,31 @@ function pruneGates(project: Project): void {
   })
 }
 
+/**
+ * Takes out every step that makes somebody join or leave the party when the
+ * world no longer has that body, groups and all.
+ *
+ * A party is made of people, and a step that names a stranger is a step the
+ * game could only walk past in silence: it goes, the way a gate that names a
+ * flag nobody wrote goes, and the rest of the scene is left alone.
+ */
+function prunePartySteps(project: Project): void {
+  const people = new Set(project.places.flatMap((place) => place.characters.map((one) => one.id)))
+  const prune = (steps: SceneStep[]): void => {
+    for (let index = steps.length - 1; index >= 0; index--) {
+      const step = steps[index]
+      if (step.kind === 'group') {
+        prune(step.steps)
+        continue
+      }
+      if (step.kind !== 'join' && step.kind !== 'leave') continue
+      if (people.has(step.characterId)) continue
+      steps.splice(index, 1)
+    }
+  }
+  for (const scene of project.scenes) prune(scene.steps)
+}
+
 function normalizeTest(data: unknown, ids: GateIds): Test | null {
   const raw = (data ?? {}) as Record<string, unknown>
   // A test written before errands could be asked about has no `kind`: it is a
@@ -5542,6 +5579,14 @@ function normalizeSteps(
         // for it forever.
         if (!characterId) continue
         steps.push({ kind: 'fight', characterId })
+        break
+      case 'join':
+      case 'leave':
+        // A party is made of bodies. Whether that body is still in the world is
+        // asked once every place has its people: see `prunePartySteps`, at the
+        // end of `normalizeProject`.
+        if (!characterId) continue
+        steps.push({ kind: kind as 'join' | 'leave', characterId })
         break
       case 'emote':
         // A sign over nobody is nothing: the step goes, like the other ones that
@@ -6213,6 +6258,8 @@ export function normalizeProject(data: unknown): Project {
   // The whole world is in hand now: a gate that names something that is not
   // here is dropped, rather than kept as a promise nobody can keep.
   pruneGates(project)
+  // The same for a party: nobody joins a line as a ghost.
+  prunePartySteps(project)
   // A file written by an older version, or by hand, may carry a farm with no way
   // for a day to end: the day is put back before anything reads it.
   settleRules(project)

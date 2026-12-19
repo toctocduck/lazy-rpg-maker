@@ -813,6 +813,8 @@ order, each with its own length in seconds.
 | **Walk to** | walks a character to a cell, and it stays there |
 | **Look** | turns a character towards a direction |
 | **Play as** | makes somebody of the scene the body the player walks as, from this step on |
+| **Joins you** | adds a character to the party, which walks behind the hero (see [below](#94-a-party-behind-the-hero)) |
+| **Leaves you** | takes a character out of the party, standing where the line had them |
 | **A sign over the head** | a sign above a character for a moment: surprise, a question, affection, or a silence |
 | **A fight** | a battle against a character of the scene; the script waits, and goes on when it is over |
 | **Wait** | does nothing, for a while |
@@ -917,6 +919,38 @@ and carried inside the project as data, so the exported game is still one file.
 
 A picture is capped at 4096 pixels a side and a few megabytes, so a runaway file
 cannot end up in every autosave.
+
+### 9.4 A party behind the hero
+
+A story can give the hero company. Two steps do it: **Joins you** and **Leaves
+you**, with a *Who* and nothing else.
+
+- the person who joins walks behind the hero from that step on. They stop being a
+  body of the scene: they are not drawn where they stood, they do not block the
+  way, and the action key does not talk to them;
+- the person who leaves is put back in the scene, standing in the cell the line
+  had them in;
+- a step that names somebody the world does not have is dropped when the file is
+  read, as a step that names a flag nobody wrote is.
+
+The line is a tail, one cell behind the other: each follower steps into the cell
+the one in front of it has just left, one cell per beat, and the beat is the cell
+of the hero. So a corner is turned on the corner cell, the way the body of a snake
+turns it, and a follower is only ever where the hero has just been — which is why
+nobody in the line can end up inside a wall, and why nobody in it ever blocks the
+hero or is drawn on top of it. When the hero doubles back over its own tail, the
+row is put back together behind the hero rather than standing on it.
+
+The party is written in the save, so a chapter that handed you three people hands
+them back when the game is loaded. Where they were standing at that moment is not
+written: a loaded game puts the line in a row behind the hero, on the first cells
+behind them that a body may stand on.
+
+A follower is drawn from its own card, like anybody else: its own doll or sprite
+sheet, its own facing, its own walk, sorted with the rest of the scene and under
+the boxes. What it does not do is act: it follows the cells of the hero, so a
+party of riders, of swimmers, or of people in the middle of a scene of their own is
+not something this step knows about.
 
 ## 10. Quests
 
@@ -2253,7 +2287,8 @@ side of the next one, every water rule and the drowning clock, the hearts and th
 two ways back, the horse you climb on and the boat that floats over water the rules
 would not let a walker cross, the step off that needs room, the save that remembers
 what you were riding, the checks themselves, the box styles and the fonts, the
-camera that follows the hero, every kind of scene step, the transitions, the map
+camera that follows the hero, the party that walks behind it cell for cell and the
+save that brings it back, every kind of scene step, the transitions, the map
 resize, the bag and its pockets, the gift a chest gives once, the purse and its
 currencies, the combat mechanics and the battle scene each family produces, the
 foe that starts a fight instead of a conversation, the five kinds of errand, the

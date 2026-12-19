@@ -142,6 +142,31 @@ export const HURT_SECONDS = 1.2
 export const SHOVE_SECONDS = 0.26
 export const SPARK_SECONDS = 0.3
 
+/** The most people a line can bring along: the party of a long game. */
+export const MAX_PARTY = 12
+
+/**
+ * One cell of the tail of the line, in tiles. The line is a queue of the cells
+ * the hero has just left: the first follower stands on the one the hero walked
+ * out of a step ago, the second on the one before that, and so on.
+ */
+export interface LineCell {
+  col: number
+  row: number
+}
+
+/**
+ * Somebody walking behind the hero: the card that draws it, the cell it stands
+ * in and the way it looks. Worked out from the party and the line every time it
+ * is asked for, so it is never a second copy of the truth.
+ */
+export interface PartyFollower {
+  character: Character
+  col: number
+  row: number
+  direction: Direction
+}
+
 /**
  * A creature met in the open, in the style that fights on the map: what is left
  * of it, when it may strike again, and how far it has stepped back. It lives in
@@ -372,6 +397,21 @@ export interface GameState {
   clock: number
   /** What the hero is carrying: one entry per kind of thing, with a count. */
   bag: BagEntry[]
+  /**
+   * The people who walk with the hero, by id, in the order they walk: the hero
+   * first, then the followers, tail last. It is the party the story makes,
+   * chapter by chapter, and it comes back with a save.
+   */
+  party: string[]
+  /**
+   * The cells the hero has just left, one per follower, most recent first: the
+   * tail of the snake. It is the player's business and not the author's, so it
+   * lives here, and a save rebuilds it from the party and the hero instead of
+   * keeping it.
+   */
+  line: LineCell[]
+  /** The cell the hero stood in when the line last moved, or null. */
+  lineCell: string | null
   /** How much money there is, per currency. Empty when coins are off. */
   purse: Record<string, number>
   /** The props whose gift has already been taken: a chest gives once. */
@@ -598,6 +638,11 @@ export function createState(
     song: null,
     clock: 0,
     bag: startingBag(project),
+    // A game begins with the hero alone: the story adds the rest, one chapter
+    // at a time, and the party is the list of who walks behind from here on.
+    party: hero ? [hero.id] : [],
+    line: [],
+    lineCell: `${Math.floor(x)},${Math.floor(y)}`,
     purse: startingPurse(project),
     opened: [],
     faced: [],
@@ -693,6 +738,7 @@ function feetOf(project: Project, character: Character) {
  * saddle is not a body: the mount stays where it was.
  */
 function becomeHero(state: GameState, project: Project, who: Character): void {
+  const before = state.heroId
   state.heroId = who.id
   state.hero.x = who.x + 0.5
   state.hero.y = who.y + FEET_IN_CELL
@@ -711,6 +757,11 @@ function becomeHero(state: GameState, project: Project, who: Character): void {
   if (!isWaterAt(project, col, row)) {
     state.safe = { x: state.hero.x, y: state.hero.y, direction: state.hero.direction }
   }
+  // The line walks behind the hero, so a new body is the head of it: the people
+  // who were following keep their order behind the new head, and the body the
+  // player was is left standing in the place, where its card was drawn.
+  state.party = [who.id, ...state.party.filter((id) => id !== who.id && id !== before)]
+  rebuildLine(state, project)
 }
 
 /**
@@ -2047,6 +2098,9 @@ function land(
   state.screen.fadeAlpha = 0
   state.screen.shakeX = 0
   state.screen.shakeY = 0
+  // The cells of the line belong to the map the hero has just left, so the
+  // party is put back in a row behind the new body, on the ground of this one.
+  rebuildLine(state, project)
   // A landing is the moment worth remembering: the scene the player just walked
   // into, with everything they are carrying.
   saveNow(state)
@@ -2244,6 +2298,13 @@ function beginStep(state: GameState, project: Project, index: number): void {
     // falls through in silence, and the game is still a game.
     const who = characterById(project, step.characterId)
     if (who) becomeHero(state, project, who)
+  } else if (step.kind === 'join') {
+    // Somebody joins the line and walks behind the hero from here on. A body
+    // this place does not have is no body and no error: the scene walks past.
+    joinParty(state, project, step.characterId)
+  } else if (step.kind === 'leave') {
+    // And somebody goes back to standing in the place, where the line had them.
+    leaveParty(state, project, step.characterId)
   } else if (step.kind === 'fight') {
     // The script gives the picture to the battle and waits. A foe who cannot
     // fight — no battle scene, or a style the game does not play — leaves the
@@ -2825,6 +2886,219 @@ export function walkNpcs(
   }
 }
 
+// ---------------------------------- The party --------------------------------
+
+/**
+ * True when this one walks with the hero instead of standing in the place.
+ *
+ * It is the question the drawing, the collision and the action key all ask, so
+ * there is one answer for all of them: whoever is in the party is not a body of
+ * the scene any more — not drawn twice, not in the way, not talked to.
+ */
+export function inParty(state: GameState, id: string): boolean {
+  return state.party.includes(id)
+}
+
+/** The card of somebody of the party, wherever in the world it was drawn. */
+function partyCard(project: Project, id: string): Character | null {
+  const near = characterById(project, id)
+  if (near) return near
+  for (const place of project.places) {
+    const one = place.characters.find((who) => who.id === id)
+    if (one) return one
+  }
+  return null
+}
+
+/** The way each direction walks, in cells. */
+const WAY_OF: Record<Direction, LineCell> = {
+  down: { col: 0, row: 1 },
+  up: { col: 0, row: -1 },
+  left: { col: -1, row: 0 },
+  right: { col: 1, row: 0 }
+}
+
+/** The cell the hero's feet are in. */
+function heroCell(state: GameState): LineCell {
+  return { col: Math.floor(state.hero.x), row: Math.floor(state.hero.y) }
+}
+
+function cellKey(cell: LineCell): string {
+  return `${cell.col},${cell.row}`
+}
+
+/** The cell a key names, or null when the key names nothing. */
+function cellOfKey(key: string | null): LineCell | null {
+  if (!key) return null
+  const [col, row] = key.split(',').map(Number)
+  if (!Number.isFinite(col) || !Number.isFinite(row)) return null
+  return { col, row }
+}
+
+/** True when two cells touch side by side: one step, and not a jump. */
+function sideBySide(a: LineCell, b: LineCell): boolean {
+  return Math.abs(a.col - b.col) + Math.abs(a.row - b.row) === 1
+}
+
+/** The way somebody walked to get from one cell to the one next to it. */
+function wayBetween(from: LineCell, to: LineCell): Direction {
+  if (to.col < from.col) return 'left'
+  if (to.col > from.col) return 'right'
+  if (to.row < from.row) return 'up'
+  return 'down'
+}
+
+/**
+ * Puts the line back together behind the hero.
+ *
+ * The cells the line already has are the walk that has just happened, so they
+ * are kept: what is missing is added behind the last of them, one cell at a
+ * time, in the way the line is already going. With nothing to keep — a save
+ * that has just been read, a door, a night — the whole line is a straight row
+ * behind the hero instead, which is the only place a line nobody watched can
+ * be.
+ *
+ * No cell of it is inside a wall: the row jumps over the ground nobody may
+ * stand on, and gives up rather than inventing a floor that is not there.
+ */
+export function rebuildLine(state: GameState, project: Project): void {
+  const followers = Math.max(0, state.party.length - 1)
+  const hero = heroCell(state)
+  // A cell of the hero is never a cell of the line: when the hero turns back over
+  // its own tail, the cell it walks into has one of its followers in it, and that
+  // follower is behind the tail instead.
+  const kept = state.line
+    .slice(0, followers)
+    .filter((one) => cellKey(one) !== cellKey(hero))
+  state.lineCell = cellKey(hero)
+  state.line = []
+  if (!followers) return
+  const cells = [...kept]
+  // The way the line goes: from its tail towards the hero, which is the way it
+  // was already coming — or the way the hero is not looking when there is
+  // nothing to go on.
+  const way =
+    cells.length > 1
+      ? wayBetween(cells[cells.length - 1], cells[cells.length - 2])
+      : cells.length === 1
+        ? wayBetween(cells[0], hero)
+        : state.hero.direction
+  let tail = cells.length ? cells[cells.length - 1] : hero
+  // A wall is not a cell anybody stands in, and the world's own rule decides
+  // where a body may stand — not the walker's, because a follower follows.
+  for (let tries = 0; tries < followers * 4 + 8 && cells.length < followers; tries++) {
+    const next = { col: tail.col - WAY_OF[way].col, row: tail.row - WAY_OF[way].row }
+    if (canStand(project, next.col + 0.5, next.row + FEET_IN_CELL, undefined, false, state)) {
+      cells.push(next)
+    }
+    tail = next
+  }
+  state.line = cells
+}
+
+/**
+ * Lets the line walk, one cell per beat.
+ *
+ * The beat is the cell of the hero: the moment the hero's feet enter a new
+ * cell, every follower steps into the cell the one in front of it has just
+ * left, so the whole line moves down one place. That is the tail of the snake
+ * of the old games — a follower turns a corner on the corner cell, one cell per
+ * beat, and never cuts across the meadow to catch up.
+ *
+ * A jump — a door, a night, a save that has just been read — is not a step:
+ * there the line is put back together behind the hero instead of being dragged
+ * through the map.
+ */
+export function advanceLine(state: GameState, project: Project): void {
+  const followers = Math.max(0, state.party.length - 1)
+  const cell = heroCell(state)
+  const before = cellOfKey(state.lineCell)
+  // The hero is still in the cell it was in: the line waits, because the one in
+  // front has not finished stepping.
+  if (before && cellKey(before) === cellKey(cell)) return
+  state.lineCell = cellKey(cell)
+  if (!followers) {
+    state.line = []
+    return
+  }
+  if (!before || !sideBySide(before, cell)) {
+    rebuildLine(state, project)
+    return
+  }
+  // One beat: the hero's old cell comes in at the head of the queue, and the
+  // tail of it falls off, because there are only so many people.
+  state.line.unshift(before)
+  while (state.line.length > followers) state.line.pop()
+  // A party that has just grown has people the queue has no cell for, and a hero
+  // that has turned back on its own tail has walked into a follower: in both
+  // cases the row is put back together behind the hero, which is the one place a
+  // follower may never be.
+  const heroKey = cellKey(cell)
+  if (state.line.length < followers || state.line.some((one) => cellKey(one) === heroKey)) {
+    rebuildLine(state, project)
+  }
+}
+
+/**
+ * Who walks in the line now, and where: the card, the cell and the facing of
+ * each follower, in order, tail last. The hero is not in it — the hero is the
+ * head of the line — and a person the world no longer has is not drawn.
+ */
+export function partyLine(state: GameState, project: Project): PartyFollower[] {
+  const walkers: PartyFollower[] = []
+  const ids = state.party.slice(1)
+  for (let index = 0; index < ids.length && index < state.line.length; index++) {
+    const character = partyCard(project, ids[index])
+    if (!character) continue
+    const cell = state.line[index]
+    const behind = state.line[index + 1] ?? null
+    const direction = behind
+      ? wayBetween(behind, cell)
+      : walkers.length
+        ? walkers[walkers.length - 1].direction
+        : state.hero.direction
+    walkers.push({ character, col: cell.col, row: cell.row, direction })
+  }
+  return walkers
+}
+
+/**
+ * Somebody joins the party: they are added behind the last follower and stop
+ * being a body of the place, so the game does not draw them twice. The line is
+ * put back together at once, so the new member is in it this frame and the next
+ * step of the hero is an ordinary beat.
+ */
+export function joinParty(state: GameState, project: Project, id: string): boolean {
+  if (inParty(state, id)) return false
+  if (!partyCard(project, id)) return false
+  if (state.party.length >= MAX_PARTY) return false
+  state.party.push(id)
+  rebuildLine(state, project)
+  return true
+}
+
+/**
+ * Somebody leaves the party and is put back in the place, standing in the cell
+ * the line had them in: a person who leaves is not a person who vanishes, and
+ * from here on the walk is that of an ordinary body of the scene.
+ */
+export function leaveParty(state: GameState, project: Project, id: string): boolean {
+  const at = state.party.indexOf(id)
+  // The hero is the head of the line and not a follower: leaving is for the ones
+  // behind, and a stranger is not in the party at all.
+  if (at < 1) return false
+  const cell = state.line[at - 1] ?? null
+  state.party.splice(at, 1)
+  state.line.splice(at - 1, 1)
+  while (state.line.length > state.party.length - 1) state.line.pop()
+  const who = characterById(project, id)
+  if (who && cell) {
+    who.x = cell.col
+    who.y = cell.row
+  }
+  return true
+}
+
 export function advance(
   state: GameState,
   project: Project,
@@ -2986,6 +3260,9 @@ function settle(state: GameState, project: Project, dt: number): void {
   // Standing next to somebody is meeting them: this is the frame that turns a
   // neighbour of the street into a card of the album.
   meetThoseNear(state, project)
+  // The line walks on the beat of the hero's cell, so it is asked here, where
+  // every move of the hero ends: a step is one beat, a jump is a new row.
+  advanceLine(state, project)
   if (state.notice) {
     state.notice.left -= dt
     if (state.notice.left <= 0) state.notice = null
@@ -3675,8 +3952,14 @@ export function gateHolds(gate: Gate, condition: Condition): boolean {
  * Is this one on the map at all? A prop appears when its gate opens: until then
  * it is not drawn, does not block the way and cannot be talked to. While a scene
  * plays the scene decides, because a dream may show a door before it exists.
+ *
+ * Somebody who walks with the hero is not standing in the place either: the line
+ * draws them, and it neither blocks the way nor answers the action key, because
+ * it follows instead of standing. The hero is the head of that line, so the hero
+ * never blocks the hero.
  */
 export function isVisible(state: GameState, who: Character): boolean {
+  if (inParty(state, who.id)) return false
   if (state.cutscene) return true
   return gateHolds(state, who.visibleIf)
 }

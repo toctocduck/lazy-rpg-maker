@@ -297,6 +297,10 @@ export function stepName(kind: SceneStepKind): string {
       return t('Look')
     case 'play-as':
       return t('Play as')
+    case 'join':
+      return t('Joins you')
+    case 'leave':
+      return t('Leaves you')
     case 'emote':
       return t('A sign over the head')
     case 'fight':
@@ -719,6 +723,10 @@ function summary(project: Project, step: SceneStep): string {
       return `${t('Look')}: ${who(step.characterId)} · ${directionName(step.direction)}`
     case 'play-as':
       return `${t('Play as')}: ${who(step.characterId)}`
+    case 'join':
+      return t('{name} joins you', { name: who(step.characterId) })
+    case 'leave':
+      return t('{name} leaves you', { name: who(step.characterId) })
     case 'emote':
       return `${t('A sign over the head')}: ${who(step.characterId)} · ${emoteName(step.sign)} · ${step.duration}s`
     case 'fight':
@@ -776,6 +784,8 @@ function stepEditor(
                   characterId: here(project).characters[0]?.id ?? '',
                   direction: 'down'
                 }
+              : chosen === 'join' || chosen === 'leave'
+                ? { kind: chosen, characterId: here(project).characters[0]?.id ?? '' }
               : chosen === 'move'
                 ? {
                     kind: 'move',
@@ -1012,6 +1022,8 @@ function stepEditor(
     step.kind !== 'move' &&
     step.kind !== 'face' &&
     step.kind !== 'play-as' &&
+    step.kind !== 'join' &&
+    step.kind !== 'leave' &&
     step.kind !== 'emote' &&
     step.kind !== 'fight'
   ) {
@@ -1020,6 +1032,23 @@ function stepEditor(
   const who = selectOf(characterOptions(project), step.characterId)
   who.addEventListener('change', () => change({ ...step, characterId: who.value }))
   box.append(field(t('Who'), who))
+
+  if (step.kind === 'join' || step.kind === 'leave') {
+    // Two steps, one word each and one picker: what the line does with the
+    // person is the whole of it, and there is nothing else to ask.
+    box.append(
+      make(
+        'p',
+        'muted',
+        step.kind === 'join'
+          ? t(
+              'The person walks behind the hero from this step on, and is not drawn in the scene while they walk with you.'
+            )
+          : t('The person stays where the line was standing, and is a body of the scene again.')
+      )
+    )
+    return box
+  }
 
   if (step.kind === 'appear' || step.kind === 'disappear') {
     const effect = selectOf(

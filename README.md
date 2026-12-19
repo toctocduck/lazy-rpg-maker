@@ -172,6 +172,34 @@ question: does a person who has never read anything get there on their own?
       They live in `renderer/src/recipes.ts` and write ordinary steps, so a recipe is
       a starting point and nothing more.
 
+**The party**
+
+- [x] `state.party`: the people who walk with the hero, in the order they walk,
+      the hero first. It is the player's and not the world's — a scene changes it
+      and a place cannot — and it travels in the save as `SaveData.party`.
+- [x] Two steps of a cutscene, `join` and `leave`, with a *Who* and nothing else.
+      A join puts the person behind the hero and takes them out of the place: not
+      drawn twice, not in the way, not talked to. A leave puts them back in the
+      cell the line had them in. A step that names a body the world no longer has
+      is dropped by the file reader, groups and all, the way a gate that names a
+      flag nobody wrote is dropped.
+- [x] The line itself, cell for cell, in `state.line`: the queue of the cells the
+      hero has just left, most recent first. Each follower stands on one of them,
+      so it steps into the cell the one in front of it has just left, one cell per
+      beat — the beat being the cell of the hero. A corner is turned on the corner
+      cell like the body of a snake, nobody in the line is ever inside a wall or on
+      the hero, and a hero who doubles back over its own tail puts the row behind
+      itself again instead of walking through it.
+- [x] The drawing: `partyLine` answers who walks where, and `shared/render.ts`
+      draws each of them from its own card — its doll or its sheet, its facing, its
+      walk — y-sorted with the rest of the scene, under the hero, inside the cut of
+      the world and so under every box of the game.
+- [x] A save written in the middle of a walk comes back with the same party, and
+      the line is rebuilt in a straight row behind the hero, skipping the cells a
+      body may not stand on. `test/party.test.ts` asks the six things the feature
+      promises: the join and the place it empties, the cells the followers walk in,
+      the corner, the walls, the save in the middle, and the stranger.
+
 **Themes**
 
 - [x] Five familiar palettes, each a tint the window does not have today: *Maker MV*

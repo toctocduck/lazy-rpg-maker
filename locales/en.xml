@@ -566,6 +566,7 @@
     <entry key="Its code" where="the window of the workshop"></entry>
     <entry key="Its colour" where="shared/render.ts"></entry>
     <entry key="J: close" where="shared/render.ts"></entry>
+    <entry key="Joins you" where="the window of the workshop"></entry>
     <entry key="Journal" where="the window of the workshop"></entry>
     <entry key="Keep it for the dark, not for the rain." where="shared/starter-world.ts"></entry>
     <entry key="Key" where="the window of the workshop"></entry>
@@ -582,6 +583,7 @@
     <entry key="Lazy RPG Maker project" where="main/index.ts"></entry>
     <entry key="Le Chat (Mistral)" where="shared/ai.ts"></entry>
     <entry key="Leaf" where="the window of the workshop"></entry>
+    <entry key="Leaves you" where="the window of the workshop"></entry>
     <entry key="Left" where="the window of the workshop"></entry>
     <entry key="Left and right: the choice · Enter: the next row" where="shared/render.ts"></entry>
     <entry key="Let the music play on" where="the window of the workshop"></entry>
@@ -1202,6 +1204,8 @@
     <entry key="The past owes you one." where="shared/template-vuvuzela.ts"></entry>
     <entry key="The path arrives on a solid cell. Paint ground there, or the hero ends up inside a wall." where="the window of the workshop"></entry>
     <entry key="The pattern starts here: the strip begins where the one before it ends." where="the window of the workshop"></entry>
+    <entry key="The person stays where the line was standing, and is a body of the scene again." where="the window of the workshop"></entry>
+    <entry key="The person walks behind the hero from this step on, and is not drawn in the scene while they walk with you." where="the window of the workshop"></entry>
     <entry key="The phrases are written in English, and a language that says nothing shows them as they are." where="the window of the workshop"></entry>
     <entry key="The player chooses who walks in" where="the window of the workshop"></entry>
     <entry key="The pond" where="shared/starter-world.ts"></entry>
@@ -1585,6 +1589,8 @@
     <entry key="{name} is still out there." where="shared/quest-line.ts"></entry>
     <entry key="{name} is {state}" where="the window of the workshop"></entry>
     <entry key="{name} is {value}" where="the window of the workshop"></entry>
+    <entry key="{name} joins you" where="the window of the workshop"></entry>
+    <entry key="{name} leaves you" where="the window of the workshop"></entry>
     <entry key="{name} needs something that can hurt the hero, but health is off." where="the window of the workshop"></entry>
     <entry key="{name} never moves, so nobody can ride it anywhere." where="the window of the workshop"></entry>
     <entry key="{name} plays in a battle cutscene, and there is none yet." where="the window of the workshop"></entry>

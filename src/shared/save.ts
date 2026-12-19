@@ -20,7 +20,14 @@ import {
 } from './doc'
 import { normalizeDoll, type Doll } from './doll'
 import type { FlagValue } from './doc'
-import { startingFlags, type BagEntry, type Crop, type GameState } from './game'
+import {
+  MAX_PARTY,
+  rebuildLine,
+  startingFlags,
+  type BagEntry,
+  type Crop,
+  type GameState
+} from './game'
 
 /** Bumped when the shape of a save changes: an older one is read, not trusted. */
 export const SAVE_VERSION = 2
@@ -88,6 +95,13 @@ export interface SaveData {
   heroDoll?: Doll | null
   /** What the hero was riding when the game was put down, or null. */
   riding?: string | null
+  /**
+   * The people who walk with the hero, in the order they walk, the hero first.
+   * Where they were standing in the line is not kept: a line is rebuilt behind
+   * the hero when the game comes back, because a cell of a walk that is over is
+   * not a thing to swear to.
+   */
+  party?: string[]
   /** What the story remembers: one value per flag. */
   flags?: Record<string, FlagValue>
   /** The answers that were meant to be taken once, and were. */
@@ -437,9 +451,20 @@ export function readSave(data: unknown): SaveData | null {
     }
   }
 
+  // A party is a list of names and nothing more: who is in it is the game's
+  // business, and the order is the order.
+  const party: string[] = []
+  if (Array.isArray(raw.party)) {
+    for (const id of raw.party) {
+      if (typeof id === 'string' && id) party.push(id)
+      if (party.length >= MAX_PARTY) break
+    }
+  }
+
   return {
     flags,
     usedChoices,
+    party,
     riding: typeof raw.riding === 'string' && raw.riding ? raw.riding : null,
     version: wholeNumber(raw.version, 0, 1000) ?? SAVE_VERSION,
     at: typeof raw.at === 'number' && Number.isFinite(raw.at) ? raw.at : 0,
@@ -505,6 +530,7 @@ export function captureSave(state: GameState): SaveData {
     home: state.home ? { ...state.home } : null,
     heroDoll: state.heroDoll ? { ...state.heroDoll } : null,
     riding: state.riding,
+    party: [...state.party],
     flags: { ...state.flags },
     usedChoices: [...state.usedChoices]
   }
@@ -688,6 +714,21 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
 
   state.hp = project.rules.health === 'hearts' ? clamp(data.hp, 0, project.rules.hearts) : 0
   state.safe = { x, y, direction: state.hero.direction }
+  // The party comes back with the game, and the line is rebuilt from it and from
+  // where the hero stands: a row behind the hero, none of them inside a wall.
+  // The cells of the walk the save was taken in the middle of are not kept,
+  // because a walk is not a fact of the story. A name this world no longer has
+  // is dropped, so a save can never put a ghost in the line.
+  const cast = new Set(project.places.flatMap((place) => place.characters.map((one) => one.id)))
+  const party: string[] = []
+  if (state.heroId && cast.has(state.heroId)) party.push(state.heroId)
+  for (const id of data.party ?? []) {
+    if (party.includes(id) || !cast.has(id)) continue
+    party.push(id)
+    if (party.length >= MAX_PARTY) break
+  }
+  state.party = party
+  rebuildLine(state, project)
   // The area is known, so coming back to a save does not announce where the
   // hero already was: the card belongs to walking in, not to loading.
   state.zone = zoneAt(project, Math.floor(x), Math.floor(y))?.id ?? null
