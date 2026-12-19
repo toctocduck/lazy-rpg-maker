@@ -107,26 +107,31 @@ describe('hit-stop', () => {
   })
 
   it('stops the world when the move of the hero lands, and shakes the foe', () => {
+    // The mock goes on before the fight opens: the seed of the battle is drawn
+    // from it, so the whole round is deterministic.
+    const spy = vi.spyOn(Math, 'random').mockReturnValue(0.5)
     const project = world()
     const state = fightState(project)
-    ;(state.fight as Fight).foeHp = 1 // the tackle knocks the mage out
-    const spy = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const fight = state.fight as Fight
+    fight.battle!.foe.hp = 1 // the scratch knocks the mage out
     fightConfirm(state, project)
     spy.mockRestore()
     expect(state.hitStop.left).toBe(HIT_STOP_SECONDS)
-    expect(state.hitStop.who).toBe('hero')
-    expect((state.fight as Fight).phase).toBe('won')
+    // The one that shakes is the one that lost the points: the foe.
+    expect(state.hitStop.who).toBe('foe')
+    expect(fight.phase).toBe('won')
   })
 
   it('stops the world when the foe answers, and the fight cursor waits', () => {
+    const spy = vi.spyOn(Math, 'random').mockReturnValue(0.5)
     const project = world()
     const state = fightState(project)
-    const spy = vi.spyOn(Math, 'random').mockReturnValue(0.5)
     fightConfirm(state, project)
     spy.mockRestore()
-    // The mage (6 HP) survives the tackle and answers: the last hit is the foe's.
+    // The mage survives the scratch and answers: the last hit is the foe's, so
+    // the one that shakes is the hero.
     expect(state.hitStop.left).toBe(HIT_STOP_SECONDS)
-    expect(state.hitStop.who).toBe('foe')
+    expect(state.hitStop.who).toBe('hero')
 
     const fight = state.fight as Fight
     const index = fight.index

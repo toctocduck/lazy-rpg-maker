@@ -1,5 +1,7 @@
-// The rules of the fight: the type chart, the damage, the ball, the run, and the
-// three endings — won, lost, ran — with what each one does to the world.
+// The fight through the keys: how a battle opens, what the menu offers, how it
+// ends — won, lost or fled, for there is no ball — and what each ending does to
+// the world. The rules of the Gen-1 pipeline itself are tested in
+// gen1-fight.test.ts; the sliding mark of the cursor kind is tested at the bottom.
 
 import { describe, expect, it, vi } from 'vitest'
 
@@ -23,21 +25,13 @@ import {
 } from '../src/shared/game'
 import {
   CURSOR_ZONE,
-  HERO_MOVES,
   advanceCursor,
-  catchChance,
-  damageOf,
-  effectiveness,
-  foeHpOf,
-  foeMoveOf,
-  foeTypeOf,
+  createFight,
   cursorAt,
   cursorGrade,
   cursorSpeedOf,
   fightChoices,
-  fightMoveCursor,
   playCursorTurn,
-  playTurn,
   type Fight
 } from '../src/shared/fight'
 
@@ -101,130 +95,14 @@ function fightAgainst(project: Project): { state: GameState; fight: Fight } {
   return { state, fight: fight as Fight }
 }
 
-describe('the type chart', () => {
-  it('says what hurts what, and that normal is plain', () => {
-    expect(effectiveness('fire', 'grass')).toBe(2)
-    expect(effectiveness('fire', 'water')).toBe(0.5)
-    expect(effectiveness('water', 'fire')).toBe(2)
-    expect(effectiveness('grass', 'water')).toBe(2)
-    expect(effectiveness('spark', 'water')).toBe(2)
-    expect(effectiveness('normal', 'fire')).toBe(1)
-    expect(effectiveness('fire', 'fire')).toBe(0.5)
-  })
-
-  it('gives every foe a type and a move of its own', () => {
-    expect(foeTypeOf('mage')).toBe('fire')
-    expect(foeTypeOf('boat')).toBe('water')
-    expect(foeTypeOf('farmer')).toBe('grass')
-    expect(foeTypeOf('scooter')).toBe('spark')
-    expect(foeTypeOf('cat')).toBe('normal')
-    expect(foeMoveOf('fire').type).toBe('fire')
-    expect(foeHpOf('mage')).toBeGreaterThan(foeHpOf('cat'))
-  })
-
-  it('never lets a move do less than one, and never negative', () => {
-    for (const roll of [0, 0.5, 1]) {
-      expect(damageOf(HERO_MOVES[0], 'normal', roll)).toBeGreaterThanOrEqual(1)
-    }
-    expect(damageOf({ name: 'Splash', type: 'fire', power: 3 }, 'water', 1)).toBeGreaterThanOrEqual(1)
-  })
-})
-
-describe('one turn of the fight', () => {
-  function bareFight(): Fight {
-    return {
-      foeId: 'f1',
-      sceneId: null,
-      foeName: 'Mage',
-      foeKind: 'mage',
-      foeType: 'fire',
-      foeHp: 6,
-      foeMax: 6,
-      heroHp: 20,
-      heroMax: 20,
-      heroHeart: false,
-      moves: HERO_MOVES,
-      index: 0,
-      phase: null,
-      log: [],
-      turn: 1,
-      pressed: { up: false, down: false }
-    }
-  }
-
-  it('hurts the foe with the move chosen, then answers', () => {
-    const fight = bareFight()
-    fight.index = 1 // Ember, fire against a fire foe: not very effective.
-    const events = playTurn(fight, 0.5)
-    expect(events[0].kind).toBe('hero')
-    expect(fight.foeHp).toBeLessThan(6)
-    expect(events.some((one) => one.kind === 'foe')).toBe(true)
-    expect(fight.heroHp).toBeLessThan(20)
-    expect(fight.phase).toBeNull()
-    expect(fight.turn).toBe(2)
-  })
-
-  it('wins when the foe has no hit points left', () => {
-    const fight = bareFight()
-    fight.foeHp = 1
-    fight.index = 0
-    const events = playTurn(fight, 1)
-    expect(fight.phase).toBe('won')
-    expect(events.at(-1)?.kind).toBe('won')
-    expect(fight.heroHp).toBe(20) // the foe never answered
-  })
-
-  it('loses when the hero has none left', () => {
-    const fight = bareFight()
-    fight.heroHp = 1
-    fight.index = 3
-    playTurn(fight, 1)
-    expect(fight.phase).toBe('lost')
-  })
-
-  it('runs away without anybody being hurt', () => {
-    const fight = bareFight()
-    fight.index = fightChoices(fight).length - 1
-    const events = playTurn(fight, 0)
-    expect(fight.phase).toBe('ran')
-    expect(events[0].kind).toBe('ran')
-    expect(fight.heroHp).toBe(20)
-    expect(fight.foeHp).toBe(6)
-  })
-
-  it('catches a worn foe more often than a fresh one', () => {
-    const fight = bareFight()
-    const fresh = catchChance(fight)
-    fight.foeHp = 1
-    expect(catchChance(fight)).toBeGreaterThan(fresh)
-    fight.index = fightChoices(fight).length - 2 // the ball
-    fight.foeHp = 1
-    const events = playTurn(fight, 0) // roll 0 always catches a worn foe
-    expect(events[0].kind).toBe('caught')
-    expect(fight.phase).toBe('caught')
-  })
-
-  it('moves the cursor one row per press and wraps around', () => {
-    const fight = bareFight()
-    fightMoveCursor(fight, 1)
-    expect(fight.index).toBe(1)
-    fightMoveCursor(fight, -1)
-    fightMoveCursor(fight, -1)
-    expect(fight.index).toBe(fightChoices(fight).length - 1)
-    // A finished fight has no cursor any more.
-    fight.phase = 'won'
-    fightMoveCursor(fight, 1)
-    expect(fight.index).toBe(fightChoices(fight).length - 1)
-  })
-})
-
 describe('a fight played through the keys', () => {
   it('starts on the action key, and winning plays the scene and clears the foe', () => {
+    // The mock goes on before the fight opens: the seed of the battle is drawn
+    // from it, so the whole fight is deterministic.
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
     const project = fightProject()
     const { state, fight } = fightAgainst(project)
     expect(fight.foeName).toBe(CHARACTERS.mage.name)
-    // Every roll is a hit as hard as it can be.
-    vi.spyOn(Math, 'random').mockReturnValue(1)
     let guard = 0
     while (state.fight && guard < 20) {
       guard += 1
@@ -238,23 +116,42 @@ describe('a fight played through the keys', () => {
     expect(state.cutscene?.sceneId).toBe('s1')
   })
 
-  it('losing puts the hero back where the game began, with hearts again', () => {
+  it('runs away without anybody being hurt and without a scene', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
     const project = fightProject()
-    const { state } = fightAgainst(project)
+    const { state, fight } = fightAgainst(project)
     const startX = state.hero.x
     const startY = state.hero.y
-    vi.spyOn(Math, 'random').mockReturnValue(0) // the ball always fails, rolls low
+    const foeHp = fight.battle?.foe.hp
     // Run is the last choice: choose it and the fight ends without a scene.
-    const fight = state.fight as Fight
     fight.index = fightChoices(fight).length - 1
     fightConfirm(state, project)
     expect(state.fight?.phase).toBe('ran')
+    expect(fight.battle?.foe.hp).toBe(foeHp)
     fightConfirm(state, project)
+    vi.restoreAllMocks()
     expect(state.fight).toBeNull()
     expect(state.cutscene).toBeNull()
     expect(state.hero.x).toBe(startX)
     expect(state.hero.y).toBe(startY)
+  })
+
+  it('losing puts the hero back where the game began, with hearts again', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const project = fightProject()
+    const { state, fight } = fightAgainst(project)
+    const startX = state.hero.x
+    const startY = state.hero.y
+    // One hit point left: the answer of the foe puts the hero down.
+    fight.battle!.player.hp = 1
+    fightConfirm(state, project)
+    expect(state.fight?.phase).toBe('lost')
+    fightConfirm(state, project)
     vi.restoreAllMocks()
+    expect(state.fight).toBeNull()
+    expect(state.hp).toBe(9)
+    expect(state.hero.x).toBe(startX)
+    expect(state.hero.y).toBe(startY)
   })
 
   it('a world with a mechanic that is not played plays the scene instead', () => {
@@ -264,6 +161,57 @@ describe('a fight played through the keys', () => {
     expect(talk(state, project)).toBe(true)
     expect(state.fight).toBeNull()
     expect(state.cutscene?.sceneId).toBe('s1')
+  })
+})
+
+describe('the Gen-1 battle behind the keys', () => {
+  it('opens with the stats of the data files, at the levels of the encounter', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const project = fightProject()
+    const { fight } = fightAgainst(project)
+    vi.restoreAllMocks()
+    const battle = fight.battle!
+    // The default encounter is f1: Grisbino at 8 against a Stray at 6 (§6.4).
+    expect(battle.encounterId).toBe('f1')
+    expect(battle.player.level).toBe(8)
+    expect(battle.player.maxHp).toBe(28)
+    expect(battle.foe.level).toBe(6)
+    expect(battle.foe.maxHp).toBe(21)
+    expect(battle.foe.types).toEqual(['NORMAL'])
+  })
+
+  it('offers the four moves with their PP and a way out, and no ball', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const project = fightProject()
+    const { fight } = fightAgainst(project)
+    vi.restoreAllMocks()
+    const choices = fightChoices(fight)
+    expect(choices).toHaveLength(5)
+    expect(choices[0]).toBe('Scratch 10/10')
+    expect(choices[4]).toBe('Run')
+    expect(choices.join(' ')).not.toContain('Ball')
+  })
+
+  it('spends PP when a move is used', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const project = fightProject()
+    const { state, fight } = fightAgainst(project)
+    fightConfirm(state, project)
+    vi.restoreAllMocks()
+    expect(fight.battle!.player.moves[0].pp).toBe(9)
+  })
+
+  it('lets the project document override the fight data', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const project = fightProject()
+    // The mage fights the third encounter of the design instead of the first.
+    project.combat.gen1 = { foes: { mage: 'f3' } }
+    const { fight } = fightAgainst(project)
+    vi.restoreAllMocks()
+    expect(fight.battle!.encounterId).toBe('f3')
+    expect(fight.battle!.foe.fighterId).toBe('keeper')
+    expect(fight.battle!.foe.level).toBe(12)
+    expect(fight.battle!.foe.types).toEqual(['ROCK'])
   })
 })
 
@@ -319,27 +267,15 @@ describe('the opening of a fight', () => {
 
 describe('the fight of the sliding mark', () => {
   function cursorFight(): Fight {
-    return {
+    return createFight({
       foeId: 'f1',
       sceneId: null,
       foeName: 'Mage',
       foeKind: 'mage',
-      foeType: 'fire',
-      foeHp: 6,
-      foeMax: 6,
-      heroHp: 9,
-      heroMax: 9,
-      heroHeart: true,
-      moves: HERO_MOVES,
-      index: 0,
-      phase: null,
-      log: [],
-      turn: 1,
-      pressed: { up: false, down: false },
       mode: 'cursor',
-      cursor: 0.5,
-      cursorWay: 1
-    }
+      log: [],
+      mark: { foeHp: 6, foeMax: 6, heroHp: 9, heroMax: 9, heroHeart: true, at: 0.5, way: 1 }
+    })
   }
 
   it('moves the mark with the clock, and bounces off the two ends', () => {
@@ -368,34 +304,34 @@ describe('the fight of the sliding mark', () => {
 
   it('reads the press: the middle is a clean hit, the window a hit, the rest a miss', () => {
     const fight = cursorFight()
-    fight.cursor = 0.5
+    fight.mark!.at = 0.5
     expect(cursorGrade(fight)).toBe('perfect')
-    fight.cursor = 0.5 + CURSOR_ZONE * 0.6
+    fight.mark!.at = 0.5 + CURSOR_ZONE * 0.6
     expect(cursorGrade(fight)).toBe('hit')
-    fight.cursor = 0.9
+    fight.mark!.at = 0.9
     expect(cursorGrade(fight)).toBe('miss')
   })
 
   it('hurts the foe on a hit and never the hero, and kills it in two clean hits', () => {
     const fight = cursorFight()
-    fight.cursor = 0.5
+    fight.mark!.at = 0.5
     const first = playCursorTurn(fight, 0.5)
     expect(first[0]).toEqual({ kind: 'marker', grade: 'perfect' })
-    expect(fight.foeHp).toBe(3)
-    expect(fight.heroHp).toBe(9)
+    expect(fight.mark!.foeHp).toBe(3)
+    expect(fight.mark!.heroHp).toBe(9)
     expect(fight.turn).toBe(2)
     playCursorTurn(fight, 0.5)
-    expect(fight.foeHp).toBe(0)
+    expect(fight.mark!.foeHp).toBe(0)
     expect(fight.phase).toBe('won')
   })
 
   it('lets the foe answer a miss, and loses the fight when the hearts run out', () => {
     const fight = cursorFight()
-    fight.heroHp = 1
-    fight.cursor = 1
+    fight.mark!.heroHp = 1
+    fight.mark!.at = 1
     const events = playCursorTurn(fight, 0.5)
-    expect(events.map((event) => event.kind)).toEqual(['marker', 'foe', 'lost'])
-    expect(fight.heroHp).toBe(0)
+    expect(events.map((event) => event.kind)).toEqual(['marker', 'move', 'damage', 'faint', 'lost'])
+    expect(fight.mark!.heroHp).toBe(0)
     expect(fight.phase).toBe('lost')
   })
 
@@ -407,7 +343,7 @@ describe('the fight of the sliding mark', () => {
     expect(cursorAt(fight)).toBe(0.5)
     // A press on the middle lands: the foe loses three of its six points.
     fightConfirm(state, project)
-    expect(fight.foeHp).toBe(3)
+    expect(fight.mark!.foeHp).toBe(3)
     expect(fight.log.join(' ')).toContain('A clean hit on the middle!')
     // The mark wanders as the clock of the world moves, once the hit-stop of
     // the press is over.

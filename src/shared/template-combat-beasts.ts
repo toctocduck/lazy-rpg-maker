@@ -1,7 +1,7 @@
 // The "Combat Beasts" template: the first hour of a monster game, the way the
 // handheld classics opened it. A town with a lab, a route of tall grass full of
 // wild beasts, and a professor who asks for the first victory. Turn fights with
-// types and capture are the combat of the world, and every beast carries the
+// types, PP and status are the combat of the world, and every beast carries the
 // blob sheet of beast-sheet.ts as its battle sprite.
 
 import { t } from './i18n'

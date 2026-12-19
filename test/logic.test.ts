@@ -2897,7 +2897,7 @@ describe('the kind of fight a world has', () => {
     // transition: let the screen come back.
     for (let i = 0; i < 20 && state.transition; i += 1) advance(state, project, NO_INPUT, 0.1)
     expect(state.fight?.foeId).toBe(here(project).characters[1].id)
-    expect(state.fight?.foeHp).toBeGreaterThan(0)
+    expect(state.fight?.battle?.foe.hp).toBeGreaterThan(0)
     expect(state.cutscene).toBeNull()
     expect(state.dialogue).toBeNull()
 

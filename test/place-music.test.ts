@@ -300,10 +300,11 @@ describe('the music a cutscene borrows', () => {
 
     // Win it: the foe is gone and the battle scene plays.
     const fight = state.fight
-    if (fight) fight.foeHp = 1
+    if (fight?.battle) fight.battle.foe.hp = 1
     let guard = 0
     while (state.fight && guard < 40) {
-      if (state.fight.phase === null && state.fight.foeHp > 1) state.fight.foeHp = 1
+      const battle = state.fight.battle
+      if (state.fight.phase === null && battle && battle.foe.hp > 1) battle.foe.hp = 1
       fightConfirm(state, project)
       guard += 1
     }

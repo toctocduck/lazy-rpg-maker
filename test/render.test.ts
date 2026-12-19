@@ -17,7 +17,13 @@ import {
   type Character,
   type Project
 } from '../src/shared/doc'
-import { HERO_MOVES, type Fight } from '../src/shared/fight'
+import {
+  DEFAULT_ENCOUNTERS,
+  DEFAULT_FIGHT_DATA,
+  createBattle,
+  createFight,
+  type Fight
+} from '../src/shared/fight'
 import { createState, type GameState } from '../src/shared/game'
 import {
   FRAME_COLS,
@@ -186,24 +192,25 @@ function world(): { project: Project; state: GameState } {
 }
 
 function aFight(): Fight {
-  return {
+  const battle = createBattle({
+    encounterId: 'f1',
+    encounter: DEFAULT_ENCOUNTERS.f1,
+    seed: 1,
+    data: DEFAULT_FIGHT_DATA
+  })
+  battle.foe.hp = 6
+  battle.foe.maxHp = 8
+  battle.player.hp = 2
+  battle.player.maxHp = 3
+  return createFight({
     foeId: 'wild',
     sceneId: null,
     foeName: 'A horse',
     foeKind: 'horse',
-    foeType: 'normal',
-    foeHp: 6,
-    foeMax: 8,
-    heroHp: 2,
-    heroMax: 3,
-    heroHeart: false,
-    moves: HERO_MOVES,
-    index: 0,
-    phase: null,
+    mode: 'turns',
     log: ['A horse blocks the road.', 'You hit it.'],
-    turn: 1,
-    pressed: { up: false, down: false }
-  }
+    battle
+  })
 }
 
 const LONG = 'The road out of the village is long. '.repeat(12)

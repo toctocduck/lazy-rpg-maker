@@ -2908,6 +2908,18 @@ function drawFight(
 ): void {
   const fight = state.fight as Fight
   const look = boxLook(project)
+  // The bars and the levels come from the Gen-1 battle in turns, and from the
+  // mark of the minigame in the cursor fight.
+  const battle = fight.battle
+  const mark = fight.mark
+  const foeHp = battle ? battle.foe.hp : (mark?.foeHp ?? 0)
+  const foeMax = battle ? battle.foe.maxHp : (mark?.foeMax ?? 1)
+  const heroHp = battle ? battle.player.hp : (mark?.heroHp ?? 0)
+  const heroMax = battle ? battle.player.maxHp : (mark?.heroMax ?? 1)
+  const heroHeart = battle ? false : (mark?.heroHeart ?? false)
+  const foeLevel = battle ? battle.foe.level : 3 + fight.turn
+  const foeStatus = battle?.foe.status ?? null
+  const heroStatus = battle?.player.status ?? null
   // The step follows the game clock, not the wall clock: while a hit-stop
   // freezes the world, the sprites freeze with it.
   const step = Math.floor(state.clock / 0.25) % 3
@@ -2962,8 +2974,13 @@ function drawFight(
   writeText(ctx, fight.foeName.toUpperCase(), 16, 14)
   ctx.fillStyle = look.body
   useText(ctx, project, 9)
-  writeText(ctx, t('Lv {n}', { n: String(3 + fight.turn) }), 16, 32)
-  drawHpBar(ctx, look, Math.round(width * 0.42) - 78, 30, 62, fight.foeHp, fight.foeMax)
+  writeText(
+    ctx,
+    t('Lv {n}', { n: String(foeLevel) }) + (foeStatus ? ` ${foeStatus}` : ''),
+    16,
+    32
+  )
+  drawHpBar(ctx, look, Math.round(width * 0.42) - 78, 30, 62, foeHp, foeMax)
 
   // The hero's card, over the grass, right: the bar and the number of points.
   paintPanel(ctx, Math.round(width * 0.5), Math.round(height * 0.5), Math.round(width * 0.48), 52, look, look.fill)
@@ -2973,17 +2990,17 @@ function drawFight(
   useText(ctx, project, 9)
   ctx.fillStyle = look.body
   writeText(ctx, t('HP'), Math.round(width * 0.5) + 8, Math.round(height * 0.5) + 26)
-  if (fight.heroHeart) {
+  if (heroHeart) {
     // Hearts, not a number: the same hearts the world shows, in the hero's card.
     const size = 12
     const gap = 4
-    for (let i = 0; i < fight.heroMax; i++) {
+    for (let i = 0; i < heroMax; i++) {
       drawHeart(
         ctx,
         Math.round(width * 0.5) + 30 + i * (size + gap),
         Math.round(height * 0.5) + 24,
         size,
-        i < fight.heroHp
+        i < heroHp
       )
     }
   } else {
@@ -2993,12 +3010,12 @@ function drawFight(
       Math.round(width * 0.5) + 30,
       Math.round(height * 0.5) + 26,
       62,
-      fight.heroHp,
-      fight.heroMax
+      heroHp,
+      heroMax
     )
     writeText(
       ctx,
-      `${fight.heroHp}/${fight.heroMax}`,
+      `${heroHp}/${heroMax}` + (heroStatus ? ` ${heroStatus}` : ''),
       Math.round(width * 0.5) + 100,
       Math.round(height * 0.5) + 26
     )

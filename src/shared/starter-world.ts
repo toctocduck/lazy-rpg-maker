@@ -526,7 +526,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'combat-beasts',
     name: 'Combat Beasts',
-    blurb: 'Monster-catching and turn fights, inspired by the first hour of a classic monster game.',
+    blurb: 'Turn fights with types, PP and status, inspired by the first hour of a classic monster game.',
     soon: false,
     make: createCombatBeastsProject
   },

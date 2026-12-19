@@ -6,6 +6,7 @@ import { canWearDoll, DOLL_BODIES, normalizeDoll, type Doll, type DollBody } fro
 import { FINISHES, type FinishId } from './look'
 import { t } from './i18n'
 import { cloneSong, normalizeMusic, type MusicConfig } from './music'
+import { normalizeGen1Config, type Gen1Config } from './fight'
 
 /** Side of one tile, in pixels. 16 is the size the art was drawn for. */
 export const TILE_SIZE = 16
@@ -1554,17 +1555,17 @@ export const COMBAT_SYSTEMS: Record<CombatKind, CombatSystem> = {
   },
   'turn-types': {
     playable: true,
-    name: 'Turns, types and capture',
+    name: 'Turns, types and status',
     family: 'turns',
     pitch:
-      'One creature against one, turn by turn: four moves each, a type that hurts more than another, and a weakened foe that can be caught instead of beaten.',
-    game: 'Pokémon Gold / Silver / Crystal — Game Boy Color, 1999',
+      'One creature against one, turn by turn: four moves each with their PP, a type chart that decides what hurts what, and status conditions that cost real turns.',
+    game: 'Pokémon Red / Blue — Game Boy, 1998',
     how: [
-      'You pick a move, your creature uses it, the foe answers.',
-      'A move of the right type against the foe hits harder: the list matters more than the level.',
-      'Bars show the hit points. When one is low the foe can be caught, and the fight ends without a winner.'
+      'You pick a move, your creature uses it, the foe answers: priority, then Speed, decides who goes first.',
+      'A move of the right type against the foe hits harder, and the damage is the integer pipeline of the first generation.',
+      'Moves spend PP, stat stages rise and fall, and burn, poison, paralysis and sleep cost turns. There is no ball: a fight is won, lost or fled.'
     ],
-    parts: ['Types and weaknesses', 'Four moves per creature', 'Status changes', 'Capture a weakened foe'],
+    parts: ['Seven types, no immunities', 'Four moves with PP each', 'Stat stages and status conditions', 'A seeded fight that replays identically'],
     sprite: 'creature',
     scene: true
   },
@@ -1726,6 +1727,14 @@ export interface CombatConfig {
   kind: CombatKind
   encounters: EncounterRule
   sight: SightRule
+  /**
+   * The Gen-1 battle data of the project, carried over the program defaults:
+   * moves, fighters, encounters, and which encounter each kind of character
+   * fights. It lives in the project document so a game made here ships its own
+   * fight data; the editor does not draw it, and a file without it plays the
+   * program defaults. See Gen1Config in fight.ts.
+   */
+  gen1?: Gen1Config
 }
 
 export const DEFAULT_COMBAT: CombatConfig = {
@@ -6213,7 +6222,7 @@ function normalizeCombat(data: unknown): CombatConfig {
     }
   }
   const sight = (raw as { sight?: Partial<SightRule> }).sight ?? {}
-  return {
+  const combat: CombatConfig = {
     kind,
     encounters: { chance, foes },
     sight: {
@@ -6223,6 +6232,10 @@ function normalizeCombat(data: unknown): CombatConfig {
       wallsBlock: sight.wallsBlock !== false
     }
   }
+  // The Gen-1 battle data rides in the same document, validated piece by piece.
+  const gen1 = normalizeGen1Config((raw as { gen1?: unknown }).gen1)
+  if (gen1) combat.gen1 = gen1
+  return combat
 }
 
 function normalizeCoins(data: unknown): Coins {

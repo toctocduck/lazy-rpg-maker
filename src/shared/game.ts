@@ -89,16 +89,22 @@ import {
 import { t } from './i18n'
 import { characterMask, maskBlocksBox, tileMask } from './collision'
 import {
-  HERO_MOVES,
-  foeHpOf,
-  foeTypeOf,
+  DEFAULT_ENCOUNTERS,
+  DEFAULT_FOE_ENCOUNTER,
   advanceCursor,
+  createBattle,
+  createFight,
+  cursorFoeHpOf,
   fightMoveCursor,
   playCursorTurn,
   playTurn,
+  resolveFightData,
   type Fight,
   type FightEvent,
-  type FightMode
+  type FightMode,
+  type HurtEvent,
+  type Side,
+  type StageStat
 } from './fight'
 
 export type { Direction }
@@ -4198,6 +4204,28 @@ export function playableFight(kind: string): boolean {
 }
 
 /**
+ * The seed of a fight. The design seeds a chapter fight by (chapter, encounter)
+ * so it replays bit-identically; a game made here seeds each fight fresh, and
+ * the seed is stored in the battle state, so the fight replays identically from
+ * its state either way. Never 0: xorshift32 would stick at 0.
+ */
+function fightSeed(): number {
+  return (1 + Math.floor(Math.random() * 0xfffffffe)) >>> 0
+}
+
+/**
+ * The encounter a foe fights: the one its kind names in the project data, or
+ * the gentle program default. The data is the project override over the
+ * program defaults, resolved once per fight.
+ */
+function encounterOf(project: Project, kind: CharacterKind) {
+  const data = resolveFightData(project.combat.gen1)
+  const encounterId = project.combat.gen1?.foes?.[kind] ?? DEFAULT_FOE_ENCOUNTER
+  const encounter = data.encounters[encounterId] ?? DEFAULT_ENCOUNTERS[DEFAULT_FOE_ENCOUNTER]
+  return { data, encounterId, encounter }
+}
+
+/**
  * A foe with a battle scene starts a fight in a style the game can play. A fight
  * that a script asked for is not followed by the battle scene of the foe: the
  * script itself says what happens next, and its own steps are waiting.
@@ -4211,31 +4239,53 @@ function startFight(
   if (!playableFight(project.combat.kind)) return false
   if (!foe.battleSceneId) return false
   const mode: FightMode = project.combat.kind === 'cursor-timing' ? 'cursor' : 'turns'
-  const hearts = project.rules.health === 'hearts'
-  const hp = foeHpOf(foe.kind)
   const name = t(CHARACTERS[foe.kind].name)
-  beginFight(state, project, {
-    foeId: foe.id,
-    sceneId: aftermath ? foe.battleSceneId : null,
-    scripted: !aftermath,
-    foeName: name,
-    foeKind: foe.kind,
-    foeType: foeTypeOf(foe.kind),
-    foeHp: hp,
-    foeMax: hp,
-    heroHp: hearts ? state.hp : 20,
-    heroMax: hearts ? project.rules.hearts : 20,
-    heroHeart: hearts,
-    moves: HERO_MOVES,
-    index: 0,
-    phase: null,
-    log: [t('{name} wants to fight!', { name })],
-    turn: 1,
-    pressed: { up: false, down: false },
-    mode,
-    cursor: 0.5,
-    cursorWay: 1
-  })
+  const sceneId = aftermath ? foe.battleSceneId : null
+  if (mode === 'cursor') {
+    // The sliding mark keeps its own minigame: §6 does not apply to it.
+    const hearts = project.rules.health === 'hearts'
+    const hp = cursorFoeHpOf(foe.kind)
+    beginFight(
+      state,
+      project,
+      createFight({
+        foeId: foe.id,
+        sceneId,
+        scripted: !aftermath,
+        foeName: name,
+        foeKind: foe.kind,
+        mode,
+        log: [t('{name} wants to fight!', { name })],
+        mark: {
+          foeHp: hp,
+          foeMax: hp,
+          heroHp: hearts ? state.hp : 20,
+          heroMax: hearts ? project.rules.hearts : 20,
+          heroHeart: hearts,
+          at: 0.5,
+          way: 1
+        }
+      })
+    )
+    return true
+  }
+  // The Gen-1 battle of §6: the encounter of the foe's kind, with the data of
+  // the project over the program defaults.
+  const { data, encounterId, encounter } = encounterOf(project, foe.kind)
+  beginFight(
+    state,
+    project,
+    createFight({
+      foeId: foe.id,
+      sceneId,
+      scripted: !aftermath,
+      foeName: name,
+      foeKind: foe.kind,
+      mode,
+      log: [t('{name} wants to fight!', { name })],
+      battle: createBattle({ encounterId, encounter, seed: fightSeed(), data })
+    })
+  )
   return true
 }
 
@@ -4248,28 +4298,22 @@ function startWildFight(state: GameState, project: Project): void {
   const foes = project.combat.encounters.foes
   if (!foes.length) return
   const kind = foes[Math.floor(Math.random() * foes.length)]
-  const hearts = project.rules.health === 'hearts'
-  const hp = foeHpOf(kind)
   const name = t(CHARACTERS[kind].name)
   const battle = project.scenes.find((scene) => scene.kind === 'battle') ?? null
-  beginFight(state, project, {
-    foeId: 'wild',
-    sceneId: battle?.id ?? null,
-    foeName: name,
-    foeKind: kind,
-    foeType: foeTypeOf(kind),
-    foeHp: hp,
-    foeMax: hp,
-    heroHp: hearts ? state.hp : 20,
-    heroMax: hearts ? project.rules.hearts : 20,
-    heroHeart: hearts,
-    moves: HERO_MOVES,
-    index: 0,
-    phase: null,
-    log: [t('A wild {name} appears!', { name })],
-    turn: 1,
-    pressed: { up: false, down: false }
-  })
+  const { data, encounterId, encounter } = encounterOf(project, kind)
+  beginFight(
+    state,
+    project,
+    createFight({
+      foeId: 'wild',
+      sceneId: battle?.id ?? null,
+      foeName: name,
+      foeKind: kind,
+      mode: 'turns',
+      log: [t('A wild {name} appears!', { name })],
+      battle: createBattle({ encounterId, encounter, seed: fightSeed(), data })
+    })
+  )
 }
 
 /** Does a solid tile or a solid character sit on this cell? The trainer itself
@@ -4377,21 +4421,46 @@ export function fightConfirm(state: GameState, project: Project): void {
     endFight(state, project)
     return
   }
-  const events =
-    fight.mode === 'cursor' ? playCursorTurn(fight, Math.random()) : playTurn(fight, Math.random())
+  const events = fight.mode === 'cursor' ? playCursorTurn(fight, Math.random()) : playTurn(fight)
   for (const event of events) logFightEvent(fight, event)
   fight.log = fight.log.slice(-3)
-  // A hit that lands stops the world for a breath, like on the handhelds.
+  // A hit that lands stops the world for a breath, like on the handhelds. The
+  // one that shakes is the one that lost the points, as in the fight in the open.
   const hit = events
-    .filter(
-      (event): event is Extract<FightEvent, { kind: 'hero' | 'foe' }> =>
-        (event.kind === 'hero' || event.kind === 'foe') && event.hurt > 0
-    )
+    .filter((event): event is HurtEvent => {
+      return (event.kind === 'damage' || event.kind === 'residual' || event.kind === 'recoil') && event.hurt > 0
+    })
     .pop()
-  if (hit) state.hitStop = { left: HIT_STOP_SECONDS, who: hit.kind }
+  if (hit) {
+    const who: Side = hit.kind === 'damage' ? (hit.side === 'hero' ? 'foe' : 'hero') : hit.side
+    state.hitStop = { left: HIT_STOP_SECONDS, who }
+  }
+}
+
+/** The name of a stat stage, for the log. */
+function stageName(stat: StageStat): string {
+  switch (stat) {
+    case 'atk':
+      return t('Attack')
+    case 'def':
+      return t('Defense')
+    case 'spd':
+      return t('Speed')
+    case 'spc':
+      return t('Special')
+    case 'acc':
+      return t('accuracy')
+    case 'eva':
+      return t('evasion')
+  }
 }
 
 function logFightEvent(fight: Fight, event: FightEvent): void {
+  const nameOf = (side: Side): string => (side === 'hero' ? t('The hero') : fight.foeName)
+  const losesHp = (side: Side, hurt: number): string =>
+    side === 'hero'
+      ? t('The hero loses {n} HP.', { n: String(hurt) })
+      : t('The foe loses {n} HP.', { n: String(hurt) })
   switch (event.kind) {
     case 'marker':
       fight.log.push(
@@ -4402,29 +4471,69 @@ function logFightEvent(fight: Fight, event: FightEvent): void {
             : t('The mark goes past.')
       )
       break
-    case 'hero':
-      fight.log.push(t('The hero uses {move}.', { move: event.move.name }))
-      if (event.note) fight.log.push(event.note)
-      fight.log.push(t('The foe loses {n} HP.', { n: String(event.hurt) }))
+    case 'move':
+      fight.log.push(
+        event.side === 'hero'
+          ? t('The hero uses {move}.', { move: event.move })
+          : t('{name} uses {move}.', { name: fight.foeName, move: event.move })
+      )
       break
-    case 'foe':
-      fight.log.push(t('{name} uses {move}.', { name: fight.foeName, move: event.move.name }))
-      fight.log.push(t('The hero loses {n} HP.', { n: String(event.hurt) }))
+    case 'miss':
+      fight.log.push(t('{move} missed!', { move: event.move }))
       break
-    case 'caught':
-      fight.log.push(t('Gotcha! {name} was caught!', { name: fight.foeName }))
+    case 'damage':
+      if (event.crit) fight.log.push(t('A critical hit!'))
+      if (event.note === 'super') fight.log.push(t('It is super effective!'))
+      else if (event.note === 'not') fight.log.push(t('It is not very effective…'))
+      // event.side is the attacker: the points are lost by the other side.
+      fight.log.push(losesHp(event.side === 'hero' ? 'foe' : 'hero', event.hurt))
       break
-    case 'broke':
-      fight.log.push(t('Oh no! {name} broke free!', { name: fight.foeName }))
+    case 'stage':
+      if (event.delta === 0) fight.log.push(t('Nothing happens.'))
+      else
+        fight.log.push(
+          event.delta > 0
+            ? t("{name}'s {stat} rose!", { name: nameOf(event.side), stat: stageName(event.stat) })
+            : t("{name}'s {stat} fell!", { name: nameOf(event.side), stat: stageName(event.stat) })
+        )
+      break
+    case 'status':
+      fight.log.push(
+        event.status === 'BRN'
+          ? t('{name} was burned!', { name: nameOf(event.side) })
+          : event.status === 'PSN'
+            ? t('{name} was poisoned!', { name: nameOf(event.side) })
+            : event.status === 'PAR'
+              ? t('{name} is paralyzed!', { name: nameOf(event.side) })
+              : t('{name} fell asleep!', { name: nameOf(event.side) })
+      )
+      break
+    case 'residual':
+      fight.log.push(losesHp(event.side, event.hurt))
+      break
+    case 'recoil':
+      fight.log.push(t('{name} is hit with recoil!', { name: nameOf(event.side) }))
+      break
+    case 'cannotAct':
+      fight.log.push(
+        event.reason === 'SLP'
+          ? t('{name} is fast asleep.', { name: nameOf(event.side) })
+          : event.reason === 'PAR'
+            ? t('{name} is fully paralyzed!', { name: nameOf(event.side) })
+            : t('{name} woke up!', { name: nameOf(event.side) })
+      )
+      break
+    case 'faint':
+      fight.log.push(
+        event.side === 'hero' ? t('The hero faints…') : t('{name} faints!', { name: fight.foeName })
+      )
       break
     case 'ran':
       fight.log.push(t('Got away safely!'))
       break
     case 'won':
-      fight.log.push(t('{name} faints!', { name: fight.foeName }))
-      break
     case 'lost':
-      fight.log.push(t('The hero faints…'))
+      // The faint of the side that reached 0 HP already says it.
       break
   }
 }
@@ -4446,11 +4555,17 @@ function endFight(state: GameState, project: Project): void {
     respawnTo(state, state.start)
     return
   }
-  if (phase === 'won' || phase === 'caught') {
+  if (phase === 'won') {
     if (foe) here(project).characters = here(project).characters.filter((one) => one.id !== foe.id)
-    if (project.rules.health === 'hearts') state.hp = Math.max(1, fight.heroHp)
+    if (project.rules.health === 'hearts') {
+      // The hearts of the world are the share of the battle bar that is left.
+      const hp = fight.battle ? fight.battle.player.hp : (fight.mark?.heroHp ?? 1)
+      const max = fight.battle ? fight.battle.player.maxHp : (fight.mark?.heroMax ?? 1)
+      state.hp = Math.max(1, Math.min(project.rules.hearts, Math.round((hp / max) * project.rules.hearts)))
+    }
     if (sceneId) startScene(state, project, sceneId)
   }
+  // A fight that was fled leaves the world as it was: won, lost or fled (§6).
 }
 
 /**

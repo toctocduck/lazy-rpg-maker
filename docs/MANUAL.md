@@ -1474,7 +1474,7 @@ the game and the year so you can play it before choosing.
 | Mechanic | The game it comes from | In one line | Playable today |
 | --- | --- | --- | --- |
 | **No fighting at all** | — | walking, reading, looking around | nothing to play |
-| **Turns, types and capture** | Pokémon Gold / Silver / Crystal (GBC, 1999) | one against one, four moves, a type that hits harder, a weakened foe to catch | yes |
+| **Turns, types and status** | Pokémon Red / Blue (GB, 1998) | one against one, four moves with PP, seven types, stages and status; won, lost or fled | yes |
 | **Action on the map, a blade and a shield** | The Legend of Zelda: Link's Awakening (GB, 1993) | the action key swings, standing still shields | yes |
 | **Days, stamina and no enemies** | Harvest Moon GBC 2 (GBC, 1999) | the clock, the fatigue and the field are the challenge | yes |
 | **Nine slots on a grid** | Lufia: The Legend Returns (GBC, 2001) | nine fighters, the row decides who strikes, elements combine | described |
@@ -1486,7 +1486,26 @@ playable, so nobody builds a game around a fight that does nothing. A project
 written with a mechanic that is no longer offered opens on the nearest one that
 is, and nothing else moves.
 
-### 15.1 What the window does when you choose one
+### 15.1 The turn battle, generation one
+
+The turn-based mechanic plays the battle pipeline of the first generation, scaled
+to a short chapter: seven types (normal, fire, water, grass, electric, rock,
+flying) with no immunity, so a fight can never stall on a matchup; four moves
+with PP each, and Struggle when all four are dry; stat stages from −6 to +6;
+burn, poison, paralysis and sleep; and one seeded random, stored in the battle,
+so a fight replays identically. All the arithmetic is integer, as the cartridge
+of 1998 did it. There is no ball: a fight is won, lost or fled.
+
+The moves, the fighters and the encounters are data, not code. The program
+defaults are the three encounters of the design (a Stray at 6, a Heron at 10, a
+Keeper at 12, against Grisbino at 8, 10 and 12), and every kind of character
+fights the gentle first one unless the project says otherwise. A project carries
+its own data in `combat.gen1` of the project file: `moves`, `fighters` and
+`encounters`, merged over the defaults by key, and `foes`, which names the
+encounter each kind of character fights. The editor does not draw these fields;
+they are written in the file, and a file without them plays the defaults.
+
+### 15.2 What the window does when you choose one
 
 The tab names the game, draws the mechanic in a small screen that moves while you
 watch it, lists the loop in the order it happens, what it needs and which art it
@@ -1494,7 +1513,7 @@ wants. For the mechanics played in a scene it also offers *Make the battle
 scene*: a real scene of kind **Battle**, whose steps already fit that family of
 mechanic, to be edited step by step like any other.
 
-### 15.2 Wild encounters
+### 15.3 Wild encounters
 
 With the turn-based mechanic also on: a chance per step, in percent, and the beasts
 that can appear. Stepping onto a tall grass cell rolls the dice, and a wild beast
@@ -1502,7 +1521,7 @@ that is not on the map fights you. Winning removes nothing from the world, and t
 battle scene plays afterwards. The checks warn when encounters are set but no
 scene has tall grass, or the chosen mechanic cannot play them.
 
-### 15.3 A foe is a conversation that starts a fight
+### 15.4 A foe is a conversation that starts a fight
 
 In the card of a walker there is a *Fight scene* field. Pick a battle scene there
 and talking to that character starts the scene instead of opening the dialogue;
@@ -1516,7 +1535,7 @@ The checks say when the parts do not add up: a mechanic played in a scene with n
 battle scene, a battle scene in a world with no fighting, a fight in a world
 without hearts, a battle scene with nobody in it, a fighter with no combat sprite.
 
-### 15.4 The fight of the sliding mark
+### 15.5 The fight of the sliding mark
 
 Choose *A cursor, one press* and a battle scene is played with one key. The lower
 right corner holds a bar with a gold window in its middle and a white mark that
@@ -1530,9 +1549,9 @@ crosses it from one end to the other.
   bars per second.
 
 There is no menu, no bag and no running away: this fight is a hand and a single
-key. It needs a foe with a battle scene, as section 15.3 says.
+key. It needs a foe with a battle scene, as section 15.4 says.
 
-### 15.5 The days are the fight
+### 15.6 The days are the fight
 
 Choose *Days, stamina and no enemies* and there is no battle screen, no battle
 scene and nothing to strike. The game is the farm: a clock that moves, stamina
@@ -1551,7 +1570,7 @@ Sections 14.4 and 14.5 have the two.
 With the farm rules off, the style has no clock, no stamina and no field, so the
 checks say so plainly and the world plays like a world with no fighting at all.
 
-### 15.6 The fight in the open
+### 15.7 The fight in the open
 
 Choose *Action on the map, a blade and a shield* and nothing takes the hero to
 another screen. A creature marked as a fighter stands where it was put, and the
@@ -1587,7 +1606,7 @@ What this maker does not have, and the game it comes from does: a second item
 held on a second key and a shield that is raised by hand. Here the shield is
 standing still, which is also the only shield a finger on a tablet can hold.
 
-### 15.7 Trainers who see you
+### 15.8 Trainers who see you
 
 The last rule of the Combat tab, off by default: **A trainer who sees the hero
 starts its fight**. Any character with a battle scene counts as a trainer, and the
