@@ -6,8 +6,10 @@
 // that body stands, takes its facing, and from then on walks with its rules.
 //
 // A script is never refused: a step that names somebody the world does not have
-// is dropped from the file, and a step that names somebody of another scene —
-// the scene is not tied to a place — changes nothing at all while it plays.
+// is dropped from the file. A step that names somebody of another scene changes
+// the body all the same — a chapter that changes the hero changes him everywhere
+// — and leaves the player in the cell it was standing in, because the cells of
+// the cave are not the cells of the meadow.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -191,16 +193,28 @@ describe('a change of body in a cutscene', () => {
     expect(state.hero.direction).toBe('down')
   })
 
-  it('says nothing and changes nothing when the person is in another scene', () => {
-    // The step is honest — the mage is in the world — but the mage is not here,
-    // and a script that names the wrong scene must not be a crash.
+  it('changes the body and keeps the cell when the person is in another scene', () => {
+    // The mage is in the world but not in the meadow. The step takes his name,
+    // his doll and his sheet, and leaves the player where it was standing:
+    // changing who you are is not changing where you are, and the cave's cells
+    // are not the meadow's. A script that names the wrong scene is not a crash.
     const project = twoPlaces([{ kind: 'play-as', characterId: 'mage' }])
     const state = play(createState(project), project)
 
-    expect(state.heroId).toBe('hero')
+    expect(state.heroId).toBe('mage')
     expect(state.hero.x).toBe(2.5)
     expect(state.hero.y).toBe(2 + FEET_IN_CELL)
+    expect(state.hero.direction).toBe('down')
     expect(state.notice).toBeNull()
+  })
+
+  it('still takes the cell of a body that is standing in the place', () => {
+    const project = twoPlaces([{ kind: 'play-as', characterId: 'nonna' }])
+    const state = play(createState(project), project)
+
+    expect(state.heroId).toBe('nonna')
+    expect(state.hero.x).toBe(5.5)
+    expect(state.hero.y).toBe(4 + FEET_IN_CELL)
   })
 })
 

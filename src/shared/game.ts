@@ -735,20 +735,30 @@ function feetOf(project: Project, character: Character) {
 }
 
 /**
- * Makes somebody standing in the place the body the player walks around as.
+ * Makes somebody the body the player walks around as.
  *
  * The player takes the body where it stands, so the cell and the facing are the
  * card's. Everything else follows the card by itself: the hero is drawn from the
  * card its id names — its doll, its sheet — and its feet are the sheet's feet
  * when another body is looking for a way past. A ride is dropped, because a
  * saddle is not a body: the mount stays where it was.
+ *
+ * A card that lives in another place has no cell here, and changing who you are
+ * is not changing where you are: the caller then passes the cell the player is
+ * already standing in, and only the body changes.
  */
-function becomeHero(state: GameState, project: Project, who: Character): void {
+function becomeHero(
+  state: GameState,
+  project: Project,
+  who: Character,
+  cell?: { col: number; row: number; direction: Direction }
+): void {
   const before = state.heroId
+  const at = cell ?? { col: who.x, row: who.y, direction: who.direction }
   state.heroId = who.id
-  state.hero.x = who.x + 0.5
-  state.hero.y = who.y + FEET_IN_CELL
-  state.hero.direction = who.direction
+  state.hero.x = at.col + 0.5
+  state.hero.y = at.row + FEET_IN_CELL
+  state.hero.direction = at.direction
   state.hero.steps = 0
   state.riding = null
   state.swimming = false
@@ -2313,10 +2323,17 @@ function beginStep(state: GameState, project: Project, index: number): void {
     if (who) actorView(state, who.id).direction = step.direction
   } else if (step.kind === 'play-as') {
     // From this step on the player is somebody else, and the scene carries on as
-    // them. A body this place does not have is no body and no error: the step
-    // falls through in silence, and the game is still a game.
-    const who = characterById(project, step.characterId)
-    if (who) becomeHero(state, project, who)
+    // them. The card is looked for in the whole world and not only in the place
+    // being walked: a chapter that changes the hero changes him everywhere, and
+    // the hero of a chapter is often a body that stands in another scene. A card
+    // that is not here lends only its name, its doll and its sheet, and the
+    // player keeps the cell it was standing in.
+    const near = characterById(project, step.characterId)
+    const who = near ?? partyCard(project, step.characterId)
+    if (who) {
+      const cell = near ? undefined : { ...heroCell(state), direction: state.hero.direction }
+      becomeHero(state, project, who, cell)
+    }
   } else if (step.kind === 'join') {
     // Somebody joins the line and walks behind the hero from here on. A body
     // this place does not have is no body and no error: the scene walks past.
