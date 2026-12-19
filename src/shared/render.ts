@@ -2724,10 +2724,18 @@ function drawDossier(
   const wordsX = frameX + portrait + 10
   const wordsWidth = Math.max(24, x + boxWidth - 10 - wordsX)
 
+  // The name goes on two lines at most, and it wraps: a person with a long name
+  // is not cut in the middle of a word, because a card that says "Il misterios"
+  // is a card that reads broken.
   useText(ctx, project, 11)
   ctx.fillStyle = card.met ? look.speaker : look.body
-  writeText(ctx, fitText(ctx, card.name, wordsWidth), wordsX, top)
-  let lineY = top + lineBox(ctx) + 3
+  let lineY = top
+  for (const one of noteLines(ctx, card.name, wordsWidth, 2)) {
+    if (lineY + lineBox(ctx) > bottom) break
+    writeText(ctx, fitText(ctx, one, wordsWidth), wordsX, lineY)
+    lineY += lineBox(ctx) + 1
+  }
+  lineY += 2
 
   useText(ctx, project, 9)
   const line = lineBox(ctx)
@@ -2743,14 +2751,18 @@ function drawDossier(
     lineY += 3
   }
   // The lines the story has unlocked so far, in the order they were written.
+  // Each one wraps like the note does: cutting it to the width of the frame
+  // lost the end of the sentence, which is the part that matters.
   for (const one of card.notes) {
-    if (lineY + line > bottom) break
     useText(ctx, project, 9)
     ctx.fillStyle = look.body
     ctx.globalAlpha = 0.85
-    writeText(ctx, fitText(ctx, one, wordsWidth), wordsX, lineY)
+    for (const wrapped of noteLines(ctx, one, wordsWidth, 2)) {
+      if (lineY + line > bottom) break
+      writeText(ctx, fitText(ctx, wrapped, wordsWidth), wordsX, lineY)
+      lineY += line + 1
+    }
     ctx.globalAlpha = 1
-    lineY += line + 1
   }
 
   // Which card, of how many: the only way to know the book has more in it.

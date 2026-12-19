@@ -268,6 +268,20 @@ const SCREENS: { name: string; open: (state: GameState, project: Project) => voi
     }
   },
   {
+    name: 'the album, on a card with a long name and long lines',
+    open: (state, project) => {
+      const who = placeCharacter(project, 'farmer', 2, 2)
+      who.name = 'Il misterioso individuo col cappello a cilindro'
+      who.note = 'Prinicipessa gatta fuggita dal suo regno, con la corona in valigia.'
+      who.notes = [
+        { text: 'Fuggi per non sposare un marchese che aveva troppi soldi.', when: { mode: 'all', tests: [] } },
+        { text: 'Sposo Grisbino alla locanda del Gambero, con il pranzo incluso.', when: { mode: 'all', tests: [] } }
+      ]
+      state.met.push(who.id)
+      state.dossierOpen = true
+    }
+  },
+  {
     name: 'the album, on a card nobody was introduced in',
     open: (state, project) => {
       placeCharacter(project, 'farmer', 2, 2)

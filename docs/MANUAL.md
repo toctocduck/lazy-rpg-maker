@@ -1316,6 +1316,9 @@ bust of a portable, the shape a portrait of the trade has. Without it the card
 draws the person big, from their doll or their sheet, which is what a world that
 never heard of portraits gets by itself.
 
+The name and every unlocked line **wrap** inside the card, two lines each: a
+long name is not cut in the middle of a word, and a sentence keeps its end.
+
 `albumId` is who that person *is*, when the same one stands in twenty chapters
 with an id of their own in each: two bodies that name the same `albumId` are one
 card, with one face, one note and one set of pages. Without it the card is the
