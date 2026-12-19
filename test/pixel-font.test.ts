@@ -100,6 +100,27 @@ describe('the pixel font', () => {
     }
   })
 
+  it('gives the descenders a row of their own, so a p is not a P', () => {
+    // The thin face had seven rows and the baseline on the last one: a lowercase
+    // p had nowhere to put its tail and came out as a capital P. Now the cell is
+    // eight rows, the baseline is row six and the tail lives in row seven.
+    for (const character of ['p', 'q', 'g', 'y', 'j']) {
+      const rows = glyphOf(character, 'pocket')
+      expect(rows.length).toBe(GLYPH_HEIGHT)
+      expect(rows[GLYPH_HEIGHT - 1].join(''), `${character} ha la coda`).toContain('1')
+      // E la pancia sta all'altezza della x, non a quella delle maiuscole: la
+      // riga sopra la pancia e' vuota, come lo e' per la o.
+      expect(rows[1].join(''), `${character} non inizia in alto`).toBe('00000')
+    }
+    // La maiuscola, invece, occupa la riga di sopra: le due non si assomigliano.
+    expect(glyphOf('P', 'pocket')[0].join('')).toContain('1')
+    expect(ink('pocket', 'p')).not.toBe(ink('pocket', 'P'))
+    // E la coda scende sotto la baseline, dove la o non arriva.
+    const baseline = 6
+    expect(glyphOf('o', 'pocket')[baseline + 1].join('')).toBe('00000')
+    expect(glyphOf('p', 'pocket')[baseline + 1].join('')).toContain('1')
+  })
+
   it('measures a line without counting the gap after the last letter', () => {
     expect(pixelWidth('')).toBe(0)
     expect(pixelWidth('A')).toBe(GLYPH_WIDTH)

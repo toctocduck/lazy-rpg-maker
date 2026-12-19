@@ -1675,11 +1675,17 @@ The four pixel faces carry their own bits: three are drawn by this program, one
 pixel at a time — Pocket thin, Pocket bold, Pocket round, the last one aiming at
 the chunky, soft menus of a 1992 handheld — and one is **Unscii** by Viznut
 (Ville-Matias Heikkilä), which is in the public domain. No font file travels with
-a game: the glyphs are bits in the source (five by seven for the drawn ones, eight
+a game: the glyphs are bits in the source (five by eight for the drawn ones, eight
 by eight for Unscii), so they cost nothing to ship, work in the exported single
 file, and there is nothing to licence. Accents are there too, so a game written in
 any language that uses them renders them. Sizes are a short set, and the pixel
 faces are drawn at whole scales, so a square stays a square.
+
+The three drawn faces sit on a cell of five by **eight** pixels: seven rows of
+letter and one of descender, with the baseline on the seventh row. The extra row
+is what lets a lowercase p, q, g, y and j put their tail below the baseline
+instead of borrowing the height of a capital — without it, a thin face writes
+"Per" in the middle of a sentence and nobody can tell why it looks wrong.
 
 `fonts/unscii-8.hex` is the original file, and `node scripts/crea-font.mjs` turns
 the code points the maker needs into `src/shared/font-unscii.ts`.
