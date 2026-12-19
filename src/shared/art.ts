@@ -1391,6 +1391,218 @@ function drawGem(ctx: Ctx, _direction: Direction, step: number): void {
   }
 }
 
+// ------------------------------ what an errand is about ------------------------
+// The things six errands are about: a plectrum, a gem of the witch, a sugared
+// almond, a raviolo, a page of sheet music and a mushroom with a blue cap.
+//
+// They used to be drawn as whatever was nearest in the palette — a plectrum as a
+// gem, a tray of almonds as a table — and a thing drawn as another thing is a
+// thing the player does not recognise. Each one is now its own drawing.
+//
+// Each drawing is written as the rows of pixels it is: one letter per pixel, and a
+// table from the letter to the ink. A shape like a plectrum — round at the top, a
+// point at the bottom, a hole in it — is easier to get right, and to look at, when
+// it can be read the way it is seen. They sit in the lower half of the cell like
+// the gem and the guitar, because whatever lies on the floor lies on the floor.
+
+/**
+ * Paints one drawing written as rows of letters. A dot leaves the pixel alone; a
+ * letter the table does not know is a dot too. `left` and `top` are where the
+ * first pixel of the first row lands on the cell.
+ */
+function stampDrawing(
+  ctx: Ctx,
+  rows: string[],
+  inks: Record<string, string>,
+  left: number,
+  top: number
+): void {
+  for (let row = 0; row < rows.length; row++) {
+    const line = rows[row]
+    for (let col = 0; col < line.length; col++) {
+      const ink = inks[line[col]]
+      if (ink) px(ctx, left + col, top + row, ink)
+    }
+  }
+}
+
+/**
+ * A plectrum of mother-of-pearl, point down: the wide shoulder of a pick, the
+ * sides coming in to the tip, the hole a thumb holds it by and the light on the
+ * shell. Nothing else in the palette is this shape, so it reads as itself even
+ * when the cell is three tiles wide on a phone.
+ */
+function drawPlectrum(ctx: Ctx, _direction: Direction, step: number): void {
+  const ink = { o: P.ink, W: P.white, B: P.cream, S: P.sandDark }
+  stampDrawing(
+    ctx,
+    [
+      '...oooo...',
+      '..oWWBBo..',
+      '.oWWBBBBo.',
+      'oWWBooBBSo',
+      'oWBBooBBSo',
+      'oBBBBBBBSo',
+      '.oBBBBBSo.',
+      '.oBBBBBSo.',
+      '..oBBBSo..',
+      '..oBBBSo..',
+      '...oBSo...',
+      '...oBBo...',
+      '....oo....'
+    ],
+    ink,
+    3,
+    10
+  )
+  // Mother-of-pearl catches the light on one idle frame: the glint is what tells
+  // the player this is a thing to take and not a pebble.
+  if (step === 1) {
+    px(ctx, 1, 12, P.white)
+    px(ctx, 14, 20, P.white)
+  }
+}
+
+/**
+ * The gem of the witch: a cut stone with a flat table, shoulders at forty five
+ * degrees, a dark girdle across the middle and a pavilion coming to a point, in
+ * her own violet. The two tones are the facets — lit above the girdle where the
+ * light comes from, deep below it — and the white is the window of the table.
+ */
+function drawWitchGem(ctx: Ctx, _direction: Direction, step: number): void {
+  const ink = { o: P.ink, V: P.robeLit, R: P.robe, W: P.white }
+  stampDrawing(
+    ctx,
+    [
+      '...oVVo...',
+      '..oWVVVo..',
+      '.oWVVVVVo.',
+      'oVVVVVVVVo',
+      'oRRRRRRRRo',
+      '.oRRVVRRo.',
+      '..oRVVRo..',
+      '...oRRo...',
+      '....oo....'
+    ],
+    ink,
+    3,
+    14
+  )
+  if (step === 1) {
+    px(ctx, 1, 15, P.white)
+    px(ctx, 14, 20, P.white)
+  }
+}
+
+/**
+ * A sugared almond: the pointed ends of an almond, the sugar white over the top
+ * of it and the blush of the confetti of a wedding underneath. Twelve pixels
+ * across and seven down, which is the shape of a sweet and not of an egg.
+ */
+function drawSugaredAlmond(ctx: Ctx, _direction: Direction, _step: number): void {
+  const ink = { o: P.ink, W: P.white, P: P.petalPink }
+  stampDrawing(
+    ctx,
+    [
+      '.....oo.....',
+      '...oWWWWo...',
+      '.oWWWWPPPPo.',
+      'oWWWWWPPPPPo',
+      '.oWWWPPPPPo.',
+      '...oPPPPo...',
+      '.....oo.....'
+    ],
+    ink,
+    2,
+    16
+  )
+}
+
+/**
+ * A raviolo, half a moon of pasta: the dome of the filling with the light on its
+ * shoulder, the shade along its front, the bright ridge of the dough folded over
+ * and the crimp of the fork along the bottom, where the two halves are pressed
+ * together.
+ */
+function drawRaviolo(ctx: Ctx, _direction: Direction, _step: number): void {
+  const ink = { o: P.ink, L: P.sandLit, B: P.sand, D: P.sandDark }
+  stampDrawing(
+    ctx,
+    [
+      '....oooo....',
+      '...oLLLLo...',
+      '..oLLLLLLo..',
+      '.oLLLLBBBBo.',
+      'oLLLBBBBBBBo',
+      'oLLBBBBBBBDo',
+      'oBBBBBBBBDDo',
+      'ooBBooBBooBB',
+      '..oo..oo..oo'
+    ],
+    ink,
+    2,
+    14
+  )
+}
+
+/**
+ * A page of sheet music: a sheet with three rules of a staff across it and a
+ * quaver written on them — a head, a stem and a flag, the one glyph everybody
+ * reads as music whatever the language on the page.
+ */
+function drawSheetMusic(ctx: Ctx, _direction: Direction, _step: number): void {
+  const ink = { o: P.ink, i: P.ink, W: P.white, S: P.sandDark, C: P.cream }
+  stampDrawing(
+    ctx,
+    [
+      'oooooooooooo',
+      'oWWWWWWWWWWo',
+      'oWWWWWWWWWWo',
+      'oWWWWWiiiWWo',
+      'oSSSSSiiiSSo',
+      'oWWWWWiiWWWo',
+      'oSSSSSiSSSSo',
+      'oWWWWWiWWWWo',
+      'oSSSSSiSSSSo',
+      'oWWWWWiWWWWo',
+      'oWWiiiWWWWWo',
+      'oWWiiWWWWWWo',
+      'oCCCCCCCCCCo',
+      'oooooooooooo'
+    ],
+    ink,
+    2,
+    9
+  )
+}
+
+/**
+ * A mushroom with a blue cap: the lit top of the cap, the spots of a mushroom of
+ * the wood on it, the pale underside of the brim and the white stem it stands on.
+ */
+function drawMagicMushroom(ctx: Ctx, _direction: Direction, _step: number): void {
+  const ink = { o: P.ink, L: P.waterLit, B: P.water, W: P.white }
+  stampDrawing(
+    ctx,
+    [
+      '....oooo....',
+      '..oLLLLLLo..',
+      '.oBBBLBBBLo.',
+      'oBBBBBLBBBBo',
+      'oBBBBBBBBBBo',
+      'oWWWWWWWWWWo',
+      '...oWWWWo...',
+      '...oWWWWo...',
+      '...oWWWWo...',
+      '...oWWWWo...',
+      '..oooooooo..'
+    ],
+    ink,
+    2,
+    12
+  )
+}
+
 // ------------------------------- decorations --------------------------------
 // Static things: they never turn and never step, so direction and step are
 // ignored. Each one is drawn to stand on its own terrain.
@@ -2420,7 +2632,13 @@ const CHARACTER_DRAWINGS: Record<CharacterKind, CharacterDrawing> = {
   'fountain-marble': drawFountainMarble,
   statue: drawStatue,
   'statue-gold': drawStatueGold,
-  guitar: drawGuitar
+  guitar: drawGuitar,
+  plectrum: drawPlectrum,
+  'witch-gem': drawWitchGem,
+  'sugared-almond': drawSugaredAlmond,
+  raviolo: drawRaviolo,
+  'sheet-music': drawSheetMusic,
+  'magic-mushroom': drawMagicMushroom
 }
 
 /** The kinds that do not stand on the ground: a shadow under them would lie. */

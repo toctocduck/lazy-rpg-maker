@@ -124,7 +124,17 @@ export const CHARACTER_FEET: Record<CharacterKind, Box> = {
   statue: { x: 4, y: 20, w: 8, h: 4 },
   'statue-gold': { x: 4, y: 20, w: 8, h: 4 },
   // A guitar is left on the ground: it is picked up, never bumped into.
-  guitar: { x: 0, y: 0, w: 1, h: 1 }
+  guitar: { x: 0, y: 0, w: 1, h: 1 },
+  // The things of the errands: the pick and the page of music lie on the ground
+  // and are walked over, so their box is the nothing the gem uses. The gem, the
+  // almond and the raviolo block, with the base they stand on and no more: a wide
+  // stone and a low one are legs that meet the floor where they look like it.
+  plectrum: { x: 0, y: 0, w: 1, h: 1 },
+  'witch-gem': { x: 3, y: 20, w: 10, h: 3 },
+  'sugared-almond': { x: 2, y: 20, w: 12, h: 3 },
+  raviolo: { x: 2, y: 20, w: 12, h: 3 },
+  'sheet-music': { x: 0, y: 0, w: 1, h: 1 },
+  'magic-mushroom': { x: 0, y: 0, w: 1, h: 1 }
 }
 
 function emptyMask(): Uint8Array {

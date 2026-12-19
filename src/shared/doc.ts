@@ -305,6 +305,13 @@ export type CharacterKind =
   | 'statue'
   | 'statue-gold'
   | 'guitar'
+  // The things an errand is about, one drawing each.
+  | 'plectrum'
+  | 'witch-gem'
+  | 'sugared-almond'
+  | 'raviolo'
+  | 'sheet-music'
+  | 'magic-mushroom'
 
 /**
  * Something the hero can climb on: it changes the sprite, the speed, and, for
@@ -577,6 +584,63 @@ export const CHARACTERS: Record<CharacterKind, CharacterDefinition> = {
     lines: ['Somebody left a guitar here.'],
     terrain: 'land',
     animated: false
+  },
+  // The things an errand is about, each one its own drawing: a plectrum, a gem of
+  // the witch, a sugared almond, a raviolo, a page of sheet music and a mushroom
+  // with a blue cap. They are here so that a story that asks for a plectrum can
+  // put a plectrum on the map instead of the nearest thing in the palette.
+  //
+  // Two of them lie on the ground and are walked over, like the gem and the
+  // guitar. The gem, the sugared almond and the raviolo stand where they were put
+  // and block, because the chest and the table they stand in for blocked: what the
+  // player finds must still be found from the same side it was found before.
+  plectrum: {
+    name: 'Plectrum',
+    solid: false,
+    moves: 'still',
+    lines: ['A plectrum of mother-of-pearl.', 'Somebody dropped it here.'],
+    terrain: 'land',
+    animated: true
+  },
+  'witch-gem': {
+    name: "Witch's gem",
+    solid: true,
+    moves: 'still',
+    lines: ['A gem of the witch: cold, and cut in facets.'],
+    terrain: 'land',
+    animated: true
+  },
+  'sugared-almond': {
+    name: 'Sugared almond',
+    solid: true,
+    moves: 'still',
+    lines: ['A sugared almond, white and pink.', 'Somebody in this town is getting married.'],
+    terrain: 'land',
+    animated: false
+  },
+  raviolo: {
+    name: 'Raviolo',
+    solid: true,
+    moves: 'still',
+    lines: ['A raviolo, half a moon of pasta, still warm.'],
+    terrain: 'land',
+    animated: false
+  },
+  'sheet-music': {
+    name: 'Sheet music',
+    solid: false,
+    moves: 'still',
+    lines: ['A page of sheet music.', 'The notes belong to somebody else.'],
+    terrain: 'land',
+    animated: false
+  },
+  'magic-mushroom': {
+    name: 'Magic mushroom',
+    solid: false,
+    moves: 'still',
+    lines: ['A mushroom of the wood, with a blue cap.'],
+    terrain: 'land',
+    animated: false
   }
 }
 
@@ -727,7 +791,15 @@ export const KIND_CATEGORY: Record<CharacterKind, AssetCategory> = {
   'fountain-marble': 'decoration',
   statue: 'decoration',
   'statue-gold': 'decoration',
-  guitar: 'prop'
+  guitar: 'prop',
+  // The six of the errands sit with the props: they are picked up, not placed
+  // as scenery.
+  plectrum: 'prop',
+  'witch-gem': 'prop',
+  'sugared-almond': 'prop',
+  raviolo: 'prop',
+  'sheet-music': 'prop',
+  'magic-mushroom': 'prop'
 }
 
 /**
@@ -826,7 +898,14 @@ export const RIDE_SEAT: Record<CharacterKind, number> = {
   'fountain-marble': 0,
   statue: 0,
   'statue-gold': 0,
-  guitar: 0
+  guitar: 0,
+  // A plectrum and a sugared almond are nobody's saddle.
+  plectrum: 0,
+  'witch-gem': 0,
+  'sugared-almond': 0,
+  raviolo: 0,
+  'sheet-music': 0,
+  'magic-mushroom': 0
 }
 
 /** The maximum number of lines one character can say. */

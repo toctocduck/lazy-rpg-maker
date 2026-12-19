@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import { DEFAULT_DOLL, DOLL_WIDTH, dollFrame } from '../src/shared/doll'
 import { PALETTE } from '../src/shared/palette'
-import { CHARACTERS, isAnimated, type CharacterKind } from '../src/shared/doc'
+import { CHARACTERS, KIND_CATEGORY, isAnimated, type CharacterKind } from '../src/shared/doc'
 
 interface Op {
   x: number
@@ -314,5 +314,205 @@ describe('a prop, standing where the hero can reach it', () => {
     for (const op of sign.ops) expect(op.y).toBeGreaterThanOrEqual(8)
     // And it still stands on the ground of its own cell.
     expect(Math.max(...sign.ops.map((op) => op.y + op.h))).toBe(24)
+  })
+})
+
+/**
+ * The six things an errand can be about. A plectrum used to be drawn as a gem and
+ * a tray of almonds as a table: a thing drawn as another thing is a thing the
+ * player does not recognise. Each of them is its own drawing now, and these are
+ * the reasons it reads as itself and not as the farmer who stands in for a kind
+ * with no drawing of its own.
+ */
+const ERRANDS: CharacterKind[] = [
+  'plectrum',
+  'witch-gem',
+  'sugared-almond',
+  'raviolo',
+  'sheet-music',
+  'magic-mushroom'
+]
+
+/** The colour of every pixel of a drawing, by "x,y". */
+function pixelsOf(ops: Op[]): Map<string, string> {
+  const pixels = new Map<string, string>()
+  for (const op of ops) {
+    for (let y = op.y; y < op.y + op.h; y++) {
+      for (let x = op.x; x < op.x + op.w; x++) pixels.set(`${x},${y}`, op.colour)
+    }
+  }
+  return pixels
+}
+
+/** The left and right edge of the drawing on one row of the sprite. */
+function rowSpan(ops: Op[], row: number): [number, number] | null {
+  const boxes = ops.filter((op) => row >= op.y && row < op.y + op.h)
+  if (!boxes.length) return null
+  return [
+    Math.min(...boxes.map((op) => op.x)),
+    Math.max(...boxes.map((op) => op.x + op.w))
+  ]
+}
+
+describe('the things an errand is about', () => {
+  it('are characters of the palette, one drawing for each', () => {
+    for (const kind of ERRANDS) {
+      expect(CHARACTERS[kind], kind).toBeTruthy()
+      expect(CHARACTERS[kind].name.trim(), kind).not.toBe('')
+      expect(KIND_CATEGORY[kind], kind).toBe('prop')
+      // Lying about, not walking: an errand object stays where it was put.
+      expect(CHARACTERS[kind].moves, kind).toBe('still')
+    }
+  })
+
+  it('draws itself, and not the farmer a missing drawing falls back to', () => {
+    const fallback = census(characterImage('farmer', 'down', 0).ops, false)
+    for (const kind of ERRANDS) {
+      const drawing = characterImage(kind, 'down', 0)
+      expect(drawing.ops.length, `${kind}: nothing drawn`).toBeGreaterThan(24)
+      expect(census(drawing.ops, false), `${kind}: the farmer, not the thing`).not.toEqual(fallback)
+    }
+  })
+
+  it('draws six different things, and none of them the blue crystal', () => {
+    const seen = new Map<string, string>()
+    const all: CharacterKind[] = [...ERRANDS, 'gem']
+    for (const kind of all) {
+      const key = census(characterImage(kind, 'down', 0).ops, false).join('|')
+      const twin = seen.get(key)
+      expect(twin ? `${kind} is drawn as ${twin}` : '', kind).toBe('')
+      seen.set(key, kind)
+    }
+  })
+
+  it('lies on the floor of its cell, inside the cell it stands on', () => {
+    // Twenty-four rows, of which the bottom sixteen are the cell: an object painted
+    // above them is an object the hero cannot reach with the action key.
+    for (const kind of ERRANDS) {
+      const drawing = characterImage(kind, 'down', 0)
+      const top = Math.min(...drawing.ops.map((op) => op.y))
+      const bottom = Math.max(...drawing.ops.map((op) => op.y + op.h))
+      expect(top, kind).toBeGreaterThanOrEqual(8)
+      expect(bottom, kind).toBeLessThanOrEqual(24)
+      // And it does stand on the floor, not float: every one of them reaches it.
+      expect(bottom, kind).toBeGreaterThanOrEqual(23)
+    }
+  })
+
+  it('gives the plectrum the shape of a pick, with the hole to hold it by', () => {
+    const plectrum = characterImage('plectrum', 'down', 0).ops
+    const pixels = pixelsOf(plectrum)
+    const rows = [...new Set(plectrum.map((op) => op.y))].sort((a, b) => a - b)
+    const widths = rows.map((row) => {
+      const span = rowSpan(plectrum, row)
+      return span ? span[1] - span[0] : 0
+    })
+    const widest = Math.max(...widths)
+    // A pick is a teardrop: broad at the shoulder, and two pixels of point at the
+    // bottom. Broad at the bottom would be a pebble.
+    expect(widths[0]).toBeLessThan(widest)
+    expect(widths[widths.length - 1]).toBeLessThanOrEqual(2)
+    expect(widths[widths.length - 2]).toBeLessThan(widest / 2)
+    // The hole: a short run of ink with the shell of the pick on both sides of it,
+    // on a row of its own. Ink on the rim would have the background beside it.
+    let hole = false
+    for (const y of rows) {
+      const line = [...Array(16).keys()].map((x) => pixels.get(`${x},${y}`) ?? '')
+      for (let x = 1; x < line.length - 1 && !hole; x++) {
+        if (line[x] !== PALETTE.ink) continue
+        let end = x
+        while (line[end + 1] === PALETTE.ink) end++
+        hole = line[x - 1] === PALETTE.cream && line[end + 1] === PALETTE.cream
+        x = end
+      }
+      if (hole) break
+    }
+    expect(hole, 'no hole in the plectrum').toBe(true)
+  })
+
+  it('cuts the gem of the witch in facets, with a point at the bottom', () => {
+    const gem = characterImage('witch-gem', 'down', 0).ops
+    const colours = new Set(gem.map((op) => op.colour))
+    expect(colours.has(PALETTE.robe)).toBe(true)
+    expect(colours.has(PALETTE.robeLit)).toBe(true)
+    // The girdle is the wide band; the drawing comes to a point under it.
+    const rows = [...new Set(gem.map((op) => op.y))].sort((a, b) => a - b)
+    const first = rowSpan(gem, rows[0])!
+    const last = rowSpan(gem, rows[rows.length - 1])!
+    expect(last[1] - last[0]).toBeLessThanOrEqual(2)
+    expect(first[1] - first[0]).toBeGreaterThan(last[1] - last[0])
+  })
+
+  it('sugars the almond white and pink, and gives it two points', () => {
+    const almond = characterImage('sugared-almond', 'down', 0).ops
+    const colours = new Set(almond.map((op) => op.colour))
+    expect(colours.has(PALETTE.white)).toBe(true)
+    expect(colours.has(PALETTE.petalPink)).toBe(true)
+    // An almond is pointed at both ends: the rows of the ends are the narrow ones.
+    const rows = [...new Set(almond.map((op) => op.y))].sort((a, b) => a - b)
+    const width = (row: number): number => {
+      const span = rowSpan(almond, row)!
+      return span[1] - span[0]
+    }
+    const middle = width(rows[Math.floor(rows.length / 2)])
+    expect(width(rows[0])).toBeLessThan(middle / 2)
+    expect(width(rows[rows.length - 1])).toBeLessThan(middle / 2)
+  })
+
+  it('bakes the raviolo as a half moon, wider at the crimp than at the top', () => {
+    const raviolo = characterImage('raviolo', 'down', 0).ops
+    const colours = new Set(raviolo.map((op) => op.colour))
+    expect(colours.has(PALETTE.sand)).toBe(true)
+    expect(colours.has(PALETTE.sandLit)).toBe(true)
+    expect(colours.has(PALETTE.sandDark)).toBe(true)
+    const rows = [...new Set(raviolo.map((op) => op.y))].sort((a, b) => a - b)
+    const spanOf = (row: number): number => {
+      const span = rowSpan(raviolo, row)!
+      return span[1] - span[0]
+    }
+    // A dome: four pixels of dome on top and the whole twelve of the crimp below.
+    expect(spanOf(rows[0])).toBeLessThanOrEqual(4)
+    expect(spanOf(rows[rows.length - 1])).toBeGreaterThanOrEqual(10)
+    // The crimp: the edge of the dough is not one straight line, it is pressed in
+    // lobes, which is what tells a raviolo from a pie dish.
+    const lastRow = rows[rows.length - 1]
+    const pixels = pixelsOf(raviolo)
+    const inkRuns = (row: number): number => {
+      const line = [...Array(16).keys()].map((x) => pixels.get(`${x},${row}`) ?? '')
+      let runs = 0
+      for (let x = 0; x < line.length; x++) {
+        if (line[x] !== PALETTE.ink) continue
+        runs++
+        while (line[x + 1] === PALETTE.ink) x++
+      }
+      return runs
+    }
+    expect(inkRuns(lastRow), 'the crimp of the raviolo is one straight line').toBeGreaterThan(2)
+    expect(inkRuns(rows[rows.length - 2])).toBeGreaterThan(1)
+  })
+
+  it('writes the sheet music as a page, with a staff and a note on it', () => {
+    const page = characterImage('sheet-music', 'down', 0).ops
+    const colours = new Set(page.map((op) => op.colour))
+    expect(colours.has(PALETTE.white)).toBe(true)
+    // The staff: three rules of the same colour across the page, and the note in ink.
+    const staff = page.filter((op) => op.colour === PALETTE.sandDark)
+    expect(new Set(staff.map((op) => op.y)).size).toBeGreaterThanOrEqual(3)
+    expect(colours.has(PALETTE.ink)).toBe(true)
+  })
+
+  it('gives the mushroom a blue cap over a pale stem', () => {
+    const mushroom = characterImage('magic-mushroom', 'down', 0).ops
+    const colours = new Set(mushroom.map((op) => op.colour))
+    expect(colours.has(PALETTE.water)).toBe(true)
+    expect(colours.has(PALETTE.waterLit)).toBe(true)
+    expect(colours.has(PALETTE.white)).toBe(true)
+    // A cap is wider than the stem, and it is the top half of the drawing.
+    const rows = [...new Set(mushroom.map((op) => op.y))].sort((a, b) => a - b)
+    const width = (row: number): number => {
+      const span = rowSpan(mushroom, row)!
+      return span[1] - span[0]
+    }
+    expect(Math.max(...rows.map(width))).toBeGreaterThan(width(rows[rows.length - 2]))
   })
 })
