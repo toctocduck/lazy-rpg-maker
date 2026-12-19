@@ -1536,12 +1536,15 @@ of 1998 did it. There is no ball: a fight is won, lost or fled.
 
 The moves, the fighters and the encounters are data, not code. The program
 defaults are the three encounters of the design (a Stray at 6, a Heron at 10, a
-Keeper at 12, against Grisbino at 8, 10 and 12), and every kind of character
-fights the gentle first one unless the project says otherwise. A project carries
-its own data in `combat.gen1` of the project file: `moves`, `fighters` and
-`encounters`, merged over the defaults by key, and `foes`, which names the
-encounter a character fights. The editor does not draw these fields; they are
-written in the file, and a file without them plays the defaults.
+Keeper at 12, against the hero at 8, 10 and 12), and every kind of character
+fights the gentle first one unless the project says otherwise. One of the
+default fighters is an easter egg — Grisbino, the cat of the first game made
+with this program — which a maker may use in their own data or ignore: no
+default encounter ever plays as him. A project carries its own data in
+`combat.gen1` of the project file: `moves`, `fighters` and `encounters`, merged
+over the defaults by key, and `foes`, which names the encounter a character
+fights. The editor does not draw these fields; they are written in the file,
+and a file without them plays the defaults.
 
 The keys of `foes` are character ids or character kinds, and both work: the id
 of the card is tried first, so `"foes": { "c04-bris": "f3", "farmer": "f1" }`

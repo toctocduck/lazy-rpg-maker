@@ -106,10 +106,10 @@ describe('the foe is named by its card', () => {
 describe('the hero card shows the body being walked', () => {
   it('carries the name of the hero card', () => {
     const project = world()
-    heroOf(project).name = 'Grisbino'
+    heroOf(project).name = 'Nonna'
     foeAt(project, 'mage', 'Brise')
     const fight = fightAgainst(project, heroReady(project))
-    expect(fight.heroName).toBe('Grisbino')
+    expect(fight.heroName).toBe('Nonna')
   })
 
   it('falls back to the kind of the hero when the card has no name', () => {

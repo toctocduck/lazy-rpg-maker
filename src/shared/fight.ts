@@ -165,8 +165,24 @@ export const DEFAULT_MOVES: Record<string, MoveData> = {
   STRUGGLE: { name: 'Struggle', type: 'NORMAL', cat: 'phys', power: 50, acc: 100, pp: 99, prio: 0, recoil: 'half' }
 }
 
-/** The fighters of the program defaults: §6.2 verbatim, plus a display name each. */
+/**
+ * The fighters of the program defaults: §6.2 verbatim, plus a display name each.
+ *
+ * `hero` is the player of every default encounter: nobody in particular, with
+ * the shape §6.2 gives a fighter, so a game that never opens its fight data
+ * still fights as somebody neutral.
+ */
 export const DEFAULT_FIGHTERS: Record<string, FighterData> = {
+  hero: {
+    name: 'Hero',
+    types: ['NORMAL'],
+    base: [60, 50, 50, 60, 45],
+    moves: ['SCRATCH', 'WATERGUN', 'EMBER', 'GROWL']
+  },
+  // An easter egg, not the player: Grisbino is the cat of the first game made
+  // with this program. He is kept here as a fighter a maker may name in the
+  // project's own `combat.gen1.fighters` and use, or leave alone and ignore. No
+  // default encounter names him, and no default fight is ever played as him.
   grisbino: {
     name: 'Grisbino',
     types: ['NORMAL'],
@@ -193,11 +209,11 @@ export const DEFAULT_FIGHTERS: Record<string, FighterData> = {
   }
 }
 
-/** The encounters of the program defaults: §6.2 verbatim. */
+/** The encounters of the program defaults: §6.2 verbatim, all three played as `hero`. */
 export const DEFAULT_ENCOUNTERS: Record<string, EncounterData> = {
-  f1: { player: 'grisbino', playerLevel: 8, enemy: 'stray', enemyLevel: 6, script: [0] },
-  f2: { player: 'grisbino', playerLevel: 10, enemy: 'heron', enemyLevel: 10, script: [0, 1, 3, 1, 0, 2] },
-  f3: { player: 'grisbino', playerLevel: 12, enemy: 'keeper', enemyLevel: 12, script: [0, 1, 0, 3, 1] }
+  f1: { player: 'hero', playerLevel: 8, enemy: 'stray', enemyLevel: 6, script: [0] },
+  f2: { player: 'hero', playerLevel: 10, enemy: 'heron', enemyLevel: 10, script: [0, 1, 3, 1, 0, 2] },
+  f3: { player: 'hero', playerLevel: 12, enemy: 'keeper', enemyLevel: 12, script: [0, 1, 0, 3, 1] }
 }
 
 export const DEFAULT_FIGHT_DATA: FightData = {

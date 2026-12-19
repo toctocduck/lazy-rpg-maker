@@ -103,7 +103,7 @@ function seedWith(predicates: ((byte: number) => boolean)[]): number {
 
 const ANY = () => true
 const HIT = (byte: number) => byte < 255
-const NO_CRIT_HERO = (byte: number) => byte >= 30 // grisbino: T = 60 div 2
+const NO_CRIT_HERO = (byte: number) => byte >= 30 // hero: T = 60 div 2
 
 function eventsOf(fight: Fight, choice: number): FightEvent[] {
   fight.index = choice
@@ -317,7 +317,7 @@ describe('the hit test', () => {
 
 describe('the critical hits', () => {
   it('uses T = baseSpeed div 2 on the species base Speed', () => {
-    expect(critThreshold(60)).toBe(30) // Grisbino
+    expect(critThreshold(60)).toBe(30) // Hero
     expect(critThreshold(50)).toBe(25) // Stray
     expect(critThreshold(45)).toBe(22) // Heron
     expect(critThreshold(40)).toBe(20) // Keeper
@@ -337,7 +337,7 @@ describe('the critical hits', () => {
   })
 
   it('halves the physical Attack of a burnt fighter, and not the Special (§4.1)', () => {
-    const fighter = createFighter('grisbino', 8, DEFAULT_FIGHT_DATA)
+    const fighter = createFighter('hero', 8, DEFAULT_FIGHT_DATA)
     fighter.status = 'BRN'
     expect(effectiveStat(fighter, 'atk')).toBe(7) // max(1, 14 div 2)
     expect(effectiveStat(fighter, 'spc')).toBe(13) // burn does not touch Special
@@ -390,7 +390,7 @@ describe('the stat stages', () => {
 
   it('raises the user with a self-targeted stage move (Harden)', () => {
     // The Heron opens with Harden: slot 2 of its set.
-    const encounter: EncounterData = { player: 'grisbino', playerLevel: 8, enemy: 'heron', enemyLevel: 10, script: [2] }
+    const encounter: EncounterData = { player: 'hero', playerLevel: 8, enemy: 'heron', enemyLevel: 10, script: [2] }
     // Both sides are at Speed 15: the tie draw comes first, then the moves.
     const fight = fightWith(encounter, seedWith([ANY, HIT, HIT, ANY, ANY, ANY]))
     const events = eventsOf(fight, 0)
@@ -412,7 +412,7 @@ describe('the status conditions', () => {
   it('respects the Gen-1 immunity: a status move cannot inflict on its own type', () => {
     const data = resolveFightData({
       fighters: { emberling: { types: ['FIRE'], base: [40, 45, 40, 50, 35], moves: ['TACKLE'] } },
-      encounters: { fx: { player: 'grisbino', playerLevel: 8, enemy: 'emberling', enemyLevel: 6, script: [0] } }
+      encounters: { fx: { player: 'hero', playerLevel: 8, enemy: 'emberling', enemyLevel: 6, script: [0] } }
     })
     const fight = fightOf('fx', seedWith([HIT, ANY, ANY, (b) => b < 26]), data)
     eventsOf(fight, 2) // Ember into a Fire type
@@ -471,7 +471,7 @@ describe('the status conditions', () => {
       moves: {
         TESTSLEEP: { name: 'Test Sleep', type: 'NORMAL', cat: 'phys', power: 0, acc: 100, pp: 5, prio: 0, status: { kind: 'SLP', num: 255 } }
       },
-      fighters: { grisbino: { types: ['NORMAL'], base: [60, 50, 50, 60, 45], moves: ['TESTSLEEP', 'SCRATCH', 'WATERGUN', 'EMBER'] } }
+      fighters: { hero: { types: ['NORMAL'], base: [60, 50, 50, 60, 45], moves: ['TESTSLEEP', 'SCRATCH', 'WATERGUN', 'EMBER'] } }
     })
     for (const seed of [3, 11, 42]) {
       const fight = fightOf('f1', seed, data)
@@ -574,14 +574,14 @@ describe('the turn order', () => {
   })
 
   it('lets the faster side act first in a fight', () => {
-    const fight = fightOf('f1', 9) // Grisbino 15 Speed against Stray 11
+    const fight = fightOf('f1', 9) // the hero's 15 Speed against the Stray's 11
     const events = eventsOf(fight, 0)
     expect(events[0]).toMatchObject({ kind: 'move', side: 'hero' })
   })
 
   it('flips a coin on equal Speed, and the draw decides', () => {
-    // Grisbino at 8 (Speed 15) against Heron at 10 (Speed 15): a tie.
-    const encounter: EncounterData = { player: 'grisbino', playerLevel: 8, enemy: 'heron', enemyLevel: 10, script: [0] }
+    // The hero at 8 (Speed 15) against the Heron at 10 (Speed 15): a tie.
+    const encounter: EncounterData = { player: 'hero', playerLevel: 8, enemy: 'heron', enemyLevel: 10, script: [0] }
     const heroFirst = fightWith(encounter, seedWith([(b) => b < 128]))
     expect(eventsOf(heroFirst, 0)[0]).toMatchObject({ kind: 'move', side: 'hero' })
     const foeFirst = fightWith(encounter, seedWith([(b) => b >= 128]))
@@ -649,11 +649,23 @@ describe('the one xorshift32 and the seeded replay', () => {
 
 describe('the data files and the project override', () => {
   it('ships the encounters of §6.2 as program defaults', () => {
-    expect(DEFAULT_ENCOUNTERS.f1).toEqual({ player: 'grisbino', playerLevel: 8, enemy: 'stray', enemyLevel: 6, script: [0] })
+    expect(DEFAULT_ENCOUNTERS.f1).toEqual({ player: 'hero', playerLevel: 8, enemy: 'stray', enemyLevel: 6, script: [0] })
     expect(DEFAULT_ENCOUNTERS.f2.script).toEqual([0, 1, 3, 1, 0, 2])
     expect(DEFAULT_ENCOUNTERS.f3.script).toEqual([0, 1, 0, 3, 1])
-    expect(DEFAULT_FIGHTERS.grisbino.moves).toEqual(['SCRATCH', 'WATERGUN', 'EMBER', 'GROWL'])
+    expect(DEFAULT_FIGHTERS.hero.moves).toEqual(['SCRATCH', 'WATERGUN', 'EMBER', 'GROWL'])
     expect(DEFAULT_MOVES[STRUGGLE_ID].recoil).toBe('half')
+  })
+
+  it('never makes the easter-egg fighter the player of a default fight', () => {
+    // A generic program must not ship anybody as its player: every default
+    // encounter is played as the neutral hero, and none names the easter egg.
+    for (const encounter of Object.values(DEFAULT_ENCOUNTERS)) {
+      expect(encounter.player).not.toBe('grisbino')
+      expect(DEFAULT_FIGHTERS[encounter.player].name).not.toBe('Grisbino')
+    }
+    expect(DEFAULT_FIGHTERS.hero.name).toBe('Hero')
+    // The easter egg is still there for a maker who names it in the project.
+    expect(DEFAULT_FIGHTERS.grisbino.name).toBe('Grisbino')
   })
 
   it('merges the project override over the defaults by key', () => {

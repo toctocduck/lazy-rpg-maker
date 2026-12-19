@@ -171,7 +171,7 @@ describe('the Gen-1 battle behind the keys', () => {
     const { fight } = fightAgainst(project)
     vi.restoreAllMocks()
     const battle = fight.battle!
-    // The default encounter is f1: Grisbino at 8 against a Stray at 6 (§6.4).
+    // The default encounter is f1: the hero at 8 against a Stray at 6 (§6.4).
     expect(battle.encounterId).toBe('f1')
     expect(battle.player.level).toBe(8)
     expect(battle.player.maxHp).toBe(28)

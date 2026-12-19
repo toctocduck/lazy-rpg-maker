@@ -511,6 +511,7 @@
     <entry key="Hello! How are you?" where="the window of the workshop"></entry>
     <entry key="Help" where="main/index.ts"></entry>
     <entry key="Here it comes." where="shared/doc.ts"></entry>
+    <entry key="Hero" where="shared/fight.ts"></entry>
     <entry key="Hero builder" where="the window of the workshop"></entry>
     <entry key="Heron" where="shared/fight.ts"></entry>
     <entry key="Hoe" where="shared/template-cozy-farm.ts"></entry>

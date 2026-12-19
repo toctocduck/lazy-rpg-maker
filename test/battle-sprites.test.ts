@@ -1,6 +1,6 @@
 // The battle draws the body the player is walking as, not a generic hero. The
 // hero and the foe come from the same cards the overworld draws, through the
-// same helpers: Grisbino the cat fights as the cat, in the sheet of its card
+// same helpers: a cat fights as the cat, in the sheet of its card
 // when the card has one, and a chapter that hands the player somebody else's
 // body fights as that somebody, not as the face the player made. There is no
 // canvas in this environment, so every picture drawn is recorded with the image
@@ -279,7 +279,7 @@ describe('the battle draws the body the player is walking as', () => {
       { id: 'hero', kind: 'hero', x: 2, y: 2, direction: 'down', lines: [] },
       { id: 'foe', kind: 'mage', x: 5, y: 2, direction: 'left', lines: [] }
     ])
-    const { sheet, image } = loadSheet(project, 'cat-sheet', 'Grisbino')
+    const { sheet, image } = loadSheet(project, 'cat-sheet', 'Gatto')
     card(project, 'hero').sheetId = sheet.id
     const state = createState(project)
     state.fight = aFight('foe', 'mage')
@@ -399,7 +399,7 @@ describe('the battle draws the body the player is walking as', () => {
       { id: 'hero', kind: 'hero', x: 2, y: 2, direction: 'down', lines: [] },
       { id: 'foe', kind: 'mage', x: 5, y: 2, direction: 'left', lines: [] }
     ])
-    const { sheet, image } = loadSheet(project, 'cat-sheet-cursor', 'Grisbino')
+    const { sheet, image } = loadSheet(project, 'cat-sheet-cursor', 'Gatto')
     card(project, 'hero').sheetId = sheet.id
     const state = createState(project)
     state.fight = aFight('foe', 'mage', 'cursor')
