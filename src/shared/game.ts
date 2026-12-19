@@ -31,9 +31,16 @@ import {
   portalGate,
   TILE_INDEX,
   GRASS,
+  FOE_KINDS,
   MAX_SEASON_DAYS,
   farmOf,
   daysTurn,
+  encounterTableFor,
+  levelOfSlot,
+  slotOfTable,
+  terrainOfTile,
+  type EncounterSlot,
+  type EncounterTable,
   type ItemJob,
   tileAt,
   type ActorEffect,
@@ -101,6 +108,9 @@ import {
   playCursorTurn,
   playTurn,
   resolveFightData,
+  seedOf,
+  xorshift32,
+  type EncounterData,
   type Fight,
   type FightEvent,
   type FightMode,
@@ -353,6 +363,14 @@ export interface GameState {
   ignorePortal: boolean
   /** The cell the hero stood in last, so a step onto a new cell is seen once. */
   lastCell: string | null
+  /**
+   * The one seed of the wild encounters, and the generator every slot and every
+   * level of a weighted table is drawn from. It is kept in the state — and in the
+   * save — the way a battle keeps its own seed, so the same seed gives the same
+   * beasts in the same order, and a sequence can be replayed. Never 0: xorshift32
+   * would stick at 0.
+   */
+  wildSeed: number
   /** Where the camera looks instead of the hero, in tiles. */
   focus: { x: number; y: number } | null
   /** The area the hero is in, by id, or null for ground with no name. */
@@ -620,6 +638,8 @@ export function createState(
     // Standing on a portal when the game starts must not fire it at once.
     ignorePortal: portalAt(project, Math.floor(x), Math.floor(y)) !== null,
     lastCell: `${Math.floor(x)},${Math.floor(y)}`,
+    // One seed of its own for the grass, drawn fresh like a battle's.
+    wildSeed: seedOf(1 + Math.floor(Math.random() * 0xfffffffe)),
     focus: null,
     flags: startingFlags(project),
     usedChoices: [],
@@ -4385,20 +4405,93 @@ function startFight(
 }
 
 /**
- * A wild beast out of the tall grass: a fight against a foe that is not on the
- * map, so winning it removes nothing from the world. The battle scene of the
- * project plays afterwards, if there is one.
+ * The encounter a wild beast is played as: the one the project names for the
+ * wilds in `foes.wild`, and the gentle first one when it names none. A table
+ * says which beast comes out and at what level; this says who the player fights
+ * as and how the beast cycles its moves, so a game can hand the wilds its own
+ * player and its own script.
  */
-function startWildFight(state: GameState, project: Project): void {
-  const foes = project.combat.encounters.foes
-  if (!foes.length) return
-  const kind = foes[Math.floor(Math.random() * foes.length)]
-  // A wild beast has no card, so its kind is its name.
-  const name = t(CHARACTERS[kind].name)
+function wildBase(project: Project) {
+  const data = resolveFightData(project.combat.gen1)
+  const wildId = project.combat.gen1?.foes?.wild ?? DEFAULT_FOE_ENCOUNTER
+  const encounter = data.encounters[wildId] ?? DEFAULT_ENCOUNTERS[DEFAULT_FOE_ENCOUNTER]
+  return { data, wildId, encounter }
+}
+
+/**
+ * One byte of the wild generator, and the state it leaves behind: the low byte
+ * of the next xorshift32 state. Keeping the state in the game and in the save is
+ * what makes a sequence of encounters replayable, the way a battle's seed makes
+ * a fight replayable.
+ */
+function wildByte(state: GameState): number {
+  state.wildSeed = xorshift32(seedOf(state.wildSeed))
+  return state.wildSeed & 0xff
+}
+
+/**
+ * The body a beast of a table is drawn as. A fighter named after a kind of the
+ * palette is that kind; anything else wears the kind the slot names, or a slime
+ * when it names none, because the battle draws a frame and not a sheet.
+ */
+function wildKindOf(slot: EncounterSlot): CharacterKind {
+  if ((FOE_KINDS as string[]).includes(slot.foe)) return slot.foe as CharacterKind
+  return slot.kind ?? 'slime'
+}
+
+/**
+ * A wild beast out of the tall grass, the cave floor, the water or the sand: a
+ * fight against a foe that is not on the map, so winning it removes nothing from
+ * the world. The battle scene of the project plays afterwards, if there is one.
+ *
+ * Two rules live here. A `table` is the weighted one: a byte of the wild
+ * generator walks the ten slots, the next byte says the level in the band, and
+ * the seed the draws leave is the seed the battle starts from. No table is the
+ * flat rule a world was written with before tables existed: one of the kinds,
+ * uniformly, at the level its encounter already names. That one is kept exactly
+ * as it was, random pick included.
+ */
+function startWildFight(state: GameState, project: Project, table: EncounterTable | null): void {
   const hero = heroCard(project, state.heroId)
   const heroName = hero ? nameOf(project, hero) : t('Hero')
   const battle = project.scenes.find((scene) => scene.kind === 'battle') ?? null
-  const { data, encounterId, encounter } = encounterOf(project, kind)
+  if (!table) {
+    const foes = project.combat.encounters.foes
+    if (!foes.length) return
+    const kind = foes[Math.floor(Math.random() * foes.length)]
+    // A wild beast has no card, so its kind is its name.
+    const name = t(CHARACTERS[kind].name)
+    const { data, encounterId, encounter } = encounterOf(project, kind)
+    beginFight(
+      state,
+      project,
+      createFight({
+        foeId: 'wild',
+        sceneId: battle?.id ?? null,
+        foeName: name,
+        heroName,
+        foeKind: kind,
+        mode: 'turns',
+        log: [t('A wild {name} appears!', { name })],
+        battle: createBattle({ encounterId, encounter, seed: fightSeed(), data })
+      })
+    )
+    return
+  }
+  const { data, wildId, encounter: base } = wildBase(project)
+  // A slot whose fighter the world does not have cannot be fought: it is skipped
+  // and the bytes it would have taken go to the beasts that are here.
+  const slot = slotOfTable(table, wildByte(state), (one) => Boolean(data.fighters[one.foe]))
+  if (!slot) return
+  const level = levelOfSlot(slot, wildByte(state))
+  const name = data.fighters[slot.foe]?.name ?? slot.foe
+  const encounter: EncounterData = {
+    player: base.player,
+    playerLevel: base.playerLevel,
+    enemy: slot.foe,
+    enemyLevel: level,
+    script: [...base.script]
+  }
   beginFight(
     state,
     project,
@@ -4407,10 +4500,10 @@ function startWildFight(state: GameState, project: Project): void {
       sceneId: battle?.id ?? null,
       foeName: name,
       heroName,
-      foeKind: kind,
+      foeKind: wildKindOf(slot),
       mode: 'turns',
       log: [t('A wild {name} appears!', { name })],
-      battle: createBattle({ encounterId, encounter, seed: fightSeed(), data })
+      battle: createBattle({ encounterId: wildId, encounter, seed: state.wildSeed, data })
     })
   )
 }
@@ -4476,8 +4569,11 @@ export function seesHero(
 }
 
 /**
- * A trainer who sees the hero starts its fight. Optional rule, off by default;
- * a beaten trainer is gone from the map, so it never triggers again.
+ * A trainer who sees the hero starts its fight. Optional rule, off by default.
+ * A beaten trainer is gone from the map, so it never triggers again in the same
+ * game; a trainer a flag hides is not there at all, so sight walks past it —
+ * which is how a world keeps a trainer beaten across a save, in a flag its
+ * battle scene writes and its card reads (`visibleIf`).
  */
 export function maybeSightFight(state: GameState, project: Project): void {
   if (state.fight || state.cutscene || state.transition || state.dialogue || state.ask) return
@@ -4486,6 +4582,9 @@ export function maybeSightFight(state: GameState, project: Project): void {
   const scene = here(project)
   for (const character of scene.characters) {
     if (!character.battleSceneId) continue
+    // Nobody is seen where nobody stands: a card its own condition hides is a
+    // trainer who left, and a fight against it would be against a ghost.
+    if (!isVisible(state, character)) continue
     if (seesHero(project, scene, character, state.hero.x, state.hero.y)) {
       startFight(state, project, character)
       return
@@ -4494,8 +4593,15 @@ export function maybeSightFight(state: GameState, project: Project): void {
 }
 
 /**
- * Rolls for a wild encounter when the hero steps onto a new cell of tall grass.
- * The roll is a parameter so the tests can decide it; in the game it is chance.
+ * Rolls for a wild encounter when the hero steps onto a new cell.
+ *
+ * The ground under the hero decides the table: tall grass, the cave floor, the
+ * water, the sand or the flowers. A table of this place and ground is the whole
+ * rule — its rate in 256ths, then its slots — and a rate of zero means the ground
+ * is quiet on purpose, so the flat rule does not step in behind it. With no table
+ * anywhere, the world plays the flat rule it was written with: tall grass, a
+ * percent per step, one of the kinds. The roll is a parameter so the tests can
+ * decide it; in the game it is chance.
  */
 export function maybeEncounter(state: GameState, project: Project, roll = Math.random()): void {
   if (state.fight || state.cutscene || state.transition || state.dialogue) return
@@ -4504,12 +4610,24 @@ export function maybeEncounter(state: GameState, project: Project, roll = Math.r
   const cell = `${col},${row}`
   if (state.lastCell === cell) return
   state.lastCell = cell
+  if (project.combat.kind !== 'turn-types') return
+  const scene = here(project)
+  if (!inMap(scene.map, col, row)) return
+  const terrain = terrainOfTile(tileAt(scene.map, col, row))
+  if (!terrain) return
+  const table = encounterTableFor(project, scene.id, terrain)
+  if (table) {
+    if (table.rate <= 0) return
+    // The rate is a byte of its own: a step of this ground fights when the roll
+    // falls in it, and 256 fights on every step.
+    if (roll * 256 >= table.rate) return
+    startWildFight(state, project, table)
+    return
+  }
   const enc = project.combat.encounters
-  if (project.combat.kind !== 'turn-types' || !enc.foes.length || enc.chance <= 0) return
-  if (!inMap(here(project).map, col, row)) return
-  if (tileAt(here(project).map, col, row) !== TILE_INDEX.tallGrass) return
+  if (terrain !== 'tall-grass' || !enc.foes.length || enc.chance <= 0) return
   if (roll * 100 >= enc.chance) return
-  startWildFight(state, project)
+  startWildFight(state, project, null)
 }
 
 /** The action key inside a fight: play the chosen move, or close a finished one. */

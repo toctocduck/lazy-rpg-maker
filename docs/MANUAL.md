@@ -1543,8 +1543,10 @@ with this program — which a maker may use in their own data or ignore: no
 default encounter ever plays as him. A project carries its own data in
 `combat.gen1` of the project file: `moves`, `fighters` and `encounters`, merged
 over the defaults by key, and `foes`, which names the encounter a character
-fights. The editor does not draw these fields; they are written in the file,
-and a file without them plays the defaults.
+fights. The key `wild` is the one exception to the rule of ids and kinds: it
+names the encounter a wild beast of a table is played as. The editor draws the
+encounter tables and nothing else of this; the rest is written in the file, and a
+file without it plays the defaults.
 
 The keys of `foes` are character ids or character kinds, and both work: the id
 of the card is tried first, so `"foes": { "c04-bris": "f3", "farmer": "f1" }`
@@ -1568,6 +1570,89 @@ that can appear. Stepping onto a tall grass cell rolls the dice, and a wild beas
 that is not on the map fights you. Winning removes nothing from the world, and the
 battle scene plays afterwards. The checks warn when encounters are set but no
 scene has tall grass, or the chosen mechanic cannot play them.
+
+That is the flat rule, and it is what a world written before encounter tables keeps
+playing: one list of kinds, one chance, one level per kind, drawn uniformly. A world
+with a table plays the table instead, on the ground the table names.
+
+#### The table: ten slots, 256 bytes, one rate
+
+A table belongs to one place and one ground: tall grass, the cave floor, the water,
+the sand or the flowers. A table with `"placeId": null` is the one every place
+without a table of its own plays, so a whole game can be ruled with one table and a
+route can have its own.
+
+Each slot is a beast of the fight data (`combat.gen1.fighters`), a band of levels
+and a weight in 256ths. The weights add up to 256, because the game draws one random
+byte and walks the slots with it, exactly as the cartridge did: the first slot takes
+the low bytes, and the last takes the few that are left. The ten shares of a route
+are 51, 51, 39, 25, 25, 25, 13, 13, 11 and 3 — the common beast about one step in
+five, the rarest one in eighty — and a beast written in two slots comes out twice as
+often. The rate is a byte of its own: 25 is about one step in ten, 256 fights on
+every step, 0 keeps that ground quiet on purpose.
+
+```json
+"combat": {
+  "kind": "turn-types",
+  "encounters": {
+    "chance": 0,
+    "foes": [],
+    "tables": [
+      {
+        "placeId": "p2",
+        "terrain": "tall-grass",
+        "rate": 25,
+        "slots": [
+          { "foe": "cinghiale", "minLevel": 2, "maxLevel": 3, "weight": 51 },
+          { "foe": "zanzara",   "minLevel": 2, "maxLevel": 3, "weight": 51 },
+          { "foe": "gallina",   "minLevel": 3, "maxLevel": 4, "weight": 39 },
+          { "foe": "cinghiale", "minLevel": 4, "maxLevel": 5, "weight": 25 },
+          { "foe": "zanzara",   "minLevel": 4, "maxLevel": 5, "weight": 25 },
+          { "foe": "capra",     "minLevel": 4, "maxLevel": 5, "weight": 25 },
+          { "foe": "cinghiale", "minLevel": 6, "maxLevel": 6, "weight": 13 },
+          { "foe": "gallina",   "minLevel": 6, "maxLevel": 6, "weight": 13 },
+          { "foe": "capra",     "minLevel": 6, "maxLevel": 7, "weight": 11 },
+          { "foe": "cinghiale", "minLevel": 8, "maxLevel": 8, "weight": 3 }
+        ]
+      }
+    ]
+  },
+  "gen1": {
+    "fighters": {
+      "cinghiale": { "name": "Cinghiale", "types": ["NORMAL"], "base": [45, 45, 40, 30, 45], "moves": ["TACKLE", "GROWL", "HARDEN"] }
+    }
+  }
+}
+```
+
+The three other beasts of the sample are three more entries of the same shape. The
+`foe` is a fighter id and not a kind: the beast's types, stats and moves are its
+own, and only the slot says when it comes out. A fighter named after a kind of the
+palette (`slime`, `moth`, `lizard`, `fish`, `bird`, `golem`) is drawn as that kind;
+any other name is drawn as the kind the slot carries in `kind`, and as a slime when
+it carries none. A slot naming a fighter the world does not have is skipped, and the
+checks say which one to write.
+
+The player side of a wild fight is the encounter named `wild` in `foes` — who the
+player is and how the beast cycles its moves — and the gentle first encounter when
+the game names none.
+
+The weights of a table written by hand are scaled to 256 in integers, so a maker who
+wrote 10, 10, 10 gets the same proportions without having to add anything up. The
+tables are read in the order of the list, one per place and ground; a duplicate is
+ignored. A step that no table covers falls back to the flat rule of the paragraph
+above, on tall grass alone.
+
+The seed of the wilds lives in the game state and in the save, the way a battle keeps
+its own seed: the same seed gives the same beasts in the same levels, in the same
+order, and the seed the encounter leaves is the seed the battle starts from. A maker
+tests a route by setting that one number.
+
+*Rules → Combat* draws every table of the world as a list: the place and the ground,
+the rate, and the ten slots with their beast, their band and their share of 256. The
+button under the list makes a ten-slot table for the place in hand, in the Gen-1
+shape, and a table can be removed from there. The beasts and the levels are written
+in the project file, which is where the fight data lives anyway.
 
 ### 15.4 A foe is a conversation that starts a fight
 
@@ -1664,8 +1749,25 @@ rule adds four answers:
 - **The trainer sees**: *only where the trainer faces*, or *all around*;
 - **Walls and solid things block the sight**: on by default, so a hedge is a
   hiding place;
-- the beat trainer stays away: once its scene has played, it does not spot the
-  hero again.
+- a beaten trainer stays away: winning its fight takes it off the map for the rest
+  of the game.
+
+That last answer is a memory of the session and not of the save: what the world holds
+is not written into a save file, so a trainer beaten before lunch is back after the
+window is closed for lunch. The way to make a beating stick is the story, and all of
+it exists already:
+
+1. a flag for it, say `beaten-bris`;
+2. a step of kind **Change the story** (`effect`) in the battle scene of that trainer, setting
+   the flag — the battle scene only plays when the fight is won, so the flag means
+   what it says;
+3. the condition of the trainer (its card, *Visible when*) reading that flag: while
+   it is set, the trainer is not in the world. It is not drawn, cannot be talked to,
+   and is not seen — a line of sight walks past what is not there.
+
+One flag and one battle scene per trainer, since the flag is written by the scene.
+A world that wants a single flag for a whole gang gives all of them the same battle
+scene instead, and loses the ability to tell them apart.
 
 It is the only rule of the tab that belongs to no mechanic in particular: it works
 while the fights are played in a scene, and the checks say when it is on in a world

@@ -407,8 +407,73 @@ export function createCombatBeastsProject(): Project {
       // Off by default: the trainer on the route can be given a line of sight
       // in Rules → Combat, when the game wants one.
       sight: { on: false, tiles: 4, fullCircle: false, wallsBlock: true },
-      // Wild beasts in the tall grass of the route: 12% per step.
-      encounters: { chance: 12, foes: ['slime', 'moth', 'bird'] }
+      // Wild beasts in the tall grass of the route: the weighted table below
+      // rules the route's grass, and the flat 12% is what any other patch of
+      // tall grass of the world still rolls.
+      encounters: {
+        chance: 12,
+        foes: ['slime', 'moth', 'bird'],
+        tables: [
+          {
+            placeId: 'p2',
+            terrain: 'tall-grass',
+            // 25 of 256 steps: about one tuft in ten, the rate of a Gen-1 route.
+            rate: 25,
+            // Ten slots whose weights add up to 256: the first three are the
+            // common beasts, the last three the rare ones, and the very last is
+            // one step in eighty. A beast written twice comes out twice as often,
+            // which is how a route of the handhelds was built.
+            slots: [
+              { foe: 'slime', minLevel: 2, maxLevel: 3, weight: 51 },
+              { foe: 'moth', minLevel: 2, maxLevel: 3, weight: 51 },
+              { foe: 'bird', minLevel: 3, maxLevel: 4, weight: 39 },
+              { foe: 'slime', minLevel: 4, maxLevel: 5, weight: 25 },
+              { foe: 'moth', minLevel: 4, maxLevel: 5, weight: 25 },
+              { foe: 'bird', minLevel: 4, maxLevel: 5, weight: 25 },
+              { foe: 'slime', minLevel: 6, maxLevel: 6, weight: 13 },
+              { foe: 'moth', minLevel: 6, maxLevel: 6, weight: 13 },
+              { foe: 'bird', minLevel: 6, maxLevel: 7, weight: 11 },
+              { foe: 'slime', minLevel: 8, maxLevel: 8, weight: 3 }
+            ]
+          }
+        ]
+      },
+      // The beasts of the route are fighters of their own, and every one of them
+      // fights as itself: the wilds answer with the script of `wild`, and a beast
+      // standing in the grass fights the line of its kind.
+      gen1: {
+        fighters: {
+          slime: {
+            name: t('Slime'),
+            types: ['NORMAL'],
+            base: [45, 45, 40, 30, 45],
+            moves: ['TACKLE', 'GROWL', 'HARDEN']
+          },
+          moth: {
+            name: t('Moth'),
+            types: ['GRASS'],
+            base: [40, 35, 35, 55, 50],
+            moves: ['VINEWHIP', 'GROWL', 'SLEEPPOWDER']
+          },
+          bird: {
+            name: t('Bird'),
+            types: ['FLYING'],
+            base: [40, 45, 35, 60, 35],
+            moves: ['TACKLE', 'SANDA', 'GROWL']
+          }
+        },
+        encounters: {
+          'wild-slime': { player: 'hero', playerLevel: 6, enemy: 'slime', enemyLevel: 3, script: [0, 1] },
+          'wild-moth': { player: 'hero', playerLevel: 6, enemy: 'moth', enemyLevel: 4, script: [0, 1] },
+          'wild-bird': { player: 'hero', playerLevel: 6, enemy: 'bird', enemyLevel: 5, script: [0, 1] }
+        },
+        foes: {
+          wild: 'wild-slime',
+          slime: 'wild-slime',
+          moth: 'wild-moth',
+          bird: 'wild-bird'
+        }
+      }
     },
     title: { ...DEFAULT_TITLE, menu: true },
     flags: [

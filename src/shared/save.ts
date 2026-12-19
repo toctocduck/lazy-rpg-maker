@@ -106,6 +106,12 @@ export interface SaveData {
   flags?: Record<string, FlagValue>
   /** The answers that were meant to be taken once, and were. */
   usedChoices?: string[]
+  /**
+   * Where the wild encounters had got to: the seed their generator stands at.
+   * A save written before weighted tables existed has none, and the game draws
+   * a fresh one — which is exactly what a new game does anyway.
+   */
+  wildSeed?: number
 }
 
 /**
@@ -493,7 +499,12 @@ export function readSave(data: unknown): SaveData | null {
         ? { placeId: home.placeId, x: wholeNumber(home.x, 0, 999) ?? 0, y: wholeNumber(home.y, 0, 999) ?? 0 }
         : null,
     placeId: typeof raw.placeId === 'string' && raw.placeId ? raw.placeId : null,
-    heroDoll: raw.heroDoll ? normalizeDoll(raw.heroDoll) : null
+    heroDoll: raw.heroDoll ? normalizeDoll(raw.heroDoll) : null,
+    // A save that never had a seed is not given one: the game keeps the
+    // generator it drew, which is what a save from before the tables means.
+    ...(typeof raw.wildSeed === 'number' && Number.isFinite(raw.wildSeed)
+      ? { wildSeed: wholeNumber(raw.wildSeed, 1, 0xffffffff) ?? 1 }
+      : {})
   }
 }
 
@@ -532,7 +543,8 @@ export function captureSave(state: GameState): SaveData {
     riding: state.riding,
     party: [...state.party],
     flags: { ...state.flags },
-    usedChoices: [...state.usedChoices]
+    usedChoices: [...state.usedChoices],
+    wildSeed: state.wildSeed
   }
 }
 
@@ -705,6 +717,10 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
   // An answer that was taken once stays taken: the choice it belonged to may no
   // longer exist, and that is fine, because nothing asks for it.
   state.usedChoices = [...(data.usedChoices ?? [])].slice(0, 500)
+  // The wilds carry on where they were left: the same seed, the same beasts in
+  // the same order. A save from before the weighted tables has none, and the
+  // generator the new game drew stays.
+  if (typeof data.wildSeed === 'number' && data.wildSeed > 0) state.wildSeed = data.wildSeed
 
   // The hour belongs to the world when the game keeps the time itself. With the
   // clock of the machine, coming back to a save means coming back to now.

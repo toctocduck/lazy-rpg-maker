@@ -1694,7 +1694,18 @@ const rulesHandlers: RulesHandlers = {
     const enc = state.project.combat.encounters
     if (enc.chance === chance && enc.foes.join() === foes.join()) return
     begin(t('Changed a rule'))
-    state.project.combat.encounters = { chance, foes: [...foes] }
+    // The weighted tables are a list of their own: moving the flat rule never
+    // throws them away, or a maker would lose a route by touching a slider.
+    state.project.combat.encounters = { ...enc, chance, foes: [...foes] }
+    state.history.commit(state.project)
+    buildRules(state.project, rulesHandlers)
+    scheduleSave()
+  },
+  setEncounterTables(tables) {
+    const enc = state.project.combat.encounters
+    if (JSON.stringify(enc.tables ?? []) === JSON.stringify(tables)) return
+    begin(t('Changed a rule'))
+    state.project.combat.encounters = tables.length ? { ...enc, tables } : { chance: enc.chance, foes: [...enc.foes] }
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
     scheduleSave()

@@ -126,9 +126,17 @@ import {
   SEASON_NAMES,
   ruleLocks,
   type LockField,
-  type RuleLock
+  type RuleLock,
+  ENCOUNTER_TERRAINS,
+  MAX_ENCOUNTER_SLOTS,
+  gen1Table,
+  terrainName,
+  type EncounterSlot,
+  type EncounterTable,
+  type EncounterTerrain
 } from '../../shared/doc'
 import { portalExitDirection } from '../../shared/doc'
+import { resolveFightData } from '../../shared/fight'
 import { RULE_PRESETS } from '../../shared/presets'
 import { AI_SITES, DEFAULT_AI } from '../../shared/ai'
 import { combatDemo } from './combat-demo'
@@ -2215,6 +2223,7 @@ export interface RulesHandlers {
   setCombat(kind: CombatKind): void
   makeBattleScene(kind: CombatKind): void
   setEncounters(chance: number, foes: CharacterKind[]): void
+  setEncounterTables(tables: EncounterTable[]): void
   setSight(patch: Partial<SightRule>): void
   setTitle<K extends keyof TitleConfig>(key: K, value: TitleConfig[K]): void
   makeOpeningScene(): void
@@ -2320,6 +2329,18 @@ export function issueText(issue: Issue): string {
       )
     case 'encounters-no-grass':
       return t('Wild encounters are on, but no scene has tall grass to hide in.')
+    case 'encounters-no-ground':
+      return t('An encounter table waits for {ground}, and no scene of this world has any.', issue.values)
+    case 'encounters-unknown-place':
+      return t(
+        'An encounter table belongs to the place {name}, which this world does not have.',
+        issue.values
+      )
+    case 'encounters-unknown-fighter':
+      return t(
+        'The beast {name} of an encounter table is not in the fight data, so it is skipped: write it in combat.gen1.fighters.',
+        issue.values
+      )
     case 'sight-not-playable':
       return t(
         'Trainer sightlines are on, but only the turn-based fighting plays them: pick "Turns, types and capture", or turn the sightlines off.'
@@ -2863,8 +2884,8 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     panel.append(make('p', 'muted', t('No battle scene: the fight happens on the map.')))
   }
 
-  // ---- wild encounters in tall grass
-  panel.append(make('h3', '', t('Wild encounters in tall grass')))
+  // ---- wild encounters: the flat rule of an old world, then the weighted tables
+  panel.append(make('h3', '', t('Wild encounters')))
   const enc = project.combat.encounters
   const chance = numberInput(enc.chance, 0, 100)
   chance.addEventListener('change', () =>
@@ -2904,6 +2925,165 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
       )
     )
   )
+
+  // The weighted tables: one ground of one place, ten slots, and the shares are
+  // read in order. A table covers the steps of its own ground; the chance and the
+  // beasts above are what every other step of tall grass still rolls.
+  panel.append(make('h3', '', t('Encounter tables')))
+  const tables = enc.tables ?? []
+  if (tables.length) {
+    const foeRule = project.combat.encounters
+    if (foeRule.chance > 0 && foeRule.foes.length) {
+      panel.append(
+        make(
+          'p',
+          'muted small-text',
+          t('The chance and the beasts above are what a step of tall grass rolls where no table covers it.')
+        )
+      )
+    }
+  }
+  const fightData = resolveFightData(project.combat.gen1)
+  const fighterIds = Object.keys(fightData.fighters)
+  const fighterName = (id: string): string => fightData.fighters[id]?.name ?? id
+  const fighterOptions = (current: string): Array<{ value: string; label: string }> => {
+    const options = fighterIds.map((id) => ({ value: id, label: fighterName(id) }))
+    // A slot written by hand may name a fighter this world does not have: the
+    // select shows it rather than quietly becoming somebody else, and the checks
+    // say what to write.
+    if (current && !fighterIds.includes(current)) options.push({ value: current, label: current })
+    return options
+  }
+  const setTables = (next: EncounterTable[]): void => handlers.setEncounterTables(next)
+  if (!tables.length) {
+    panel.append(
+      make(
+        'p',
+        'muted',
+        t(
+          'No table yet: ten slots, each with a beast and a band of levels, and the weights adding up to 256. A ground with a table rolls the table instead of the chance above.'
+        )
+      )
+    )
+  }
+  const tableList = make('div', 'encounter-tables')
+  tables.forEach((table, index) => {
+    const box = make('div', 'encounter-table')
+    const where = selectOf(
+      [
+        { value: '', label: t('Every place') },
+        ...project.places.map((place) => ({ value: place.id, label: place.name }))
+      ],
+      table.placeId ?? ''
+    )
+    where.dataset.field = 'Encounter table place'
+    where.addEventListener('change', () => {
+      const placeId = where.value || null
+      const next = tables
+        .map((one, i) => (i === index ? { ...one, placeId } : one))
+        .filter((one, i) => i === index || `${one.placeId ?? '*'}:${one.terrain}` !== `${placeId ?? '*'}:${table.terrain}`)
+      setTables(next)
+    })
+    const ground = selectOf(
+      ENCOUNTER_TERRAINS.map((one) => ({ value: one, label: terrainName(one) })),
+      table.terrain
+    )
+    ground.dataset.field = 'Encounter table ground'
+    ground.addEventListener('change', () => {
+      const terrain = ground.value as EncounterTerrain
+      const next = tables
+        .map((one, i) => (i === index ? { ...one, terrain } : one))
+        .filter((one, i) => i === index || `${one.placeId ?? '*'}:${one.terrain}` !== `${table.placeId ?? '*'}:${terrain}`)
+      setTables(next)
+    })
+    const rate = numberInput(table.rate, 0, 256)
+    rate.addEventListener('change', () =>
+      setTables(
+        tables.map((one, i) =>
+          i === index
+            ? { ...one, rate: Math.max(0, Math.min(256, Math.round(Number(rate.value) || 0))) }
+            : one
+        )
+      )
+    )
+    const head = make('div', 'row')
+    head.append(where, ground)
+    box.append(head)
+    box.append(
+      field(t('A fight per step, in 256ths'), rate, 'Encounter rate per step, in 256ths')
+    )
+    const rows = make('ol', 'slot-list')
+    table.slots.forEach((slot, slotIndex) => {
+      const row = make('li', 'slot')
+      const foe = selectOf(fighterOptions(slot.foe), slot.foe)
+      foe.dataset.field = `Slot ${slotIndex + 1} beast`
+      const low = numberInput(slot.minLevel, 1, 100)
+      low.dataset.field = `Slot ${slotIndex + 1} lowest level`
+      const high = numberInput(slot.maxLevel, 1, 100)
+      high.dataset.field = `Slot ${slotIndex + 1} highest level`
+      const edit = (patch: Partial<EncounterSlot>): void => {
+        const slots = table.slots.map((one, i) => (i === slotIndex ? { ...one, ...patch } : one))
+        setTables(tables.map((one, i) => (i === index ? { ...one, slots } : one)))
+      }
+      foe.addEventListener('change', () => edit({ foe: foe.value }))
+      low.addEventListener('change', () => {
+        const minLevel = Math.max(1, Math.min(100, Math.round(Number(low.value) || 1)))
+        edit({ minLevel, maxLevel: Math.max(minLevel, slot.maxLevel) })
+      })
+      high.addEventListener('change', () => {
+        const maxLevel = Math.max(slot.minLevel, Math.min(100, Math.round(Number(high.value) || slot.minLevel)))
+        edit({ maxLevel })
+      })
+      row.append(
+        make('span', 'slot-number', String(slotIndex + 1)),
+        foe,
+        low,
+        high,
+        make('span', 'muted small-text', t('{weight} of 256', { weight: slot.weight }))
+      )
+      rows.append(row)
+    })
+    box.append(rows)
+    box.append(
+      make(
+        'p',
+        'muted small-text',
+        t('The slots are read in order: the same beast in two slots comes out twice as often.')
+      )
+    )
+    const remove = button('ghost small', t('Remove this table'))
+    remove.dataset.act = 'encounter-table-remove'
+    remove.addEventListener('click', () => setTables(tables.filter((_one, i) => i !== index)))
+    box.append(remove)
+    tableList.append(box)
+  })
+  panel.append(tableList)
+  const addTable = button('ghost small', t('Make a ten-slot table for this place'))
+  addTable.dataset.act = 'encounter-table-add'
+  // The grounds of this place that have no table of their own yet.
+  const freeGrounds = ENCOUNTER_TERRAINS.filter(
+    (one) => !tables.some((table) => table.placeId === project.activePlaceId && table.terrain === one)
+  )
+  addTable.addEventListener('click', () => {
+    // The beasts the maker already chose for the grass are the ones the table
+    // starts from, even when the fight data has none of them yet: a slot naming a
+    // beast nobody wrote is skipped by the game and named by the checks, and
+    // writing it is one line of the file. Only a world that chose no beast at all
+    // falls back on the fighters it does have, minus the player and the easter egg.
+    const pool = enc.foes.length ? [...enc.foes] : fighterIds.filter((id) => id !== 'hero' && id !== 'grisbino')
+    if (!freeGrounds.length) return
+    setTables([
+      ...tables,
+      gen1Table({
+        placeId: project.activePlaceId,
+        terrain: freeGrounds[0],
+        foes: (pool.length ? pool : ['stray']).slice(0, MAX_ENCOUNTER_SLOTS)
+      })
+    ])
+  })
+  // A button that can only do nothing says so instead of doing nothing in silence.
+  if (!freeGrounds.length) addTable.disabled = true
+  panel.append(addTable)
 
   // ---- trainers with a line of sight: an optional rule, off by default
   panel.append(make('h3', '', t('Trainers with a line of sight')))

@@ -45,6 +45,23 @@
     <entry key="Theme">Tema</entry>
     <entry key="These belong to the editor, not to the game you are making.">Queste appartengono all’editor, non al gioco che stai facendo.</entry>
     <entry key="Undo (Ctrl+Z)">Annulla (Ctrl+Z)</entry>
+    <!-- The wilds: the tables of the encounters, with the beasts they name. -->
+    <entry key="A fight per step, in 256ths">Una lotta per passo, in 256esimi</entry>
+    <entry key="An encounter table belongs to the place {name}, which this world does not have.">Una tabella di incontri appartiene al luogo {name}, che questo mondo non ha.</entry>
+    <entry key="An encounter table waits for {ground}, and no scene of this world has any.">Una tabella di incontri aspetta {ground}, e nessuna scena di questo mondo ne ha.</entry>
+    <entry key="Bird">Uccello</entry>
+    <entry key="Encounter tables">Tabelle degli incontri</entry>
+    <entry key="Every place">Ogni luogo</entry>
+    <entry key="Make a ten-slot table for this place">Crea una tabella da dieci caselle per questo luogo</entry>
+    <entry key="Moth">Falena</entry>
+    <entry key="No table yet: ten slots, each with a beast and a band of levels, and the weights adding up to 256. A ground with a table rolls the table instead of the chance above.">Ancora nessuna tabella: dieci caselle, ognuna con una bestia e una fascia di livelli, e i pesi che sommano a 256. Un terreno con una tabella tira la tabella invece della probabilità qui sopra.</entry>
+    <entry key="Remove this table">Togli questa tabella</entry>
+    <entry key="Slime">Melma</entry>
+    <entry key="The chance and the beasts above are what a step of tall grass rolls where no table covers it.">La probabilità e le bestie qui sopra sono ciò che tira un passo nell’erba alta dove nessuna tabella lo copre.</entry>
+    <entry key="The beast {name} of an encounter table is not in the fight data, so it is skipped: write it in combat.gen1.fighters.">La bestia {name} di una tabella di incontri non è nei dati della lotta, quindi viene saltata: scrivila in combat.gen1.fighters.</entry>
+    <entry key="The slots are read in order: the same beast in two slots comes out twice as often.">Le caselle si leggono in ordine: la stessa bestia in due caselle esce il doppio delle volte.</entry>
+    <entry key="Wild encounters">Incontri selvatici</entry>
+    <entry key="{weight} of 256">{weight} di 256</entry>
     <!-- The names of the grounds, as the palette shows them. -->
     <entry key="Asphalt">Asfalto</entry>
     <entry key="Bed">Letto</entry>
@@ -53,6 +70,7 @@
     <entry key="Brown rock">Roccia marrone</entry>
     <entry key="Bush">Cespuglio</entry>
     <entry key="Carpet">Tappeto</entry>
+    <entry key="Cave floor">Fondo di grotta</entry>
     <entry key="Chair">Sedia</entry>
     <entry key="Cliff face">Parete di roccia</entry>
     <entry key="Cliff with bones">Roccia con ossa</entry>
@@ -135,6 +153,7 @@
     <entry key="It is not very effective…">Non è molto efficace…</entry>
     <entry key="It is still growing.">Sta ancora crescendo.</entry>
     <entry key="It is super effective!">È super efficace!</entry>
+    <entry key="It does not open.">Non si apre.</entry>
     <entry key="It needs water, and you have no can.">Ha bisogno d’acqua, e non hai l’annaffiatoio.</entry>
     <entry key="Its colour">Il suo colore</entry>
     <entry key="J: close">J: chiudi</entry>

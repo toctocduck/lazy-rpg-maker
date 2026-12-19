@@ -34,7 +34,16 @@ describe('Combat Beasts template', () => {
     const project = world()
     expect(project.name).toBe('Combat Beasts')
     expect(project.combat.kind).toBe('turn-types')
-    expect(project.combat.encounters).toEqual({ chance: 12, foes: ['slime', 'moth', 'bird'] })
+    const encounters = project.combat.encounters
+    expect(encounters.chance).toBe(12)
+    expect(encounters.foes).toEqual(['slime', 'moth', 'bird'])
+    // The route's tall grass is ruled by a ten-slot table of its own.
+    expect(encounters.tables).toHaveLength(1)
+    const table = encounters.tables?.[0]
+    expect(table?.placeId).toBe('p2')
+    expect(table?.terrain).toBe('tall-grass')
+    expect(table?.slots).toHaveLength(10)
+    expect(table?.slots.reduce((sum, slot) => sum + slot.weight, 0)).toBe(256)
     expect(project.rules.health).toBe('hearts')
     expect(project.places.map((place) => place.name)).toEqual(['The town', 'The route', 'The lab'])
     // The lab is a sub-scene of the town: its code nests under the town's.

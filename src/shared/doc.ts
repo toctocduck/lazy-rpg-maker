@@ -6,7 +6,7 @@ import { canWearDoll, DOLL_BODIES, normalizeDoll, type Doll, type DollBody } fro
 import { FINISHES, type FinishId } from './look'
 import { t } from './i18n'
 import { cloneSong, normalizeMusic, type MusicConfig } from './music'
-import { normalizeGen1Config, type Gen1Config } from './fight'
+import { normalizeGen1Config, resolveFightData, type Gen1Config } from './fight'
 
 /** Side of one tile, in pixels. 16 is the size the art was drawn for. */
 export const TILE_SIZE = 16
@@ -1751,16 +1751,108 @@ export const RETIRED_COMBAT: Record<string, CombatKind> = {
 export const COMBAT_KINDS = Object.keys(COMBAT_SYSTEMS) as CombatKind[]
 
 /**
- * Wild encounters in tall grass: a chance per step (in percent) and the kinds
- * of beast that can appear. Only the turn-based mechanic plays them; the other
- * mechanics are described, and the checks say so.
+ * The grounds a beast can step out of, by the name of the table that rules
+ * them. The list is short and closed on purpose: a ground a beast cannot hide
+ * in is a ground with no table, not a table that never fires. The tiles of each
+ * one are `TERRAIN_TILES`, further down beside TILE_INDEX.
+ */
+export type EncounterTerrain = 'tall-grass' | 'cave' | 'water' | 'sand' | 'flowers'
+
+export const ENCOUNTER_TERRAINS: EncounterTerrain[] = [
+  'tall-grass',
+  'cave',
+  'water',
+  'sand',
+  'flowers'
+]
+
+/**
+ * One slot of a table: the beast, the levels it comes out at, and its share of
+ * the 256ths. The share is a weight and not a percentage, because that is what
+ * the cartridge compared a random byte against: the running total of the slots,
+ * one after the other, until the byte was spent (§6, the wild encounter).
+ */
+export interface EncounterSlot {
+  /**
+   * A fighter of the fight data — `combat.gen1.fighters`, or one of the
+   * program defaults — by id. The beast's types, stats and moves are its own;
+   * the slot only says when it comes out.
+   */
+  foe: string
+  /**
+   * The body it is drawn as, when the fighter is not named after a kind of
+   * thing. A fighter called `slime` is drawn as a slime; one called `grisbino`
+   * is drawn as whatever this says, and as a slime when it says nothing.
+   */
+  kind?: CharacterKind
+  /** The lowest level it comes out at, 1 to 100. */
+  minLevel: number
+  /** The highest level it comes out at, never under `minLevel`. */
+  maxLevel: number
+  /** Its share of the table, in 256ths; the slots of a table add up to 256. */
+  weight: number
+}
+
+/**
+ * The wild encounters of one ground in one place: a rate per step and an
+ * ordered list of slots. A table with a `placeId` belongs to that place; a table
+ * with none is the one every place without a table of its own plays.
+ *
+ * It is the shape of the first generation: ten slots, the low bytes of one random
+ * byte landing on the first and the last taking the few that are left, and the
+ * rate a byte of its own (25/256 is about one step in ten). A step that no table
+ * covers falls back to the old flat `chance` and `foes`, so a world written
+ * before tables existed keeps playing exactly as it did.
+ */
+export interface EncounterTable {
+  /** The place it belongs to, by id, or null for every place that has none. */
+  placeId: string | null
+  terrain: EncounterTerrain
+  /** The chance per step on that ground, in 256ths. 0: this ground is quiet. */
+  rate: number
+  /** Up to ten slots, in the order the byte walks them. */
+  slots: EncounterSlot[]
+}
+
+/**
+ * Wild encounters: a chance per step (in percent) and the kinds of beast that
+ * can appear — the flat rule of a world written before tables — or, in
+ * `tables`, the weighted tables of each ground. Only the turn-based mechanic
+ * plays them; the other mechanics are described, and the checks say so.
  */
 export interface EncounterRule {
-  /** Percent chance per step onto tall grass, 0 to 100. */
+  /** Percent chance per step onto tall grass, 0 to 100. The flat rule. */
   chance: number
-  /** The kinds of beast that can appear, from FOE_KINDS. */
+  /** The kinds of beast that can appear, from FOE_KINDS. The flat rule. */
   foes: CharacterKind[]
+  /**
+   * The weighted tables, one per place and ground. Absent — or empty — means
+   * the flat rule above is the whole rule, which is what every world written
+   * before this feature is.
+   */
+  tables?: EncounterTable[]
 }
+
+/**
+ * The ten shares of a Gen-1 table, in 256ths: 51, 51, 39, 25, 25, 25, 13, 13,
+ * 11 and 3. They add up to 256, so the tenth slot is about one step in eighty
+ * and the first about one in five. It is the ordinary table of a route, and the
+ * one a maker starts from.
+ */
+export const GEN1_SLOT_WEIGHTS = [51, 51, 39, 25, 25, 25, 13, 13, 11, 3] as const
+
+/** The rate of a Gen-1 patch of grass, in 256ths of a step: about one in ten. */
+export const GEN1_GRASS_RATE = 25
+
+/** A table holds ten slots at most: the ten shares of the first generation. */
+export const MAX_ENCOUNTER_SLOTS = 10
+
+/**
+ * How many tables a world can keep: one for each ground of five places, and the
+ * ones with no place of their own. A list longer than this is a file that was
+ * written by a script, not by a maker, and the first ones are the ones meant.
+ */
+export const MAX_ENCOUNTER_TABLES = 32
 
 /** The creatures of the palette: the ones that can be met in the grass. */
 export const FOE_KINDS: CharacterKind[] = ['slime', 'moth', 'lizard', 'fish', 'bird', 'golem']
@@ -3567,6 +3659,7 @@ export const TILE_INDEX = {
   grass: 0,
   tallGrass: 1,
   path: 2,
+  sand: 3,
   water: 4,
   stone: 5,
   wall: 6,
@@ -3607,6 +3700,157 @@ export const TILE_INDEX = {
   hedge: 40,
   fence: 41
 } as const
+
+/**
+ * The tiles of each ground a table can rule. Tall grass and flowers are lawn, a
+ * cave is the stone floor of one, the sand is the beach and the water is what a
+ * swimmer or a boat is on. The rest of the palette is pavement, a roof or a wall:
+ * nobody meets a beast on the kitchen tiles.
+ */
+export const TERRAIN_TILES: Record<EncounterTerrain, number[]> = {
+  'tall-grass': [TILE_INDEX.tallGrass],
+  cave: [TILE_INDEX.stone],
+  water: [TILE_INDEX.water],
+  sand: [TILE_INDEX.sand],
+  flowers: [TILE_INDEX.flowers]
+}
+
+/** The ground a tile is, when a beast can step out of it, and null otherwise. */
+export function terrainOfTile(tile: number): EncounterTerrain | null {
+  for (const terrain of ENCOUNTER_TERRAINS) {
+    if (TERRAIN_TILES[terrain].includes(tile)) return terrain
+  }
+  return null
+}
+
+/** Does any place of the world have a cell of this ground painted at all? */
+export function hasTerrain(project: Project, terrain: EncounterTerrain): boolean {
+  const tiles = TERRAIN_TILES[terrain] ?? []
+  return project.places.some((place) => place.map.ground.some((tile) => tiles.includes(tile)))
+}
+
+/** The name of a ground, as a maker reads it: the ground itself, in words. */
+export function terrainName(terrain: EncounterTerrain): string {
+  if (terrain === 'tall-grass') return t('Tall grass')
+  if (terrain === 'cave') return t('Cave floor')
+  if (terrain === 'water') return t('Water')
+  if (terrain === 'sand') return t('Sand')
+  return t('Flowers')
+}
+
+/**
+ * The table that rules a step: the one of this place and ground, then the one
+ * that names no place, and nothing when neither exists. The same order the
+ * encounter of a foe is resolved in, one card before its kind.
+ */
+export function encounterTableFor(
+  project: Project,
+  placeId: string,
+  terrain: EncounterTerrain
+): EncounterTable | null {
+  const tables = project.combat.encounters.tables ?? []
+  return (
+    tables.find((table) => table.placeId === placeId && table.terrain === terrain) ??
+    tables.find((table) => table.placeId === null && table.terrain === terrain) ??
+    null
+  )
+}
+
+/**
+ * The slot a random byte lands in: the bytes of the table are its weights, in
+ * order, and the byte walks them until it is spent. Only the slots `keep` allows
+ * are counted, so a table that names a fighter the world does not have still
+ * draws from the beasts it does have. Returns null when nothing is left.
+ *
+ * With weights that add up to 256 — which is what the document holds — the walk
+ * is the cartridge's own, byte for byte. A hand-written total that is not 256
+ * is scaled first, so the shape survives a maker who cannot add.
+ */
+export function slotOfTable(
+  table: EncounterTable,
+  byte: number,
+  keep: (slot: EncounterSlot) => boolean = () => true
+): EncounterSlot | null {
+  const slots = table.slots.filter((slot) => slot.weight > 0 && keep(slot))
+  const total = slots.reduce((sum, slot) => sum + slot.weight, 0)
+  if (!total) return null
+  const at = Math.floor(((Math.abs(Math.round(byte)) % 256) * total) / 256)
+  let running = 0
+  for (const slot of slots) {
+    running += slot.weight
+    if (at < running) return slot
+  }
+  return slots[slots.length - 1]
+}
+
+/** The level a beast of this slot comes out at: the band, walked by a byte. */
+export function levelOfSlot(slot: EncounterSlot, byte: number): number {
+  const low = Math.min(slot.minLevel, slot.maxLevel)
+  const high = Math.max(slot.minLevel, slot.maxLevel)
+  return low + (Math.abs(Math.round(byte)) % (high - low + 1))
+}
+
+/**
+ * Scales weights to 256ths by the largest remainder, so the shares keep their
+ * proportions and the sum is exactly 256. Ties go to the earlier slot: the same
+ * weights always give the same table, which is what a saved world needs.
+ */
+export function shareTo256(weights: number[]): number[] {
+  const clean = weights.map((weight) => (isFinite(weight) && weight > 0 ? weight : 0))
+  const total = clean.reduce((sum, weight) => sum + weight, 0)
+  if (!total) return clean.map(() => 0)
+  if (total === 256) return clean
+  const exact = clean.map((weight) => (weight * 256) / total)
+  const shares = exact.map((value) => Math.floor(value))
+  let left = 256 - shares.reduce((sum, value) => sum + value, 0)
+  // The units left over go to the largest fractions, one each, in order.
+  const order = exact
+    .map((value, index) => ({ index, rest: value - Math.floor(value) }))
+    .sort((a, b) => b.rest - a.rest || a.index - b.index)
+  for (const entry of order) {
+    if (left <= 0) break
+    if (clean[entry.index] <= 0) continue
+    shares[entry.index] += 1
+    left -= 1
+  }
+  return shares
+}
+
+/**
+ * A table in the Gen-1 shape, for a maker who does not want to write ten slots
+ * by hand: the ten shares of GEN1_SLOT_WEIGHTS, the beasts given in turn, and
+ * the same level band for all of them. The editor's button makes one of these,
+ * and the Combat Beasts template is built with it before its bands are written.
+ */
+export function gen1Table(options: {
+  placeId: string | null
+  terrain: EncounterTerrain
+  foes: string[]
+  minLevel?: number
+  maxLevel?: number
+  rate?: number
+}): EncounterTable {
+  const foes = options.foes.filter((foe) => typeof foe === 'string' && foe)
+  const minLevel = Math.max(1, Math.min(100, Math.round(options.minLevel ?? 2)))
+  const maxLevel = Math.max(minLevel, Math.min(100, Math.round(options.maxLevel ?? 5)))
+  const slots: EncounterSlot[] = []
+  if (foes.length) {
+    GEN1_SLOT_WEIGHTS.forEach((weight, index) => {
+      slots.push({
+        foe: foes[index % foes.length],
+        minLevel,
+        maxLevel,
+        weight
+      })
+    })
+  }
+  return {
+    placeId: options.placeId,
+    terrain: options.terrain,
+    rate: Math.max(0, Math.min(256, Math.round(options.rate ?? GEN1_GRASS_RATE))),
+    slots
+  }
+}
 
 /**
  * The inside of a place that is also a way in — a ship's deck — as a scene of its
@@ -4172,6 +4416,9 @@ export type IssueKey =
   | 'combat-without-hearts'
   | 'encounters-not-playable'
   | 'encounters-no-grass'
+  | 'encounters-no-ground'
+  | 'encounters-unknown-place'
+  | 'encounters-unknown-fighter'
   | 'sight-not-playable'
   | 'sight-no-trainers'
   | 'battle-without-fighters'
@@ -4795,7 +5042,8 @@ export function checkProject(project: Project): Issue[] {
     issues.push({ level: 'error', key: 'calm-no-farm', values: { name: system.name } })
   }
   const enc = project.combat.encounters
-  if (enc.foes.length && project.combat.kind !== 'turn-types') {
+  const tables = enc.tables ?? []
+  if ((enc.foes.length || tables.length) && project.combat.kind !== 'turn-types') {
     // Only the turn-based mechanic plays wild encounters today.
     issues.push({ level: 'info', key: 'encounters-not-playable', values: {} })
   }
@@ -4805,6 +5053,23 @@ export function checkProject(project: Project): Issue[] {
     !project.places.some((place) => place.map.ground.includes(TILE_INDEX.tallGrass))
   ) {
     issues.push({ level: 'info', key: 'encounters-no-grass', values: {} })
+  }
+  // A table says what ground it rules, so the check walks each one: a table on
+  // sand in a world with no beach is a table that can never fire. The same for
+  // the beasts of the fight data: a slot naming a fighter nobody wrote is a
+  // promise the fight cannot keep, and the game skips it.
+  const knownFighters = resolveFightData(project.combat.gen1).fighters
+  for (const table of tables) {
+    if (!hasTerrain(project, table.terrain)) {
+      issues.push({ level: 'info', key: 'encounters-no-ground', values: { ground: terrainName(table.terrain) } })
+    }
+    if (table.placeId && !project.places.some((place) => place.id === table.placeId)) {
+      issues.push({ level: 'info', key: 'encounters-unknown-place', values: { name: table.placeId } })
+    }
+    const missing = table.slots.find((slot) => !knownFighters[slot.foe])
+    if (missing) {
+      issues.push({ level: 'info', key: 'encounters-unknown-fighter', values: { name: missing.foe } })
+    }
   }
   const sight = project.combat.sight
   if (sight.on) {
@@ -5159,6 +5424,12 @@ export function nameOf(project: Project, character: Character): string {
 // A project file can come from an older version, from a half-written backup, or
 // from someone editing it by hand. Nothing here throws: we keep what we can read
 // and fill the rest with sensible values.
+
+function objectOf(input: unknown): Record<string, unknown> | null {
+  return input && typeof input === 'object' && !Array.isArray(input)
+    ? (input as Record<string, unknown>)
+    : null
+}
 
 function wholeNumber(value: unknown, fallback: number, min: number, max: number): number {
   const n = typeof value === 'number' ? Math.round(value) : Number.NaN
@@ -6570,10 +6841,81 @@ function normalizeCombat(data: unknown): CombatConfig {
       wallsBlock: sight.wallsBlock !== false
     }
   }
+  // The weighted tables ride beside the flat rule, and are only written down
+  // when the file had some: a world written before them keeps exactly the two
+  // fields it had, so nothing about it moves.
+  const tables = normalizeEncounterTables(enc.tables)
+  if (tables.length) combat.encounters.tables = tables
   // The Gen-1 battle data rides in the same document, validated piece by piece.
   const gen1 = normalizeGen1Config((raw as { gen1?: unknown }).gen1)
   if (gen1) combat.gen1 = gen1
   return combat
+}
+
+/**
+ * Reads the encounter tables of a project, dropping what cannot be played: a
+ * ground nobody wrote, a bestiary slot with no fighter, a band upside down. The
+ * weights are made to add up to 256 in integers, which is what the walk of a
+ * random byte expects; a table left with no slots is dropped, because it can
+ * only lie — it would claim a ground with no beast in it.
+ */
+function normalizeEncounterTables(input: unknown): EncounterTable[] {
+  if (!Array.isArray(input)) return []
+  const tables: EncounterTable[] = []
+  const seen = new Set<string>()
+  for (const value of input) {
+    const one = objectOf(value)
+    if (!one) continue
+    const terrain =
+      typeof one.terrain === 'string' && (ENCOUNTER_TERRAINS as string[]).includes(one.terrain)
+        ? (one.terrain as EncounterTerrain)
+        : null
+    if (!terrain) continue
+    const placeId =
+      typeof one.placeId === 'string' && one.placeId.trim()
+        ? one.placeId.trim().slice(0, 64)
+        : null
+    // One table per place and ground: the first written is the one played.
+    const key = `${placeId ?? '*'}:${terrain}`
+    if (seen.has(key)) continue
+    const slots: EncounterSlot[] = []
+    if (Array.isArray(one.slots)) {
+      for (const entry of one.slots) {
+        const slot = objectOf(entry)
+        if (!slot || typeof slot.foe !== 'string' || !slot.foe.trim()) continue
+        // A band written upside down is the same band: the low end is the low end.
+        const low = wholeNumber(slot.minLevel, 2, 1, 100)
+        const high = wholeNumber(slot.maxLevel, low, 1, 100)
+        const minLevel = Math.min(low, high)
+        const maxLevel = Math.max(low, high)
+        const weight = wholeNumber(slot.weight, 0, 0, 256)
+        if (weight <= 0) continue
+        const beast: EncounterSlot = { foe: slot.foe.trim().slice(0, 40), minLevel, maxLevel, weight }
+        if (
+          typeof slot.kind === 'string' &&
+          (FOE_KINDS as string[]).includes(slot.kind)
+        ) {
+          beast.kind = slot.kind as CharacterKind
+        }
+        slots.push(beast)
+        if (slots.length >= MAX_ENCOUNTER_SLOTS) break
+      }
+    }
+    if (!slots.length) continue
+    const shares = shareTo256(slots.map((slot) => slot.weight))
+    slots.forEach((slot, index) => {
+      slot.weight = shares[index]
+    })
+    tables.push({
+      placeId,
+      terrain,
+      rate: wholeNumber(one.rate, GEN1_GRASS_RATE, 0, 256),
+      slots
+    })
+    seen.add(key)
+    if (tables.length >= MAX_ENCOUNTER_TABLES) break
+  }
+  return tables
 }
 
 function normalizeCoins(data: unknown): Coins {

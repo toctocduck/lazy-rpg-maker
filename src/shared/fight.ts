@@ -252,7 +252,10 @@ export interface Gen1Config {
    * kinds, and both stay valid: the id of the card is tried first, so
    * `foes["c04-bris"]` wins over `foes["farmer"]`, and the kind is the fallback
    * for every card of that kind without a line of its own. A game scales
-   * chapter by chapter by naming the ids of one chapter's foes.
+   * chapter by chapter by naming the ids of one chapter's foes. The key `wild`
+   * is not a card and not a kind: it names the encounter a beast of an encounter
+   * table is played as — who the player is, at what level, and how the beast
+   * cycles its moves (see EncounterTable in doc.ts).
    */
   foes?: Record<string, string>
 }
