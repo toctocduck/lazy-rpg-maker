@@ -903,10 +903,11 @@ cannot end up in every autosave.
 ## 10. Quests
 
 *Quests* lists the errands of the world with their three speeches, editable in
-place. A world holds a hundred of them, a hundred and twenty conversations, two
-hundred scenes, sixty-four flags, forty plots and a hundred and twenty pictures:
-numbers chosen for a story of a hundred and forty-nine chapters, not for a meadow
-with three errands. A file that asks for more keeps the first of each and lets the
+place. A world holds two hundred of them, two hundred and forty conversations,
+four hundred scenes, a hundred and twenty-eight flags, sixty-four plots and two
+hundred and forty pictures: numbers chosen for a story told one chapter at a time
+— a hundred and forty-nine chapters, each its own scene — not for a meadow with
+three errands. A file that asks for more keeps the first of each and lets the
 rest go, as it always did. A new one is made in two ways, and both of them end with the same errand.
 
 **In one line.** The top of the tab is a list and a field that together read one

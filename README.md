@@ -241,6 +241,10 @@ question: does a person who has never read anything get there on their own?
       written in the text is kept as a break. `titleBlock` in `shared/render.ts`,
       manual 17.1, and `test/title-wrap.test.ts`.
 
+- [x] A world holds a chapter at a time: four hundred scenes, two hundred errands,
+      two hundred and forty conversations and pictures, a hundred and twenty-eight
+      flags, sixty-four plots. A story of a hundred and forty-nine chapters told
+      **one chapter per scene** needs every one of them.
 - [x] A world holds the size of a long game: a hundred errands, a hundred and
       twenty conversations and pictures, two hundred scenes, sixty-four flags and
       forty plots. The numbers were the size of a meadow with three errands, which

@@ -66,19 +66,20 @@ describe('how much a world can hold', () => {
 
   function bigEnough(): boolean {
     return (
-      MAX_QUESTS >= 60 &&
-      MAX_SCENES >= 120 &&
-      MAX_CONVERSATIONS >= 80 &&
-      MAX_PICTURES >= 80 &&
+      // Un capitolo per scena: centoquarantanove, più i finali e l'apertura.
+      MAX_QUESTS >= 149 &&
+      MAX_SCENES >= 160 &&
+      MAX_CONVERSATIONS >= 120 &&
+      MAX_PICTURES >= 149 &&
       MAX_CHAINS >= 24
     )
   }
 
-  it('keeps forty flags, forty errands and twenty plots', () => {
-    const project = worldWith({ flags: 40, quests: 40, chains: 20 })
-    expect(project.flags.length).toBe(40)
-    expect(project.quests.length).toBe(40)
-    expect(project.chains.length).toBe(20)
+  it('keeps a hundred and fifty errands and a hundred flags', () => {
+    const project = worldWith({ flags: 100, quests: 150, chains: 50 })
+    expect(project.flags.length).toBe(100)
+    expect(project.quests.length).toBe(150)
+    expect(project.chains.length).toBe(50)
   })
 
   it('still refuses a file that asks for more than it can keep', () => {
