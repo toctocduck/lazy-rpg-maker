@@ -13,7 +13,9 @@ import {
   type Project,
   type QuestState,
   MAX_ENERGY,
-  farmOf
+  farmOf,
+  findHero,
+  heroOfWorld
 } from './doc'
 import { normalizeDoll, type Doll } from './doll'
 import type { FlagValue } from './doc'
@@ -33,6 +35,12 @@ export interface SaveData {
   /** When it was written, in milliseconds. Kept for the day a menu shows it. */
   at: number
   hero: SavedPlace
+  /**
+   * Who the player walks as, when a scene made them somebody else. Absent, or
+   * null, is the hero the world drew: which is what every older save means, and
+   * what a save written before a chapter changed the body has to keep meaning.
+   */
+  heroId?: string | null
   /** The place the hero was in, when the world has more than one. */
   placeId?: string | null
   /** Where a death sends the hero back to. */
@@ -422,6 +430,7 @@ export function readSave(data: unknown): SaveData | null {
     at: typeof raw.at === 'number' && Number.isFinite(raw.at) ? raw.at : 0,
     hero,
     start,
+    heroId: typeof raw.heroId === 'string' && raw.heroId ? raw.heroId : null,
     hp: wholeNumber(raw.hp, 0, 99) ?? 0,
     bag,
     purse,
@@ -458,6 +467,7 @@ export function captureSave(state: GameState): SaveData {
       direction: state.hero.direction
     },
     placeId: state.placeId,
+    heroId: state.heroId,
     start: { ...state.start },
     hp: state.hp,
     bag: state.bag.map((entry) => ({ ...entry })),
@@ -522,6 +532,16 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
   // The hero the player made comes back with the game, and a save written
   // before there was such a thing simply brings the world's hero back.
   state.heroDoll = data.heroDoll ? normalizeDoll(data.heroDoll) : null
+
+  // Who the player walks as comes back with the game, because a chapter that
+  // changed the body is not undone by closing the window. A save that names
+  // nobody, or names somebody this world no longer has, is the hero the world
+  // drew: the body that walks is never a ghost.
+  const everybody = project.places.flatMap((place) => place.characters)
+  state.heroId =
+    data.heroId && everybody.some((who) => who.id === data.heroId)
+      ? data.heroId
+      : (findHero(project) ?? heroOfWorld(project))?.id ?? state.heroId
 
   const x = clamp(data.hero.x, 0.5, here(project).map.cols - 0.5)
   const y = clamp(data.hero.y, 0.5, here(project).map.rows - 0.5)

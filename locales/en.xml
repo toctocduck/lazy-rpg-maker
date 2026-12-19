@@ -442,6 +442,7 @@
     <entry key="Fresh from the field." where="shared/template-cozy-farm.ts"></entry>
     <entry key="Friends" where="the window of the workshop"></entry>
     <entry key="From left to right" where="the window of the workshop"></entry>
+    <entry key="From this step on the player walks as that person, with their name and their drawing. Somebody who is not in this scene changes nothing." where="the window of the workshop"></entry>
     <entry key="From {col},{row} of {scene}" where="the window of the workshop"></entry>
     <entry key="From {from} to {to}." where="the window of the workshop"></entry>
     <entry key="Game Boy" where="shared/prefs.ts"></entry>
@@ -849,6 +850,7 @@
     <entry key="Platform" where="the window of the workshop"></entry>
     <entry key="Play" where="main/index.ts"></entry>
     <entry key="Play (F5)" where="the page of the window"></entry>
+    <entry key="Play as" where="the window of the workshop"></entry>
     <entry key="Play from here" where="the window of the workshop"></entry>
     <entry key="Play now" where="main/index.ts"></entry>
     <entry key="Plays a scene" where="the window of the workshop"></entry>

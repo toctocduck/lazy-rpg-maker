@@ -669,6 +669,36 @@ function feetOf(project: Project, character: Character) {
 }
 
 /**
+ * Makes somebody standing in the place the body the player walks around as.
+ *
+ * The player takes the body where it stands, so the cell and the facing are the
+ * card's. Everything else follows the card by itself: the hero is drawn from the
+ * card its id names — its doll, its sheet — and its feet are the sheet's feet
+ * when another body is looking for a way past. A ride is dropped, because a
+ * saddle is not a body: the mount stays where it was.
+ */
+function becomeHero(state: GameState, project: Project, who: Character): void {
+  state.heroId = who.id
+  state.hero.x = who.x + 0.5
+  state.hero.y = who.y + FEET_IN_CELL
+  state.hero.direction = who.direction
+  state.hero.steps = 0
+  state.riding = null
+  state.swimming = false
+  state.wet = 0
+  const col = Math.floor(state.hero.x)
+  const row = Math.floor(state.hero.y)
+  state.lastCell = `${col},${row}`
+  // Arriving on a door is not walking into it: the new body leaves the portal
+  // alone until the player steps off it and back on.
+  state.ignorePortal = portalAt(project, col, row) !== null
+  // Where a drowning puts the body back is the dry cell it is standing on now.
+  if (!isWaterAt(project, col, row)) {
+    state.safe = { x: state.hero.x, y: state.hero.y, direction: state.hero.direction }
+  }
+}
+
+/**
  * Can the hero's feet stand here?
  *
  * The answer is pixel work, not a per-tile flag: the feet box is laid over the
@@ -2026,6 +2056,12 @@ function beginStep(state: GameState, project: Project, index: number): void {
   } else if (step.kind === 'face') {
     const who = characterById(project, step.characterId)
     if (who) actorView(state, who.id).direction = step.direction
+  } else if (step.kind === 'play-as') {
+    // From this step on the player is somebody else, and the scene carries on as
+    // them. A body this place does not have is no body and no error: the step
+    // falls through in silence, and the game is still a game.
+    const who = characterById(project, step.characterId)
+    if (who) becomeHero(state, project, who)
   } else if (step.kind === 'fight') {
     // The script gives the picture to the battle and waits. A foe who cannot
     // fight — no battle scene, or a style the game does not play — leaves the

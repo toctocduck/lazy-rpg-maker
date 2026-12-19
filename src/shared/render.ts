@@ -871,6 +871,20 @@ function heroOpacity(state: GameState): number {
   return Math.floor(state.clock * 14) % 2 === 0 ? 0.35 : 1
 }
 
+/**
+ * The card a body is drawn from.
+ *
+ * The hero the player made wins over the drawing and the sheet of the world:
+ * they asked to be that person. A scene that made the player somebody else wins
+ * over both — the face of the maker's hero is not the face of the body a chapter
+ * put them in — so the recipe is worn by the hero's own card and by nothing else.
+ */
+export function lookOf(character: Character, state: GameState, isHero: boolean): Character {
+  if (!isHero || !state.heroDoll) return character
+  if (character.kind !== 'hero') return character
+  return { ...character, doll: state.heroDoll, sheetId: null }
+}
+
 function drawCharacters(
   ctx: CanvasRenderingContext2D,
   project: Project,
@@ -922,12 +936,8 @@ function drawCharacters(
     const cellX = isHero ? state.hero.x : character.x
     const cellY = isHero ? state.hero.y : character.y
     if (!inMap(here(project).map, Math.floor(cellX), Math.floor(cellY))) continue
-    // The hero the player made wins over the drawing and the sheet of the
-    // world: they asked to be that person.
-    const look =
-      isHero && state.heroDoll
-        ? { ...character, doll: state.heroDoll, sheetId: null }
-        : character
+    // The face the player made, or the body a chapter gave them: the card says.
+    const look = lookOf(character, state, isHero)
     // A creature that has just been struck steps back from the blow: a few
     // pixels along the line it is not looking at.
     const back = foe && foe.shove > 0 ? Math.sin((foe.shove / SHOVE_SECONDS) * Math.PI) * 4 : 0

@@ -2205,6 +2205,13 @@ export type SceneStep =
   | { kind: 'disappear'; characterId: string; effect: ActorEffect; duration: number }
   | { kind: 'move'; characterId: string; col: number; row: number; duration: number }
   | { kind: 'face'; characterId: string; direction: Direction }
+  /**
+   * A change of body: from this step on the player walks as that character,
+   * wearing its name, its doll and its sheet, and standing where its card
+   * stands. It is the way a chapter makes the player somebody else, the way the
+   * games of the trade change the hero between chapters.
+   */
+  | { kind: 'play-as'; characterId: string }
   /** A sign over a head for a moment: "!", "?", a heart, or an ellipsis. */
   | { kind: 'emote'; characterId: string; sign: EmoteSign; duration: number }
   /**
@@ -2234,6 +2241,7 @@ export const STEP_KINDS: SceneStepKind[] = [
   'disappear',
   'move',
   'face',
+  'play-as',
   'emote',
   'fight',
   'wait',
@@ -5409,6 +5417,13 @@ function normalizeSteps(
           direction: isDirection(raw.direction) ? raw.direction : 'down'
         })
         break
+      case 'play-as':
+        // A change of body that names nobody is nothing at all. Whether that
+        // somebody is still in the world is asked once every place has its
+        // people: see `prunePlayAs`, at the end of `normalizeProject`.
+        if (!characterId) continue
+        steps.push({ kind: 'play-as', characterId })
+        break
       case 'fight':
         // A battle against nobody is no battle at all, and the script would wait
         // for it forever.
@@ -5493,6 +5508,25 @@ function normalizeSteps(
     if (steps.length >= MAX_STEPS) break
   }
   return steps
+}
+
+/**
+ * Takes out every change of body that names somebody the world does not have,
+ * groups and all. Nothing else of the scene is touched: a step that names a
+ * stranger is not a reason to refuse a scene, and that person may be added
+ * tomorrow.
+ */
+function prunePlayAs(steps: SceneStep[], people: Set<string>): void {
+  for (let index = steps.length - 1; index >= 0; index--) {
+    const step = steps[index]
+    if (step.kind === 'group') {
+      prunePlayAs(step.steps, people)
+      continue
+    }
+    if (step.kind !== 'play-as') continue
+    if (people.has(step.characterId)) continue
+    steps.splice(index, 1)
+  }
 }
 
 function normalizeScenes(
@@ -6000,6 +6034,14 @@ export function normalizeProject(data: unknown): Project {
       visibleIf: { mode: 'all', tests: [] }
     })
   }
+
+  // A change of body names somebody of the world, and a name that no place has
+  // is a promise the game cannot keep: the step goes, and the rest of the scene
+  // stays. Which place that body has to stand in is the game's business, since
+  // a scene is not tied to one: played where the person is not there, the step
+  // does nothing and says nothing.
+  const bodies = new Set(everybody.map((who) => who.id))
+  for (const scene of scenes) prunePlayAs(scene.steps, bodies)
 
   const name =
     typeof raw.name === 'string' && raw.name.trim()

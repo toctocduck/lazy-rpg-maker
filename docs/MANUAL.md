@@ -812,6 +812,7 @@ order, each with its own length in seconds.
 | **Disappear** | takes it out: fade, slide away, shrink |
 | **Walk to** | walks a character to a cell, and it stays there |
 | **Look** | turns a character towards a direction |
+| **Play as** | makes somebody of the scene the body the player walks as, from this step on |
 | **A sign over the head** | a sign above a character for a moment: surprise, a question, affection, or a silence |
 | **A fight** | a battle against a character of the scene; the script waits, and goes on when it is over |
 | **Wait** | does nothing, for a while |
@@ -831,6 +832,23 @@ script, what happens next is written in the script, and two endings arguing over
 the same picture is one too many. A foe that cannot fight — no battle scene in its
 card, or a world whose style of combat the game does not play — costs the step
 nothing: the scene walks past it, as if it were a wait of no length.
+
+**Play as** changes who the player is. It names somebody standing in the scene,
+and from that step on the player walks as them: the body is taken where it stands,
+with its cell and its facing, and from there the drawing is that body's doll or
+sheet, the name under the box is its name, and the walk obeys the rule written on
+its card — a body of dry land stops at the water even in a world where the hero
+swims. Riding is dropped, because a saddle is not a body: whoever was under the
+player stays where they were. It is the step that lets a chapter hand the player
+another person, the way the games of the trade change the hero between chapters.
+
+The body the player left is still a person of the scene and stays where it stood:
+**Disappear** it if the story says they went, or let it stand there and be somebody
+else. Somebody who is not in the scene changes nothing and says nothing — a script
+is read as it is, never refused — and a name that no scene of the world has is
+dropped from the file when the game is read. The body travels in the save, so a
+chapter is not undone by closing the window, and a save written before this step
+existed brings back the hero the world drew.
 
 A sign over a head is the short way to say what a line would take a paragraph to
 say: **Surprise** (`!`), **A question** (`?`), **Affection** (a heart) and **A

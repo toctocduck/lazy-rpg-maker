@@ -295,6 +295,8 @@ export function stepName(kind: SceneStepKind): string {
       return t('Walk to')
     case 'face':
       return t('Look')
+    case 'play-as':
+      return t('Play as')
     case 'emote':
       return t('A sign over the head')
     case 'fight':
@@ -715,6 +717,8 @@ function summary(project: Project, step: SceneStep): string {
       return `${t('Walk to')}: ${who(step.characterId)} → ${step.col}, ${step.row} · ${step.duration}s`
     case 'face':
       return `${t('Look')}: ${who(step.characterId)} · ${directionName(step.direction)}`
+    case 'play-as':
+      return `${t('Play as')}: ${who(step.characterId)}`
     case 'emote':
       return `${t('A sign over the head')}: ${who(step.characterId)} · ${emoteName(step.sign)} · ${step.duration}s`
     case 'fight':
@@ -809,7 +813,18 @@ function stepEditor(
                                     kind: 'fight',
                                     characterId: here(project).characters[0]?.id ?? ''
                                   }
-                                : { kind: 'wait', duration: 0.5 }
+                                : chosen === 'play-as'
+                                  ? {
+                                      kind: 'play-as',
+                                      // The hero is the body in play already: the
+                                      // step offers the first person who is not
+                                      // them, which is the whole point of it.
+                                      characterId:
+                                        (here(project).characters.find(
+                                          (one) => one.kind !== 'hero'
+                                        ) ?? here(project).characters[0])?.id ?? ''
+                                    }
+                                  : { kind: 'wait', duration: 0.5 }
     change(fallback)
   })
   box.append(field(t('What happens'), kind))
@@ -996,6 +1011,7 @@ function stepEditor(
     step.kind !== 'disappear' &&
     step.kind !== 'move' &&
     step.kind !== 'face' &&
+    step.kind !== 'play-as' &&
     step.kind !== 'emote' &&
     step.kind !== 'fight'
   ) {
@@ -1070,6 +1086,21 @@ function stepEditor(
       change({ ...step, duration: Math.max(0.1, Number(duration.value) || 0.5) })
     )
     box.append(field(t('The sign'), sign), field(t('Seconds'), duration))
+    return box
+  }
+
+  if (step.kind === 'play-as') {
+    // The body is the whole of the step: there is no length and no direction to
+    // ask for. The list above is the people of this scene.
+    box.append(
+      make(
+        'p',
+        'muted',
+        t(
+          'From this step on the player walks as that person, with their name and their drawing. Somebody who is not in this scene changes nothing.'
+        )
+      )
+    )
     return box
   }
 

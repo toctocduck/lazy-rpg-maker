@@ -152,6 +152,19 @@ question: does a person who has never read anything get there on their own?
       first time the hero presses the action key on that character, and after it
       the card's own talk is what the key does; a save remembers the meetings that
       have happened, and forgets the ones of people who no longer have a scene.
+- [x] A `play-as` step: from that step on the player walks as somebody of the
+      scene, the way Max Payne 2 hands the player another body for a chapter. The
+      body is taken where it stands — its cell and its facing — and the drawing,
+      the name and the feet are its own, because the hero is drawn from the card
+      its id names; the walk obeys that card, so a body of dry land stops at the
+      water. A ride is dropped, a saddle being no body. Somebody who is not in the
+      scene changes nothing and says nothing, and a name no scene of the world has
+      is dropped when the file is read. The body travels in the save, so a chapter
+      is not undone by closing the window: `heroId`, in `shared/save.ts`.
+      `test/play-as.test.ts` holds the new body, its walk, the save that carries
+      it, the step that names a stranger, and the old behaviour where no step is
+      there; the step is in the list of a scene with that scene's people to choose
+      from, and it is named there.
 - [x] Five recipes made of steps, two fields each, the rest pre-filled: *Fight*,
       *Encounter*, *Conversation*, *Arrival*, *Gift*. Reachable from a scene, under the
       list of its steps, and from a **Make the fight** button on the character, which
