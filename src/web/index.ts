@@ -9,6 +9,8 @@
 import { normalizeProject, type Project } from '../shared/doc'
 import { fitStage } from '../shared/render'
 import { createOnScreenPad, fingerFirst, touchOnly } from '../shared/pad'
+import { registerLanguage, setLanguage } from '../shared/i18n'
+import { catalogOf, parseLocale } from '../shared/locales'
 import { GameLoop } from './game-loop'
 
 /** The project travels in a JSON block, so the game is one self-contained file. */
@@ -20,6 +22,28 @@ function readProject(): Project | null {
     return normalizeProject(JSON.parse(raw))
   } catch {
     return null
+  }
+}
+
+/**
+ * The language of the game, when the export carried one: the file a translator
+ * wrote travels in a JSON block beside the project, and the game speaks it
+ * without the player opening any preference. A page without the block speaks
+ * English, which is the language the phrases are written in.
+ */
+function speakPageLanguage(): void {
+  const block = document.getElementById('locale')
+  const raw = block?.textContent?.trim()
+  if (!raw) return
+  try {
+    const given = JSON.parse(raw) as { code?: string; name?: string; xml?: string }
+    if (!given.code || !given.xml) return
+    registerLanguage(given.code, given.name ?? given.code, catalogOf(parseLocale(given.xml)))
+    setLanguage(given.code)
+    document.documentElement.lang = given.code
+  } catch {
+    // A broken language block is a game that speaks English, not a game that
+    // does not open.
   }
 }
 
@@ -36,6 +60,10 @@ function start(): void {
     document.body.textContent = 'This game file is broken: the project data is missing.'
     return
   }
+
+  // The language is chosen before the first frame is drawn, so no phrase is
+  // ever shown in the wrong tongue.
+  speakPageLanguage()
 
   // A phone has no arrow keys: the pad on the glass turns a finger into the
   // keys the engine already listens for.

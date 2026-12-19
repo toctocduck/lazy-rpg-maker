@@ -271,6 +271,7 @@ describe('the fight of the sliding mark', () => {
       foeId: 'f1',
       sceneId: null,
       foeName: 'Mage',
+      heroName: 'Hero',
       foeKind: 'mage',
       mode: 'cursor',
       log: [],

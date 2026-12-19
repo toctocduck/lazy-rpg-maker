@@ -2612,6 +2612,15 @@ export interface Project {
   format: 'lazy-rpg-maker'
   version: number
   name: string
+  /**
+   * The language the game speaks, by the code of a file in `locales/` ('it',
+   * 'en', …). Empty means no choice was made: an exported game then speaks the
+   * language the maker's workshop was set to when it was exported, and a game
+   * played in the window speaks the window's language. A project that names a
+   * language always wins over the maker's preference. The editor does not draw
+   * this field: it is written in the project file.
+   */
+  language: string
   /** The places of the world, in the order a person wants to see them. */
   places: Place[]
   /** Which place is in hand: the one the editor paints, the one the game is in. */
@@ -3758,6 +3767,7 @@ export function cloneProject(project: Project): Project {
     format: FORMAT,
     version: FORMAT_VERSION,
     name: project.name,
+    language: project.language,
     transition: project.transition,
     // The card of an area is the one setting a rule keeps as an object: copied,
     // or undo would reach into the project it is undoing.
@@ -6439,6 +6449,7 @@ export function normalizeProject(data: unknown): Project {
     format: FORMAT,
     version: FORMAT_VERSION,
     name,
+    language: typeof raw.language === 'string' ? raw.language.trim() : '',
     places,
     activePlaceId,
     transition: isTransition(raw.transition) ? raw.transition : DEFAULT_TRANSITION,

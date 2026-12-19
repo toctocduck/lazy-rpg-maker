@@ -5,6 +5,7 @@
 // with the project data. One file, no dependencies, works offline.
 
 import type { Project } from './doc'
+import { SHIPPED_LOCALES, type ShippedLocale } from './locales-data'
 
 /** A file name that no operating system will complain about. */
 export function safeFileName(name: string): string {
@@ -39,6 +40,24 @@ export interface GamePageOptions {
    * the notch taken into account. The engine is the same one.
    */
   mobile?: boolean
+  /**
+   * The language the game speaks, as the file a translator wrote. It travels
+   * inside the page, so the player needs nothing beside it; null (or English)
+   * means the game speaks English, which is the language it is written in.
+   */
+  locale?: ShippedLocale | null
+}
+
+/**
+ * The language an exported game speaks: the one the project names when it
+ * names one, and otherwise the one the maker's workshop is set to. English
+ * needs no file — it is the language the phrases are written in — and a code
+ * nobody translated falls back to English rather than to a broken game.
+ */
+export function localeForGame(project: Project, preference: string): ShippedLocale | null {
+  const wanted = project.language || preference
+  if (!wanted || wanted === 'en') return null
+  return SHIPPED_LOCALES.find((one) => one.code === wanted) ?? null
 }
 
 /**
@@ -53,6 +72,15 @@ export function buildGameHtml(project: Project, runtime: string, options: GamePa
   const engine = runtime.replace(/<\/script/gi, '<\\/script')
   const title = escapeHtml(project.name)
   const mobile = options.mobile === true
+  // The language of the game travels in the page beside the project: the engine
+  // reads it at boot and speaks it, and the player never opens a preference.
+  const locale = options.locale && options.locale.code !== 'en' ? options.locale : null
+  const localeData = locale
+    ? `<script type="application/json" id="locale">${escapeForScript(
+        JSON.stringify({ code: locale.code, name: locale.name, xml: locale.xml })
+      )}</script>\n`
+    : ''
+  const lang = escapeHtml(locale ? locale.code : 'en')
 
   const viewport = mobile
     ? 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'
@@ -95,7 +123,7 @@ export function buildGameHtml(project: Project, runtime: string, options: GamePa
 </style>`
 
   return `<!doctype html>
-<html lang="en"${mobile ? ' data-pad="always"' : ''}>
+<html lang="${lang}"${mobile ? ' data-pad="always"' : ''}>
 <head>
 <meta charset="utf-8">
 ${head}
@@ -103,7 +131,7 @@ ${head}
 <body>
 <canvas id="game"></canvas>
 <script type="application/json" id="project">${data}</script>
-<script>${engine}</script>
+${localeData}<script>${engine}</script>
 </body>
 </html>
 `

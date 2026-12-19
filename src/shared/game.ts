@@ -1074,7 +1074,7 @@ function closeQuest(state: GameState, project: Project, quest: Quest): boolean {
     // A full bag is not the end of an errand: the reward waits, and so does the
     // quest, which stays "ready" for the next conversation.
     if (result === 'full') {
-      tell(state, 'Your bag is full.')
+      tell(state, t('Your bag is full.'))
       return true
     }
     if (result === 'unknown') return false
@@ -1161,7 +1161,7 @@ export function takeGift(state: GameState, project: Project, character: Characte
     if (!item) return false
     const result = addItem(state, project, item.id, gift.count)
     if (result === 'full') {
-      tell(state, 'Your bag is full.')
+      tell(state, t('Your bag is full.'))
       return true
     }
     if (result === 'unknown') return false
@@ -1232,16 +1232,16 @@ export function useBagItem(state: GameState, project: Project): boolean {
 
   if (item.effect === 'heal') {
     if (project.rules.health !== 'hearts') {
-      tell(state, 'You cannot use it now.')
+      tell(state, t('You cannot use it now.'))
       return true
     }
     if (state.hp >= project.rules.hearts) {
-      tell(state, 'You do not need it.')
+      tell(state, t('You do not need it.'))
       return true
     }
     state.hp += 1
     removeOne(state, item.id)
-    tell(state, item.lines[0] ?? 'You feel better.')
+    tell(state, item.lines[0] ?? t('You feel better.'))
     return true
   }
 
@@ -1252,7 +1252,7 @@ export function useBagItem(state: GameState, project: Project): boolean {
     return true
   }
 
-  tell(state, 'You cannot use it now.')
+  tell(state, t('You cannot use it now.'))
   return true
 }
 
@@ -1303,7 +1303,7 @@ export function dropBagItem(state: GameState, project: Project): boolean {
   const item = itemById(project, entry.id)
   if (!item) return false
   if (item.pocket === 'quest') {
-    tell(state, 'You cannot drop that.')
+    tell(state, t('You cannot drop that.'))
     return true
   }
   removeOne(state, item.id)
@@ -1681,7 +1681,7 @@ export function farmAction(state: GameState, project: Project): boolean {
       if (!item) return false
       const result = addItem(state, project, item.id, 1)
       if (result === 'full') {
-        tell(state, 'Your bag is full.')
+        tell(state, t('Your bag is full.'))
         return true
       }
       if (result === 'unknown') return false
@@ -3276,16 +3276,16 @@ function warnAboutGround(
   if (floatsNow(state, project)) return
   const wet = isWaterAt(project, Math.floor(x), Math.floor(y))
   if (moves === 'land' && wet) {
-    tell(state, 'You cannot go into the water.')
+    tell(state, t('You cannot go into the water.'))
     return
   }
   if (moves === 'water' && !wet) {
-    tell(state, 'You cannot leave the water.')
+    tell(state, t('You cannot leave the water.'))
     return
   }
   if (project.rules.water !== 'warn') return
   if (!wet) return
-  tell(state, 'You cannot swim.')
+  tell(state, t('You cannot swim.'))
 }
 
 /**
@@ -3682,7 +3682,7 @@ export function floatsNow(state: GameState, project: Project): boolean {
  */
 function askToMount(state: GameState, who: Character): boolean {
   if (who.moves === 'still') {
-    tell(state, 'This one does not move.')
+    tell(state, t('This one does not move.'))
     return true
   }
   state.ask = { text: t('Want to get on?'), mountId: who.id, yes: true }
@@ -3721,13 +3721,13 @@ function mount(state: GameState, project: Project, who: Character): boolean {
   if (!ride) return false
   // A sign with a saddle is still a sign: it does not carry anybody anywhere.
   if (who.moves === 'still') {
-    tell(state, 'This one does not move.')
+    tell(state, t('This one does not move.'))
     return true
   }
   // A boat waiting on the grass is a boat nobody can use: sailing away from a
   // meadow is not a thing, and saying so is kinder than a hero who cannot move.
   if (ride.floats && !isWaterAt(project, Math.floor(who.x), Math.floor(who.y))) {
-    tell(state, 'This one needs water under it.')
+    tell(state, t('This one needs water under it.'))
     return true
   }
   state.riding = who.id
@@ -3743,8 +3743,8 @@ function mount(state: GameState, project: Project, who: Character): boolean {
   }
   // Two lines, not one with a condition inside: the scanner that keeps the
   // Italian complete reads the words where they are written.
-  if (ride.floats) tell(state, 'You climb aboard.')
-  else tell(state, 'You climb on.')
+  if (ride.floats) tell(state, t('You climb aboard.'))
+  else tell(state, t('You climb on.'))
   return true
 }
 
@@ -3810,10 +3810,10 @@ function dismount(state: GameState, project: Project): boolean {
     state.riding = null
     state.swimming = false
     state.wet = 0
-    tell(state, 'You get off.')
+    tell(state, t('You get off.'))
     return true
   }
-  tell(state, 'There is no room to get off here.')
+  tell(state, t('There is no room to get off here.'))
   return true
 }
 
@@ -4231,13 +4231,17 @@ function fightSeed(): number {
 }
 
 /**
- * The encounter a foe fights: the one its kind names in the project data, or
- * the gentle program default. The data is the project override over the
- * program defaults, resolved once per fight.
+ * The encounter a foe fights: the one its own card id names in the project
+ * data, then the one its kind names, and only then the gentle program default.
+ * A game scales chapter by chapter this way: `foes["c04-bris"]` wins over
+ * `foes["farmer"]`, so one farmer can fight a harder line than the others.
+ * The data is the project override over the program defaults, resolved once
+ * per fight.
  */
-function encounterOf(project: Project, kind: CharacterKind) {
+function encounterOf(project: Project, kind: CharacterKind, id?: string) {
   const data = resolveFightData(project.combat.gen1)
-  const encounterId = project.combat.gen1?.foes?.[kind] ?? DEFAULT_FOE_ENCOUNTER
+  const foes = project.combat.gen1?.foes
+  const encounterId = (id ? foes?.[id] : undefined) || foes?.[kind] || DEFAULT_FOE_ENCOUNTER
   const encounter = data.encounters[encounterId] ?? DEFAULT_ENCOUNTERS[DEFAULT_FOE_ENCOUNTER]
   return { data, encounterId, encounter }
 }
@@ -4256,7 +4260,13 @@ function startFight(
   if (!playableFight(project.combat.kind)) return false
   if (!foe.battleSceneId) return false
   const mode: FightMode = project.combat.kind === 'cursor-timing' ? 'cursor' : 'turns'
-  const name = t(CHARACTERS[foe.kind].name)
+  // The battle names the person the card names, the same name the dialogue
+  // speaks under, and only a card without one falls back to the kind.
+  const name = nameOf(project, foe)
+  // The hero's card shows the body the player is walking as now, so a chapter
+  // that changes the hero fights under that person's name.
+  const hero = heroCard(project, state.heroId)
+  const heroName = hero ? nameOf(project, hero) : t('Hero')
   const sceneId = aftermath ? foe.battleSceneId : null
   if (mode === 'cursor') {
     // The sliding mark keeps its own minigame: §6 does not apply to it.
@@ -4270,6 +4280,7 @@ function startFight(
         sceneId,
         scripted: !aftermath,
         foeName: name,
+        heroName,
         foeKind: foe.kind,
         mode,
         log: [t('{name} wants to fight!', { name })],
@@ -4286,9 +4297,9 @@ function startFight(
     )
     return true
   }
-  // The Gen-1 battle of §6: the encounter of the foe's kind, with the data of
-  // the project over the program defaults.
-  const { data, encounterId, encounter } = encounterOf(project, foe.kind)
+  // The Gen-1 battle of §6: the encounter of the foe's own card, then of its
+  // kind, with the data of the project over the program defaults.
+  const { data, encounterId, encounter } = encounterOf(project, foe.kind, foe.id)
   beginFight(
     state,
     project,
@@ -4297,6 +4308,7 @@ function startFight(
       sceneId,
       scripted: !aftermath,
       foeName: name,
+      heroName,
       foeKind: foe.kind,
       mode,
       log: [t('{name} wants to fight!', { name })],
@@ -4315,7 +4327,10 @@ function startWildFight(state: GameState, project: Project): void {
   const foes = project.combat.encounters.foes
   if (!foes.length) return
   const kind = foes[Math.floor(Math.random() * foes.length)]
+  // A wild beast has no card, so its kind is its name.
   const name = t(CHARACTERS[kind].name)
+  const hero = heroCard(project, state.heroId)
+  const heroName = hero ? nameOf(project, hero) : t('Hero')
   const battle = project.scenes.find((scene) => scene.kind === 'battle') ?? null
   const { data, encounterId, encounter } = encounterOf(project, kind)
   beginFight(
@@ -4325,6 +4340,7 @@ function startWildFight(state: GameState, project: Project): void {
       foeId: 'wild',
       sceneId: battle?.id ?? null,
       foeName: name,
+      heroName,
       foeKind: kind,
       mode: 'turns',
       log: [t('A wild {name} appears!', { name })],
@@ -4695,11 +4711,11 @@ export function talk(state: GameState, project: Project): boolean {
     // saying no.
     const [col, row] = cellInFront(state.hero)
     if (project.rules.water === 'warn' && isWaterAt(project, col, row)) {
-      tell(state, 'You cannot swim.')
+      tell(state, t('You cannot swim.'))
       return true
     }
     if (project.rules.water === 'block' && isWaterAt(project, col, row)) {
-      tell(state, 'The water is too deep.')
+      tell(state, t('The water is too deep.'))
       return true
     }
     return false

@@ -8,6 +8,7 @@
 
 import type { Project } from './doc'
 import { safeFileName } from './export-html'
+import type { ShippedLocale } from './locales-data'
 import { zip, type ZipEntry } from './zip'
 
 /** The picture the cartridge draws at: 20 by 18 tiles of 16 pixels, one pixel each. */
@@ -28,6 +29,7 @@ frontend: RetroArch, or EmulationStation with the jsgame-libretro core.
 
   index.js     the game (the engine and nothing else; the world is in game.json)
   game.json    the world: maps, characters, dialogues, songs, the rules
+  locale.json  the language of the game, when it is not English
   package.json names index.js as the entry, and the size of the picture
   *.jsg        an empty marker, so a frontend can list one file per game
 
@@ -56,11 +58,18 @@ export interface Cartridge {
  * Packs a project and the bundled cartridge engine into a cartridge.
  *
  * `runtime` is `out/runtime/cartridge.js`; it becomes `index.js` here, unchanged,
- * so the game a handheld runs is the game a browser runs.
+ * so the game a handheld runs is the game a browser runs. `options.locale` is
+ * the language the game speaks, packed as `locale.json` beside `game.json`;
+ * without it the cartridge speaks English.
  */
-export function buildCartridge(project: Project, runtime: string): Cartridge {
+export function buildCartridge(
+  project: Project,
+  runtime: string,
+  options: { locale?: ShippedLocale | null } = {}
+): Cartridge {
   const slug = safeFileName(project.name).toLowerCase()
   const json = JSON.stringify(project)
+  const locale = options.locale && options.locale.code !== 'en' ? options.locale : null
   const files: ZipEntry[] = [
     {
       name: 'package.json',
@@ -85,6 +94,13 @@ export function buildCartridge(project: Project, runtime: string): Cartridge {
     { name: `${slug}.jsg`, data: text('') },
     { name: 'README.txt', data: text(README) }
   ]
+  // The language travels beside the world, so a handheld speaks it too. The
+  // entry is written on one line on purpose: the phrase scanner reads the
+  // `name:` lines of tables, and a file name is not a phrase to translate.
+  if (locale) {
+    const data = text(JSON.stringify({ code: locale.code, name: locale.name, xml: locale.xml }))
+    files.splice(3, 0, { name: 'locale.json', data })
+  }
 
   return {
     files,

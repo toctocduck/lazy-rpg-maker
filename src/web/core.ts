@@ -8,6 +8,8 @@
 
 import { normalizeProject, type Project } from '../shared/doc'
 import { chooseViewport } from '../shared/render'
+import { registerLanguage, setLanguage } from '../shared/i18n'
+import { catalogOf, parseLocale } from '../shared/locales'
 import { GameLoop } from './game-loop'
 
 /** The size the game is drawn at: 20 by 18 tiles of 16 pixels, one pixel each. */
@@ -24,6 +26,23 @@ async function readProject(): Promise<Project | null> {
   }
 }
 
+/**
+ * The language of the game, when the cartridge carries one: `locale.json` sits
+ * beside `game.json`, and a cartridge without it speaks English.
+ */
+async function speakCartridgeLanguage(): Promise<void> {
+  try {
+    const response = await fetch('locale.json')
+    if (!response.ok) return
+    const given = (await response.json()) as { code?: string; name?: string; xml?: string }
+    if (!given.code || !given.xml) return
+    registerLanguage(given.code, given.name ?? given.code, catalogOf(parseLocale(given.xml)))
+    setLanguage(given.code)
+  } catch {
+    // A broken language file is a game that speaks English, not one that stops.
+  }
+}
+
 async function start(): Promise<void> {
   // In a core every id answers with the display canvas: asking for "game" is
   // how a game finds the screen it is allowed to draw on.
@@ -35,6 +54,7 @@ async function start(): Promise<void> {
     console.error('The cartridge is broken: game.json is missing or unreadable.')
     return
   }
+  await speakCartridgeLanguage()
 
   const loop = new GameLoop(project, canvas, { files: false })
   // The cartridge core draws at a fixed size: the frontend scales the frame.

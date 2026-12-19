@@ -1502,8 +1502,15 @@ Keeper at 12, against Grisbino at 8, 10 and 12), and every kind of character
 fights the gentle first one unless the project says otherwise. A project carries
 its own data in `combat.gen1` of the project file: `moves`, `fighters` and
 `encounters`, merged over the defaults by key, and `foes`, which names the
-encounter each kind of character fights. The editor does not draw these fields;
-they are written in the file, and a file without them plays the defaults.
+encounter a character fights. The editor does not draw these fields; they are
+written in the file, and a file without them plays the defaults.
+
+The keys of `foes` are character ids or character kinds, and both work: the id
+of the card is tried first, so `"foes": { "c04-bris": "f3", "farmer": "f1" }`
+makes the farmer called `c04-bris` fight the third encounter while every other
+farmer fights the first. A game scales chapter by chapter this way — name the
+ids of one chapter's foes for the harder lines, and leave the kind key for
+everybody else. A wild beast has no card, so only the kind key reaches it.
 
 ### 15.2 What the window does when you choose one
 
@@ -2185,6 +2192,17 @@ disk as you go, and restored on launch. **Undo** and **redo** cover the editing.
 A handheld cannot snapshot a running JavaScript engine, so a cartridge has no save
 states: the game saves in its own menu. Details are in
 [RETROARCH.md](RETROARCH.md).
+
+The language of an exported game travels inside the export: the page carries the
+file of the language beside the project, and a cartridge carries it as
+`locale.json`. Which language that is, is decided when the game is exported: the
+project file may name one in its `language` field (the code of a file in
+`locales/`, as in `"language": "it"`), and that choice always wins; a project
+without the field exports in the language the maker's workshop was set to at
+that moment (Preferences → Language). A player never opens a preference: the
+game simply speaks the language it was exported in. English needs no file, and a
+code with no translation falls back to English. The editor does not draw the
+`language` field; it is written in the project file.
 
 ### 24.3 The formats, written down
 

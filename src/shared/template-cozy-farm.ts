@@ -224,6 +224,7 @@ export function createCozyFarmProject(): Project {
     format: FORMAT,
     version: FORMAT_VERSION,
     name: t('Cozy Farm'),
+    language: '',
     transition: DEFAULT_TRANSITION,
     rules: {
       ...DEFAULT_RULES,

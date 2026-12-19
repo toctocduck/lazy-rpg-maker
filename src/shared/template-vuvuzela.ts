@@ -288,6 +288,7 @@ export function createCardtellerProject(): Project {
     format: FORMAT,
     version: FORMAT_VERSION,
     name: t('Cardteller of the Year'),
+    language: '',
     transition: DEFAULT_TRANSITION,
     rules: {
       ...DEFAULT_RULES,

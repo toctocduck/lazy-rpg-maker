@@ -139,8 +139,6 @@
     <entry key="Affection" where="the window of the workshop"></entry>
     <entry key="After a drowning or a death" where="the window of the workshop"></entry>
     <entry key="After a new game" where="the window of the workshop"></entry>
-    <entry key="Aim for the middle." where="shared/render.ts"></entry>
-    <entry key="Album" where="shared/render.ts"></entry>
     <entry key="All around" where="the window of the workshop"></entry>
     <entry key="All of them" where="the window of the workshop"></entry>
     <entry key="All or any" where="the window of the workshop"></entry>
@@ -160,7 +158,6 @@
     <entry key="An octave lower" where="the window of the workshop"></entry>
     <entry key="Animals" where="the window of the workshop"></entry>
     <entry key="Another node" where="the window of the workshop"></entry>
-    <entry key="Another one, at random" where="shared/render.ts"></entry>
     <entry key="Another pattern for this channel" where="the window of the workshop"></entry>
     <entry key="Any number of currencies, kept in one purse." where="the window of the workshop"></entry>
     <entry key="Any of them" where="the window of the workshop"></entry>
@@ -199,7 +196,6 @@
     <entry key="Beast ball" where="shared/template-combat-beasts.ts"></entry>
     <entry key="Beat somebody" where="shared/doc.ts"></entry>
     <entry key="Bed" where="shared/doc.ts"></entry>
-    <entry key="Begin the story" where="shared/render.ts"></entry>
     <entry key="Bell" where="shared/banks.ts"></entry>
     <entry key="Black" where="the window of the workshop"></entry>
     <entry key="Black and white, like a noir" where="the window of the workshop"></entry>
@@ -229,7 +225,6 @@
     <entry key="Bus" where="shared/doc.ts"></entry>
     <entry key="Bush" where="shared/doc.ts"></entry>
     <entry key="C for the album" where="the page of the window"></entry>
-    <entry key="C: close" where="shared/render.ts"></entry>
     <entry key="Cancel" where="the window of the workshop"></entry>
     <entry key="Cardteller of the Year" where="shared/starter-world.ts"></entry>
     <entry key="Carpet" where="shared/doc.ts"></entry>
@@ -252,7 +247,6 @@
     <entry key="Changed the story" where="the window of the workshop"></entry>
     <entry key="Changed the world" where="the window of the workshop"></entry>
     <entry key="Channel {n} of {count}" where="the window of the workshop"></entry>
-    <entry key="Chapter {n}: {name}" where="shared/render.ts"></entry>
     <entry key="Chapters" where="the window of the workshop"></entry>
     <entry key="Character" where="the page of the window"></entry>
     <entry key="ChatGPT" where="shared/ai.ts"></entry>
@@ -300,7 +294,6 @@
     <entry key="Comes out at {col},{row} of {scene}, facing {direction}." where="the window of the workshop"></entry>
     <entry key="Coming soon" where="the window of the workshop"></entry>
     <entry key="Command" where="the window of the workshop"></entry>
-    <entry key="Continue" where="shared/render.ts"></entry>
     <entry key="Continue: {name}" where="the window of the workshop"></entry>
     <entry key="Continues into" where="the window of the workshop"></entry>
     <entry key="Copied from channel {n}." where="the window of the workshop"></entry>
@@ -336,7 +329,6 @@
     <entry key="Cutscenes" where="the window of the workshop"></entry>
     <entry key="Dark" where="the window of the workshop"></entry>
     <entry key="Dark rock" where="shared/doc.ts"></entry>
-    <entry key="Day" where="shared/render.ts"></entry>
     <entry key="Days in a season" where="the window of the workshop"></entry>
     <entry key="Days to ripen" where="the window of the workshop"></entry>
     <entry key="Days, stamina and no enemies" where="shared/doc.ts"></entry>
@@ -387,20 +379,17 @@
     <entry key="Eight drums" where="the window of the workshop"></entry>
     <entry key="Electron" where="the window of the workshop"></entry>
     <entry key="Elevator" where="shared/doc.ts"></entry>
+    <entry key="Ember" where="shared/fight.ts"></entry>
     <entry key="Emerald: pockets and counts" where="the window of the workshop"></entry>
     <entry key="Emptied a block" where="the window of the workshop"></entry>
     <entry key="Emptied the world" where="the window of the workshop"></entry>
     <entry key="Empty: press + to say what it holds." where="the window of the workshop"></entry>
     <entry key="Empty: the recipe writes its own words" where="the window of the workshop"></entry>
-    <entry key="Energy" where="shared/render.ts"></entry>
     <entry key="Energy and nights" where="the window of the workshop"></entry>
     <entry key="Energy of a full day" where="the window of the workshop"></entry>
     <entry key="English is written in the code: it cannot be translated here." where="the window of the workshop"></entry>
     <entry key="English is written in the code: pick another language, or add one, to write its texts." where="the window of the workshop"></entry>
     <entry key="Enter or A to talk, and to choose" where="the page of the window"></entry>
-    <entry key="Enter: choose · Esc: back" where="shared/render.ts"></entry>
-    <entry key="Enter: choose · Up and down: the other rows" where="shared/render.ts"></entry>
-    <entry key="Enter: use · X: drop · I: close" where="shared/render.ts"></entry>
     <entry key="Erase back to grass (E)" where="the page of the window"></entry>
     <entry key="Erased a stroke" where="the window of the workshop"></entry>
     <entry key="Everforest" where="shared/prefs.ts"></entry>
@@ -496,14 +485,16 @@
     <entry key="Gravel" where="shared/doc.ts"></entry>
     <entry key="Green" where="the window of the workshop"></entry>
     <entry key="Grey" where="the window of the workshop"></entry>
+    <entry key="Grisbino" where="shared/fight.ts"></entry>
     <entry key="Group" where="the window of the workshop"></entry>
     <entry key="Grow in" where="the window of the workshop"></entry>
+    <entry key="Growl" where="shared/fight.ts"></entry>
     <entry key="Gruvbox" where="shared/prefs.ts"></entry>
     <entry key="Guitar" where="shared/doc.ts"></entry>
-    <entry key="HP" where="shared/render.ts"></entry>
     <entry key="Hair" where="the window of the workshop"></entry>
     <entry key="Hair colour" where="the window of the workshop"></entry>
     <entry key="Happens in" where="the window of the workshop"></entry>
+    <entry key="Harden" where="shared/fight.ts"></entry>
     <entry key="Harmonic minor" where="shared/music.ts"></entry>
     <entry key="Harp" where="shared/banks.ts"></entry>
     <entry key="Have you got {count} × {item} for me?" where="shared/quest-line.ts"></entry>
@@ -520,8 +511,8 @@
     <entry key="Hello! How are you?" where="the window of the workshop"></entry>
     <entry key="Help" where="main/index.ts"></entry>
     <entry key="Here it comes." where="shared/doc.ts"></entry>
-    <entry key="Hero" where="shared/render.ts"></entry>
     <entry key="Hero builder" where="the window of the workshop"></entry>
+    <entry key="Heron" where="shared/fight.ts"></entry>
     <entry key="Hoe" where="shared/template-cozy-farm.ts"></entry>
     <entry key="Holds" where="the window of the workshop"></entry>
     <entry key="Holds {name}" where="shared/trame.ts"></entry>
@@ -583,16 +574,14 @@
     <entry key="Item" where="the window of the workshop"></entry>
     <entry key="Item {n}" where="the window of the workshop"></entry>
     <entry key="Its code" where="the window of the workshop"></entry>
-    <entry key="Its colour" where="shared/render.ts"></entry>
-    <entry key="J: close" where="shared/render.ts"></entry>
     <entry key="Joins you" where="the window of the workshop"></entry>
     <entry key="Journal" where="the window of the workshop"></entry>
     <entry key="Keep it for the dark, not for the rain." where="shared/starter-world.ts"></entry>
+    <entry key="Keeper" where="shared/fight.ts"></entry>
     <entry key="Key" where="the window of the workshop"></entry>
     <entry key="Key of the scale" where="the window of the workshop"></entry>
     <entry key="Kick" where="shared/music.ts"></entry>
     <entry key="Kind of way out" where="the window of the workshop"></entry>
-    <entry key="LOAD A GAME" where="shared/render.ts"></entry>
     <entry key="Laid where you were not looking." where="shared/template-cozy-farm.ts"></entry>
     <entry key="Language" where="the window of the workshop"></entry>
     <entry key="Large" where="the window of the workshop"></entry>
@@ -604,7 +593,6 @@
     <entry key="Leaf" where="the window of the workshop"></entry>
     <entry key="Leaves you" where="the window of the workshop"></entry>
     <entry key="Left" where="the window of the workshop"></entry>
-    <entry key="Left and right: the choice · Enter: the next row" where="shared/render.ts"></entry>
     <entry key="Let the music play on" where="the window of the workshop"></entry>
     <entry key="Letter" where="the window of the workshop"></entry>
     <entry key="Light" where="the window of the workshop"></entry>
@@ -612,8 +600,6 @@
     <entry key="Light, like a handheld" where="the window of the workshop"></entry>
     <entry key="Line {n} of {name} cannot be reached: nothing leads to it." where="the window of the workshop"></entry>
     <entry key="Listen" where="the window of the workshop"></entry>
-    <entry key="Load a game" where="shared/render.ts"></entry>
-    <entry key="Load a save" where="shared/render.ts"></entry>
     <entry key="Loaded {n} sprites into “{shelf}”." where="the window of the workshop"></entry>
     <entry key="Loaded {n} sprites into “{shelf}”; {left} did not fit." where="the window of the workshop"></entry>
     <entry key="Locrian" where="shared/music.ts"></entry>
@@ -624,7 +610,6 @@
     <entry key="Looking" where="the window of the workshop"></entry>
     <entry key="Looks towards" where="the window of the workshop"></entry>
     <entry key="Loop" where="the window of the workshop"></entry>
-    <entry key="Lv {n}" where="shared/render.ts"></entry>
     <entry key="Lydian" where="shared/music.ts"></entry>
     <entry key="M for the menu" where="the page of the window"></entry>
     <entry key="M, F or N: the shoulders, the hips, or neither. Nothing else changes." where="the window of the workshop"></entry>
@@ -649,7 +634,7 @@
     <entry key="Marked a zone" where="the window of the workshop"></entry>
     <entry key="Medium" where="the window of the workshop"></entry>
     <entry key="Melody" where="shared/music.ts"></entry>
-    <entry key="Menu" where="shared/render.ts"></entry>
+    <entry key="Menu" where="the page of the window"></entry>
     <entry key="Midnight" where="shared/prefs.ts"></entry>
     <entry key="Midnight ends the day" where="the window of the workshop"></entry>
     <entry key="Midnight needs the clock. With no clock, only a bed ends a day." where="the window of the workshop"></entry>
@@ -690,7 +675,6 @@
     <entry key="New character" where="the window of the workshop"></entry>
     <entry key="New cutscene" where="the window of the workshop"></entry>
     <entry key="New empty world. Undo restores the previous one." where="the window of the workshop"></entry>
-    <entry key="New game" where="shared/render.ts"></entry>
     <entry key="New group" where="the window of the workshop"></entry>
     <entry key="New portal" where="the page of the window"></entry>
     <entry key="New project" where="main/index.ts"></entry>
@@ -743,7 +727,6 @@
     <entry key="Nobody in this scene yet." where="the window of the workshop"></entry>
     <entry key="Nobody is selected. Close this window and pick a character." where="the window of the workshop"></entry>
     <entry key="Nobody lives in this world yet." where="the window of the workshop"></entry>
-    <entry key="Nobody yet." where="shared/render.ts"></entry>
     <entry key="Nobody yet: the sentence names none." where="the window of the workshop"></entry>
     <entry key="Nobody yet: what depends on it is still to be written." where="the window of the workshop"></entry>
     <entry key="Node" where="the window of the workshop"></entry>
@@ -763,7 +746,6 @@
     <entry key="Nothing copied yet. Ctrl+C copies, Ctrl+V pastes, Delete empties the rectangle." where="the window of the workshop"></entry>
     <entry key="Nothing gives {item}, so the quest {name} cannot be finished." where="the window of the workshop"></entry>
     <entry key="Nothing in particular" where="the window of the workshop"></entry>
-    <entry key="Nothing in the bag." where="shared/render.ts"></entry>
     <entry key="Nothing in this shelf matches." where="the window of the workshop"></entry>
     <entry key="Nothing in this world can hurt the hero, so hearts never go down." where="the window of the workshop"></entry>
     <entry key="Nothing is copied yet." where="the window of the workshop"></entry>
@@ -774,7 +756,6 @@
     <entry key="Nothing to ask yet: a flag or an errand is made in the Rules window." where="the window of the workshop"></entry>
     <entry key="Nothing to change yet: make a flag, an item or a quest first." where="the window of the workshop"></entry>
     <entry key="Nothing to check means always offered." where="the window of the workshop"></entry>
-    <entry key="Nothing to do yet." where="shared/render.ts"></entry>
     <entry key="Nothing yet" where="the window of the workshop"></entry>
     <entry key="Nothing, for now" where="the window of the workshop"></entry>
     <entry key="Nothing: a thank you" where="the window of the workshop"></entry>
@@ -792,8 +773,6 @@
     <entry key="On" where="the window of the workshop"></entry>
     <entry key="On its own" where="the window of the workshop"></entry>
     <entry key="On land and in the water: the rule of the world decides." where="the window of the workshop"></entry>
-    <entry key="On the body" where="shared/render.ts"></entry>
-    <entry key="On the legs" where="shared/render.ts"></entry>
     <entry key="Once, then stop" where="the window of the workshop"></entry>
     <entry key="Once: the scene plays the first time, and the talk comes after it." where="the window of the workshop"></entry>
     <entry key="One .jsgame file for RetroArch, ES-DE and the like." where="the page of the window"></entry>
@@ -889,10 +868,8 @@
     <entry key="Potion" where="the window of the workshop"></entry>
     <entry key="Preferences" where="the page of the window"></entry>
     <entry key="Press Play to test. There is no save button: the project saves itself." where="the window of the workshop"></entry>
-    <entry key="Press a key to go on." where="shared/render.ts"></entry>
     <entry key="Press a thing to put it on this shelf, and again to take it off." where="the window of the workshop"></entry>
     <entry key="Press any key or click" where="the window of the workshop"></entry>
-    <entry key="Press on the mark." where="shared/render.ts"></entry>
     <entry key="Pretend these errands are" where="the window of the workshop"></entry>
     <entry key="Pretend these flags hold" where="the window of the workshop"></entry>
     <entry key="Project loaded: {name}" where="the window of the workshop"></entry>
@@ -915,7 +892,6 @@
     <entry key="Railing start" where="shared/doc.ts"></entry>
     <entry key="Rain" where="the window of the workshop"></entry>
     <entry key="Reach a place" where="shared/doc.ts"></entry>
-    <entry key="Read a save file…" where="shared/render.ts"></entry>
     <entry key="Read a standard MIDI file into this song" where="the window of the workshop"></entry>
     <entry key="Ready?" where="shared/doc.ts"></entry>
     <entry key="Recent projects" where="the window of the workshop"></entry>
@@ -947,7 +923,6 @@
     <entry key="Renamed the game" where="the window of the workshop"></entry>
     <entry key="Resize" where="the window of the workshop"></entry>
     <entry key="Resized a scene" where="the window of the workshop"></entry>
-    <entry key="Resume" where="shared/render.ts"></entry>
     <entry key="Right" where="the window of the workshop"></entry>
     <entry key="Right click to erase" where="the page of the window"></entry>
     <entry key="Ring" where="the window of the workshop"></entry>
@@ -960,12 +935,11 @@
     <entry key="Rows" where="the window of the workshop"></entry>
     <entry key="Rule" where="the window of the workshop"></entry>
     <entry key="Rules" where="the window of the workshop"></entry>
-    <entry key="SAVE GAME" where="shared/render.ts"></entry>
     <entry key="Same game, no zooming or scrolling, the pad on the glass." where="the page of the window"></entry>
     <entry key="Same look and the same talk, to change here." where="the window of the workshop"></entry>
     <entry key="Sand" where="the window of the workshop"></entry>
+    <entry key="Sand-Attack" where="shared/fight.ts"></entry>
     <entry key="Save" where="the window of the workshop"></entry>
-    <entry key="Save game" where="shared/render.ts"></entry>
     <entry key="Save this song as a standard MIDI file" where="the window of the workshop"></entry>
     <entry key="Saved" where="the window of the workshop"></entry>
     <entry key="Saved in the folder of the program, beside your preferences." where="the window of the workshop"></entry>
@@ -1018,14 +992,12 @@
     <entry key="Sine" where="shared/music.ts"></entry>
     <entry key="Sixteen colours, like a SNES screen" where="shared/look.ts"></entry>
     <entry key="Skin" where="the window of the workshop"></entry>
-    <entry key="Skin {n}" where="shared/render.ts"></entry>
     <entry key="Slate" where="the window of the workshop"></entry>
+    <entry key="Sleep Powder" where="shared/fight.ts"></entry>
     <entry key="Slide from above" where="the window of the workshop"></entry>
     <entry key="Slide from below" where="the window of the workshop"></entry>
     <entry key="Slide from the left" where="the window of the workshop"></entry>
     <entry key="Slide from the right" where="the window of the workshop"></entry>
-    <entry key="Slot {n}" where="shared/render.ts"></entry>
-    <entry key="Slot {n}: empty" where="shared/render.ts"></entry>
     <entry key="Slots: a shelf of boxes" where="the window of the workshop"></entry>
     <entry key="Small" where="the window of the workshop"></entry>
     <entry key="Snare" where="shared/music.ts"></entry>
@@ -1074,6 +1046,7 @@
     <entry key="Story" where="the window of the workshop"></entry>
     <entry key="Story map" where="the window of the workshop"></entry>
     <entry key="Straight into the world" where="the window of the workshop"></entry>
+    <entry key="Stray" where="shared/fight.ts"></entry>
     <entry key="Strength" where="the window of the workshop"></entry>
     <entry key="Stretch to the frame" where="the window of the workshop"></entry>
     <entry key="Strings" where="shared/banks.ts"></entry>
@@ -1380,7 +1353,7 @@
     <entry key="Turnip" where="shared/template-cozy-farm.ts"></entry>
     <entry key="Turnip seeds" where="shared/template-cozy-farm.ts"></entry>
     <entry key="Turns grass into soil, one cell at a time." where="shared/template-cozy-farm.ts"></entry>
-    <entry key="Turns, types and capture" where="shared/doc.ts"></entry>
+    <entry key="Turns, types and status" where="shared/doc.ts"></entry>
     <entry key="Twelve chapters is all the map holds: take one away to write another." where="the window of the workshop"></entry>
     <entry key="Two answers, and it is made." where="the window of the workshop"></entry>
     <entry key="Two chapters are called “{name}”, and the line that writes one finds a chapter by its name." where="the window of the workshop"></entry>
@@ -1443,7 +1416,6 @@
     <entry key="What the player answers" where="the window of the workshop"></entry>
     <entry key="What they give" where="the window of the workshop"></entry>
     <entry key="What they say" where="the window of the workshop"></entry>
-    <entry key="What will you do?" where="shared/render.ts"></entry>
     <entry key="What {name} says" where="the window of the workshop"></entry>
     <entry key="Wheel to zoom, Ctrl or Shift to move the map" where="the page of the window"></entry>
     <entry key="When the hero comes up to it" where="the window of the workshop"></entry>
@@ -1478,7 +1450,6 @@
     <entry key="Who is talking" where="the window of the workshop"></entry>
     <entry key="Who it is about" where="the window of the workshop"></entry>
     <entry key="Who reads it" where="the window of the workshop"></entry>
-    <entry key="Who walks in this story?" where="shared/render.ts"></entry>
     <entry key="Wild encounters are on, but no scene has tall grass to hide in." where="the window of the workshop"></entry>
     <entry key="Wild encounters are set, but only the turn-based fighting plays them: pick &quot;Turns, types and capture&quot;, or turn the encounters off." where="the window of the workshop"></entry>
     <entry key="Wild encounters in tall grass" where="the window of the workshop"></entry>
@@ -1494,7 +1465,6 @@
     <entry key="Work in progress restored" where="the window of the workshop"></entry>
     <entry key="World" where="the page of the window"></entry>
     <entry key="World default" where="the window of the workshop"></entry>
-    <entry key="Write a save file…" where="shared/render.ts"></entry>
     <entry key="Write it as “The old key @ The farm: bring 3 mushrooms to Nonna”." where="the window of the workshop"></entry>
     <entry key="Write the chapter first, as in “The old key @ The farm: bring 3 mushrooms to Nonna”." where="shared/chapter.ts"></entry>
     <entry key="Write the conversation" where="the window of the workshop"></entry>
@@ -1659,49 +1629,133 @@
   </section>
   <section name="game">
     <entry key="A clean hit on the middle!" where="shared/game.ts"></entry>
+    <entry key="A critical hit!" where="shared/game.ts"></entry>
     <entry key="A wild {name} appears!" where="shared/game.ts"></entry>
-    <entry key="Ball" where="shared/fight.ts"></entry>
+    <entry key="Aim for the middle." where="shared/render.ts"></entry>
+    <entry key="Album" where="shared/render.ts"></entry>
+    <entry key="Another one, at random" where="shared/render.ts"></entry>
+    <entry key="Attack" where="shared/game.ts"></entry>
+    <entry key="Bag" where="shared/render.ts"></entry>
+    <entry key="Begin the story" where="shared/render.ts"></entry>
+    <entry key="Body" where="shared/render.ts"></entry>
+    <entry key="C: close" where="shared/render.ts"></entry>
+    <entry key="Chapter {n}: {name}" where="shared/render.ts"></entry>
+    <entry key="Colour {n}" where="shared/render.ts"></entry>
+    <entry key="Continue" where="shared/render.ts"></entry>
+    <entry key="Day" where="shared/render.ts"></entry>
+    <entry key="Defense" where="shared/game.ts"></entry>
+    <entry key="Done" where="shared/render.ts"></entry>
+    <entry key="Energy" where="shared/render.ts"></entry>
+    <entry key="Enter: choose · Esc: back" where="shared/render.ts"></entry>
+    <entry key="Enter: choose · Up and down: the other rows" where="shared/render.ts"></entry>
+    <entry key="Enter: use · X: drop · I: close" where="shared/render.ts"></entry>
+    <entry key="Friends" where="shared/render.ts"></entry>
     <entry key="Got away safely!" where="shared/game.ts"></entry>
-    <entry key="Gotcha! {name} was caught!" where="shared/game.ts"></entry>
+    <entry key="HP" where="shared/render.ts"></entry>
+    <entry key="Hair" where="shared/render.ts"></entry>
+    <entry key="Hair colour" where="shared/render.ts"></entry>
+    <entry key="Hero" where="shared/game.ts"></entry>
     <entry key="It has been watered today." where="shared/game.ts"></entry>
-    <entry key="It is not very effective…" where="shared/fight.ts"></entry>
+    <entry key="It is not very effective…" where="shared/game.ts"></entry>
     <entry key="It is still growing." where="shared/game.ts"></entry>
-    <entry key="It is super effective!" where="shared/fight.ts"></entry>
+    <entry key="It is super effective!" where="shared/game.ts"></entry>
     <entry key="It needs water, and you have no can." where="shared/game.ts"></entry>
+    <entry key="Its colour" where="shared/render.ts"></entry>
+    <entry key="J: close" where="shared/render.ts"></entry>
+    <entry key="Journal" where="shared/render.ts"></entry>
+    <entry key="LOAD A GAME" where="shared/render.ts"></entry>
+    <entry key="Left and right: the choice · Enter: the next row" where="shared/render.ts"></entry>
+    <entry key="Load a game" where="shared/render.ts"></entry>
+    <entry key="Load a save" where="shared/render.ts"></entry>
     <entry key="Loaded." where="shared/game.ts"></entry>
+    <entry key="Lv {n}" where="shared/render.ts"></entry>
+    <entry key="Menu" where="shared/render.ts"></entry>
+    <entry key="New game" where="shared/render.ts"></entry>
+    <entry key="No" where="shared/render.ts"></entry>
+    <entry key="Nobody yet." where="shared/render.ts"></entry>
     <entry key="Nothing happens." where="shared/game.ts"></entry>
-    <entry key="Oh no! {name} broke free!" where="shared/game.ts"></entry>
+    <entry key="Nothing in the bag." where="shared/render.ts"></entry>
+    <entry key="Nothing to do yet." where="shared/render.ts"></entry>
+    <entry key="On the body" where="shared/render.ts"></entry>
+    <entry key="On the legs" where="shared/render.ts"></entry>
+    <entry key="Press a key to go on." where="shared/render.ts"></entry>
+    <entry key="Press on the mark." where="shared/render.ts"></entry>
+    <entry key="Read a save file…" where="shared/render.ts"></entry>
+    <entry key="Resume" where="shared/render.ts"></entry>
     <entry key="Run" where="shared/fight.ts"></entry>
+    <entry key="SAVE GAME" where="shared/render.ts"></entry>
+    <entry key="Save game" where="shared/render.ts"></entry>
+    <entry key="Skin" where="shared/render.ts"></entry>
+    <entry key="Skin {n}" where="shared/render.ts"></entry>
+    <entry key="Slot {n}" where="shared/render.ts"></entry>
+    <entry key="Slot {n}: empty" where="shared/render.ts"></entry>
+    <entry key="Special" where="shared/game.ts"></entry>
+    <entry key="Speed" where="shared/game.ts"></entry>
+    <entry key="Surprise me" where="shared/render.ts"></entry>
     <entry key="Thank you." where="shared/game.ts"></entry>
     <entry key="That slot is empty." where="shared/game.ts"></entry>
     <entry key="The bag is full." where="shared/game.ts"></entry>
     <entry key="The foe loses {n} HP." where="shared/game.ts"></entry>
     <entry key="The game could not be saved." where="shared/game.ts"></entry>
     <entry key="The game is saved." where="shared/game.ts"></entry>
+    <entry key="The hero" where="shared/game.ts"></entry>
     <entry key="The hero faints…" where="shared/game.ts"></entry>
     <entry key="The hero loses {n} HP." where="shared/game.ts"></entry>
     <entry key="The hero uses {move}." where="shared/game.ts"></entry>
     <entry key="The hit lands." where="shared/game.ts"></entry>
     <entry key="The mark goes past." where="shared/game.ts"></entry>
+    <entry key="The water is too deep." where="shared/game.ts"></entry>
+    <entry key="There is no room to get off here." where="shared/game.ts"></entry>
     <entry key="They will not forget you." where="shared/game.ts"></entry>
+    <entry key="This one does not move." where="shared/game.ts"></entry>
+    <entry key="This one needs water under it." where="shared/game.ts"></entry>
     <entry key="Tilled soil. Plant a seed here." where="shared/game.ts"></entry>
     <entry key="Want to get on?" where="shared/game.ts"></entry>
+    <entry key="What will you do?" where="shared/render.ts"></entry>
+    <entry key="Who walks in this story?" where="shared/render.ts"></entry>
+    <entry key="Write a save file…" where="shared/render.ts"></entry>
+    <entry key="Yes" where="shared/render.ts"></entry>
     <entry key="You are friends now." where="shared/game.ts"></entry>
     <entry key="You are worn out." where="shared/game.ts"></entry>
+    <entry key="You cannot drop that." where="shared/game.ts"></entry>
+    <entry key="You cannot go into the water." where="shared/game.ts"></entry>
+    <entry key="You cannot leave the water." where="shared/game.ts"></entry>
+    <entry key="You cannot swim." where="shared/game.ts"></entry>
+    <entry key="You cannot use it now." where="shared/game.ts"></entry>
+    <entry key="You climb aboard." where="shared/game.ts"></entry>
+    <entry key="You climb on." where="shared/game.ts"></entry>
+    <entry key="You do not need it." where="shared/game.ts"></entry>
     <entry key="You dropped {name}." where="shared/game.ts"></entry>
+    <entry key="You feel better." where="shared/game.ts"></entry>
     <entry key="You found {count} {name}." where="shared/game.ts"></entry>
     <entry key="You found {count} × {name}." where="shared/game.ts"></entry>
     <entry key="You found {name}." where="shared/game.ts"></entry>
+    <entry key="You get off." where="shared/game.ts"></entry>
     <entry key="You get {item}." where="shared/game.ts"></entry>
     <entry key="You picked {name}." where="shared/game.ts"></entry>
     <entry key="You plant {name}." where="shared/game.ts"></entry>
     <entry key="You turn the soil." where="shared/game.ts"></entry>
     <entry key="You water it." where="shared/game.ts"></entry>
+    <entry key="Your bag is full." where="shared/game.ts"></entry>
+    <entry key="accuracy" where="shared/game.ts"></entry>
+    <entry key="evasion" where="shared/game.ts"></entry>
+    <entry key="{move} missed!" where="shared/game.ts"></entry>
     <entry key="{name} eats it." where="shared/game.ts"></entry>
     <entry key="{name} faints!" where="shared/game.ts"></entry>
+    <entry key="{name} fell asleep!" where="shared/game.ts"></entry>
     <entry key="{name} has nothing more today." where="shared/game.ts"></entry>
     <entry key="{name} has nothing to eat." where="shared/game.ts"></entry>
+    <entry key="{name} is fast asleep." where="shared/game.ts"></entry>
+    <entry key="{name} is fully paralyzed!" where="shared/game.ts"></entry>
+    <entry key="{name} is hit with recoil!" where="shared/game.ts"></entry>
+    <entry key="{name} is paralyzed!" where="shared/game.ts"></entry>
     <entry key="{name} uses {move}." where="shared/game.ts"></entry>
     <entry key="{name} wants to fight!" where="shared/game.ts"></entry>
+    <entry key="{name} was burned!" where="shared/game.ts"></entry>
+    <entry key="{name} was poisoned!" where="shared/game.ts"></entry>
+    <entry key="{name} woke up!" where="shared/game.ts"></entry>
+    <entry key="{name}'s {stat} fell!" where="shared/game.ts"></entry>
+    <entry key="{name}'s {stat} rose!" where="shared/game.ts"></entry>
+    <entry key="…" where="shared/render.ts"></entry>
   </section>
 </locale>

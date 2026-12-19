@@ -206,6 +206,7 @@ function aFight(): Fight {
     foeId: 'wild',
     sceneId: null,
     foeName: 'A horse',
+    heroName: 'Hero',
     foeKind: 'horse',
     mode: 'turns',
     log: ['A horse blocks the road.', 'You hit it.'],

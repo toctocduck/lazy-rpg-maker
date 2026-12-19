@@ -2986,7 +2986,7 @@ function drawFight(
   paintPanel(ctx, Math.round(width * 0.5), Math.round(height * 0.5), Math.round(width * 0.48), 52, look, look.fill)
   useText(ctx, project, 11)
   ctx.fillStyle = look.speaker
-  writeText(ctx, t('Hero').toUpperCase(), Math.round(width * 0.5) + 8, Math.round(height * 0.5) + 6)
+  writeText(ctx, fight.heroName.toUpperCase(), Math.round(width * 0.5) + 8, Math.round(height * 0.5) + 6)
   useText(ctx, project, 9)
   ctx.fillStyle = look.body
   writeText(ctx, t('HP'), Math.round(width * 0.5) + 8, Math.round(height * 0.5) + 26)

@@ -224,6 +224,7 @@ export function createStarterProject(): Project {
     format: FORMAT,
     version: FORMAT_VERSION,
     name: t('The lazy village'),
+    language: '',
     transition: DEFAULT_TRANSITION,
     // The name of the area comes up as the hero walks: it is the one setting
     // that shows what the zones of this village are for.
@@ -575,6 +576,7 @@ export function createEmptyProject(): Project {
     format: FORMAT,
     version: FORMAT_VERSION,
     name: t('My game'),
+    language: '',
     transition: DEFAULT_TRANSITION,
     rules: { ...DEFAULT_RULES },
     style: { ...DEFAULT_STYLE },

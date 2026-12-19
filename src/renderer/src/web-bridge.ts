@@ -15,8 +15,9 @@ import type {
 } from '../../shared/api'
 import { BANK_BASE_URL, SAMPLED_INSTRUMENTS } from '../../shared/banks'
 import { normalizeProject } from '../../shared/doc'
-import { buildGameHtml, safeFileName } from '../../shared/export-html'
+import { buildGameHtml, localeForGame, safeFileName } from '../../shared/export-html'
 import { buildCartridge } from '../../shared/cartridge'
+import { normalizePrefs } from '../../shared/prefs'
 import { t } from '../../shared/i18n'
 import { isElectron, isNativeApp, platformName } from './runtime'
 
@@ -269,8 +270,18 @@ async function exportGameWeb(
   }
   try {
     const project = normalizeProject(JSON.parse(projectJson))
+    // The game speaks the language the project names, or the one the workshop
+    // is set to when the project names none: the choice travels with the game.
+    let preference = ''
+    try {
+      const raw = storageGet(PREFS_KEY)
+      preference = normalizePrefs(raw ? JSON.parse(raw) : null).language
+    } catch {
+      preference = ''
+    }
+    const locale = localeForGame(project, preference)
     if (cartridge) {
-      const packed = buildCartridge(project, runtime)
+      const packed = buildCartridge(project, runtime, { locale })
       return await handOverFile(
         packed.fileName,
         packed.archive,
@@ -279,7 +290,7 @@ async function exportGameWeb(
       )
     }
     const mobile = target === 'mobile'
-    const html = buildGameHtml(project, runtime, { mobile })
+    const html = buildGameHtml(project, runtime, { mobile, locale })
     return await handOverFile(
       `${safeFileName(name)}${mobile ? '-phone' : ''}.html`,
       html,

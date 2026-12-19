@@ -4,7 +4,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
-import { buildGameHtml, safeFileName } from '../shared/export-html'
+import { buildGameHtml, localeForGame, safeFileName } from '../shared/export-html'
 import { buildCartridge } from '../shared/cartridge'
 import { normalizeRecent, rememberRecent, type RecentProject } from '../shared/recent'
 import type { GameTarget } from '../shared/api'
@@ -296,15 +296,19 @@ async function exportGame(
   if (chosen.canceled || !chosen.filePath) return { path: null, message: null }
 
   try {
+    // The game speaks the language the project names, or the one the workshop
+    // is set to when the project names none: the choice travels with the game.
+    const normalized = normalizeProject(project)
+    const locale = localeForGame(normalized, (await readPrefs()).language)
     if (cartridge) {
-      const packed = buildCartridge(normalizeProject(project), runtime)
+      const packed = buildCartridge(normalized, runtime, { locale })
       await fs.writeFile(chosen.filePath, packed.archive)
       return {
         path: chosen.filePath,
         message: t('Cartridge saved: add it to the games folder of your frontend.')
       }
     }
-    const html = buildGameHtml(normalizeProject(project), runtime, { mobile: target === 'mobile' })
+    const html = buildGameHtml(normalized, runtime, { mobile: target === 'mobile', locale })
     await writeFileSafely(chosen.filePath, html)
     return {
       path: chosen.filePath,

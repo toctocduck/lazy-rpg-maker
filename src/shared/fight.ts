@@ -223,15 +223,21 @@ export const DEFAULT_FOE_ENCOUNTER = 'f1'
 /**
  * The per-project override, carried in the project document as `combat.gen1`.
  * Each record is merged over the program defaults by key (resolveFightData), so
- * a game ships only what it changes; `foes` says which encounter each kind of
- * character of the palette fights. The editor does not draw these fields: they
- * are written in the cartridge file, and a file without them plays the defaults.
+ * a game ships only what it changes; `foes` says which encounter a character
+ * fights. The editor does not draw these fields: they are written in the
+ * cartridge file, and a file without them plays the defaults.
  */
 export interface Gen1Config {
   moves?: Record<string, MoveData>
   fighters?: Record<string, FighterData>
   encounters?: Record<string, EncounterData>
-  /** Which encounter each kind of character fights, by character kind. */
+  /**
+   * Which encounter a character fights. The keys are character ids or character
+   * kinds, and both stay valid: the id of the card is tried first, so
+   * `foes["c04-bris"]` wins over `foes["farmer"]`, and the kind is the fallback
+   * for every card of that kind without a line of its own. A game scales
+   * chapter by chapter by naming the ids of one chapter's foes.
+   */
   foes?: Record<string, string>
 }
 
@@ -679,6 +685,11 @@ export interface Fight {
   /** The battle scene that plays when the fight is won. */
   sceneId: string | null
   foeName: string
+  /**
+   * The name of the body the player is walking as, written on the hero's card:
+   * a chapter that changes the hero fights under that person's name.
+   */
+  heroName: string
   foeKind: CharacterKind
   /** Where the cursor is in the menu. */
   index: number
@@ -712,6 +723,7 @@ export function createFight(options: {
   foeId: string
   sceneId: string | null
   foeName: string
+  heroName: string
   foeKind: CharacterKind
   mode: FightMode
   log: string[]
@@ -723,6 +735,7 @@ export function createFight(options: {
     foeId: options.foeId,
     sceneId: options.sceneId,
     foeName: options.foeName,
+    heroName: options.heroName,
     foeKind: options.foeKind,
     mode: options.mode,
     log: options.log,

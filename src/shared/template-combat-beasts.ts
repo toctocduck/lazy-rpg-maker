@@ -310,6 +310,7 @@ export function createCombatBeastsProject(): Project {
     format: FORMAT,
     version: FORMAT_VERSION,
     name: t('Combat Beasts'),
+    language: '',
     transition: DEFAULT_TRANSITION,
     rules: {
       ...DEFAULT_RULES,

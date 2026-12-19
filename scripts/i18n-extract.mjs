@@ -17,8 +17,12 @@ const MODULE = join(SRC, 'shared', 'locales-data.ts')
 
 const checkOnly = process.argv.includes('--check')
 
-/** The files whose phrases a player reads, in the game and not in the window. */
-const GAME_FILES = ['game.ts', 'export-html.ts', 'fight.ts', 'menu.ts']
+/**
+ * The files whose phrases a player reads, in the game and not in the window.
+ * render.ts draws every screen of the game — the battle, the bag, the menu,
+ * the title and the maker of heroes — so its phrases are the game's too.
+ */
+const GAME_FILES = ['game.ts', 'export-html.ts', 'fight.ts', 'menu.ts', 'render.ts']
 
 async function walk(dir) {
   const found = []
