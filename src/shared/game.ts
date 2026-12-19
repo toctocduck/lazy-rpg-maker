@@ -28,6 +28,7 @@ import {
   nameOf,
   openingScene,
   portalAt,
+  portalGate,
   TILE_INDEX,
   GRASS,
   MAX_SEASON_DAYS,
@@ -57,6 +58,7 @@ import {
   type Effect,
   type Test,
   type FlagValue,
+  type FlagOp,
   MAX_NODES,
   flattenSteps,
   type SceneStep,
@@ -2043,24 +2045,51 @@ export function transitionOf(project: Project, portal: Portal): TransitionId {
 /** Takes the hero to the other end of a portal, screen effects and all. */
 /**
  * A door that does not open. The hero walks into it — it stands in a wall, so the
- * bump is the gesture — and the door answers: one line per press, in the order they
- * were written, so a house with three excuses does not say the same one twice.
+ * bump is the gesture — and the door answers with one of its lines, in the order
+ * they were written. Which one follows the steps the hero has taken, so a house
+ * with three excuses does not say the same one twice in a row for somebody who
+ * walks about, and a door still says its first line to somebody who never leaves
+ * the doorstep.
+ *
+ * The same answer serves a shut door and a door whose gate is closed. A way out of
+ * the edge of a scene refuses in exactly these words too: the gate is the same
+ * gate, and an area that joins another one is still a door.
  */
 function knockAtShutDoor(state: GameState, portal: Portal): void {
   const lines = portal.lines ?? []
   if (!lines.length) {
-    tell(state, "It does not open.")
+    tell(state, t('It does not open.'))
     return
   }
   const which = Math.abs(Math.floor(state.hero.steps)) % lines.length
   tell(state, lines[which])
 }
 
+/**
+ * What the gate of a portal says about the story: true when it opens.
+ *
+ * A portal with no condition — every door written before gates existed — is
+ * open, and so is one whose gate has nothing to check.
+ */
+export function portalOpens(state: GameState, portal: Portal): boolean {
+  return gateHolds(state, portalGate(portal))
+}
+
 export function startTrip(state: GameState, project: Project, portal: Portal): void {
-  // A door that does not open: it says its line and nothing moves. No trip, no
-  // riding lost, no arrival scene.
-  if (portal.kind === 'shut') {
+  // A door that does not open, and a door whose gate has not opened: both say
+  // their line and nothing moves. No trip, no riding lost, no arrival scene, and
+  // nothing taken from the bag — a refusal is free.
+  if (portal.kind === 'shut' || !portalOpens(state, portal)) {
     knockAtShutDoor(state, portal)
+    // A door that is stepped on cannot answer every frame: the hero is still
+    // standing on it. It goes quiet until the hero steps off, which is the same
+    // rule that keeps an open portal from firing twice.
+    if (
+      Math.floor(state.hero.x) === portal.col &&
+      Math.floor(state.hero.y) === portal.row
+    ) {
+      state.ignorePortal = true
+    }
     return
   }
   // A door is a door for the hero on foot: the horse stays where it is, so a
@@ -2359,6 +2388,11 @@ function beginStep(state: GameState, project: Project, index: number): void {
   } else if (step.kind === 'music') {
     // Music is a wish, not a sound: the host reads this and plays it.
     state.song = step.songId
+  } else if (step.kind === 'effect') {
+    // The story remembers what the scene showed, and it remembers it the way an
+    // answer does: one list of effects, one implementation, so a flag set from a
+    // cutscene and a flag set from a choice can never mean two different things.
+    applyEffect(state, project, step.effect)
   }
 }
 
@@ -3948,13 +3982,17 @@ function sameValue(a: FlagValue | undefined, b: FlagValue): boolean {
 }
 
 /**
- * What a gate is read against: the flags of the world and the state of its
- * errands. A game holds both, and so does the map of the story when it pretends,
- * which is why both go through the same question.
+ * What a gate is read against: the flags of the world, the state of its errands
+ * and what the hero is carrying. A game holds all three, and so does the map of
+ * the story when it pretends, which is why both go through the same question.
+ *
+ * The bag is optional because the map of the story pretends about flags and
+ * errands only: a gate that asks about a thing reads an empty bag there.
  */
 export interface Gate {
   flags: Record<string, FlagValue>
   quests: Record<string, QuestState>
+  bag?: BagEntry[]
 }
 
 /** One test of a gate, read against what the story remembers now. */
@@ -3962,8 +4000,27 @@ export function checkTest(state: GameState, test: Test): boolean {
   return gateTest(state, test)
 }
 
+/** How many of a thing the hero is carrying: none is a perfectly good answer. */
+export function bagCount(gate: Gate, itemId: string): number {
+  const entry = (gate.bag ?? []).find((one) => one.id === itemId)
+  return entry ? entry.count : 0
+}
+
+/**
+ * A count, asked the way a flag is asked: the same four questions, so a maker
+ * who has learnt one has learnt both. `atLeast` is the one a key wants, `is` the
+ * one a puzzle counts with.
+ */
+function countHolds(have: number, op: FlagOp, want: number): boolean {
+  if (op === 'atLeast') return have >= want
+  if (op === 'atMost') return have <= want
+  if (op === 'not') return have !== want
+  return have === want
+}
+
 function gateTest(gate: Gate, test: Test): boolean {
   if (test.kind === 'quest') return (gate.quests[test.questId] ?? 'offered') === test.state
+  if (test.kind === 'item') return countHolds(bagCount(gate, test.itemId), test.op, test.count)
   const current = gate.flags[test.flagId]
   if (test.op === 'atLeast' || test.op === 'atMost') {
     const left = typeof current === 'number' ? current : current === true ? 1 : 0

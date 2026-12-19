@@ -74,6 +74,7 @@ import {
   type CombatKind,
   type CombatSprite,
   type Direction,
+  type Effect,
   type Flag,
   type FlagValue,
   type FontStyle,
@@ -151,6 +152,7 @@ import {
   sentenceOf
 } from '../../shared/quest-line'
 import { aiLink, transitionOptions, transitionName } from './panels'
+import { valueControl } from './conditions'
 import { closeContextMenu } from './menu'
 
 function el(id: string): HTMLElement {
@@ -315,6 +317,8 @@ export function stepName(kind: SceneStepKind): string {
       return t('Move the camera')
     case 'music':
       return t('Change the music')
+    case 'effect':
+      return t('Change the story')
     case 'group':
       return t('A group of steps')
     default:
@@ -743,10 +747,69 @@ function summary(project: Project, step: SceneStep): string {
       const song = project.music.songs.find((one) => one.id === step.songId)
       return `${t('Change the music')}: ${song ? song.name : t('Silence')}`
     }
+    case 'effect': {
+      // What it writes, in the words the answers window uses for the same effect.
+      const effect = step.effect
+      if (effect.kind === 'flag') {
+        const flag = project.flags.find((one) => one.id === effect.flagId)
+        const name = flag?.name ?? effect.flagId
+        if (effect.op === 'unset') return `${t('Clear')}: ${name}`
+        if (effect.op === 'add') return `${t('Nudge')}: ${name}`
+        const value =
+          effect.value === true
+            ? t('yes')
+            : effect.value === false
+              ? t('no')
+              : String(effect.value)
+        return `${t('Set a flag')}: ${name} = ${value}`
+      }
+      if (effect.kind === 'give' || effect.kind === 'take') {
+        const item = project.items.find((one) => one.id === effect.itemId)
+        const name = item?.name ?? effect.itemId
+        return effect.kind === 'give'
+          ? t('You find {count} × {name}.', { count: effect.count, name })
+          : t('Give {count} × {name}.', { count: effect.count, name })
+      }
+      if (effect.kind === 'quest') {
+        const quest = project.quests.find((one) => one.id === effect.questId)
+        return `${t('The errand')}: ${quest?.name ?? effect.questId} · ${effect.step}`
+      }
+      if (effect.kind === 'money') return t('The purse: {n}', { n: effect.delta })
+      const scene = project.scenes.find((one) => one.id === effect.sceneId)
+      return `${t('A scene')}: ${scene?.name ?? effect.sceneId}`
+    }
     case 'group':
       return `${step.name || t('Group')} · ${t('{n} steps', { n: String(step.steps.length) })}`
     default:
       return ''
+  }
+}
+
+/**
+ * A brand-new effect of one kind, from the lists the project has: what a maker
+ * gets when they say "the scene changes the story" and then pick what it writes.
+ */
+function freshEffect(project: Project, kind: string): Effect {
+  if (kind === 'give' || kind === 'take') {
+    return { kind, itemId: project.items[0]?.id ?? '', count: 1 }
+  }
+  if (kind === 'quest') {
+    return { kind: 'quest', questId: project.quests[0]?.id ?? '', step: 'offer' }
+  }
+  if (kind === 'money') {
+    return {
+      kind: 'money',
+      currencyId: project.coins.currencies[0]?.id ?? '',
+      delta: 1
+    }
+  }
+  if (kind === 'scene') return { kind: 'scene', sceneId: project.scenes[0]?.id ?? '' }
+  const flag = project.flags[0]
+  return {
+    kind: 'flag',
+    flagId: flag?.id ?? '',
+    op: 'set',
+    value: flag?.kind === 'number' ? 1 : true
   }
 }
 
@@ -823,7 +886,17 @@ function stepEditor(
                                     kind: 'fight',
                                     characterId: here(project).characters[0]?.id ?? ''
                                   }
-                                : chosen === 'play-as'
+                                : chosen === 'effect'
+                                  ? {
+                                      kind: 'effect',
+                                      effect: {
+                                        kind: 'flag',
+                                        flagId: project.flags[0]?.id ?? '',
+                                        op: 'set',
+                                        value: project.flags[0]?.kind === 'number' ? 1 : true
+                                      }
+                                    }
+                                  : chosen === 'play-as'
                                   ? {
                                       kind: 'play-as',
                                       // The hero is the body in play already: the
@@ -996,6 +1069,151 @@ function stepEditor(
         make('p', 'muted', t('No songs yet. The Music window makes the first one.'))
       )
     }
+    return box
+  }
+
+  if (step.kind === 'effect') {
+    // The very card an answer uses to say what it changes: one list of effects,
+    // one editor, so a scene and a conversation cannot drift apart.
+    const effect = step.effect
+    const what = selectOf(
+      [
+        { value: 'flag', label: t('A flag') },
+        { value: 'give', label: t('Give a thing') },
+        { value: 'take', label: t('Take a thing') },
+        { value: 'quest', label: t('Move an errand') },
+        { value: 'money', label: t('The purse') },
+        { value: 'scene', label: t('Start a scene') }
+      ],
+      effect.kind
+    )
+    what.addEventListener('change', () =>
+      change({ ...step, effect: freshEffect(project, what.value) })
+    )
+    box.append(field(t('What it changes'), what))
+
+    if (effect.kind === 'flag') {
+      const flag = project.flags.find((one) => one.id === effect.flagId)
+      const which = selectOf(
+        project.flags.length
+          ? project.flags.map((one) => ({ value: one.id, label: one.name }))
+          : [{ value: '', label: t('No flag yet') }],
+        effect.flagId
+      )
+      which.addEventListener('change', () =>
+        change({ ...step, effect: { ...effect, flagId: which.value } })
+      )
+      const op = selectOf(
+        [
+          { value: 'set', label: t('to') },
+          { value: 'add', label: t('add') },
+          { value: 'unset', label: t('clear') }
+        ],
+        effect.op
+      )
+      op.addEventListener('change', () =>
+        change({
+          ...step,
+          effect: {
+            ...effect,
+            op: op.value === 'add' ? 'add' : op.value === 'unset' ? 'unset' : 'set'
+          }
+        })
+      )
+      box.append(field(t('The flag'), which), field(t('What happens to it'), op))
+      if (effect.op !== 'unset') {
+        const value = valueControl(flag, effect.value, (next) =>
+          change({ ...step, effect: { ...effect, value: next } })
+        )
+        value.dataset.field = 'The value'
+        box.append(field(t('The value'), value))
+      }
+      if (!project.flags.length) {
+        box.append(make('p', 'muted', t('No flags yet. The Rules window makes the first one.')))
+      }
+      return box
+    }
+
+    if (effect.kind === 'give' || effect.kind === 'take') {
+      const which = selectOf(
+        project.items.length
+          ? project.items.map((one) => ({ value: one.id, label: one.name }))
+          : [{ value: '', label: t('No thing yet') }],
+        effect.itemId
+      )
+      which.addEventListener('change', () =>
+        change({ ...step, effect: { ...effect, itemId: which.value } })
+      )
+      const count = numberInput(effect.count, 1, 999)
+      count.addEventListener('change', () =>
+        change({
+          ...step,
+          effect: { ...effect, count: Math.max(1, Math.round(Number(count.value) || 1)) }
+        })
+      )
+      box.append(field(t('Which thing'), which), field(t('How many'), count))
+      return box
+    }
+
+    if (effect.kind === 'quest') {
+      const which = selectOf(
+        project.quests.length
+          ? project.quests.map((one) => ({ value: one.id, label: one.name }))
+          : [{ value: '', label: t('No errand yet') }],
+        effect.questId
+      )
+      which.addEventListener('change', () =>
+        change({ ...step, effect: { ...effect, questId: which.value } })
+      )
+      const move = selectOf(
+        [
+          { value: 'offer', label: t('Offer it') },
+          { value: 'advance', label: t('Ready to close') },
+          { value: 'finish', label: t('Done') }
+        ],
+        effect.step
+      )
+      move.addEventListener('change', () =>
+        change({
+          ...step,
+          effect: {
+            ...effect,
+            step: move.value === 'advance' ? 'advance' : move.value === 'finish' ? 'finish' : 'offer'
+          }
+        })
+      )
+      box.append(field(t('Which errand'), which), field(t('Where it moves'), move))
+      return box
+    }
+
+    if (effect.kind === 'money') {
+      const which = selectOf(
+        project.coins.currencies.length
+          ? project.coins.currencies.map((one) => ({ value: one.id, label: one.name }))
+          : [{ value: '', label: t('No coin yet') }],
+        effect.currencyId
+      )
+      which.addEventListener('change', () =>
+        change({ ...step, effect: { ...effect, currencyId: which.value } })
+      )
+      const delta = numberInput(effect.delta, -999999, 999999)
+      delta.addEventListener('change', () =>
+        change({ ...step, effect: { ...effect, delta: Math.round(Number(delta.value) || 0) } })
+      )
+      box.append(field(t('Which coin'), which), field(t('How much'), delta))
+      return box
+    }
+
+    const which = selectOf(
+      project.scenes.length
+        ? project.scenes.map((one) => ({ value: one.id, label: one.name }))
+        : [{ value: '', label: t('No scene yet') }],
+      effect.sceneId
+    )
+    which.addEventListener('change', () =>
+      change({ ...step, effect: { ...effect, sceneId: which.value } })
+    )
+    box.append(field(t('Which scene'), which))
     return box
   }
 
@@ -2049,6 +2267,11 @@ export function issueText(issue: Issue): string {
     case 'portal-no-interior':
       return t(
         'A {kind} opens onto the scene it stands in. A way in with an inside needs a scene of its own.',
+        issue.values
+      )
+    case 'portal-orphan-gate':
+      return t(
+        'The {kind} at {cell} waits for “{name}”, which is not in the world: it can never open.',
         issue.values
       )
     case 'water-walk':

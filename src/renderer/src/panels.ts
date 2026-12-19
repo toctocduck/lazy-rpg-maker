@@ -40,13 +40,13 @@ import {
   type Zone,
   ZONE_INKS
 } from '../../shared/doc'
-import { portalExitDirection } from '../../shared/doc'
+import { portalExitDirection, portalGate } from '../../shared/doc'
 import { BUILDING_PRESETS } from '../../shared/buildings'
 import { ART_TILE, CHARACTER_HEIGHT, characterImage, portalImage, tileImage } from '../../shared/art'
 import { shapeFor } from '../../shared/assets'
 import { sheetImage, whenSheetImage } from '../../shared/sheets'
 import { drawCharacterSprite } from '../../shared/render'
-import { gateEditor } from './conditions'
+import { gateEditor, type GateWorld } from './conditions'
 import { forgetFloat, refreshShelfFloats } from './floats'
 import { DRAG_TYPE, encodeDrag, type PaletteDrag } from '../../shared/drag'
 import { canWearDoll, type Doll } from '../../shared/doll'
@@ -133,6 +133,15 @@ export interface PanelHandlers {
   renameZone(id: string, name: string): void
   setZoneInk(id: string, ink: number): void
   removeZone(id: string): void
+}
+
+/**
+ * What a gate may ask about, from the project: the flags, the errands and the
+ * things a bag can hold. One function, because a prop, a door and an answer must
+ * offer the same three questions.
+ */
+export function gateWorld(project: Project): GateWorld {
+  return { flags: project.flags, quests: project.quests, items: project.items }
 }
 
 function smallCanvas(width: number, height: number): HTMLCanvasElement {
@@ -1175,7 +1184,7 @@ function appearsField(
   box.append(title)
   box.append(
     gateEditor(character.visibleIf, {
-      world: { flags: project.flags, quests: project.quests },
+      world: gateWorld(project),
       onChange: (next) => handlers.setVisibleIf(character.id, next)
     })
   )
@@ -1404,6 +1413,47 @@ function renderPortalCard(
     handlers.changePortal(portal.id, { sceneId: scenes.value || null })
   )
   container.append(label(t('Scene on arrival'), scenes))
+
+  // When the door opens at all. It is the same gate a prop appears on, so a way
+  // out of a map can wait for a flag of the story, for an errand, or for the key
+  // in the bag — and a gate that refuses is data, not a solid character standing
+  // in the way.
+  const opens = document.createElement('div')
+  opens.className = 'appears'
+  const opensTitle = document.createElement('h4')
+  opensTitle.textContent = t('Opens when')
+  opens.append(opensTitle)
+  opens.append(
+    gateEditor(portalGate(portal), {
+      world: gateWorld(project),
+      onChange: (next) => handlers.changePortal(portal.id, { condition: next })
+    })
+  )
+  container.append(opens)
+  note(
+    container,
+    portalGate(portal).tests.length
+      ? t('Until then it says its lines and the hero stays where they are: nothing is taken, nobody is moved.')
+      : t('Always open. Give it a condition to keep it shut until the story says so.')
+  )
+
+  // What it says when it does not open, one line per press, in order. It is the
+  // voice of a shut door, and a gate that refuses speaks with the same voice.
+  const says = document.createElement('textarea')
+  says.className = 'portal-lines'
+  says.spellcheck = false
+  says.rows = Math.min(3, Math.max(1, (portal.lines ?? []).length))
+  says.value = (portal.lines ?? []).join('\n')
+  says.placeholder = t('One line per press, in order.')
+  says.addEventListener('change', () =>
+    handlers.changePortal(portal.id, {
+      lines: says.value
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0)
+    })
+  )
+  container.append(label(t('What it says when it does not open'), says))
 
   const editScenes = button('ghost small wide', t('Edit the scenes'))
   editScenes.addEventListener('click', handlers.openScenes)

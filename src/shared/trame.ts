@@ -88,14 +88,22 @@ export const NODE = 'n:'
 export const FLAG = 'f:'
 export const QUEST = 'q:'
 export const SCENE = 's:'
+/** A gate that asks about a thing in the bag. */
+export const ITEM = 'i:'
 
 function nodeId(conversationId: string, id: string): string {
   return `${NODE}${conversationId}:${id}`
 }
 
-/** What a test looks at: a flag or an errand, each with its own card. */
+/**
+ * What a test looks at: a flag, an errand or a thing in the bag, each with its own
+ * card. A card the map does not draw is simply not drawn: the arrow is filtered
+ * out by the window, which is better than an arrow to nowhere.
+ */
 function testTarget(test: Test): string {
-  return test.kind === 'quest' ? `${QUEST}${test.questId}` : `${FLAG}${test.flagId}`
+  if (test.kind === 'quest') return `${QUEST}${test.questId}`
+  if (test.kind === 'item') return `${ITEM}${test.itemId}`
+  return `${FLAG}${test.flagId}`
 }
 
 /** The name a person goes by: the one they were given, their sheet, or their kind. */

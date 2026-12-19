@@ -2,25 +2,35 @@
 //
 // A gate is the same question wherever it is asked: a prop that is only there
 // when a flag is set, an answer that is only offered when an errand is done, a
-// door that waits for the key. Writing the editor twice would give two editors
-// that drift, so this file is the only one, and it knows about the two things a
-// gate can ask: a flag and an errand.
+// door that waits for the key, a person who is only there after the bridge.
+// Writing the editor twice would give two editors that drift, so this file is the
+// only one, and it knows about the three things a gate can ask: a flag, an errand
+// and a thing in the bag.
 
 import {
   MAX_TESTS_PER_GATE,
   type Condition,
   type Flag,
+  type FlagOp,
   type FlagValue,
+  type Item,
   type Quest,
   type QuestState,
   type Test
 } from '../../shared/doc'
 import { t } from '../../shared/i18n'
 
-/** What a gate can name: the flags and the errands of the project. */
+/**
+ * What a gate can name: the flags and the errands of the project, and the things
+ * a bag can hold. The story advances by the first two — under names like
+ * `trama.<x>` or `quest.<x>`, which are only flags with a readable name — so
+ * there is nothing else for a gate to ask about.
+ */
 export interface GateWorld {
   flags: Flag[]
   quests: Quest[]
+  /** The things a gate can ask about. A world with no things can still ask a flag. */
+  items?: Item[]
 }
 
 export interface GateEditor {
@@ -103,7 +113,27 @@ export function firstTest(world: GateWorld): Test | null {
   }
   const quest = world.quests[0]
   if (quest) return { kind: 'quest', questId: quest.id, state: 'active' }
+  const item = world.items?.[0]
+  if (item) return { kind: 'item', itemId: item.id, count: 1, op: 'atLeast' }
   return null
+}
+
+/** How one of the four questions reads, in the words a maker uses. */
+export function opLabel(op: FlagOp): string {
+  if (op === 'not') return t('is not')
+  if (op === 'atLeast') return t('at least')
+  if (op === 'atMost') return t('at most')
+  return t('is')
+}
+
+/** The four comparisons, in the order a menu of them reads best. */
+export const FLAG_OPS: FlagOp[] = ['is', 'not', 'atLeast', 'atMost']
+
+/** Which row of the first menu a test belongs to. */
+function testOption(test: Test): string {
+  if (test.kind === 'quest') return `quest:${test.questId}`
+  if (test.kind === 'item') return `item:${test.itemId}`
+  return `flag:${test.flagId}`
 }
 
 /** What a test says, in one line: for a panel, a note, or a tooltip. */
@@ -113,6 +143,14 @@ export function testWords(test: Test, world: GateWorld): string {
     return t('{name} is {state}', {
       name: quest?.name ?? test.questId,
       state: questStateName(test.state)
+    })
+  }
+  if (test.kind === 'item') {
+    const item = world.items?.find((one) => one.id === test.itemId)
+    return t('{name}: {how} {count}', {
+      name: item?.name ?? test.itemId,
+      how: opLabel(test.op),
+      count: test.count
     })
   }
   const flag = world.flags.find((one) => one.id === test.flagId)
@@ -169,7 +207,9 @@ export function valueControl(
 export function gateEditor(condition: Condition, editor: GateEditor): HTMLElement {
   const box = el('div', 'gate')
   const { world } = editor
-  if (!world.flags.length && !world.quests.length) {
+  const canAsk =
+    world.flags.length > 0 || world.quests.length > 0 || (world.items?.length ?? 0) > 0
+  if (!canAsk) {
     box.append(
       el(
         'p',
@@ -231,18 +271,23 @@ function testRow(
   const row = el('div', 'talk-test')
   const options: Array<{ value: string; label: string }> = [
     ...world.flags.map((flag) => ({ value: `flag:${flag.id}`, label: flag.name })),
-    ...world.quests.map((quest) => ({ value: `quest:${quest.id}`, label: `⚑ ${quest.name}` }))
+    ...world.quests.map((quest) => ({ value: `quest:${quest.id}`, label: `⚑ ${quest.name}` })),
+    ...(world.items ?? []).map((item) => ({
+      value: `item:${item.id}`,
+      label: `▣ ${item.name}`
+    }))
   ]
-  const what = selectOf(
-    options,
-    test.kind === 'quest' ? `quest:${test.questId}` : `flag:${test.flagId}`
-  )
+  const what = selectOf(options, testOption(test))
   what.dataset.field = 'The flag'
   what.addEventListener('change', () =>
     change((next) => {
       const [kind, id] = what.value.split(':')
       if (kind === 'quest') {
         next.tests[index] = { kind: 'quest', questId: id, state: 'active' }
+        return
+      }
+      if (kind === 'item') {
+        next.tests[index] = { kind: 'item', itemId: id, count: 1, op: 'atLeast' }
         return
       }
       const flag = world.flags.find((one) => one.id === id)
@@ -269,28 +314,44 @@ function testRow(
       })
     )
     row.append(state)
-  } else {
-    const flag = world.flags.find((one) => one.id === test.flagId)
-    const numeric = flag?.kind === 'number'
+  } else if (test.kind === 'item') {
+    // A count is asked the way a number is asked, with the four comparisons of a
+    // flag: the same words everywhere in the window.
     const op = selectOf(
-      numeric
-        ? [
-            { value: 'is', label: t('is') },
-            { value: 'not', label: t('is not') },
-            { value: 'atLeast', label: t('at least') },
-            { value: 'atMost', label: t('at most') }
-          ]
-        : [
-            { value: 'is', label: t('is') },
-            { value: 'not', label: t('is not') }
-          ],
+      FLAG_OPS.map((one) => ({ value: one, label: opLabel(one) })),
       test.op
     )
     op.dataset.field = 'How it compares'
     op.addEventListener('change', () =>
       change((next) => {
         const one = next.tests[index]
-        if (one.kind === 'flag') one.op = op.value as 'is' | 'not' | 'atLeast' | 'atMost'
+        if (one.kind === 'item') one.op = op.value as FlagOp
+      })
+    )
+    const numeric = numberInput(test.count, 0, 999)
+    numeric.dataset.field = 'How many'
+    numeric.addEventListener('change', () =>
+      change((next) => {
+        const one = next.tests[index]
+        if (one.kind === 'item') one.count = Math.max(0, Math.round(Number(numeric.value) || 0))
+      })
+    )
+    row.append(op, numeric)
+  } else {
+    const flag = world.flags.find((one) => one.id === test.flagId)
+    const numeric = flag?.kind === 'number'
+    const op = selectOf(
+      (numeric ? FLAG_OPS : FLAG_OPS.slice(0, 2)).map((one) => ({
+        value: one,
+        label: opLabel(one)
+      })),
+      test.op
+    )
+    op.dataset.field = 'How it compares'
+    op.addEventListener('change', () =>
+      change((next) => {
+        const one = next.tests[index]
+        if (one.kind === 'flag') one.op = op.value as FlagOp
       })
     )
     const value = valueControl(flag, test.value, (chosen) =>

@@ -787,6 +787,36 @@ leads to a cave mouth. Landing inside the rock would bury the hero, so the trip
 ends on the first free cell beside it — the one in front of the door first, in the
 direction the hero is meant to face — and the hero is never left inside a wall.
 
+**A door that waits for something.** Any way out but a shut door has a gate:
+*Opens when*, on its card, asks the same question a prop asks before it appears.
+A door with nothing to check is open, which is what every door was before this
+was written. A door with a gate is a gate that is data and not a fake solid
+character standing in the way: while the condition is false the hero does not
+travel, and the door says why.
+
+The three things a gate can ask are the three the whole program asks — the story
+advances by flags and errands, and a thing in the bag is what a door is usually
+waiting for:
+
+| What | Reads |
+| --- | --- |
+| **A flag** | is, is not, at least, at most — a switch, a count, a word |
+| **An errand** | not offered yet, started, ready to be closed, done |
+| **A thing in the bag** | how many of it the hero is carrying, by the same four comparisons |
+
+A refusal is free and quiet: nothing is taken from the bag, nothing is set, no
+ride is lost, no arrival scene plays, and the hero never leaves the cell they are
+standing on. What it costs is a line: the same `lines` a shut door reads, one per
+press in the order they were written, with *"It does not open."* standing in when
+none were written. The card has the box for them — *What it says when it does not
+open*.
+
+An **edge** portal and a door in a wall refuse in exactly the same words, because
+they are the same gate: a path between two areas is a way out like any other, and
+an area that is joined to another one can wait for the story as well. A path that
+refuses does not move the hero off the border, so nobody is stranded on the wrong
+side of a scene.
+
 The ship nests the way the S.S. Anne did: the gangway opens onto a **deck**, the
 deck is a scene, and the cabins are doors inside that scene. The wizard builds the
 deck when there is none — a 10 × 8 scene with a stone floor, a wall around it, a
@@ -869,6 +899,7 @@ order, each with its own length in seconds.
 | **A card of words** | a line of text, big and centred, fading in and out on its own length |
 | **A picture** | a PNG of the project, filling the frame (see [below](#93-pictures)) |
 | **Change the music** | changes the song from this step on |
+| **Change the story** | writes what an answer writes: a flag, a thing given or taken, an errand moved on, the purse, another scene |
 
 **A fight** is the middle of the trade: a mage who challenges the hero, a foe that
 turns up in a scene of its own. The step names *Who*, and the battle that follows
@@ -903,6 +934,13 @@ silence** (three dots). The step names *Who* wears it and how many seconds it
 stays; the bubble rises a couple of pixels while it shows, and fades at the end.
 It is the sign the games of this trade put over a head when the monster notices
 the hero, and it needs no picture of its own: it is drawn by the program.
+
+**Change the story** is how a scene writes the story: it carries one of the same
+effects an answer carries — a flag set, counted or cleared, a thing given or taken,
+an errand offered, moved on or finished, the purse, another scene — and it is read
+by the same code, so a scene and a conversation can never disagree about what a
+write means. It is what makes "the scene showed the bridge, and now she is there"
+expressible without a question and an answer in between.
 
 A cutscene never rewrites the world: what it makes appear, disappear or grow is
 put back when it ends. A walk is the exception, because a walk is meant to change

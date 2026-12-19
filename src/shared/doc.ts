@@ -2030,7 +2030,31 @@ export interface QuestTest {
   state: QuestState
 }
 
-export type Test = FlagTest | QuestTest
+/**
+ * "Is this in the bag?" A gate that waits for the key, for six mushrooms, or for
+ * the map somebody bought. It reads the inventory the game really carries, and it
+ * compares with the same four questions a flag is asked: `atLeast` is the one a
+ * key wants, `is` the one a puzzle counts with.
+ */
+export interface ItemTest {
+  kind: 'item'
+  itemId: string
+  /** How many of them: `op` says how this number is read. */
+  count: number
+  /** The same four questions of a flag, on a count instead of a value. */
+  op: FlagOp
+}
+
+/**
+ * The things a gate can ask about: a flag, an errand and a thing in the bag.
+ *
+ * The story advances by flags and errands and by nothing else — `trama.<x>`,
+ * `quest.<x>`, `gate.<x>`, `npc.<x>.fase`, `item.<x>.raccolto` are all just flags
+ * with names a person can read — so there is no fourth kind of state for a gate
+ * to ask about. Every gate in the app — a prop that appears, a door that opens, an
+ * answer that is offered — is answered here, in the same format.
+ */
+export type Test = FlagTest | QuestTest | ItemTest
 
 /**
  * A gate: what has to be true for a line, a choice or a prop to exist. An empty
@@ -2475,11 +2499,28 @@ export interface Portal {
    */
   placeId: string | null
   /**
+   * When it opens at all, in the same gate a prop and an answer use.
+   * An empty condition — and a portal written before this field existed, which
+   * has none — is an open door. A closed one says its `lines` instead of
+   * travelling, exactly as a shut door does, so a gate is data rather than a
+   * fake solid character standing in the way.
+   */
+  condition?: Condition
+  /**
    * What a shut door says when the hero walks into it, one line per press, in
    * order: "Chiusa, nessuno in casa." A door that opens says nothing here.
    * Optional: a world written before shut doors existed has no lines to read.
    */
   lines?: string[]
+}
+
+/**
+ * The gate a portal opens on. A portal written before gates existed has none,
+ * and a portal with an empty one is open: both answer with a gate that holds, so
+ * no caller has to ask whether a condition is there.
+ */
+export function portalGate(portal: Portal): Condition {
+  return portal.condition ?? { mode: 'all', tests: [] }
 }
 
 // ---------------------------------- Scenes -----------------------------------
@@ -2556,6 +2597,17 @@ export type SceneStep =
   /** Changes the music of the world. A null song is silence. */
   | { kind: 'music'; songId: string | null }
   /**
+   * Writes the story. It carries one `Effect` — the very list an answer carries —
+   * so a scene can set a flag, give or take a thing, move an errand on, change the
+   * purse or start another scene, in exactly the shape a choice uses and through
+   * exactly the same code (`applyEffect`).
+   *
+   * It is the step that makes a cutscene able to advance the story: until it
+   * existed, a scene could show everything and change nothing, and a flag could
+   * only be written by answering a question.
+   */
+  | { kind: 'effect'; effect: Effect }
+  /**
    * A named folder of steps. It plays as its steps, in order, and exists to
    * keep a long cutscene readable: it can be collapsed and copied as one.
    */
@@ -2581,6 +2633,7 @@ export const STEP_KINDS: SceneStepKind[] = [
   'shake',
   'look',
   'music',
+  'effect',
   'group'
 ]
 
@@ -2595,6 +2648,18 @@ export function flattenSteps(steps: SceneStep[]): SceneStep[] {
     else flat.push(step)
   }
   return flat
+}
+
+/**
+ * Every step of every scene, in one list, groups unfolded. It is how a rule that
+ * is about what a scene writes walks the whole world instead of the scene that
+ * happens to be open: the checks count a flag a scene sets, and deleting a flag
+ * takes the step that set it away.
+ */
+export function forEachSceneStep(project: Project, visit: (step: SceneStep) => void): void {
+  for (const scene of project.scenes) {
+    for (const step of flattenSteps(scene.steps)) visit(step)
+  }
 }
 
 /**
@@ -2781,13 +2846,21 @@ export function forEachCharacter(project: Project, visit: (who: Character) => vo
 
 /**
  * Visits every gate of the world: what a thing appears on, what an answer is
- * offered on, and what a chapter waits for. A flag or an errand that goes takes
- * its questions with it wherever they were asked, so a rule that says "everything
- * that named it goes" walks this and not the scene that happens to be open.
+ * offered on, what a door opens on, and what a chain waits for before the next
+ * one of it opens. A flag or an errand that goes takes its questions with it
+ * wherever they were asked, so a rule that says "everything that named it goes"
+ * walks this and not the scene that happens to be open.
+ *
+ * A door is here for the same reason a prop is: a gate that named a flag nobody
+ * wrote is a door that never opens, and the editor's checks can only say so if
+ * they can see it.
  */
 export function forEachGate(project: Project, visit: (gate: Condition) => void): void {
   for (const place of project.places) {
     for (const who of place.characters) visit(who.visibleIf)
+    for (const portal of place.portals) {
+      if (portal.condition) visit(portal.condition)
+    }
   }
   forEveryChoice(project, (choice) => visit(choice.when))
   for (const chain of project.chains) {
@@ -3149,6 +3222,22 @@ export function removeFlag(project: Project, flagId: string): void {
       (effect) => !(effect.kind === 'flag' && effect.flagId === flagId)
     )
   })
+  // A scene that wrote it loses the step: a line that writes a flag nobody wrote
+  // is a line that does nothing, in the middle of a cutscene.
+  for (const scene of project.scenes) dropFlagSteps(scene.steps, flagId)
+}
+
+function dropFlagSteps(steps: SceneStep[], flagId: string): void {
+  for (let index = steps.length - 1; index >= 0; index -= 1) {
+    const step = steps[index]
+    if (step.kind === 'group') {
+      dropFlagSteps(step.steps, flagId)
+      continue
+    }
+    if (step.kind === 'effect' && step.effect.kind === 'flag' && step.effect.flagId === flagId) {
+      steps.splice(index, 1)
+    }
+  }
 }
 
 /** Deletes an errand, and the gates and effects that named it. */
@@ -3930,10 +4019,14 @@ export function cloneCharacter(character: Character): Character {
 
 /** An independent copy of one door. */
 export function clonePortal(portal: Portal): Portal {
-  // The lines are copied only when there are some: a world written before shut
-  // doors existed has none, and a copy that invented an empty list would read as
-  // a different world to the comparison the editor makes on every save.
-  return portal.lines ? { ...portal, lines: [...portal.lines] } : { ...portal }
+  // The lines and the gate are copied only when there are some: a world written
+  // before shut doors existed has neither, and a copy that invented an empty
+  // list would read as a different world to the comparison the editor makes on
+  // every save.
+  const copy: Portal = { ...portal }
+  if (portal.lines) copy.lines = [...portal.lines]
+  if (portal.condition) copy.condition = cloneCondition(portal.condition)
+  return copy
 }
 
 /** An independent copy of a gate: a test carries a value, and values are shared. */
@@ -3945,6 +4038,10 @@ export function cloneStep(step: SceneStep): SceneStep {
   switch (step.kind) {
     case 'say':
       return { kind: 'say', speaker: step.speaker, lines: [...step.lines] }
+    case 'effect':
+      // An effect carries a value, and values are shared: a copy of a step that
+      // writes the story has to carry a copy of what it writes.
+      return { kind: 'effect', effect: { ...step.effect } }
     case 'group':
       return { kind: 'group', name: step.name, steps: step.steps.map(cloneStep) }
     default:
@@ -4063,6 +4160,7 @@ export type IssueKey =
   | 'portal-in-wall'
   | 'portal-same-cell'
   | 'portal-twice'
+  | 'portal-orphan-gate'
   | 'edge-not-on-border'
   | 'portal-no-interior'
   | 'water-walk'
@@ -4473,6 +4571,29 @@ export function groundRepair(
   return ground === null ? null : { placeId: place.id, col: issue.at.col, row: issue.at.row, ground }
 }
 
+/**
+ * The thing a gate asks about that the world does not have, named as the maker
+ * named it — or null when everything it asks about is there.
+ *
+ * A gate that names a stranger is not a broken file: `pruneGates` takes it out
+ * when the file is read. It is a mistake of this window, of a project being
+ * edited right now, and the checks are where a maker hears about it before it
+ * costs them an afternoon of playtesting that nothing ever happens in.
+ */
+function orphanOf(project: Project, test: Test): string | null {
+  if (test.kind === 'flag') {
+    return project.flags.some((one) => one.id === test.flagId) ? null : test.flagId
+  }
+  if (test.kind === 'quest') {
+    return project.quests.some((one) => one.id === test.questId) ? null : test.questId
+  }
+  if (test.kind === 'item') {
+    const item = project.items.find((one) => one.id === test.itemId)
+    return item ? null : test.itemId
+  }
+  return null
+}
+
 export function checkProject(project: Project): Issue[] {
   const issues: Issue[] = []
   // The people of every scene, because a fight, an errand or a gate can name
@@ -4499,6 +4620,23 @@ export function checkProject(project: Project): Issue[] {
         })
       }
       seen.set(cell, like)
+
+      // A door that waits for a flag, an errand or a thing the world does not
+      // have is a door that never opens: the one mistake of a gate that no
+      // playtest can show, because nothing at all happens. A shut door is left
+      // alone — it never meant to open.
+      if (portal.kind !== 'shut') {
+        for (const test of portalGate(portal).tests) {
+          const missing = orphanOf(project, test)
+          if (!missing) continue
+          issues.push({
+            level: 'error',
+            key: 'portal-orphan-gate',
+            values: { kind: like, cell, name: missing },
+            at: { placeId: place.id, col: portal.col, row: portal.row }
+          })
+        }
+      }
 
       // A door that does not open has nowhere to arrive, so there is nothing to
       // check on the other side of it.
@@ -4915,14 +5053,10 @@ export function checkProject(project: Project): Issue[] {
   // nobody jumps to is a page of the script that no player will ever see.
   //
   // A gate is a gate wherever it is written: the appearance of a prop asks the
-  // same question an answer does, so both have to count here.
+  // same question an answer, a door and a chapter ask, so the walk of the gates
+  // is the one `forEachGate` makes and not a list written here a second time.
   const gates: Condition[] = []
-  for (const talk of project.conversations) {
-    for (const node of talk.nodes) {
-      for (const choice of node.choices) gates.push(choice.when)
-    }
-  }
-  for (const character of everybody) gates.push(character.visibleIf)
+  forEachGate(project, (gate) => gates.push(gate))
 
   const readFlags = new Set<string>()
   const writtenFlags = new Set<string>()
@@ -4940,6 +5074,14 @@ export function checkProject(project: Project): Issue[] {
       }
     }
   }
+  // A scene writes the story too: a cutscene that sets a flag is the answer to
+  // "who writes this?", and without this line every flag set by a scene would be
+  // reported as a flag nobody writes.
+  forEachSceneStep(project, (step) => {
+    if (step.kind === 'effect' && step.effect.kind === 'flag') {
+      writtenFlags.add(step.effect.flagId)
+    }
+  })
   for (const flag of project.flags) {
     if (!readFlags.has(flag.id)) {
       issues.push({ level: 'info', key: 'flag-unread', values: { name: flag.name } })
@@ -5392,21 +5534,97 @@ export function retuneFlag(project: Project, flagId: string): void {
 }
 
 /**
- * A test is a promise about something: this drops the ones that promise a flag
- * or an errand the file does not have. It runs after the whole world is read,
- * because a character can only be checked against lists that now exist.
+ * A test is a promise about something: this drops the ones that promise a flag,
+ * an errand or a thing the file does not have. It runs after the whole world is
+ * read, because a character can only be checked against lists that now exist.
  */
 function pruneGates(project: Project): void {
   const flags = new Set(project.flags.map((one) => one.id))
   const quests = new Set(project.quests.map((one) => one.id))
-  const keep = (test: Test): boolean =>
-    test.kind === 'quest' ? quests.has(test.questId) : flags.has(test.flagId)
-  // Wherever a gate is asked: every scene, every answer and every chapter. A file
-  // that named a flag in a scene nobody had open used to keep the promise, and
-  // then the person it held back never appeared in the game.
+  const items = new Set(project.items.map((one) => one.id))
+  const keep = (test: Test): boolean => {
+    if (test.kind === 'item') return items.has(test.itemId)
+    if (test.kind === 'quest') return quests.has(test.questId)
+    return flags.has(test.flagId)
+  }
+  // Wherever a gate is asked: every scene, every answer, every door and every
+  // chapter. A file that named a flag in a scene nobody had open used to keep
+  // the promise, and then the person it held back never appeared in the game.
   forEachGate(project, (gate) => {
     gate.tests = gate.tests.filter(keep)
   })
+}
+
+/**
+ * What a step that writes the story writes, read from a file: the same shape an
+ * answer writes, and null for a line that writes nothing at all.
+ *
+ * The ids are not checked here — the flags, the things and the errands are read
+ * after the scenes are — so this keeps what it was given and `pruneStepEffects`
+ * drops what the world does not have.
+ */
+function stepEffect(data: unknown): Effect | null {
+  const raw = (data ?? {}) as Record<string, unknown>
+  const id = (key: string): string => (typeof raw[key] === 'string' ? (raw[key] as string).trim().slice(0, 40) : '')
+  switch (raw.kind) {
+    case 'flag': {
+      const op = raw.op === 'add' || raw.op === 'unset' ? raw.op : 'set'
+      return { kind: 'flag', flagId: id('flagId'), op, value: plainValue(raw.value) }
+    }
+    case 'give':
+      return { kind: 'give', itemId: id('itemId'), count: wholeNumber(raw.count, 1, 1, 999) }
+    case 'take':
+      return { kind: 'take', itemId: id('itemId'), count: wholeNumber(raw.count, 1, 1, 999) }
+    case 'quest': {
+      const step =
+        raw.step === 'advance' || raw.step === 'finish' ? raw.step : 'offer'
+      return { kind: 'quest', questId: id('questId'), step }
+    }
+    case 'scene':
+      return { kind: 'scene', sceneId: id('sceneId') }
+    case 'money':
+      return {
+        kind: 'money',
+        currencyId: id('currencyId'),
+        delta: wholeNumber(raw.delta, 0, -999999, 999999)
+      }
+    default:
+      return null
+  }
+}
+
+/**
+ * Takes out every step that writes something the world does not have, groups and
+ * all. A step that names a flag nobody wrote is a line of the script that does
+ * nothing, and the same rule that drops a gate naming a stranger drops it.
+ */
+function pruneStepEffects(project: Project): void {
+  const flags = new Set(project.flags.map((one) => one.id))
+  const items = new Set(project.items.map((one) => one.id))
+  const quests = new Set(project.quests.map((one) => one.id))
+  const scenes = new Set(project.scenes.map((one) => one.id))
+  const currencies = new Set(project.coins.currencies.map((one) => one.id))
+  const keep = (effect: Effect): boolean => {
+    if (effect.kind === 'flag') return flags.has(effect.flagId)
+    if (effect.kind === 'quest') return quests.has(effect.questId)
+    if (effect.kind === 'scene') return scenes.has(effect.sceneId)
+    if (effect.kind === 'money') return project.coins.enabled && currencies.has(effect.currencyId)
+    return items.has(effect.itemId)
+  }
+  for (const scene of project.scenes) pruneStepEffectList(scene.steps, keep)
+}
+
+function pruneStepEffectList(steps: SceneStep[], keep: (effect: Effect) => boolean): void {
+  for (let index = steps.length - 1; index >= 0; index -= 1) {
+    const step = steps[index]
+    if (step.kind === 'group') {
+      pruneStepEffectList(step.steps, keep)
+      continue
+    }
+    if (step.kind !== 'effect') continue
+    if (keep(step.effect)) continue
+    steps.splice(index, 1)
+  }
 }
 
 /**
@@ -5447,11 +5665,24 @@ function normalizeTest(data: unknown, ids: GateIds): Test | null {
         : 'offered'
     return { kind: 'quest', questId, state }
   }
+  if (raw.kind === 'item') {
+    const itemId = typeof raw.itemId === 'string' ? raw.itemId : ''
+    if (!ids.items.has(itemId)) return null
+    return {
+      kind: 'item',
+      itemId,
+      count: wholeNumber(raw.count, 1, 0, 9999),
+      op: isFlagOp(raw.op) ? raw.op : 'atLeast'
+    }
+  }
   const flagId = typeof raw.flagId === 'string' ? raw.flagId : ''
   if (!ids.flags.has(flagId)) return null
-  const op: FlagOp =
-    raw.op === 'not' || raw.op === 'atLeast' || raw.op === 'atMost' ? raw.op : 'is'
-  return { kind: 'flag', flagId, op, value: plainValue(raw.value) }
+  return { kind: 'flag', flagId, op: isFlagOp(raw.op) ? raw.op : 'is', value: plainValue(raw.value) }
+}
+
+/** The four questions a flag and a count are asked with, read from a file. */
+function isFlagOp(value: unknown): value is FlagOp {
+  return value === 'is' || value === 'not' || value === 'atLeast' || value === 'atMost'
 }
 
 /** A gate asks three things at most: past that it is a rule, not a condition. */
@@ -5471,10 +5702,11 @@ export function normalizeCondition(data: unknown, ids: GateIds): Condition {
   return { mode: raw.mode === 'any' ? 'any' : 'all', tests }
 }
 
-/** The ids a gate can name: a flag or an errand, and nothing else. */
+/** The ids a gate can name: a flag, an errand or a thing. A chapter is a number. */
 export interface GateIds {
   flags: Set<string>
   quests: Set<string>
+  items: Set<string>
 }
 
 /** An effect that names something that is not there is dropped, not kept broken. */
@@ -5540,7 +5772,7 @@ function normalizeChoice(data: unknown, ids: EffectIds, nodeIds: Set<string>): C
   return {
     id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim().slice(0, 12) : text.slice(0, 12),
     text,
-    when: normalizeCondition(raw.when, { flags: ids.flags, quests: ids.quests }),
+    when: normalizeCondition(raw.when, ids),
     effects,
     to,
     once: raw.once === true
@@ -5773,7 +6005,12 @@ function normalizeZones(data: unknown, map: GameMap): Zone[] {
   return zones
 }
 
-function normalizePortals(data: unknown, map: GameMap, sceneIds: Set<string>): Portal[] {
+function normalizePortals(
+  data: unknown,
+  map: GameMap,
+  sceneIds: Set<string>,
+  gates: GateIds
+): Portal[] {
   if (!Array.isArray(data)) return []
   const portals: Portal[] = []
   const seen = new Set<string>()
@@ -5787,6 +6024,10 @@ function normalizePortals(data: unknown, map: GameMap, sceneIds: Set<string>): P
       id = `g${n}`
     }
     seen.add(id)
+    // A door that waits for something: the same gate a prop appears on. It is
+    // written only when it asks something, so a door that is always open stays
+    // the four words it always was.
+    const condition = normalizeCondition(raw.condition, gates)
     portals.push({
       id,
       kind: raw.kind,
@@ -5801,6 +6042,7 @@ function normalizePortals(data: unknown, map: GameMap, sceneIds: Set<string>): P
       // The place is checked once every place has an id: a door to nowhere is
       // read as a door that stays here.
       placeId: typeof raw.placeId === 'string' ? raw.placeId : null,
+      ...(condition.tests.length ? { condition } : {}),
       lines: normalizeLines(raw.lines)
     })
     if (portals.length >= MAX_PORTALS) break
@@ -5943,6 +6185,13 @@ function normalizeSteps(
             typeof raw.songId === 'string' && songs.has(raw.songId) ? raw.songId : null
         })
         break
+      case 'effect': {
+        // One effect, in the shape an answer writes it. What it names is checked
+        // once the whole world is read: see `pruneStepEffects`.
+        const effect = stepEffect(raw.effect)
+        if (effect) steps.push({ kind: 'effect', effect })
+        break
+      }
       case 'group': {
         // An empty group is kept: it is a folder the author is still filling.
         const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 40) : ''
@@ -6365,7 +6614,11 @@ export function normalizeProject(data: unknown): Project {
   // The gates are read before the flags and the errands they name exist (those
   // need the characters). The ids are taken from the raw lists here and checked
   // against the real ones at the end.
-  const gateIds: GateIds = { flags: rawIds(raw.flags), quests: rawIds(raw.quests) }
+  const gateIds: GateIds = {
+    flags: rawIds(raw.flags),
+    quests: rawIds(raw.quests),
+    items: rawIds(raw.items)
+  }
   // The chains come next: a scene, a quest and a talk all name one, a chapter
   // ends on one of those gates, and a name that is not there has to be dropped
   // rather than kept as a promise.
@@ -6420,7 +6673,7 @@ export function normalizeProject(data: unknown): Project {
       new Set(zones.map((zone) => zone.id)),
       born
     )
-    const portals = normalizePortals(source.portals, map, sceneIds)
+    const portals = normalizePortals(source.portals, map, sceneIds, gateIds)
     const parentId =
       typeof source.parentId === 'string' && source.parentId.trim() ? source.parentId.trim() : null
     // The song of a place: a real song, silence on purpose (''), or null to
@@ -6556,8 +6809,10 @@ export function normalizeProject(data: unknown): Project {
   // The whole world is in hand now: a gate that names something that is not
   // here is dropped, rather than kept as a promise nobody can keep.
   pruneGates(project)
-  // The same for a party: nobody joins a line as a ghost.
+  // The same for a party: nobody joins a line as a ghost, and no scene writes a
+  // name nobody wrote.
   prunePartySteps(project)
+  pruneStepEffects(project)
   // A file written by an older version, or by hand, may carry a farm with no way
   // for a day to end: the day is put back before anything reads it.
   settleRules(project)

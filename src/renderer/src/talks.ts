@@ -23,6 +23,7 @@ import {
 } from '../../shared/doc'
 import { englishOf, t } from '../../shared/i18n'
 import { gateEditor, valueControl } from './conditions'
+import { gateWorld } from './panels'
 
 /** What the window cannot do by itself: the history, and the file on disk. */
 export interface TalkHandlers {
@@ -471,7 +472,7 @@ function choiceCard(
   if (project) {
     card.append(
       gateEditor(choice.when, {
-        world: { flags: project.flags, quests: project.quests },
+        world: gateWorld(project),
         onChange: (next) =>
           change(() => {
             choice.when = next

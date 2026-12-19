@@ -162,16 +162,18 @@ the answer itself changes in a later version of the project.
 
 ## The gate
 
-A gate is a question, and there are two things it can ask about: a flag and an
-errand. They sit in the same list, told apart by `kind`, so a door, an answer and
-a thing that is not on the map yet are all gated by the same three fields.
+A gate is a question, and there are three things it can ask about: a flag, an
+errand and a thing in the bag. They sit in the same list, told apart by `kind`, so
+a person who has to be there, a door that has to open and an answer that has to be
+offered are all gated by the same three fields.
 
 ```json
 {
   "mode": "any",
   "tests": [
     { "kind": "flag", "flagId": "f2", "op": "atLeast", "value": 3 },
-    { "kind": "quest", "questId": "q1", "state": "ready" }
+    { "kind": "quest", "questId": "q1", "state": "ready" },
+    { "kind": "item", "itemId": "i1", "op": "atLeast", "count": 1 }
   ]
 }
 ```
@@ -190,6 +192,23 @@ and holds when the errand is exactly there. `offered` is where every errand star
 — nobody has handed it out yet — so a gate that asks for it is a gate for the
 beginning of the game.
 
+A test about a thing in the bag has an `itemId`, a `count`, and the same four
+comparisons a flag has, read against what the hero is really carrying:
+
+```json
+{ "kind": "item", "itemId": "i1", "count": 1, "op": "atLeast" }
+```
+
+`atLeast` is the one a key wants; `is` is the one a puzzle counts with, and
+`atMost`/`not` are there because a bag holds a number and a number is asked the
+same way everywhere. A thing that is not in the file is dropped when the file is
+read, the way a flag is.
+
+The story of a file written by hand advances by the first two and by nothing else,
+under names that read like a sentence: `trama.<traguardo>`, `quest.<nome>`,
+`gate.<nome>`, `npc.<nome>.fase`, `item.<nome>.raccolto`. They are flags, and the
+engine reads them as flags; the dot is a courtesy to the person reading the file.
+
 `mode` is `all` (every test has to pass) or `any` (one is enough). A gate with no
 tests is open, always: that is how a conversation written before the flags existed
 keeps working, and why most answers carry no gate at all. Three tests at most: past
@@ -197,8 +216,8 @@ that it is a rule of the world, not a condition on one thing.
 
 A test written before errands could be asked about has no `kind`; it is read as a
 test about a flag, so every file of every earlier version keeps opening. A test
-that names a flag or an errand that is not in the file is dropped when the file is
-read, together with the rest of its gate.
+that names a flag, an errand or an item that is not in the file is dropped when
+the file is read, together with the rest of its gate.
 
 Values are compared as a person would: a `number` flag against a number, an `on`
 flag against `true` or `false`, a `text` flag against a word, exactly, capitals
@@ -274,7 +293,22 @@ own, and the door that opens onto one carries a `placeId` like any other door.
       "name": "The village",
       "map": { "cols": 20, "rows": 15, "ground": [0, 0, 0] },
       "characters": [{ "id": "hero", "kind": "hero", "x": 6, "y": 8 }],
-      "portals": [{ "id": "g1", "kind": "door", "col": 4, "row": 2, "toCol": 1, "toRow": 3, "placeId": "p2" }]
+      "portals": [
+        {
+          "id": "g1",
+          "kind": "door",
+          "col": 4,
+          "row": 2,
+          "toCol": 1,
+          "toRow": 3,
+          "placeId": "p2",
+          "condition": {
+            "mode": "all",
+            "tests": [{ "kind": "item", "itemId": "i1", "op": "atLeast", "count": 1 }]
+          },
+          "lines": ["The key turns, and the gate gives."]
+        }
+      ]
     },
     { "id": "p2", "name": "The cave", "map": { "cols": 12, "rows": 10, "ground": [0, 0, 0] }, "characters": [] }
   ]
@@ -291,6 +325,13 @@ Three rules are worth knowing before writing one by hand:
   second way in; a `placeId` that names no scene of the file, or the scene the portal
   itself stands in, is read back as `null`, which means the scene it stands in — the
   harmless reading of a broken line.
+- **A portal may carry a gate.** `condition` is the same gate a prop, an answer and
+  a chain's end use, and a portal without one is open — which is what every door of
+  every earlier version is. While it does not hold, the hero does not travel: the
+  door reads its `lines`, one per press in order, and *"It does not open."* stands
+  in when there are none. A refusal takes nothing, moves nobody and plays no
+  arrival scene, and an `edge` portal refuses in exactly the same words as a door
+  in a wall, because it is the same gate.
 - **A file written before scenes existed still opens.** If there is no `places` list,
   the `map`, `characters` and `portals` at the top of the file become the first scene,
   named *New scene*, and `activePlaceId` is filled in. Nothing is lost, and saving the
@@ -301,6 +342,30 @@ hero over it without being confined to anything: where the map ends the picture 
 and the background shows through, so a narrow scene in a wide window carries a margin
 instead of invented ground. A place with four walls is a scene of its own, reached by
 a door that names it.
+
+### What a scene writes
+
+A scene is a list of steps, and one of them writes the state of the story instead
+of the screen. It is a step of any cutscene, in the same list as *Say* and *Wait*,
+and it carries **one effect — the same `Effect` the answers of a conversation
+carry**, so there is no second vocabulary for "the scene changed something":
+
+```json
+{ "kind": "effect", "effect": { "kind": "flag", "flagId": "trama.ponte", "op": "set", "value": true } }
+{ "kind": "effect", "effect": { "kind": "give", "itemId": "i1", "count": 1 } }
+{ "kind": "effect", "effect": { "kind": "quest", "questId": "q1", "step": "finish" } }
+```
+
+The game reads it with the very function an answer uses (`applyEffect`), so the
+six effects of the table above are all of it: a flag written, counted or cleared, a
+thing given or taken, an errand offered, moved on or finished, the purse, another
+scene. A step whose effect names a flag, a thing, an errand, a coin or a scene the
+file does not have is dropped when the file is read, and deleting a flag takes the
+steps that wrote it with it.
+
+This is the step that lets a cutscene advance the story: before it existed a scene
+could show everything and change nothing, and a flag could only be written by
+answering a question.
 
 ## Areas with a name
 
@@ -426,7 +491,7 @@ Two questions are asked of that graph:
 
 ## The checks that watch the story
 
-`checkProject` reports four things about a story, as warnings:
+`checkProject` reports these things about a story, as warnings:
 
 | Key | Says |
 | --- | --- |
@@ -436,9 +501,13 @@ Two questions are asked of that graph:
 | `node-unreachable` | a node nobody jumps to |
 | `two-in-a-cell` | two characters stand in the same cell |
 | `hero-hidden` | a condition on the hero, who is always on the map |
+| `portal-orphan-gate` | a door waits for a flag, an errand or a thing the file does not have, so it never opens |
 
-A gate is a gate wherever it is written, so the flag checks read the gates of the
-conversations and the gates of the characters in one pass.
+A gate is a gate wherever it is written, so every check reads the gates of the
+conversations, the characters, the portals and the chains through the one walk
+`forEachGate` makes, rather than through a list written a second time. A flag
+written by a scene step counts as written, because a cutscene that writes a flag is
+the answer to "who writes this?".
 
 None of them stops the game. A flag written for a chapter not built yet is a
 promise, not a mistake, and the checks are there to be read, not obeyed.
