@@ -42,6 +42,7 @@ import {
   bagLoad,
   bagRows,
   CREATOR_ROWS,
+  cardById,
   camera,
   clockText,
   currentPhase,
@@ -60,6 +61,7 @@ import {
   friendsCount,
   friendshipRuns,
   fightsInTheOpen,
+  heroCard,
   SHOVE_SECONDS,
   SPARK_SECONDS,
   SWING_SECONDS,
@@ -624,6 +626,50 @@ export interface Placement {
 const WALL_HUNG: CharacterKind[] = ['window']
 
 /**
+ * The one frame a body is drawn from, as a box inside an image: the cell of its
+ * sheet when the card has one and the sheet is loaded, its doll when it has one,
+ * and the drawing of its kind otherwise. The overworld and the battle both draw
+ * from this frame, so a body is the same picture everywhere it stands.
+ */
+export interface SpriteFrame {
+  image: CanvasImageSource
+  /** The box of the frame inside the image. */
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export function spriteFrameOf(
+  project: Project,
+  character: Character,
+  direction: Direction,
+  step: number,
+  season?: Season
+): SpriteFrame {
+  const sheet = character.sheetId ? findSheet(project, character.sheetId) : null
+  const image = sheet ? sheetImage(sheet.id, sheet.png) : null
+  if (sheet && image) {
+    const shape = shapeFor(sheet.kind)
+    const row = shape.rows > 1 ? directionRow(direction) : 0
+    const col = shape.cols > 1 ? step % shape.cols : 0
+    const box = frameBox(shape, row, col)
+    return { image, x: box.x, y: box.y, w: box.w, h: box.h }
+  }
+  if (character.doll) {
+    const frame = dollFrame(character.doll, direction, step)
+    return { image: frame, x: 0, y: 0, w: frame.width, h: frame.height }
+  }
+  const sprite = characterImage(character.kind, direction, step, season)
+  return { image: sprite, x: 0, y: 0, w: sprite.width, h: sprite.height }
+}
+
+/** The whole of a canvas as one frame, for a drawing that comes with the app. */
+function wholeFrame(image: HTMLCanvasElement): SpriteFrame {
+  return { image, x: 0, y: 0, w: image.width, h: image.height }
+}
+
+/**
  * Draws one character, with an imported sheet when it has one and with the
  * drawing that comes with the app otherwise. The pivot is the feet, so growing
  * a character makes it grow out of the floor instead of sinking into it.
@@ -634,8 +680,9 @@ export function drawCharacterSprite(
   character: Character,
   place: Placement
 ): void {
-  const sheet = character.sheetId ? findSheet(project, character.sheetId) : null
-  const image = sheet ? sheetImage(sheet.id, sheet.png) : null
+  // One rule for the frame, shared with the battle: the sheet's cell, the doll,
+  // or the drawing of the kind.
+  const frame = spriteFrameOf(project, character, place.direction, place.step, place.season)
   const opacity = place.opacity ?? 1
   if (opacity <= 0.01) return
   // What hangs on a wall fills its cell from the top of the wall to the sill: it
@@ -653,21 +700,19 @@ export function drawCharacterSprite(
   const scale = place.scale ?? 1
   if (scale !== 1) ctx.scale(scale, scale)
 
-  if (sheet && image) {
-    const shape = shapeFor(sheet.kind)
-    const row = shape.rows > 1 ? directionRow(place.direction) : 0
-    const step = shape.cols > 1 ? place.step % shape.cols : 0
-    const box = frameBox(shape, row, step)
-    ctx.drawImage(image, box.x, box.y, box.w, box.h, -box.w / 2, -box.h, box.w, box.h)
-  } else if (character.doll) {
-    // A person built from a recipe: same size as every other character, so the
-    // feet fall on the floor exactly where they always did.
-    const frame = dollFrame(character.doll, place.direction, place.step)
-    ctx.drawImage(frame, -ART_TILE / 2, -CHARACTER_HEIGHT)
-  } else {
-    const sprite = characterImage(character.kind, place.direction, place.step, place.season)
-    ctx.drawImage(sprite, -ART_TILE / 2, -CHARACTER_HEIGHT)
-  }
+  // Every frame is a cell wide and a character tall, so the feet fall on the
+  // floor exactly where they always did.
+  ctx.drawImage(
+    frame.image,
+    frame.x,
+    frame.y,
+    frame.w,
+    frame.h,
+    -frame.w / 2,
+    -frame.h,
+    frame.w,
+    frame.h
+  )
   ctx.restore()
 }
 
@@ -2967,38 +3012,50 @@ function drawFight(
   ctx.fillStyle = PALETTE.grass
   ctx.fillRect(0, Math.round(height * 0.62), width, height - Math.round(height * 0.62))
 
-  // The foe, big, on the right, looking at the hero.
-  const foeSprite = characterImage(fight.foeKind, 'left', step)
+  // The foe, big, on the right, looking at the hero. It is drawn from its own
+  // card, the same card the overworld draws, so a named character fights
+  // looking like themselves; a wild beast has no card and keeps its kind.
+  const foeCard = fight.foeId === 'wild' ? null : cardById(project, fight.foeId)
+  const foeFrame = foeCard
+    ? spriteFrameOf(project, foeCard, 'left', step)
+    : wholeFrame(characterImage(fight.foeKind, 'left', step))
   const foeSize = 3
   const foeX = Math.round(width * 0.62) + (state.hitStop.who === 'foe' ? jolt : 0)
   const foeY = Math.round(height * 0.34)
   ctx.drawImage(
-    foeSprite,
-    0,
-    0,
-    foeSprite.width,
-    foeSprite.height,
+    foeFrame.image,
+    foeFrame.x,
+    foeFrame.y,
+    foeFrame.w,
+    foeFrame.h,
     foeX,
     foeY,
-    foeSprite.width * foeSize,
-    foeSprite.height * foeSize
+    foeFrame.w * foeSize,
+    foeFrame.h * foeSize
   )
-  // The hero, big, on the left, looking back.
-  const heroSprite = state.heroDoll
-    ? dollFrame(state.heroDoll, 'right', step)
-    : characterImage('hero', 'right', step)
+  // The hero, big, on the left, looking back: the body the player is walking
+  // as, drawn from the same card the overworld draws. lookOf decides which
+  // card that is, exactly as it does on the map: the sheet of the body when
+  // the card has one, its doll otherwise, and the maker's hero doll only when
+  // the body really is the maker's hero.
+  const body = heroCard(project, state.heroId)
+  const heroFrame = body
+    ? spriteFrameOf(project, lookOf(body, state, true), 'right', step)
+    : state.heroDoll
+      ? wholeFrame(dollFrame(state.heroDoll, 'right', step))
+      : wholeFrame(characterImage('hero', 'right', step))
   const heroX = Math.round(width * 0.12) + (state.hitStop.who === 'hero' ? jolt : 0)
-  const heroY = Math.round(height * 0.62) - heroSprite.height * foeSize
+  const heroY = Math.round(height * 0.62) - heroFrame.h * foeSize
   ctx.drawImage(
-    heroSprite,
-    0,
-    0,
-    heroSprite.width,
-    heroSprite.height,
+    heroFrame.image,
+    heroFrame.x,
+    heroFrame.y,
+    heroFrame.w,
+    heroFrame.h,
     heroX,
     heroY,
-    heroSprite.width * foeSize,
-    heroSprite.height * foeSize
+    heroFrame.w * foeSize,
+    heroFrame.h * foeSize
   )
 
   // The foe's card, top left: name, level, and the bar of hit points.

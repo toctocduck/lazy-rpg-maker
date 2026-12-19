@@ -709,19 +709,28 @@ function characterById(project: Project, id: string): Character | null {
 }
 
 /**
- * The hero's own card, wherever it lives: a world can put the hero in one scene
- * and the walking still has to obey the rule written on that card, in every
- * scene the hero wanders into.
+ * The card of a character, wherever it lives in the world: the scene being
+ * played first, then every other place. The overworld and the battle both draw
+ * a body from this card, so the two can never disagree about who is who.
  */
-function heroCard(project: Project, id: string | null): Character | null {
-  if (!id) return findHero(project)
+export function cardById(project: Project, id: string): Character | null {
   const found = characterById(project, id)
   if (found) return found
   for (const place of project.places) {
     const one = place.characters.find((c) => c.id === id)
     if (one) return one
   }
-  return findHero(project)
+  return null
+}
+
+/**
+ * The hero's own card, wherever it lives: a world can put the hero in one scene
+ * and the walking still has to obey the rule written on that card, in every
+ * scene the hero wanders into.
+ */
+export function heroCard(project: Project, id: string | null): Character | null {
+  if (!id) return findHero(project)
+  return cardById(project, id) ?? findHero(project)
 }
 
 /**
