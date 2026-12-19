@@ -1880,6 +1880,13 @@ export interface Character {
    * has something to show.
    */
   portraitPictureId?: string | null
+  /**
+   * Whether this one gets a card at all. A world of a thousand villagers is not
+   * a book of a thousand pages: a person the album is not about says so here,
+   * and the book counts only the ones who are. Absent means the book is about
+   * everybody, which is what a world written before this field expected.
+   */
+  inAlbum?: boolean
   kind: CharacterKind
   /** Position in tiles: standing in the middle of a tile is fine. */
   x: number
@@ -4913,6 +4920,7 @@ function normalizeCharacters(
         typeof raw.portraitPictureId === 'string' && pictureIds.has(raw.portraitPictureId)
           ? raw.portraitPictureId
           : null,
+      ...(raw.inAlbum === false ? { inAlbum: false } : {}),
       kind,
       moves: (MOVES_RULES as string[]).includes(raw.moves as string)
         ? (raw.moves as MovesRule)

@@ -1911,6 +1911,8 @@ export function dossierCards(state: GameState, project: Project): DossierCard[] 
     for (const who of place.characters) {
       if (!isPerson(who.kind)) continue
       if (who.id === state.heroId) continue
+      // A person the book is not about is not a card with a question mark on it.
+      if (who.inAlbum === false) continue
       if (known.has(who.id)) continue
       known.set(who.id, who)
     }

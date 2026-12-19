@@ -1271,6 +1271,12 @@ bust of a portable, the shape a portrait of the trade has. Without it the card
 draws the person big, from their doll or their sheet, which is what a world that
 never heard of portraits gets by itself.
 
+`inAlbum` decides whether that person is in the book at all. A village of a
+thousand people is not a book of a thousand pages: a crowd that only walks by is
+written `"inAlbum": false` and the number at the foot of the album counts the
+people it is about, not everybody who happens to stand in a field. Absent means
+in, so a world written before this field keeps the book it had.
+
 ## 14. The farm
 
 *Rules → Farm*. Farming is off in every new project: a world without it has no

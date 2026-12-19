@@ -133,6 +133,37 @@ describe('the album of the characters', () => {
     expect(cards.some((one) => one.who.kind === 'hero')).toBe(false)
   })
 
+  it('leaves out the people the book is not about', () => {
+    const project = village()
+    // Il contadino non è un personaggio del libro: la sua riga dice di no.
+    const farmer = person(project, 'farmer')
+    farmer.inAlbum = false
+
+    const state = introduced(project)
+    const cards = dossierCards(state, project)
+    expect(cards.map((one) => one.who.id)).toEqual(['mage'])
+    // E non conta nemmeno nel totale: il libro è di uno, non di due.
+    expect(cards.length).toBe(1)
+
+    // Letto da un file: `inAlbum: false` sopravvive, e chi non lo dice resta
+    // nel libro come sempre.
+    const read = normalizeProject({
+      ...JSON.parse(JSON.stringify(project)),
+      places: [
+        {
+          ...JSON.parse(JSON.stringify(project.places[0])),
+          characters: [
+            { id: 'hero', kind: 'hero', x: 4, y: 2, direction: 'down', lines: [] },
+            { id: 'farmer', kind: 'farmer', x: 9, y: 7, direction: 'down', lines: [], inAlbum: false },
+            { id: 'mage', kind: 'mage', x: 5, y: 7, direction: 'down', lines: [] }
+          ]
+        }
+      ]
+    })
+    expect(person(read, 'farmer').inAlbum).toBe(false)
+    expect(person(read, 'mage').inAlbum).toBeUndefined()
+  })
+
   it('unlocks a note only when its gate holds', () => {
     const project = village()
     const state = introduced(project)
