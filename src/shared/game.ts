@@ -4800,7 +4800,13 @@ export function camera(
   const height = Math.min(Math.max(rows, 1), map.rows)
   const focusX = state.focus ? state.focus.x : state.hero.x
   const focusY = state.focus ? state.focus.y : state.hero.y
-  return { x: focusX - width / 2, y: focusY - height / 2, cols: width, rows: height }
+  // A map that fits in the window does not scroll: along that axis the camera
+  // stays at the edge of the map, and the frame centres it, so the black around
+  // it is even on both sides. A larger map keeps walking with the hero, and
+  // where it ends the background shows through, as it always did.
+  const x = map.cols <= cols ? 0 : focusX - width / 2
+  const y = map.rows <= rows ? 0 : focusY - height / 2
+  return { x, y, cols: width, rows: height }
 }
 
 /** Which walking frame to draw: 0 still, 1 and 2 mid-step, cycling 0-1-0-2. */

@@ -1738,7 +1738,6 @@ function drawHud(
   }
 }
 
-/** A short line in the middle of the top, for "you cannot swim" and friends. */
 /** How a row of the game menu reads. */
 function pauseLabel(choice: PauseChoice): string {
   if (choice === 'bag') return t('Bag')
@@ -2001,6 +2000,10 @@ function drawZoneCard(
 ): void {
   const card = state.zoneCard
   if (!card) return
+  // The name of a place belongs to the world, not to a panel of words: while a
+  // dialogue or a question is open the card is not drawn at all, so the two can
+  // never overlap and the first line of the panel stays readable.
+  if (state.dialogue || state.ask) return
   const look = boxLook(project)
   useText(ctx, project, 12)
   // The name of a place is written whole: the card is wider, or taller, never
@@ -2022,11 +2025,20 @@ function drawZoneCard(
   ctx.globalAlpha = 1
 }
 
+/**
+ * A short line in the middle of the top, for "you cannot swim" and friends.
+ *
+ * A message takes as many lines as it needs: the line of a shut door is written
+ * by the maker and can be longer than the screen, and it reads wrapped inside a
+ * box that fits, never on one line running off both edges. No line is ever
+ * clipped horizontally, and the box never runs off the bottom either.
+ */
 function drawNotice(
   ctx: CanvasRenderingContext2D,
   project: Project,
   state: GameState,
   width: number,
+  height: number,
   /** The strip the hearts live in, at the top: a message goes under it. */
   top = 0
 ): void {
@@ -2034,23 +2046,46 @@ function drawNotice(
   if (!notice) return
   const text = t(notice.text)
   useText(ctx, project, 14)
-  const noticeWidth = textWidth(ctx, text)
-  const boxWidth = noticeWidth + 28
-  const x = (width - boxWidth) / 2
+  const margin = 10
+  const padding = 14
+  const lineHeight = 18
+  // The lines the message breaks into, each one narrower than the screen: a
+  // word longer than a line is broken letter by letter, so nothing overflows.
+  const lines = wrapLines(ctx, text, Math.max(24, width - (margin + padding) * 2))
   // While the name of the area is up, the message goes under it instead of
   // through it.
   const y = top + (state.zoneCard ? 40 : 14)
+  // What would not fit under the bottom edge is left out, with a line of dots
+  // to say there was more: a message that disappears is worse than a shorter one.
+  const room = Math.max(1, Math.floor((height - y - margin - 8) / lineHeight))
+  const shown = lines.slice(0, room)
+  if (shown.length < lines.length && shown.length > 0) {
+    shown[shown.length - 1] = `${shown[shown.length - 1]}…`
+  }
+  // The box is as wide as the longest line, and never wider than the screen.
+  const widest = shown.reduce((w, line) => Math.max(w, textWidth(ctx, line)), 0)
+  const boxWidth = Math.min(width - margin * 2, Math.ceil(widest) + padding * 2)
+  const boxHeight = shown.length * lineHeight + 10
+  const x = Math.round((width - boxWidth) / 2)
   const fade = Math.min(1, notice.left / 0.4)
   ctx.globalAlpha = fade
   ctx.fillStyle = 'rgba(12, 14, 19, 0.9)'
-  roundRect(ctx, x, y, boxWidth, 30, 8)
+  roundRect(ctx, x, y, boxWidth, boxHeight, 8)
   ctx.fill()
   ctx.strokeStyle = PALETTE.stoneDark
   ctx.lineWidth = 1
   ctx.stroke()
   ctx.fillStyle = PALETTE.cream
   ctx.textBaseline = 'middle'
-  writeText(ctx, text, x + 14, y + 16, boxWidth - 28)
+  shown.forEach((line, index) => {
+    writeText(
+      ctx,
+      line,
+      x + padding,
+      y + 5 + index * lineHeight + lineHeight / 2,
+      boxWidth - padding * 2
+    )
+  })
   ctx.textBaseline = 'top'
   ctx.globalAlpha = 1
 }
@@ -3209,7 +3244,7 @@ export function drawScene(
   // the picture on every screen.
   if (state.fight) {
     drawFight(ctx, project, state, worldWidth, worldHeight, options.now)
-    drawNotice(ctx, project, state, worldWidth, bar)
+    drawNotice(ctx, project, state, worldWidth, worldHeight, bar)
     return
   }
   drawDialogue(ctx, project, state, worldWidth, worldHeight, options.now)
@@ -3222,7 +3257,7 @@ export function drawScene(
   drawBag(ctx, project, state, worldWidth, worldHeight)
   drawJournal(ctx, project, state, worldWidth, worldHeight)
   drawDossier(ctx, project, state, worldWidth, worldHeight)
-  drawNotice(ctx, project, state, worldWidth, bar)
+  drawNotice(ctx, project, state, worldWidth, worldHeight, bar)
   drawLogo(ctx, project, state, worldWidth, worldHeight)
   drawPicture(ctx, project, state, worldWidth, worldHeight)
   drawMenu(ctx, project, state, worldWidth, worldHeight)
