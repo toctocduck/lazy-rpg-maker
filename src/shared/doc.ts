@@ -918,8 +918,17 @@ export const MAX_LINES = 12
 export const NOTE_LINES = 2
 export const MAX_NOTE_CHARS = 80
 export const MAX_DOSSIER_NOTES = 8
-/** A story does not need a thousand flags, and a list nobody reads helps nobody. */
-export const MAX_FLAGS = 128
+/**
+ * The most flags the workshop makes: a story does not need a thousand of them,
+ * and a list nobody reads helps nobody.
+ *
+ * It is the ceiling of the button that adds one, not a pair of scissors: a file
+ * that arrives from elsewhere with more flags keeps every one of them, and the
+ * checks say out loud that there are too many. Dropping the last ones on the way
+ * in is how a door gated on flag a hundred and twenty-nine used to stop opening
+ * without anybody being told.
+ */
+export const MAX_FLAGS = 256
 export const MAX_CONVERSATIONS = 240
 export const MAX_NODES = 24
 /** Three answers fit the box of a handheld without covering the question. */
@@ -2807,10 +2816,84 @@ export interface Scene {
 export type PlaceLook = 'none' | 'noir'
 
 /** Che cosa cade su una scena mentre l'eroe la attraversa. */
-export type Weather = 'none' | 'rain'
+export type Weather = 'none' | 'rain' | 'snow'
 
 export const PLACE_LOOKS: PlaceLook[] = ['none', 'noir']
-export const WEATHERS: Weather[] = ['none', 'rain']
+/**
+ * The weather a scene can have, in the order the list of settings offers it.
+ * One table, so a new sky arrives in the window and in the file at the same
+ * time: `weatherOf` reads a word through it, and nothing else needs to know how
+ * many skies there are.
+ */
+export const WEATHERS: Weather[] = ['none', 'rain', 'snow']
+
+/**
+ * What a word of the document is, as a weather. Anything else is a clear sky:
+ * a word nobody knows must never stop a scene from opening.
+ */
+export function weatherOf(raw: unknown): Weather {
+  return typeof raw === 'string' && (WEATHERS as string[]).includes(raw) ? (raw as Weather) : 'none'
+}
+
+/**
+ * Another ground for one place, and the condition that makes it the ground of the
+ * day: the town as it stands before the fire, and the same town in ruins.
+ *
+ * It is not a second map: the people, the doors and the zones are the ones they
+ * always were, standing on the same cells. Only the terrain under them changes,
+ * which is the difference between a place the story happened to and a place the
+ * story rewrote.
+ */
+export interface GroundOverride {
+  /** When this ground is the ground. An empty condition never is. */
+  when: Condition
+  /**
+   * The ground, cell by cell, as long as the map is wide and tall. A cell the
+   * list does not name keeps the ground painted underneath.
+   */
+  ground: number[]
+}
+
+/**
+ * The ground of a place, as one condition decides: the map it is painted on, or
+ * the last override whose condition holds.
+ *
+ * This is the one accessor of a ground. Everything that asks what a cell is —
+ * the walk, the landing after a door, the wild grass, the sight line, the
+ * drawing — comes through here, so an override is never half applied: what the
+ * hero cannot see and what the hero cannot cross are the same ground.
+ *
+ * The last one that holds wins, so a maker can lay a small exception over a big
+ * chapter: the ruined town, and the one square the masons have already rebuilt.
+ * With no overrides the painted map itself comes back, so every world written
+ * before this existed is read exactly as it was.
+ */
+export function placeMap(place: Place, holds: (when: Condition) => boolean): GameMap {
+  const overrides = place.groundOverrides
+  if (!overrides || !overrides.length) return place.map
+  const { cols, rows, ground: painted } = place.map
+  let ground = painted
+  for (const override of overrides) {
+    // A ground of the wrong size is one written for another map: it is left
+    // alone rather than read past its own cells.
+    if (override.ground.length !== painted.length) continue
+    if (holds(override.when)) ground = override.ground
+  }
+  return ground === painted ? place.map : { cols, rows, ground }
+}
+
+/**
+ * The ground of one cell of a place, right now. Outside the map it is grass, the
+ * same answer `tileAt` gives, because a cell that is not there is not a hole.
+ */
+export function placeTileAt(
+  place: Place,
+  holds: (when: Condition) => boolean,
+  col: number,
+  row: number
+): number {
+  return tileAt(placeMap(place, holds), col, row)
+}
 
 export interface Place {
   id: string
@@ -2840,8 +2923,19 @@ export interface Place {
    * giallo ha una scena grigia, e la città che la circonda resta a colori.
    */
   look?: PlaceLook
-  /** Quello che cade dal cielo in questa scena: niente, o la pioggia. */
+  /** Quello che cade dal cielo in questa scena: niente, la pioggia o la neve. */
   weather?: Weather
+  /**
+   * Other grounds for this map, each one good while its own condition holds: the
+   * town that is ruined in the second chapter and rebuilt in the fourth is one
+   * place with three grounds, and not a place with props pretending.
+   *
+   * The list is read through `placeMap`, which is the one way a ground is ever
+   * asked for: the painted map underneath, or the last override whose condition
+   * holds. Absent, empty, or with nothing holding, the place is exactly the map
+   * it is painted on and nothing about it changes.
+   */
+  groundOverrides?: GroundOverride[]
 }
 
 export interface Project {
@@ -2953,6 +3047,10 @@ export function forEachGate(project: Project, visit: (gate: Condition) => void):
     for (const portal of place.portals) {
       if (portal.condition) visit(portal.condition)
     }
+    // The ground of a chapter waits for the story the same way a door does: a
+    // gate that is written in an override is a gate the checks must see, and a
+    // flag it names is a flag somebody reads.
+    for (const override of place.groundOverrides ?? []) visit(override.when)
   }
   forEveryChoice(project, (choice) => visit(choice.when))
   for (const chain of project.chains) {
@@ -2983,7 +3081,28 @@ export function resizePlaceMap(
   return {
     ...project,
     places: project.places.map((place) =>
-      place.id === placeId ? { ...place, map: resizeMap(place.map, cols, rows) } : place
+      place.id === placeId
+        ? {
+            ...place,
+            map: resizeMap(place.map, cols, rows),
+            // The other grounds of the place grow with it, the same way the
+            // painted one does: the cells that were there stay, the new ones
+            // are what a new cell always is. A chapter that changes the shape of
+            // a town and then loses its alignment is a town drawn twice.
+            ...(place.groundOverrides === undefined
+              ? {}
+              : {
+                  groundOverrides: place.groundOverrides.map((override) => ({
+                    when: override.when,
+                    ground: resizeMap(
+                      { cols: place.map.cols, rows: place.map.rows, ground: override.ground },
+                      cols,
+                      rows
+                    ).ground
+                  }))
+                })
+          }
+        : place
     )
   }
 }
@@ -3118,9 +3237,14 @@ export function isWaterAt(
   col: number,
   row: number,
   /** The place to look in, or the one in hand. */
-  place: Place = here(project)
+  place: Place = here(project),
+  /**
+   * The ground as it stands now, when the caller knows: a chapter that floods a
+   * field floods it for the swimmer, the boat and the drowning alike.
+   */
+  map: GameMap = place.map
 ): boolean {
-  return TILES[tileAt(place.map, col, row)]?.name === 'Water'
+  return TILES[tileAt(map, col, row)]?.name === 'Water'
 }
 
 /**
@@ -4243,6 +4367,16 @@ export function clonePlace(place: Place): Place {
     // esistessero non deve guadagnare due campi vuoti passando per una copia.
     ...(place.look === undefined ? {} : { look: place.look }),
     ...(place.weather === undefined ? {} : { weather: place.weather }),
+    // The other grounds are copied only when there are some, and each one keeps
+    // its own cells: a copy of a scene is a scene of its own, ruins included.
+    ...(place.groundOverrides === undefined
+      ? {}
+      : {
+          groundOverrides: place.groundOverrides.map((override) => ({
+            when: cloneCondition(override.when),
+            ground: [...override.ground]
+          }))
+        }),
     map: { cols: place.map.cols, rows: place.map.rows, ground: [...place.map.ground] },
     characters: place.characters.map((c) => cloneCharacter(c)),
     zones: place.zones.map((zone) => ({ ...zone })),
@@ -4442,6 +4576,7 @@ export type IssueKey =
   | 'flag-unread'
   | 'flag-unwritten'
   | 'flag-not-number'
+  | 'flags-too-many'
   | 'node-unreachable'
   | 'two-in-a-cell'
   | 'door-covered'
@@ -5323,6 +5458,24 @@ export function checkProject(project: Project): Issue[] {
   const gates: Condition[] = []
   forEachGate(project, (gate) => gates.push(gate))
 
+  // The list of flags has a ceiling, and a world past it is said out loud here.
+  // Nothing was dropped on the way in — the reader keeps every flag a file has —
+  // so this is not a loss report but a count: the workshop makes `MAX_FLAGS` of
+  // them, and the maker chooses which ones the story can live without. A `break`
+  // in the reader would have been cheaper and would have taken a flag away from
+  // a door without telling anybody.
+  if (project.flags.length > MAX_FLAGS) {
+    issues.push({
+      level: 'error',
+      key: 'flags-too-many',
+      values: {
+        count: project.flags.length,
+        max: MAX_FLAGS,
+        over: project.flags.length - MAX_FLAGS
+      }
+    })
+  }
+
   const readFlags = new Set<string>()
   const writtenFlags = new Set<string>()
   for (const gate of gates) {
@@ -5761,7 +5914,11 @@ function normalizeFlags(data: unknown, chains: Chain[]): Flag[] {
       start: flagValue(kind, raw.start),
       chainId: chainOf(raw.chainId, chains)
     })
-    if (flags.length >= MAX_FLAGS) break
+    // No `break` here, and it is on purpose: the ceiling of `MAX_FLAGS` belongs
+    // to the button that makes a flag, not to the reader. A world read here keeps
+    // every flag it was written with, and a world that has more than the workshop
+    // makes is a problem the checks say out loud — never a flag that is missing
+    // from a door and much later from the game.
   }
   return flags
 }
@@ -6276,13 +6433,56 @@ function normalizeZones(data: unknown, map: GameMap): Zone[] {
   return zones
 }
 
+/**
+ * The other grounds of a place, read from a file.
+ *
+ * One without a condition is dropped, because an empty gate is always true and a
+ * ground that always holds is not another ground: it is the map, said twice. A
+ * ground that is short, long or full of words is fitted to the map cell by cell
+ * — what it does not name stays as it was painted — so a place grown by ten
+ * columns does not lose the chapter that changed it.
+ */
+function normalizeGroundOverrides(data: unknown, map: GameMap, gates: GateIds): GroundOverride[] {
+  if (!Array.isArray(data)) return []
+  const overrides: GroundOverride[] = []
+  for (const entry of data) {
+    if (typeof entry !== 'object' || entry === null) continue
+    const raw = entry as Partial<GroundOverride>
+    const when = normalizeCondition(raw.when, gates)
+    if (!when.tests.length) continue
+    const ground = groundOfFile(raw.ground, map)
+    if (!ground) continue
+    overrides.push({ when, ground })
+  }
+  return overrides
+}
+
+/** A ground of a file, laid over the painted one and cut to the map's shape. */
+function groundOfFile(data: unknown, map: GameMap): number[] | null {
+  if (!Array.isArray(data) || !data.length) return null
+  const ground = [...map.ground]
+  let painted = 0
+  for (let index = 0; index < Math.min(data.length, ground.length); index += 1) {
+    const value = data[index]
+    if (typeof value !== 'number' || !Number.isFinite(value)) continue
+    const tile = Math.round(value)
+    // A number the palette does not have is no ground at all: the cell keeps
+    // what was painted there, rather than becoming a hole in the world.
+    if (!TILES[tile]) continue
+    ground[index] = tile
+    painted += 1
+  }
+  // A list of nothing but strangers is not a ground: it would read as the map
+  // itself, which is a chapter that changes nothing pretending to be one.
+  return painted ? ground : null
+}
+
 function normalizePortals(
   data: unknown,
   map: GameMap,
   sceneIds: Set<string>,
   gates: GateIds
-): Portal[] {
-  if (!Array.isArray(data)) return []
+): Portal[] {  if (!Array.isArray(data)) return []
   const portals: Portal[] = []
   const seen = new Set<string>()
   for (const entry of data) {
@@ -7025,8 +7225,23 @@ export function normalizeProject(data: unknown): Project {
         ? source.song
         : null
     const look: PlaceLook = source.look === 'noir' ? 'noir' : 'none'
-    const weather: Weather = source.weather === 'rain' ? 'rain' : 'none'
-    places.push({ id, name, map, characters, zones, portals, parentId, song, look, weather })
+    const weather: Weather = weatherOf(source.weather)
+    const groundOverrides = normalizeGroundOverrides(source.groundOverrides, map, gateIds)
+    places.push({
+      id,
+      name,
+      map,
+      characters,
+      zones,
+      portals,
+      parentId,
+      song,
+      look,
+      weather,
+      // Other grounds are only there when a file wrote some: a place without
+      // them stays the same object it always was, to the last byte.
+      ...(groundOverrides.length ? { groundOverrides } : {})
+    })
   })
   if (!places.length) places.push(createPlace(t('New scene')))
 

@@ -43,8 +43,11 @@ import {
   type EncounterTable,
   type ItemJob,
   tileAt,
+  placeMap,
+  placeTileAt,
   type ActorEffect,
   type Character,
+  type GameMap,
   type CharacterKind,
   type DayPhase,
   type Direction,
@@ -801,7 +804,7 @@ function becomeHero(
   // alone until the player steps off it and back on.
   state.ignorePortal = portalAt(project, col, row) !== null
   // Where a drowning puts the body back is the dry cell it is standing on now.
-  if (!isWaterAt(project, col, row)) {
+  if (!waterHere(project, state, col, row)) {
     state.safe = { x: state.hero.x, y: state.hero.y, direction: state.hero.direction }
   }
   // The line walks behind the hero, so a new body is the head of it: the people
@@ -845,18 +848,22 @@ export function canStand(
   const lastCol = Math.floor((right - 0.01) / TILE_SIZE)
   const firstRow = Math.floor(top / TILE_SIZE)
   const lastRow = Math.floor((bottom - 0.01) / TILE_SIZE)
+  // The ground as the story has it now: a wall that a chapter put where a
+  // meadow was stops the hero, and the same cell is the same cell for the walk
+  // and for the drawing.
+  const map = sceneMap(project, state ?? null)
 
   for (let row = firstRow; row <= lastRow; row++) {
     for (let col = firstCol; col <= lastCol; col++) {
       // Outside the world there is nothing to stand on.
-      if (!inMap(here(project).map, col, row)) return false
+      if (!inMap(map, col, row)) return false
 
       const localLeft = left - col * TILE_SIZE
       const localTop = top - row * TILE_SIZE
       const localRight = right - col * TILE_SIZE
       const localBottom = bottom - row * TILE_SIZE
 
-      const ground = tileAt(here(project).map, col, row)
+      const ground = tileAt(map, col, row)
       // Water only blocks when the world says so. The rest of the time it is a
       // ground like any other, and what happens in it is the rules' business.
       const water = TILES[ground]?.name === 'Water'
@@ -1587,7 +1594,59 @@ export function cropKey(placeId: string, col: number, row: number): string {
  */
 export function groundAt(project: Project, state: GameState, col: number, row: number): number {
   if (state.tilled.includes(cropKey(state.placeId, col, row))) return TILE_INDEX.soil
-  return tileAt(here(project).map, col, row)
+  return tileAt(sceneMap(project, state), col, row)
+}
+
+/**
+ * The map of a place with the ground the story gives it now.
+ *
+ * A place can carry other grounds, each one good while its own condition holds
+ * (`Place.groundOverrides`): the town before the fire and the town after it are
+ * one place, one list of people and one set of doors, drawn on two grounds. The
+ * rule of the document is the rule here — the last override that holds wins, and
+ * with none holding the painted map comes back untouched — because this is the
+ * same `placeMap`, asked with the story as it stands.
+ *
+ * Everything that reads a cell of the world comes through here: the walk, the
+ * landing after a door, the wild grass, the line of sight and the drawing. A
+ * ground the hero can see and cannot cross is a place drawn twice.
+ */
+export function sceneMap(
+  project: Project,
+  state: GameState | null,
+  place: Place = here(project)
+): GameMap {
+  // No game in hand is the editor asking: the desk draws and paints the ground
+  // it is painting, so the map itself is the answer.
+  if (!state) return place.map
+  return placeMap(place, (when) => gateHolds(state, when))
+}
+
+/**
+ * Is there water under this cell, with the ground the story gives it now?
+ *
+ * The rule of the water is a rule about a ground, so it reads the ground through
+ * the same door as the walk: a chapter that floods the meadow floods it for the
+ * swimmer, for the boat waiting on it and for the hero who drowns in it.
+ */
+export function waterHere(
+  project: Project,
+  state: GameState | null,
+  col: number,
+  row: number
+): boolean {
+  return isWaterAt(project, col, row, here(project), sceneMap(project, state))
+}
+
+/** One cell of the place in hand, with the ground the story gives it now. */
+export function tileHere(
+  project: Project,
+  state: GameState | null,
+  col: number,
+  row: number
+): number {
+  if (!state) return placeTileAt(here(project), () => false, col, row)
+  return placeTileAt(here(project), (when) => gateHolds(state, when), col, row)
 }
 
 /** How many days a crop takes: the seed says, and one is the floor. */
@@ -2165,7 +2224,7 @@ function land(
   // A cave mouth leads to a cave mouth: the other end of a door can stand in a
   // wall too. Landing in the rock would bury the hero, so the trip ends on the
   // free cell in front of the door, facing away from it.
-  const spot = landingSpot(project, toCol, toRow, toDirection)
+  const spot = landingSpot(project, state, toCol, toRow, toDirection)
   toCol = spot.col
   toRow = spot.row
   if (changed) {
@@ -2200,11 +2259,14 @@ function land(
  */
 function landingSpot(
   project: Project,
+  state: GameState | null,
   col: number,
   row: number,
   facing: Direction
 ): { col: number; row: number } {
-  const map = here(project).map
+  // The ground the door lands on is the ground the story has made, not the one
+  // it was painted with: a chapter that walls a cell up moves the landing with it.
+  const map = sceneMap(project, state)
   const free = (c: number, r: number): boolean =>
     inMap(map, c, r) && !isSolidTile(tileAt(map, c, r))
   if (free(col, row)) return { col, row }
@@ -3337,7 +3399,7 @@ function warnAboutGround(
   moves: MovesRule
 ): void {
   if (floatsNow(state, project)) return
-  const wet = isWaterAt(project, Math.floor(x), Math.floor(y))
+  const wet = waterHere(project, state, Math.floor(x), Math.floor(y))
   if (moves === 'land' && wet) {
     tell(state, t('You cannot go into the water.'))
     return
@@ -3373,7 +3435,7 @@ function settle(state: GameState, project: Project, dt: number): void {
   const col = Math.floor(state.hero.x)
   const row = Math.floor(state.hero.y)
   nameTheArea(state, project, col, row)
-  const wet = isWaterAt(project, col, row)
+  const wet = waterHere(project, state, col, row)
   const afloat = floatsNow(state, project)
   // A raft over a lake is not a swimmer and cannot drown: the water rule is
   // about the hero's own feet, and those are not in the water.
@@ -3689,7 +3751,7 @@ export function meleeStep(
  */
 function bumpIntoPortal(state: GameState, project: Project): boolean {
   const [col, row] = cellInFront(state.hero)
-  const map = here(project).map
+  const map = sceneMap(project, state)
   if (!inMap(map, col, row) || !isSolidTile(tileAt(map, col, row))) return false
   const portal = portalAt(project, col, row)
   if (!portal) return false
@@ -3789,7 +3851,7 @@ function mount(state: GameState, project: Project, who: Character): boolean {
   }
   // A boat waiting on the grass is a boat nobody can use: sailing away from a
   // meadow is not a thing, and saying so is kinder than a hero who cannot move.
-  if (ride.floats && !isWaterAt(project, Math.floor(who.x), Math.floor(who.y))) {
+  if (ride.floats && !waterHere(project, state, Math.floor(who.x), Math.floor(who.y))) {
     tell(state, t('This one needs water under it.'))
     return true
   }
@@ -3801,7 +3863,7 @@ function mount(state: GameState, project: Project, who: Character): boolean {
   state.wet = 0
   // A boat is entered from the bank, and the water under it is no dry ground to
   // come back to: only remember a place the hero could stand.
-  if (!isWaterAt(project, Math.floor(state.hero.x), Math.floor(state.hero.y))) {
+  if (!waterHere(project, state, Math.floor(state.hero.x), Math.floor(state.hero.y))) {
     state.safe = { x: state.hero.x, y: state.hero.y, direction: state.hero.direction }
   }
   // Two lines, not one with a condition inside: the scanner that keeps the
@@ -4510,9 +4572,15 @@ function startWildFight(state: GameState, project: Project, table: EncounterTabl
 
 /** Does a solid tile or a solid character sit on this cell? The trainer itself
  *  and the hero never block a sight line. */
-function sightBlockedAt(scene: Place, col: number, row: number, ignore: string[]): boolean {
-  if (!inMap(scene.map, col, row)) return true
-  const tile = tileAt(scene.map, col, row)
+function sightBlockedAt(
+  scene: Place,
+  map: GameMap,
+  col: number,
+  row: number,
+  ignore: string[]
+): boolean {
+  if (!inMap(map, col, row)) return true
+  const tile = tileAt(map, col, row)
   if (TILES[tile]?.solid) return true
   for (const character of scene.characters) {
     if (ignore.includes(character.id) || character.kind === 'hero') continue
@@ -4532,7 +4600,9 @@ export function seesHero(
   scene: Place,
   trainer: Character,
   heroX: number,
-  heroY: number
+  heroY: number,
+  /** The ground of now, when there is a game in hand: a chapter can wall a road. */
+  ground: GameMap = scene.map
 ): boolean {
   const rule = project.combat.sight
   if (!rule?.on || project.combat.kind !== 'turn-types') return false
@@ -4563,7 +4633,7 @@ export function seesHero(
   for (let i = 1; i < steps; i++) {
     const col = tc + Math.round((dc * i) / steps)
     const row = tr + Math.round((dr * i) / steps)
-    if (sightBlockedAt(scene, col, row, ignore)) return false
+    if (sightBlockedAt(scene, ground, col, row, ignore)) return false
   }
   return true
 }
@@ -4580,12 +4650,15 @@ export function maybeSightFight(state: GameState, project: Project): void {
   const rule = project.combat.sight
   if (!rule?.on || project.combat.kind !== 'turn-types') return
   const scene = here(project)
+  // The ground of now, once for every trainer of the scene: a chapter can wall a
+  // road, and a wall is a wall for the eyes of whoever is looking down it.
+  const ground = sceneMap(project, state, scene)
   for (const character of scene.characters) {
     if (!character.battleSceneId) continue
     // Nobody is seen where nobody stands: a card its own condition hides is a
     // trainer who left, and a fight against it would be against a ghost.
     if (!isVisible(state, character)) continue
-    if (seesHero(project, scene, character, state.hero.x, state.hero.y)) {
+    if (seesHero(project, scene, character, state.hero.x, state.hero.y, ground)) {
       startFight(state, project, character)
       return
     }
@@ -4613,7 +4686,9 @@ export function maybeEncounter(state: GameState, project: Project, roll = Math.r
   if (project.combat.kind !== 'turn-types') return
   const scene = here(project)
   if (!inMap(scene.map, col, row)) return
-  const terrain = terrainOfTile(tileAt(scene.map, col, row))
+  // The grass the hero is standing in is the grass of now: a chapter that turns
+  // the meadow into a road turns the wild things out of it too.
+  const terrain = terrainOfTile(tileHere(project, state, col, row))
   if (!terrain) return
   const table = encounterTableFor(project, scene.id, terrain)
   if (table) {
@@ -4894,11 +4969,11 @@ export function talk(state: GameState, project: Project): boolean {
     // Nobody to talk to: the action key still answers when it is the water
     // saying no.
     const [col, row] = cellInFront(state.hero)
-    if (project.rules.water === 'warn' && isWaterAt(project, col, row)) {
+    if (project.rules.water === 'warn' && waterHere(project, state, col, row)) {
       tell(state, t('You cannot swim.'))
       return true
     }
-    if (project.rules.water === 'block' && isWaterAt(project, col, row)) {
+    if (project.rules.water === 'block' && waterHere(project, state, col, row)) {
       tell(state, t('The water is too deep.'))
       return true
     }

@@ -184,6 +184,7 @@
     <entry key="Skin {n}">Pelle {n}</entry>
     <entry key="Slot {n}">Slot {n}</entry>
     <entry key="Slot {n}: empty">Slot {n}: vuoto</entry>
+    <entry key="Snow">Neve</entry>
     <entry key="Special">Speciale</entry>
     <entry key="Speed">Velocità</entry>
     <entry key="Surprise me">Sorprendimi</entry>
@@ -193,6 +194,7 @@
     <entry key="The foe loses {n} HP.">Il nemico perde {n} PS.</entry>
     <entry key="The game could not be saved.">Il gioco non può essere salvato.</entry>
     <entry key="The game is saved.">Il gioco è salvato.</entry>
+    <entry key="The grey of a noir, the rain and the snow cover the whole window while the hero is in this scene, and only in this scene.">Il grigio di un noir, la pioggia e la neve coprono tutta la finestra mentre l’eroe è in questa scena, e solo in questa scena.</entry>
     <entry key="The hero">L’eroe</entry>
     <entry key="The hero faints…">L’eroe è esausto…</entry>
     <entry key="The hero loses {n} HP.">L’eroe perde {n} PS.</entry>
@@ -204,6 +206,7 @@
     <entry key="They will not forget you.">Non ti dimenticheranno.</entry>
     <entry key="This one does not move.">Questo non si muove.</entry>
     <entry key="This one needs water under it.">Questo ha bisogno d’acqua sotto di sé.</entry>
+    <entry key="This world has {count} flags and the workshop makes {max}: cut {over} of them, so that every one of them fits in the list.">Questo mondo ha {count} flag e l’officina ne fa {max}: tagliane {over}, così che ognuno stia nell’elenco.</entry>
     <entry key="Tilled soil. Plant a seed here.">Terreno vangato. Pianta qui un seme.</entry>
     <entry key="Want to get on?">Vuoi salire?</entry>
     <entry key="What will you do?">Cosa farai?</entry>

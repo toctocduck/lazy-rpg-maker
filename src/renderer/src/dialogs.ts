@@ -110,6 +110,8 @@ import {
   type TitleConfig,
   type PlaceLook,
   type Weather,
+  WEATHERS,
+  weatherOf,
   type TransitionId,
   type UseEffect,
   type WaterRule,
@@ -364,6 +366,25 @@ export interface WorldHandlers {
   setPlaceWeather(placeId: string, weather: Weather): void
 }
 
+/**
+ * The name of a weather on the control that chooses it.
+ *
+ * The switch has no `default` on purpose: the day a fourth sky is written into
+ * `Weather`, this stops compiling, and the maker never gets a list with a hole
+ * in it. The list itself is `WEATHERS`, so the window offers exactly the skies
+ * the file understands.
+ */
+function weatherLabel(weather: Weather): string {
+  switch (weather) {
+    case 'none':
+      return t('Clear sky')
+    case 'rain':
+      return t('Rain')
+    case 'snow':
+      return t('Snow')
+  }
+}
+
 export function buildWorld(project: Project, handlers: WorldHandlers): void {
   const body = el('world-body')
   body.replaceChildren()
@@ -442,15 +463,14 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
     handlers.setPlaceLook(place.id, look.value === 'noir' ? 'noir' : 'none')
   )
   const weather = selectOf(
-    [
-      { value: 'none', label: t('Clear sky') },
-      { value: 'rain', label: t('Rain') }
-    ],
+    WEATHERS.map((one) => ({ value: one, label: weatherLabel(one) })),
     place.weather ?? 'none'
   )
   weather.dataset.field = 'Weather of the scene'
+  // A word that is no weather is a clear sky: the list of the window and the
+  // list of the file are read through the same `weatherOf`.
   weather.addEventListener('change', () =>
-    handlers.setPlaceWeather(place.id, weather.value === 'rain' ? 'rain' : 'none')
+    handlers.setPlaceWeather(place.id, weatherOf(weather.value))
   )
   side.append(
     make('h3', '', t('Light and weather')),
@@ -460,7 +480,7 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
       'p',
       'muted small-text',
       t(
-        'The grey of a noir and the rain cover the whole window while the hero is in this scene, and only in this scene.'
+        'The grey of a noir, the rain and the snow cover the whole window while the hero is in this scene, and only in this scene.'
       )
     )
   )
@@ -2425,6 +2445,11 @@ export function issueText(issue: Issue): string {
       return t('The flag {name} is never set, so it keeps its starting value.', issue.values)
     case 'flag-not-number':
       return t('The flag {name} is asked for a number, and it holds yes or no.', issue.values)
+    case 'flags-too-many':
+      return t(
+        'This world has {count} flags and the workshop makes {max}: cut {over} of them, so that every one of them fits in the list.',
+        issue.values
+      )
     case 'node-unreachable':
       return t('Line {n} of {name} cannot be reached: nothing leads to it.', issue.values)
     case 'quest-nowhere':

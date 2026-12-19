@@ -290,10 +290,15 @@ city can sit next to a meadow in colour and neither borrows the other's light.
 The weather is the second property, and it is drawn **over everything**: over the
 map, over the boxes, over the titles. **Rain** is two frames of a hundred short
 dashes, a pixel wide, falling at a slant and changing places every fifth of a
-second — enough for the eye to read water, and cheap enough for a handheld. With
-no weather the scene is as dry as it was.
+second — enough for the eye to read water, and cheap enough for a handheld.
+**Snow** is the other sky, and it is drawn differently: a cold blue veil over the
+whole window, and white flakes two pixels square that fall three times slower than
+the rain and drift sideways as they go, with a few nearer ones bigger and paler.
+A winter epilogue is a scene with snow on it, and no prop pretending to be a
+blizzard. With no weather the scene is as dry as it was.
 
-Both are set in the *Scenes* tab, under **Light and weather**, and both are saved
+Both are set in the *Scenes* tab, under **Light and weather**, where the list of
+skies is the list of the file: a clear sky, the rain, the snow. Both are saved
 with the scene. Neither touches the desk: the editor goes on painting the ground
 it is painting, because a maker choosing a colour must see the colour.
 
@@ -1137,6 +1142,11 @@ A test asks whether a flag *is*, *is not*, *is at least* or *is at most* a value
 a gate with three tests can require all of them or just one. An empty gate is an
 open gate, so a conversation written before the flags existed keeps working.
 
+The workshop makes two hundred and fifty-six flags, and the button that adds one
+stops there. A file that arrives with more keeps all of them — none is dropped on
+the way in — and *Checks* says out loud how many there are over the ceiling, so a
+story never loses a flag and never finds out too late.
+
 ### 11.2 The story map
 
 *Story* draws the world as cards with arrows between them: people, what they say,
@@ -1206,6 +1216,46 @@ The same story always gives the same picture: the layout has no randomness, whic
 is what makes it testable. The picture is SVG, so every card can be reached with
 the keyboard, the wheel zooms, and *Fit the picture* brings the whole story back
 into view.
+
+### 11.3 A scene that changes its ground
+
+A town is one scene: one list of people, one set of doors, one map. What the story
+changes is the ground under all of it. A scene can carry other grounds — a list of
+overrides in the project file, `groundOverrides` — and each one is the ground of
+the day while its own condition holds:
+
+```json
+"groundOverrides": [
+  {
+    "when": { "mode": "all", "tests": [{ "kind": "flag", "flagId": "bruciata", "op": "is", "value": true }] },
+    "ground": [0, 0, 6, 0]
+  }
+]
+```
+
+`when` is the same `Condition` every other gate in the program uses — the one of a
+door, an answer, a prop that appears or a chapter — so there is no second way to ask
+the story a question. `ground` is the terrain cell by cell, row by row, the way the
+map itself is written (the four numbers above are a two by two map: grass, grass, a
+wall, grass). A cell it does not name keeps the ground painted underneath, which is
+why a scene can grow by ten columns without losing the chapter that changed it.
+
+The list is read in order and the **last** override whose condition holds wins, so a
+small exception can be laid over a big chapter: the ruined town, and the one square
+the masons have already rebuilt. With no override, or with none holding, the scene
+is exactly the map it is painted on — every world written before this existed is
+read as it always was.
+
+The ground is one ground for everything: the hero walks on it, the doors land on
+it, the wild grass of it decides what fights, a trainer's line of sight is stopped
+by its walls, and the picture draws it. A chapter that builds a wall builds it in
+both, because all of them read a cell through `placeMap`. What does not move is the
+desk: the editor goes on painting the ground it is painting, so a maker choosing a
+colour always sees the colour.
+
+The overrides are gates like any other: a flag that only a ground override reads is
+a flag somebody reads, and a ground waiting for a flag the world does not have is
+dropped when the file is read, the way a door waiting for it is.
 
 ## 12. The opening, the menu and saves
 

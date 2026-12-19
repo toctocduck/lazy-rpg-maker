@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { normalizeProject, type Project } from '../src/shared/doc'
+import { WEATHERS, normalizeProject, weatherOf, type Project } from '../src/shared/doc'
 import { NOIR_CONTRAST, noirPixels } from '../src/shared/look'
 import { drawScene } from '../src/shared/render'
 import { createState } from '../src/shared/game'
@@ -50,7 +50,7 @@ function frame(width: number, height: number) {
 
 installCanvas()
 
-function painted(look: 'none' | 'noir', weather: 'none' | 'rain'): Project {
+function painted(look: 'none' | 'noir', weather: 'none' | 'rain' | 'snow'): Project {
   const project = createStarterProject()
   project.places[0].look = look
   project.places[0].weather = weather
@@ -86,6 +86,20 @@ describe('la luce e il tempo di una scena', () => {
     const project = normalizeProject(raw)
     expect(project.places[0].look).toBe('noir')
     expect(project.places[0].weather).toBe('rain')
+  })
+
+  it('la neve si legge da un file, e ci torna com\'era', () => {
+    const raw = JSON.parse(JSON.stringify(createStarterProject()))
+    raw.places[0].weather = 'snow'
+    const project = normalizeProject(raw)
+    expect(project.places[0].weather).toBe('snow')
+    // Un giro intero: salvata e riletta, la scena nevicante nevicante resta.
+    const again = normalizeProject(JSON.parse(JSON.stringify(project)))
+    expect(again.places[0].weather).toBe('snow')
+    // La tabella dei tempi e il lettore sono la stessa lista.
+    expect(WEATHERS).toEqual(['none', 'rain', 'snow'])
+    expect(weatherOf('snow')).toBe('snow')
+    expect(weatherOf('neve')).toBe('none')
   })
 
   it('una parola che non è una luce torna al suo posto', () => {
@@ -132,5 +146,71 @@ describe('la pioggia', () => {
   it('non cade dove non è chiesta', () => {
     const boxes = draw(painted('none', 'none'), 1000)
     expect(boxes.some((box) => box.colour.startsWith('rgba(198, 226, 255'))).toBe(false)
+  })
+})
+
+describe('la neve', () => {
+  const draw = (project: Project, now: number) => {
+    const { ctx, boxes } = frame(640, 576)
+    const state = createState(project)
+    drawScene(ctx, project, state, {
+      cols: 40,
+      rows: 36,
+      scale: 2,
+      now
+    } as Parameters<typeof drawScene>[3])
+    return boxes
+  }
+  const flakes = (boxes: ReturnType<typeof draw>) =>
+    boxes.filter((box) => box.colour.startsWith('rgba(255, 255, 255'))
+  const near = (boxes: ReturnType<typeof draw>) =>
+    boxes.filter((box) => box.colour.startsWith('rgba(226, 240, 255'))
+  const sky = (boxes: ReturnType<typeof draw>) =>
+    boxes.filter((box) => box.colour.startsWith('rgba(184, 210, 236'))
+
+  it('cade bianca sopra un cielo freddo, e non è la pioggia', () => {
+    const boxes = draw(painted('none', 'snow'), 1000)
+    // Il cielo d'inverno: un velo su tutta la finestra, prima dei fiocchi.
+    expect(sky(boxes).length).toBe(1)
+    expect(sky(boxes)[0].w).toBe(640)
+    expect(sky(boxes)[0].h).toBe(576)
+    // I fiocchi sono quadratini, non trattini obliqui: due pixel per due.
+    const white = flakes(boxes)
+    expect(white.length).toBeGreaterThan(36)
+    expect(white[0].w).toBe(2)
+    expect(white[0].h).toBe(2)
+    expect(near(boxes).length).toBeGreaterThan(8)
+    expect(near(boxes)[0].w).toBe(3)
+    // La neve non porta con sé nemmeno una goccia di pioggia.
+    expect(boxes.some((box) => box.colour.startsWith('rgba(198'))).toBe(false)
+  })
+
+  it('cade più piano della pioggia, e deriva di lato', () => {
+    // La pioggia cambia fotogramma cinque volte al secondo, la neve tre volte
+    // ogni secondo: a un terzo di secondo la pioggia si è mossa, la neve no.
+    const snowFirst = flakes(draw(painted('none', 'snow'), 0))
+    const snowNext = flakes(draw(painted('none', 'snow'), 300))
+    expect(snowNext[0].x).toBe(snowFirst[0].x)
+    expect(snowNext[0].y).toBe(snowFirst[0].y)
+    const rainFirst = draw(painted('none', 'rain'), 0).filter((box) =>
+      box.colour.startsWith('rgba(198')
+    )
+    const rainNext = draw(painted('none', 'rain'), 300).filter((box) =>
+      box.colour.startsWith('rgba(198')
+    )
+    expect(rainNext[0].x === rainFirst[0].x && rainNext[0].y === rainFirst[0].y).toBe(false)
+    // Al fotogramma dopo è scesa, spostandosi anche di lato: il fiocco deriva.
+    const snowLater = flakes(draw(painted('none', 'snow'), 400))
+    expect(snowLater[0].y).not.toBe(snowFirst[0].y)
+    expect(snowLater[0].x).not.toBe(snowFirst[0].x)
+  })
+
+  it('non cade dove non è chiesta, e la pioggia non diventa neve', () => {
+    const clear = draw(painted('none', 'none'), 1000)
+    expect(flakes(clear).length).toBe(0)
+    expect(sky(clear).length).toBe(0)
+    const wet = draw(painted('none', 'rain'), 1000)
+    expect(flakes(wet).length).toBe(0)
+    expect(sky(wet).length).toBe(0)
   })
 })

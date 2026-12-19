@@ -1038,6 +1038,7 @@
     <entry key="Slots: a shelf of boxes" where="the window of the workshop"></entry>
     <entry key="Small" where="the window of the workshop"></entry>
     <entry key="Snare" where="shared/music.ts"></entry>
+    <entry key="Snow" where="the window of the workshop"></entry>
     <entry key="So you really did it." where="shared/template-combat-beasts.ts"></entry>
     <entry key="Soil" where="shared/doc.ts"></entry>
     <entry key="Solarized light" where="shared/prefs.ts"></entry>
@@ -1197,7 +1198,7 @@
     <entry key="The glowing stones shift the world between the present and the past." where="shared/template-vuvuzela.ts"></entry>
     <entry key="The golem is in the past, on the east road. Two blows of the blade bring it down." where="shared/template-vuvuzela.ts"></entry>
     <entry key="The golem of the past" where="shared/template-vuvuzela.ts"></entry>
-    <entry key="The grey of a noir and the rain cover the whole window while the hero is in this scene, and only in this scene." where="the window of the workshop"></entry>
+    <entry key="The grey of a noir, the rain and the snow cover the whole window while the hero is in this scene, and only in this scene." where="the window of the workshop"></entry>
     <entry key="The grid dims the notes outside the scale, and a click outside lands on the nearest one." where="the window of the workshop"></entry>
     <entry key="The harvest" where="shared/template-cozy-farm.ts"></entry>
     <entry key="The helper is docked in the desktop version. Here it opens in a tab of its own." where="the window of the workshop"></entry>
@@ -1369,6 +1370,7 @@
     <entry key="This world has no songs yet. The Music window makes the first one." where="the window of the workshop"></entry>
     <entry key="This world has no songs yet: the music window makes the first one." where="the window of the workshop"></entry>
     <entry key="This world has one scene: there is nowhere else to go yet." where="the window of the workshop"></entry>
+    <entry key="This world has {count} flags and the workshop makes {max}: cut {over} of them, so that every one of them fits in the list." where="the window of the workshop"></entry>
     <entry key="This world uses coins" where="the window of the workshop"></entry>
     <entry key="This world, as it stands" where="the window of the workshop"></entry>
     <entry key="Three pixel faces are drawn by the maker; Unscii is public domain. No font file is needed. The credits are in the README." where="the window of the workshop"></entry>

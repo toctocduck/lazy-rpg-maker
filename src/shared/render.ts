@@ -24,6 +24,7 @@ import {
   type Direction,
   type EmoteSign,
   type FontStyle,
+  type GameMap,
   type PictureFit,
   type Project,
   inMap,
@@ -58,6 +59,7 @@ import {
   cropKey,
   cropStage,
   cellInFront,
+  sceneMap,
   friendsCount,
   friendshipRuns,
   fightsInTheOpen,
@@ -754,7 +756,9 @@ function drawGround(
   const season = seasonOf(project, state.day)
   const farm = farmOf(project).enabled
   const tilled = farm ? new Set(state.tilled) : null
-  const map = here(project).map
+  // Il suolo che la storia dà alla scena adesso: una città in rovina si disegna
+  // dalla stessa mappa che si attraversa, o l'occhio e i piedi non sono d'accordo.
+  const map = sceneMap(project, state)
 
   for (let row = firstRow; row <= lastRow; row++) {
     for (let col = firstCol; col <= lastCol; col++) {
@@ -766,7 +770,7 @@ function drawGround(
       const x = col * TILE_SIZE
       const y = row * TILE_SIZE
       ctx.drawImage(image, x, y)
-      drawShore(ctx, project, col, row, value, x, y, season)
+      drawShore(ctx, map, col, row, value, x, y, season)
       // What is growing stands on the ground and under the people: a field is
       // something the hero walks past, not a thing in the way.
       const planted = farm ? state.crops[key] : undefined
@@ -783,7 +787,7 @@ function drawGround(
  */
 function drawShore(
   ctx: CanvasRenderingContext2D,
-  project: Project,
+  map: GameMap,
   col: number,
   row: number,
   value: number,
@@ -791,7 +795,6 @@ function drawShore(
   y: number,
   season: Season = 'spring'
 ): void {
-  const map = here(project).map
   const at = (c: number, r: number): number => (inMap(map, c, r) ? tileAt(map, c, r) : value)
   const up = at(col, row - 1)
   const down = at(col, row + 1)
@@ -3234,7 +3237,9 @@ export function drawScene(
   // La luce e il tempo della scena: due cose che si vedono sopra il disegno.
   const place = here(project)
   const noir = (place.look ?? 'none') === 'noir'
-  const rain = (place.weather ?? 'none') === 'rain'
+  // Quello che cade dal cielo: due disegni diversi, e la pioggia non è la neve
+  // con un altro colore.
+  const weather = place.weather ?? 'none'
   const worldWidth = options.cols * TILE_SIZE
   const worldHeight = options.rows * TILE_SIZE
   // Il bianco e nero è un filtro sui pixel, quindi la scena passa per la stessa
@@ -3337,9 +3342,10 @@ export function drawScene(
     root.imageSmoothingEnabled = false
     root.drawImage(smallInk.canvas, 0, 0, root.canvas.width, root.canvas.height)
   }
-  // La pioggia cade sopra ogni cosa: sul mondo, sulle caselle, sui titoli. È il
+  // Il tempo cade sopra ogni cosa: sul mondo, sulle caselle, sui titoli. È il
   // tempo della scena, non un oggetto della scena.
-  if (rain) drawRain(root, options.now)
+  if (weather === 'rain') drawRain(root, options.now)
+  if (weather === 'snow') drawSnow(root, options.now)
 }
 
 /**
@@ -3369,6 +3375,45 @@ function drawRain(ctx: CanvasRenderingContext2D, now: number): void {
     const x = (i * 131 + frame * 23 + 17) % width
     const y = (i * 61 + frame * 49 + 9) % height
     ctx.fillRect(x, y, 1, 11)
+  }
+  ctx.restore()
+}
+
+/**
+ * La neve: un cielo freddo e fiocchi bianchi che scendono piano.
+ *
+ * Non è la pioggia con un altro colore. La pioggia è fatta di trattini obliqui,
+ * un pixel largo e sei alto, che cambiano posto cinque volte al secondo; la neve
+ * è fatta di quadratini che scendono a un terzo di quella velocità e derivano di
+ * lato, portati dall'aria, sopra un velo azzurro che raffredda tutta la finestra.
+ * Come la pioggia, non ha niente di casuale: lo stesso fiocco cade sempre dove
+ * cadeva, così il disegno non balla e la prova può contarlo.
+ */
+function drawSnow(ctx: CanvasRenderingContext2D, now: number): void {
+  const width = ctx.canvas.width
+  const height = ctx.canvas.height
+  if (!width || !height) return
+  ctx.save()
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  // Il cielo d'inverno: un velo azzurro su tutto, prima dei fiocchi. È quello
+  // che rende l'inverno inverno anche quando il fiocco è fermo.
+  ctx.fillStyle = 'rgba(184, 210, 236, 0.22)'
+  ctx.fillRect(0, 0, width, height)
+  // Tre fotogrammi, uno ogni terzo di secondo circa: la neve è lenta.
+  const frame = Math.floor(now / 320) % 3
+  const flakes = Math.max(36, Math.round((width * height) / 3400))
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)'
+  for (let i = 0; i < flakes; i += 1) {
+    const x = (i * 47 + frame * 5 + Math.floor(i / 7) * 3) % width
+    const y = (i * 89 + frame * 13) % height
+    ctx.fillRect(x, y, 2, 2)
+  }
+  // Qualche fiocco più vicino: più grande, più tenue, e cade un po' più svelto.
+  ctx.fillStyle = 'rgba(226, 240, 255, 0.6)'
+  for (let i = 0; i < flakes >> 2; i += 1) {
+    const x = (i * 137 + frame * 9 + 23) % width
+    const y = (i * 71 + frame * 21 + 11) % height
+    ctx.fillRect(x, y, 3, 3)
   }
   ctx.restore()
 }
