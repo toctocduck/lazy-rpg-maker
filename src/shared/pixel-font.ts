@@ -175,6 +175,26 @@ const ACCENTS: Record<string, { base: string; mark: 'grave' | 'acute' }> = {
 
 type Grid = string[][]
 
+/**
+ * The marks that typography writes as something other than what the face was
+ * drawn with. Italian is full of apostrophes, and a word processor writes them
+ * as U+2019 instead of the ASCII apostrophe: without this table every apostrophe
+ * in a sentence comes out of the face as a question mark, which is the one thing
+ * a reader notices before anything else.
+ */
+const FOLDS: Record<string, string> = {
+  '\u2018': "'",
+  '\u2019': "'",
+  '\u201b': "'",
+  '\u2032': "'",
+  '`': "'",
+  '\u201c': '"',
+  '\u201d': '"',
+  '\u2013': '-',
+  '\u00a0': ' ',
+  '\u202f': ' '
+}
+
 const cache = new Map<string, Grid>()
 
 /**
@@ -183,20 +203,21 @@ const cache = new Map<string, Grid>()
  * a question mark rather than as a hole, and this is what the tests walk.
  */
 export function glyphOf(character: string, face: PixelFace): Grid {
-  const key = `${face}:${character}`
+  const mark = FOLDS[character] ?? character
+  const key = `${face}:${mark}`
   const kept = cache.get(key)
   if (kept) return kept
 
   if (face === 'unscii') {
-    const source = UNSCII[character] ?? UNSCII[character.toUpperCase()] ?? UNSCII['?']
+    const source = UNSCII[mark] ?? UNSCII[mark.toUpperCase()] ?? UNSCII['?']
     const unscii = source.split('/').map((row) => row.split(''))
     cache.set(key, unscii)
     return unscii
   }
 
-  const accent = ACCENTS[character]
-  const source = accent ? SHAPES[accent.base] : SHAPES[character]
-  const base = source ?? SHAPES[character.toUpperCase()] ?? SHAPES['?']
+  const accent = ACCENTS[mark]
+  const source = accent ? SHAPES[accent.base] : SHAPES[mark]
+  const base = source ?? SHAPES[mark.toUpperCase()] ?? SHAPES['?']
   let rows = base.split('/').map((row) => row.split(''))
 
   if (accent) {
