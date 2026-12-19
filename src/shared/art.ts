@@ -517,8 +517,427 @@ function drawRailingEnd(ctx: Ctx): void {
   drawRailingPiece(ctx, 'right')
 }
 
-/** The drawing of every ground. The index is the position in TILES. */
-const TILE_DRAWINGS: Array<(ctx: Ctx, seed: number, frame?: number) => void> = [
+// ------------------------ The grounds of a house and of a yard ------------------------
+// Sixteen grounds the palette could not build before: the floors, the walls and
+// the furniture of a room, and the grounds of a yard. They keep the two rules the
+// older grounds keep. A floor is a surface and not a lattice — the tile floor, the
+// carpet, the cobbles and the gravel are built out of short marks, so no line of
+// one colour runs from one cell into the next. The plank floor is the exception the
+// bridge already was: a deck keeps its courses, and eight divides sixteen, so the
+// boards run on from cell to cell without ever drawing the edge of a cell. And a
+// piece of furniture fills its cell, because a ground is one picture and cannot
+// borrow the floor beneath it.
+
+/**
+ * Warm boards underfoot, in the plank tones of the palette and not in the wood of a
+ * table: a floor is the quiet part of a room, and the furniture has to read against
+ * it. Two boards to the cell, eight pixels each, lying across the cell — the seam
+ * between them is a shade darker and never black. Eight divides sixteen, so the
+ * boards run on from one cell into the next and the edge of a cell never shows. The
+ * boards are long: a joint in a cell out of three, not a joint in every cell, because
+ * short boards in a staggered row read as a brick wall and not as a floor.
+ */
+function drawWoodFloor(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.plank)
+  for (let board = 0; board < 2; board++) {
+    rect(ctx, 0, board * 8, ART_TILE, 1, P.plankDark)
+  }
+  const random = seeded(seed)
+  // Where a board ends: one joint in a cell out of three, moved by the variant. A
+  // joint in every cell would cut the boards into bricks, and a floor of bricks is
+  // a wall.
+  if (random() > 0.66) {
+    const board = Math.floor(random() * 2)
+    rect(ctx, 2 + Math.floor(random() * 12), board * 8 + 1, 1, 7, P.plankDark)
+  }
+  // The grain: long dashes along the board, which is what says "wood" at this size.
+  for (let i = 0; i < 3; i++) {
+    const board = Math.floor(random() * 2)
+    const x = 1 + Math.floor(random() * 6)
+    const y = board * 8 + 2 + Math.floor(random() * 5)
+    rect(ctx, x, y, 5 + Math.floor(random() * 5), 1, i === 2 ? P.plankLit : P.plankDark)
+  }
+}
+
+/**
+ * A checkerboard of eight pixel squares, the two tones close together: a kitchen
+ * floor is a checkerboard. The squares are phase-locked to the cell, so the pattern
+ * runs on from one cell into the next, and the only marks are short ones — a grout
+ * line across the cell would draw the grid of the map over the floor.
+ */
+function drawTileFloor(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.tileDark)
+  rect(ctx, 0, 0, 8, 8, P.tile)
+  rect(ctx, 8, 8, 8, 8, P.tile)
+  // The light comes from the top left: the top of a light square is lit and its
+  // bottom edge sits in shadow. Two short marks to a square, never a line.
+  const random = seeded(seed)
+  for (const [x, y] of [
+    [0, 0],
+    [8, 8]
+  ]) {
+    const shift = Math.floor(random() * 3)
+    rect(ctx, x + 1 + shift, y + 1, 4, 1, P.tileLit)
+  }
+}
+
+/**
+ * A dark red carpet with the weave showing: a dash of the dark every four pixels,
+ * a row in two, and the odd pixel of the light where the pile catches it. Nothing
+ * runs across the cell, so a carpet of two hundred cells is a carpet.
+ */
+function drawCarpet(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.carpet)
+  const random = seeded(seed)
+  for (let y = 0; y < ART_TILE; y += 2) {
+    const start = (y + Math.floor(random() * 3)) % 4
+    for (let x = start; x < ART_TILE; x += 4) {
+      rect(ctx, x, y, 2, 1, P.carpetDark)
+    }
+  }
+  for (let i = 0; i < 5; i++) {
+    px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.carpetLit)
+  }
+}
+
+/**
+ * A rectangle that may run off the right edge of the cell and carry on at the
+ * left, or the other way round. The courses of a wall are one pattern, and a brick
+ * cut by the edge of a cell is a brick that goes on into the cell beside it.
+ */
+function wrapRect(ctx: Ctx, x: number, y: number, w: number, h: number, colour: string): void {
+  rect(ctx, x, y, w, h, colour)
+  if (x + w > ART_TILE) rect(ctx, 0, y, x + w - ART_TILE, h, colour)
+  if (x < 0) rect(ctx, ART_TILE + x, y, -x, h, colour)
+}
+
+/**
+ * Brick, two courses to the cell — seven pixels of brick and one of joint — with the
+ * joints half a brick out of step from course to course, which is what makes a bond
+ * and not a stack. Eight divides sixteen, so the courses run on from one cell into
+ * the next: a wall of forty cells is one wall and not forty squares. The joint is
+ * the dark of the brick and not a light mortar, and the light on each brick is a
+ * short dash and not a band: four light courses to the cell would read as bacon.
+ */
+function drawBrickWall(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.brick)
+  const random = seeded(seed)
+  for (let course = 0; course < 2; course++) {
+    const top = course * 8
+    rect(ctx, 0, top + 7, ART_TILE, 1, P.brickDark)
+    const start = course % 2 === 0 ? 0 : 4
+    for (let x = start; x < ART_TILE + 8; x += 8) {
+      wrapRect(ctx, x + 7, top, 1, 7, P.brickDark)
+      wrapRect(ctx, x + 1, top, 4, 1, P.brickLit)
+      wrapRect(ctx, x + 4, top + 5, 3, 1, P.brickDark)
+    }
+  }
+  // One brick in a cell is a darker one, so a long wall is not a stamp.
+  const course = Math.floor(random() * 2)
+  const x = (course % 2 === 0 ? 0 : 4) + 8 * Math.floor(random() * 2)
+  wrapRect(ctx, x + 1, course * 8 + 3, 5, 2, P.brickDark)
+}
+
+/**
+ * The face of a plastered wall: light plaster with the trowel still showing in it.
+ * Short dashes only — a course across the cell would draw the grid of the map over
+ * the wall, which is the one thing a wall inside a room must not do.
+ */
+function drawPlasterFace(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.plaster)
+  const random = seeded(seed)
+  for (let i = 0; i < 5; i++) {
+    const x = Math.floor(random() * 12)
+    const y = Math.floor(random() * 12)
+    rect(ctx, x, y, 2 + Math.floor(random() * 3), 1, P.plasterDark)
+  }
+  for (let i = 0; i < 3; i++) {
+    px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.plasterDark)
+  }
+}
+
+/**
+ * Light plaster with a timber baseboard along the bottom edge. The baseboard is the
+ * side the floor is on, so a room reads as a room and not as a grey box; it is the
+ * same cue the old wall gives, and it is what the wall with no baseboard lacks.
+ */
+function drawPlasterWall(ctx: Ctx, seed: number): void {
+  drawPlasterFace(ctx, seed)
+  rect(ctx, 0, 12, ART_TILE, 1, P.woodDark)
+  rect(ctx, 0, 13, ART_TILE, 2, P.wood)
+  rect(ctx, 0, 15, ART_TILE, 1, P.woodDark)
+}
+
+/**
+ * The north wall of a room: the same plaster and the same baseboard, with a window
+ * in the middle — frame, glass, the cross of the glazing bars and the light on the
+ * glass. A row of these reads as a wall with windows and not as a row of holes.
+ */
+function drawWindowWall(ctx: Ctx, seed: number): void {
+  drawPlasterWall(ctx, seed)
+  rect(ctx, 3, 2, 10, 9, P.woodDark)
+  rect(ctx, 4, 3, 8, 7, P.waterLit)
+  rect(ctx, 7, 3, 2, 7, P.woodDark)
+  rect(ctx, 4, 6, 8, 1, P.woodDark)
+  rect(ctx, 5, 4, 2, 2, P.white)
+  rect(ctx, 2, 11, 12, 1, P.wood)
+}
+
+/**
+ * A bed seen from above, filling its cell: the frame and the headboard in the dark
+ * of the wood, the sheet, the pillow at the head and the blanket over the feet. The
+ * pillow is the part that says "bed" at a glance, so it is the whitest thing here.
+ */
+function drawBed(ctx: Ctx): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.woodDark)
+  rect(ctx, 1, 4, 14, 11, P.cream)
+  // The pillow, narrower than the bed and with its corners taken off, so that it
+  // reads as a pillow and not as a white stripe across the cell.
+  rect(ctx, 5, 5, 6, 1, P.white)
+  rect(ctx, 4, 6, 8, 2, P.white)
+  rect(ctx, 5, 8, 6, 1, P.white)
+  rect(ctx, 1, 10, 14, 5, P.tunic)
+  rect(ctx, 1, 10, 14, 1, P.cream)
+}
+
+/**
+ * A plate, four pixels across with its corners taken off: at this size that is the
+ * shape a plate has, and a disc of five pixels is a flower.
+ */
+function plateAt(ctx: Ctx, x: number, y: number): void {
+  rect(ctx, x + 1, y, 2, 1, P.cream)
+  rect(ctx, x, y + 1, 4, 2, P.cream)
+  rect(ctx, x + 1, y + 3, 2, 1, P.cream)
+}
+
+/**
+ * A table seen from above, filling its cell: the top in the wood, lit along the top
+ * and the left where the light comes from, the grain of it across the middle, and
+ * two plates on it. Two plates, not one — one plate is a stool with something on it.
+ */
+function drawTable(ctx: Ctx): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.woodDark)
+  rect(ctx, 1, 1, 14, 14, P.wood)
+  rect(ctx, 1, 1, 14, 1, P.woodLit)
+  rect(ctx, 1, 1, 1, 14, P.woodLit)
+  rect(ctx, 2, 8, 12, 1, P.woodDark)
+  plateAt(ctx, 3, 3)
+  plateAt(ctx, 10, 10)
+}
+
+/**
+ * A bookcase seen from the front, filling its cell: the case in the dark of the
+ * wood, a board under each shelf, and the books standing on the boards in two
+ * colours — a row of one colour is a stripe and not a row of books.
+ */
+function drawShelf(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.woodDark)
+  const random = seeded(seed)
+  const shelves = [1, 9]
+  shelves.forEach((top, index) => {
+    rect(ctx, 1, top + 6, 14, 1, P.wood)
+    let x = 1
+    let book = index
+    while (x < ART_TILE - 1) {
+      const width = random() > 0.75 ? 1 : 2
+      const tall = width === 1 ? 5 : 6
+      rect(ctx, x, top + (6 - tall), width, tall, book % 2 === 0 ? P.roof : P.tunic)
+      x += width + (random() > 0.7 ? 1 : 0)
+      book += 1
+    }
+  })
+}
+
+/**
+ * A counter, seen from above and a little from the front: the light top at the back
+ * of the cell, its lit edge, and the wood of the front below it, panelled so that it
+ * is not a flat block. A bar is a counter with bottles on it; a shop is a counter
+ * with a till.
+ */
+function drawCounter(ctx: Ctx): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.woodDark)
+  rect(ctx, 1, 1, 14, 13, P.wood)
+  // The top: a light surface at the back of the cell, its lit front edge, and the
+  // shadow that edge lays on the wood below it.
+  rect(ctx, 1, 1, 14, 4, P.cream)
+  rect(ctx, 1, 5, 14, 1, P.woodLit)
+  rect(ctx, 1, 6, 14, 1, P.woodDark)
+  // The panels of the front, so the wood below the top is not a flat block.
+  rect(ctx, 4, 8, 1, 5, P.woodDark)
+  rect(ctx, 11, 8, 1, 5, P.woodDark)
+}
+
+/**
+ * A chair seen from above: the back at the top of the cell, the seat below it, and
+ * the shadow under it. It is the one piece of furniture you can walk through — a
+ * room full of solid chairs is a room nobody can cross — so it is drawn open, with
+ * the dark of the cell showing between the back and the seat.
+ */
+function drawChair(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.woodDark)
+  // The back, narrower than the seat, with the light on its top edge.
+  rect(ctx, 4, 1, 8, 3, P.wood)
+  rect(ctx, 4, 1, 8, 1, P.woodLit)
+  // The seat, with the dark of the cell showing between it and the back and around
+  // it, so the chair reads as a chair and not as a crate with a lid.
+  rect(ctx, 2, 6, 12, 6, P.wood)
+  // The light on the seat moves a pixel from cell to cell, so a row of chairs is
+  // not one stamp — the same trick the grain of a floor plays.
+  const shift = Math.floor(seeded(seed)() * 3)
+  rect(ctx, 2 + shift, 6, 12 - shift, 1, P.woodLit)
+  // The two front legs.
+  rect(ctx, 2, 12, 2, 3, P.wood)
+  rect(ctx, 12, 12, 2, 3, P.wood)
+}
+
+/**
+ * A fireplace of brick with the fire lit: the surround in the brick, its courses in
+ * the dark, the opening black, and the flame in the two oranges of the palette —
+ * wide at the bottom and narrow at the top, which is the shape a flame has.
+ */
+function drawFireplace(ctx: Ctx): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.brick)
+  for (let course = 0; course < 4; course++) {
+    const top = course * 4
+    rect(ctx, 0, top + 3, ART_TILE, 1, P.brickDark)
+    rect(ctx, course % 2 === 0 ? 5 : 11, top, 1, 3, P.brickDark)
+  }
+  rect(ctx, 3, 5, 10, 10, P.brickDark)
+  rect(ctx, 5, 11, 6, 3, P.orange)
+  rect(ctx, 6, 8, 4, 3, P.orange)
+  rect(ctx, 7, 6, 2, 2, P.gold)
+  rect(ctx, 7, 9, 2, 2, P.gold)
+}
+
+/**
+ * A disc that goes on into the cell beside it: drawn at the cell and at the eight
+ * cells around it, so the part of it that falls outside this cell arrives from the
+ * cell beside it. A stone or a tuft cut by the edge of a cell is a stone or a tuft,
+ * and a yard of them shows no grid.
+ */
+function wrapDisc(ctx: Ctx, cx: number, cy: number, radius: number, colour: string): void {
+  for (const dx of [-ART_TILE, 0, ART_TILE]) {
+    for (const dy of [-ART_TILE, 0, ART_TILE]) {
+      disc(ctx, cx + dx, cy + dy, radius, colour)
+    }
+  }
+}
+
+/** The same for a single pixel: the light on a stone that straddles two cells. */
+function wrapPx(ctx: Ctx, x: number, y: number, colour: string): void {
+  for (const dx of [-ART_TILE, 0, ART_TILE]) {
+    for (const dy of [-ART_TILE, 0, ART_TILE]) {
+      px(ctx, x + dx, y + dy, colour)
+    }
+  }
+}
+
+/**
+ * One cobble: the stone, and the light on its top left. The stone on the edge of the
+ * cell keeps one pixel of light only, so that the two cells that share it cannot
+ * disagree about how bright it is.
+ */
+function cobbleAt(ctx: Ctx, cx: number, cy: number, radius: number, lit: number): void {
+  wrapDisc(ctx, cx, cy, radius, P.cobble)
+  wrapPx(ctx, cx - 1, cy - 1, P.cobbleLit)
+  if (lit > 1) wrapPx(ctx, cx, cy - 1, P.cobbleLit)
+}
+
+/**
+ * Round stones set in the dark, warm where the stone floor is cold. The pattern has
+ * a period of eight pixels, so it runs on from cell to cell; what changes from cell
+ * to cell is only the light on the stones, which is enough that a yard of them is
+ * not one stamp.
+ */
+function drawCobbles(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.cobbleDark)
+  const random = seeded(seed)
+  const stones: Array<[number, number]> = [
+    [4, 4],
+    [12, 4],
+    [0, 12],
+    [8, 12]
+  ]
+  for (const [x, y] of stones) {
+    // The stone on the edge of the cell keeps one pixel of light, so that the two
+    // cells that share it cannot disagree about how bright it is.
+    const lit = x === 0 ? 1 : 1 + Math.floor(random() * 2)
+    cobbleAt(ctx, x, y, 3, lit)
+  }
+}
+
+/**
+ * Pale gravel: a light base with the chips in it, each one a dash of the dark with a
+ * pixel of the light above it. Nothing lines up from cell to cell, so a yard of it
+ * is a yard and not a stamp.
+ */
+function drawGravel(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.gravel)
+  const random = seeded(seed)
+  for (let i = 0; i < 12; i++) {
+    const x = 1 + Math.floor(random() * (ART_TILE - 3))
+    const y = 1 + Math.floor(random() * (ART_TILE - 3))
+    rect(ctx, x, y, 2, 1, P.gravelDark)
+    px(ctx, x, y - 1, P.gravelLit)
+  }
+  for (let i = 0; i < 6; i++) {
+    px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.gravelDark)
+  }
+}
+
+/**
+ * A clipped hedge: a block of the dark green with the tufts of it in the green and
+ * the light on the top of every tuft. There is no line along the edge of the cell —
+ * a hedge ten cells long would show ten lines, which is the grid of the map drawn
+ * over the hedge — so the block reads as one hedge and the light comes off the
+ * leaves instead of off a border. The tufts are round and half a tuft out of step
+ * from row to row, because square tufts in a row read as a green brick wall. The
+ * greens are the season's, so a hedge in autumn is a hedge in autumn.
+ */
+function drawHedge(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.leafDark)
+  const random = seeded(seed)
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 4; col++) {
+      const x = col * 4 + (row % 2 === 0 ? 1 : 3)
+      const y = row * 4 + 2
+      wrapDisc(ctx, x, y, 1, P.leaf)
+      wrapPx(ctx, x - 1, y - 1, P.grassLit)
+    }
+  }
+  // A few leaves of the dark, inside the cell, so two cells are not the same hedge.
+  for (let i = 0; i < 4; i++) {
+    px(ctx, 2 + Math.floor(random() * 12), 2 + Math.floor(random() * 12), P.leafDark)
+  }
+}
+
+/**
+ * A picket fence on a lawn of its own — a ground is one picture and cannot borrow
+ * the ground beneath it, the way the railing is drawn on stone. Two rails across the
+ * cell and a post every eight pixels, so a run of them reads as a fence and not as a
+ * row of posts.
+ */
+function drawFence(ctx: Ctx): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.grass)
+  for (const y of [4, 10]) {
+    rect(ctx, 0, y, ART_TILE, 2, P.wood)
+    rect(ctx, 0, y, ART_TILE, 1, P.woodLit)
+    rect(ctx, 0, y + 2, ART_TILE, 1, P.woodDark)
+  }
+  for (const x of [2, 10]) {
+    rect(ctx, x, 1, 3, 14, P.wood)
+    rect(ctx, x, 1, 1, 14, P.woodLit)
+    rect(ctx, x + 2, 1, 1, 14, P.woodDark)
+  }
+}
+
+/**
+ * The drawing of every ground. The index is the position in TILES, and the list is
+ * exported so a test can prove that no ground is left without a drawing: `tileImage`
+ * falls back to the grass when one is missing, and a ground that silently turns into
+ * a lawn is the kind of bug nobody notices until a map is finished.
+ */
+export const TILE_DRAWINGS: Array<(ctx: Ctx, seed: number, frame?: number) => void> = [
   drawGrass,
   drawTallGrass,
   drawPath,
@@ -544,7 +963,24 @@ const TILE_DRAWINGS: Array<(ctx: Ctx, seed: number, frame?: number) => void> = [
   drawRailingEnd,
   drawCliffFace,
   drawCliffBones,
-  drawCliffFossils
+  drawCliffFossils,
+  // The grounds of a house and of a yard, in the order TILES holds them.
+  drawWoodFloor,
+  drawTileFloor,
+  drawCarpet,
+  drawBrickWall,
+  drawPlasterWall,
+  drawWindowWall,
+  drawBed,
+  drawTable,
+  drawShelf,
+  drawCounter,
+  drawChair,
+  drawFireplace,
+  drawCobbles,
+  drawGravel,
+  drawHedge,
+  drawFence
 ]
 
 // ------------------------------- The seasons ---------------------------------

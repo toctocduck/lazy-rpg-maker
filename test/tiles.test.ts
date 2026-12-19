@@ -61,7 +61,14 @@ function field(value: number): string[][] {
       for (const op of image.ops) {
         for (let y = 0; y < op.h; y++) {
           for (let x = 0; x < op.w; x++) {
-            pixels[top + op.y + y][left + op.x + x] = op.colour
+            // A canvas clips what falls outside it; the recording has to do the
+            // same, or a drawing that deliberately runs over the edge of its cell
+            // — a cobble that goes on into the cell beside it — would write into
+            // a row that does not exist.
+            const row = top + op.y + y
+            const col = left + op.x + x
+            if (row < 0 || col < 0 || row >= ROWS * TILE || col >= COLS * TILE) continue
+            pixels[row][col] = op.colour
           }
         }
       }
@@ -111,9 +118,27 @@ function longestLine(pixels: string[][]): { length: number; colour: string; wher
 /**
  * The grounds, by the names of the palette: the ones a map is painted with. A
  * wall, a roof and a bridge carry their own courses on purpose, and a tree or a
- * rock is one cell of scenery, not a floor.
+ * rock is one cell of scenery, not a floor. The plank floor is with the bridge —
+ * a deck keeps its boards, eight pixels apart, and eight divides sixteen — so it
+ * is not in this list either; the tile floor, the carpet, the cobbles and the
+ * gravel are, and they are built out of short marks to pass it.
  */
-const PAINTED = ['Grass', 'Tall grass', 'Path', 'Sand', 'Water', 'Stone', 'Flowers', 'Soil', 'Asphalt', 'Sidewalk']
+const PAINTED = [
+  'Grass',
+  'Tall grass',
+  'Path',
+  'Sand',
+  'Water',
+  'Stone',
+  'Flowers',
+  'Soil',
+  'Asphalt',
+  'Sidewalk',
+  'Tile floor',
+  'Carpet',
+  'Cobbles',
+  'Gravel'
+]
 
 const GROUNDS: Array<[string, number]> = TILES.map((tile, index) => [tile.name, index] as [string, number]).filter(
   ([name]) => PAINTED.includes(name)

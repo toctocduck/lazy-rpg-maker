@@ -45,47 +45,205 @@ export interface TileDefinition {
 /**
  * The available grounds, in order: the position in this list is the number
  * stored in the map. Appending a new one never breaks saved projects.
+ *
+ * The name sits on a line of its own, the way the names of the characters do:
+ * scripts/i18n-extract.mjs reads the names of a table out of the lines that
+ * declare them, and a ground whose name never reaches the catalogue is a ground
+ * nobody can translate.
  */
 export const TILES: TileDefinition[] = [
-  { name: 'Grass', solid: false },
-  { name: 'Tall grass', solid: false },
-  { name: 'Path', solid: false },
-  { name: 'Sand', solid: false },
-  { name: 'Water', solid: true },
-  { name: 'Stone', solid: false },
-  { name: 'Wall', solid: true },
-  { name: 'Tree', solid: true },
-  { name: 'Flowers', solid: false },
-  { name: 'Roof', solid: true },
-  { name: 'Bridge', solid: false },
-  { name: 'Bush', solid: true },
-  { name: 'Rock', solid: true },
+  {
+    name: 'Grass',
+    solid: false
+  },
+  {
+    name: 'Tall grass',
+    solid: false
+  },
+  {
+    name: 'Path',
+    solid: false
+  },
+  {
+    name: 'Sand',
+    solid: false
+  },
+  {
+    name: 'Water',
+    solid: true
+  },
+  {
+    name: 'Stone',
+    solid: false
+  },
+  {
+    name: 'Wall',
+    solid: true
+  },
+  {
+    name: 'Tree',
+    solid: true
+  },
+  {
+    name: 'Flowers',
+    solid: false
+  },
+  {
+    name: 'Roof',
+    solid: true
+  },
+  {
+    name: 'Bridge',
+    solid: false
+  },
+  {
+    name: 'Bush',
+    solid: true
+  },
+  {
+    name: 'Rock',
+    solid: true
+  },
   // Turned earth: what a field is made of. Last, so the numbers of every map
   // painted before this ground existed keep their meaning.
-  { name: 'Soil', solid: false },
+  {
+    name: 'Soil',
+    solid: false
+  },
   // The city grounds. Asphalt is the road, the sidewalk runs beside it, and a
   // plain wall is the face of a building seen from the inside: plaster without
   // the timber baseboard, so the courses go on from one cell to the next.
-  { name: 'Asphalt', solid: false },
-  { name: 'Sidewalk', solid: false },
-  { name: 'Wall 2', solid: true },
+  {
+    name: 'Asphalt',
+    solid: false
+  },
+  {
+    name: 'Sidewalk',
+    solid: false
+  },
+  {
+    name: 'Wall 2',
+    solid: true
+  },
   // Rock, for the caves and the ruins the palette could not build before: two
   // faces that fill the cell, and a block of dressed white stone for a castle.
-  { name: 'Brown rock', solid: true },
-  { name: 'Dark rock', solid: true },
-  { name: 'White rock', solid: true },
+  {
+    name: 'Brown rock',
+    solid: true
+  },
+  {
+    name: 'Dark rock',
+    solid: true
+  },
+  {
+    name: 'White rock',
+    solid: true
+  },
   // A railing, in the three pieces a row of it needs: where it starts, what
   // goes in the middle, and where it ends. The posts live in the two ends, so a
   // row is start, middle as far as it goes, end.
-  { name: 'Railing start', solid: true },
-  { name: 'Railing middle', solid: true },
-  { name: 'Railing end', solid: true },
+  {
+    name: 'Railing start',
+    solid: true
+  },
+  {
+    name: 'Railing middle',
+    solid: true
+  },
+  {
+    name: 'Railing end',
+    solid: true
+  },
   // A mountain of rock, which is a face and not a wall of blocks: the three
   // grounds are one cliff, one with the bones of what was buried in it and one
   // with a fossil, so a cave wall has something to say in it.
-  { name: 'Cliff face', solid: true },
-  { name: 'Cliff with bones', solid: true },
-  { name: 'Cliff with fossils', solid: true }
+  {
+    name: 'Cliff face',
+    solid: true
+  },
+  {
+    name: 'Cliff with bones',
+    solid: true
+  },
+  {
+    name: 'Cliff with fossils',
+    solid: true
+  },
+  // The inside of a house, which the palette could not furnish before: three
+  // floors, three faces of wall and the furniture a room is made of. The chair
+  // is the one piece you can walk through — a room full of solid chairs is a
+  // room nobody can cross — and the plaster walls carry a timber baseboard along
+  // their bottom edge, so the side the floor is on reads at a glance.
+  {
+    name: 'Wood floor',
+    solid: false
+  },
+  {
+    name: 'Tile floor',
+    solid: false
+  },
+  {
+    name: 'Carpet',
+    solid: false
+  },
+  {
+    name: 'Brick wall',
+    solid: true
+  },
+  {
+    name: 'Plaster wall',
+    solid: true
+  },
+  // The north wall of a room: the same plaster, with a lit window in the middle,
+  // so a row of them reads as a wall with windows and not as a row of holes.
+  {
+    name: 'Window wall',
+    solid: true
+  },
+  {
+    name: 'Bed',
+    solid: true
+  },
+  {
+    name: 'Table',
+    solid: true
+  },
+  {
+    name: 'Shelf',
+    solid: true
+  },
+  {
+    name: 'Counter',
+    solid: true
+  },
+  {
+    name: 'Chair',
+    solid: false
+  },
+  {
+    name: 'Fireplace',
+    solid: true
+  },
+  // The grounds of a yard: warm cobbles, pale gravel, a clipped hedge and a
+  // picket fence. The fence is drawn on a lawn of its own, the way the railing is
+  // drawn on stone — a ground is one picture and cannot borrow the ground
+  // beneath it.
+  {
+    name: 'Cobbles',
+    solid: false
+  },
+  {
+    name: 'Gravel',
+    solid: false
+  },
+  {
+    name: 'Hedge',
+    solid: true
+  },
+  {
+    name: 'Fence',
+    solid: true
+  }
 ]
 
 /** The default ground: when nothing is chosen, it is always grass. */
@@ -3243,7 +3401,25 @@ export const TILE_INDEX = {
   railingEnd: 22,
   cliffFace: 23,
   cliffBones: 24,
-  cliffFossils: 25
+  cliffFossils: 25,
+  // The grounds of a house and of a yard, appended after every ground that came
+  // before them: the numbers above are the ones old maps were painted with.
+  woodFloor: 26,
+  tileFloor: 27,
+  carpet: 28,
+  brickWall: 29,
+  plasterWall: 30,
+  windowWall: 31,
+  bed: 32,
+  table: 33,
+  shelf: 34,
+  counter: 35,
+  chair: 36,
+  fireplace: 37,
+  cobbles: 38,
+  gravel: 39,
+  hedge: 40,
+  fence: 41
 } as const
 
 /**

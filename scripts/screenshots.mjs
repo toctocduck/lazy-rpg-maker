@@ -6,7 +6,8 @@
 // copies the runtime in — drives it at the size the pictures are read at, and
 // writes screenshots/editor.png, screenshots/quests.png, screenshots/chapters.png,
 // screenshots/play.png and the three desks of the manual: screenshots/desk-panels.png
-// and screenshots/desk-minimal.png (the column is editor.png).
+// and screenshots/desk-minimal.png (the column is editor.png). It also writes
+// screenshots/tiles.png, the board of the grounds (scripts/tiles-board.mjs).
 // Nothing here is mocked: the village is the one the button opens, and the errand
 // is read from the one line the picture shows.
 import { createServer } from 'node:http'
@@ -14,6 +15,8 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { join, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+
+import { writeTileBoard } from './tiles-board.mjs'
 
 const ROOT = fileURLToPath(new URL('../out/renderer', import.meta.url))
 const OUT = fileURLToPath(new URL('../screenshots', import.meta.url))
@@ -199,11 +202,19 @@ console.log('playing:', JSON.stringify(playing))
 console.log('written:', JSON.stringify([editor, ...desks, quests, chapters, play], null, 2))
 console.log('errors:', errors.length ? errors : 'none')
 
+// The board of the grounds: every ground the palette holds at eight times its size,
+// a field of four by four cells of each floor, and a room painted with the new ones.
+// It is the picture to judge a sixteen pixel drawing by, and it is drawn by the
+// program itself — see scripts/tiles-board.mjs.
+const board = await writeTileBoard(browser)
+console.log('board:', JSON.stringify(board))
+
 await browser.close()
 server.close()
 
 const ok =
   errors.length === 0 &&
+  board.errors.length === 0 &&
   preview.problems === 0 &&
   preview.notes === 0 &&
   preview.ready &&

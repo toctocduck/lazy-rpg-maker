@@ -174,6 +174,7 @@
     <entry key="As you like." where="the window of the workshop"></entry>
     <entry key="Ask an AI for help" where="the window of the workshop"></entry>
     <entry key="Asked by {name}" where="shared/trame.ts"></entry>
+    <entry key="Asphalt" where="shared/doc.ts"></entry>
     <entry key="Assets" where="the page of the window"></entry>
     <entry key="At the end:" where="the window of the workshop"></entry>
     <entry key="At the start" where="the window of the workshop"></entry>
@@ -213,24 +214,30 @@
     <entry key="Body" where="the window of the workshop"></entry>
     <entry key="Book" where="the window of the workshop"></entry>
     <entry key="Brass" where="shared/banks.ts"></entry>
+    <entry key="Brick wall" where="shared/doc.ts"></entry>
+    <entry key="Bridge" where="shared/doc.ts"></entry>
     <entry key="Bright" where="the window of the workshop"></entry>
     <entry key="Bring me the key and you will be paid." where="shared/starter-world.ts"></entry>
     <entry key="Bring something to somebody" where="shared/doc.ts"></entry>
     <entry key="Brown" where="the window of the workshop"></entry>
+    <entry key="Brown rock" where="shared/doc.ts"></entry>
     <entry key="Browse" where="the window of the workshop"></entry>
     <entry key="Brush (B)" where="the page of the window"></entry>
     <entry key="Building" where="the window of the workshop"></entry>
     <entry key="Buildings" where="the window of the workshop"></entry>
     <entry key="Built-in drawing" where="the window of the workshop"></entry>
     <entry key="Bus" where="shared/doc.ts"></entry>
+    <entry key="Bush" where="shared/doc.ts"></entry>
     <entry key="C for the album" where="the page of the window"></entry>
     <entry key="C: close" where="shared/render.ts"></entry>
     <entry key="Cancel" where="the window of the workshop"></entry>
     <entry key="Cardteller of the Year" where="shared/starter-world.ts"></entry>
+    <entry key="Carpet" where="shared/doc.ts"></entry>
     <entry key="Carry {name} to another scene." where="the window of the workshop"></entry>
     <entry key="Cartridge for RetroArch" where="main/index.ts"></entry>
     <entry key="Cartridge saved: add it to the games folder of your frontend." where="main/index.ts"></entry>
     <entry key="Cave" where="shared/buildings.ts"></entry>
+    <entry key="Chair" where="shared/doc.ts"></entry>
     <entry key="Chance per step, in percent" where="the window of the workshop"></entry>
     <entry key="Change the light with the hour" where="the window of the workshop"></entry>
     <entry key="Change the music" where="the window of the workshop"></entry>
@@ -268,11 +275,15 @@
     <entry key="Click the map where the door goes: the building grows upward from it." where="the window of the workshop"></entry>
     <entry key="Click the map, or type the numbers below." where="the window of the workshop"></entry>
     <entry key="Click where the portal starts, then where it comes out." where="the window of the workshop"></entry>
+    <entry key="Cliff face" where="shared/doc.ts"></entry>
+    <entry key="Cliff with bones" where="shared/doc.ts"></entry>
+    <entry key="Cliff with fossils" where="shared/doc.ts"></entry>
     <entry key="Close" where="the window of the workshop"></entry>
     <entry key="Close the helper" where="the page of the window"></entry>
     <entry key="Close this window and drag it on the map to put it anywhere else. It is already in the scene." where="the window of the workshop"></entry>
     <entry key="Closed hat" where="shared/music.ts"></entry>
     <entry key="Closing circle" where="the window of the workshop"></entry>
+    <entry key="Cobbles" where="shared/doc.ts"></entry>
     <entry key="Coin" where="shared/template-combat-beasts.ts"></entry>
     <entry key="Coin {n}" where="the window of the workshop"></entry>
     <entry key="Coins" where="the window of the workshop"></entry>
@@ -307,6 +318,7 @@
     <entry key="Could not save" where="the window of the workshop"></entry>
     <entry key="Could not save the game: {reason}" where="main/index.ts"></entry>
     <entry key="Could not save: {reason}" where="main/index.ts"></entry>
+    <entry key="Counter" where="shared/doc.ts"></entry>
     <entry key="Cow" where="shared/doc.ts"></entry>
     <entry key="Cozy Farm" where="shared/starter-world.ts"></entry>
     <entry key="Crash" where="shared/music.ts"></entry>
@@ -323,6 +335,7 @@
     <entry key="Cutscene {n}" where="the window of the workshop"></entry>
     <entry key="Cutscenes" where="the window of the workshop"></entry>
     <entry key="Dark" where="the window of the workshop"></entry>
+    <entry key="Dark rock" where="shared/doc.ts"></entry>
     <entry key="Day" where="shared/render.ts"></entry>
     <entry key="Days in a season" where="the window of the workshop"></entry>
     <entry key="Days to ripen" where="the window of the workshop"></entry>
@@ -413,6 +426,7 @@
     <entry key="Farming" where="the window of the workshop"></entry>
     <entry key="Farming is on and there is no bed: the hero has nowhere to sleep the night off." where="the window of the workshop"></entry>
     <entry key="Farming is on, and no item has a job: nothing can till, plant, water or pick." where="the window of the workshop"></entry>
+    <entry key="Fence" where="shared/doc.ts"></entry>
     <entry key="Ferry" where="shared/doc.ts"></entry>
     <entry key="Fewer numbers" where="the window of the workshop"></entry>
     <entry key="Fight cutscene" where="the window of the workshop"></entry>
@@ -430,11 +444,13 @@
     <entry key="Find something" where="shared/doc.ts"></entry>
     <entry key="Find {count} × {item}, and come back when you have them." where="shared/quest-line.ts"></entry>
     <entry key="Finish of the screen" where="the window of the workshop"></entry>
+    <entry key="Fireplace" where="shared/doc.ts"></entry>
     <entry key="Fit" where="the window of the workshop"></entry>
     <entry key="Fit inside the frame" where="the window of the workshop"></entry>
     <entry key="Fit the picture" where="the window of the workshop"></entry>
     <entry key="Fix it" where="the window of the workshop"></entry>
     <entry key="Flag {n}" where="the window of the workshop"></entry>
+    <entry key="Flowers" where="shared/doc.ts"></entry>
     <entry key="Flute" where="shared/banks.ts"></entry>
     <entry key="Fold the group" where="the window of the workshop"></entry>
     <entry key="Font" where="the window of the workshop"></entry>
@@ -476,6 +492,8 @@
     <entry key="Good battle! Weaken a beast, then throw a ball." where="shared/template-combat-beasts.ts"></entry>
     <entry key="Good harvest. Here are your coins." where="shared/template-cozy-farm.ts"></entry>
     <entry key="Good." where="the window of the workshop"></entry>
+    <entry key="Grass" where="shared/doc.ts"></entry>
+    <entry key="Gravel" where="shared/doc.ts"></entry>
     <entry key="Green" where="the window of the workshop"></entry>
     <entry key="Grey" where="the window of the workshop"></entry>
     <entry key="Group" where="the window of the workshop"></entry>
@@ -498,6 +516,7 @@
     <entry key="Hear the songs before choosing one" where="the window of the workshop"></entry>
     <entry key="Hearts" where="the window of the workshop"></entry>
     <entry key="Hearts, and danger" where="the window of the workshop"></entry>
+    <entry key="Hedge" where="shared/doc.ts"></entry>
     <entry key="Hello! How are you?" where="the window of the workshop"></entry>
     <entry key="Help" where="main/index.ts"></entry>
     <entry key="Here it comes." where="shared/doc.ts"></entry>
@@ -836,6 +855,7 @@
     <entry key="Pasted a block" where="the window of the workshop"></entry>
     <entry key="Pasted {count} cells." where="the window of the workshop"></entry>
     <entry key="Pasted {n} steps." where="the window of the workshop"></entry>
+    <entry key="Path" where="shared/doc.ts"></entry>
     <entry key="Pattern {n}" where="the window of the workshop"></entry>
     <entry key="Phrygian" where="shared/music.ts"></entry>
     <entry key="Pick a character and click the map." where="the window of the workshop"></entry>
@@ -853,6 +873,7 @@
     <entry key="Placed {name}" where="the window of the workshop"></entry>
     <entry key="Plain and dark" where="the window of the workshop"></entry>
     <entry key="Plant them in the field: press the action key facing bare soil." where="shared/template-cozy-farm.ts"></entry>
+    <entry key="Plaster wall" where="shared/doc.ts"></entry>
     <entry key="Platform" where="the window of the workshop"></entry>
     <entry key="Play" where="main/index.ts"></entry>
     <entry key="Play (F5)" where="the page of the window"></entry>
@@ -889,6 +910,9 @@
     <entry key="Quests" where="the window of the workshop"></entry>
     <entry key="Quit" where="main/index.ts"></entry>
     <entry key="Radio" where="the window of the workshop"></entry>
+    <entry key="Railing end" where="shared/doc.ts"></entry>
+    <entry key="Railing middle" where="shared/doc.ts"></entry>
+    <entry key="Railing start" where="shared/doc.ts"></entry>
     <entry key="Rain" where="the window of the workshop"></entry>
     <entry key="Reach a place" where="shared/doc.ts"></entry>
     <entry key="Read a save file…" where="shared/render.ts"></entry>
@@ -928,6 +952,8 @@
     <entry key="Right click to erase" where="the page of the window"></entry>
     <entry key="Ring" where="the window of the workshop"></entry>
     <entry key="Robot" where="shared/doc.ts"></entry>
+    <entry key="Rock" where="shared/doc.ts"></entry>
+    <entry key="Roof" where="shared/doc.ts"></entry>
     <entry key="Round and round" where="the window of the workshop"></entry>
     <entry key="Rounded and dark" where="the window of the workshop"></entry>
     <entry key="Row" where="the window of the workshop"></entry>
@@ -973,6 +999,7 @@
     <entry key="Sets a flag" where="the window of the workshop"></entry>
     <entry key="Shake the screen" where="the window of the workshop"></entry>
     <entry key="Shaker" where="shared/music.ts"></entry>
+    <entry key="Shelf" where="shared/doc.ts"></entry>
     <entry key="Ship" where="shared/doc.ts"></entry>
     <entry key="Short" where="the window of the workshop"></entry>
     <entry key="Shorter notes" where="the window of the workshop"></entry>
@@ -982,6 +1009,7 @@
     <entry key="Show what a player could still reach" where="the window of the workshop"></entry>
     <entry key="Shown at the top of the screen" where="the window of the workshop"></entry>
     <entry key="Shrink out" where="the window of the workshop"></entry>
+    <entry key="Sidewalk" where="shared/doc.ts"></entry>
     <entry key="Sight length, in tiles" where="the window of the workshop"></entry>
     <entry key="Signature" where="the window of the workshop"></entry>
     <entry key="Silence" where="the window of the workshop"></entry>
@@ -1002,6 +1030,7 @@
     <entry key="Small" where="the window of the workshop"></entry>
     <entry key="Snare" where="shared/music.ts"></entry>
     <entry key="So you really did it." where="shared/template-combat-beasts.ts"></entry>
+    <entry key="Soil" where="shared/doc.ts"></entry>
     <entry key="Solarized light" where="shared/prefs.ts"></entry>
     <entry key="Somebody" where="shared/doc.ts"></entry>
     <entry key="Somebody left this here for you." where="shared/starter-world.ts"></entry>
@@ -1040,6 +1069,7 @@
     <entry key="Steps taken back." where="the window of the workshop"></entry>
     <entry key="Still warm from the morning." where="shared/template-cozy-farm.ts"></entry>
     <entry key="Still {count} × {item}, please." where="shared/quest-line.ts"></entry>
+    <entry key="Stone" where="shared/doc.ts"></entry>
     <entry key="Stop" where="the window of the workshop"></entry>
     <entry key="Story" where="the window of the workshop"></entry>
     <entry key="Story map" where="the window of the workshop"></entry>
@@ -1055,6 +1085,7 @@
     <entry key="Swim, and change sprite" where="the window of the workshop"></entry>
     <entry key="Symbol" where="the window of the workshop"></entry>
     <entry key="System" where="the window of the workshop"></entry>
+    <entry key="Table" where="shared/doc.ts"></entry>
     <entry key="Take it off this shelf" where="the window of the workshop"></entry>
     <entry key="Take the ground of a cell (I)" where="the page of the window"></entry>
     <entry key="Take this one and the ones after it back" where="the window of the workshop"></entry>
@@ -1064,6 +1095,7 @@
     <entry key="Talk to somebody" where="shared/doc.ts"></entry>
     <entry key="Talking to this one starts the fight instead of a conversation." where="the window of the workshop"></entry>
     <entry key="Talks without a conversation" where="shared/trame.ts"></entry>
+    <entry key="Tall grass" where="shared/doc.ts"></entry>
     <entry key="Tan" where="the window of the workshop"></entry>
     <entry key="Tap" where="the window of the workshop"></entry>
     <entry key="Tap the speed four times" where="the window of the workshop"></entry>
@@ -1321,6 +1353,7 @@
     <entry key="Three shapes, one game. Pick where it is going to be played." where="the page of the window"></entry>
     <entry key="Three steps for each of the four directions, as in a sprite sheet." where="the window of the workshop"></entry>
     <entry key="Three turnips. Sow, water, sleep: the field does the rest." where="shared/template-cozy-farm.ts"></entry>
+    <entry key="Tile floor" where="shared/doc.ts"></entry>
     <entry key="Timpani" where="shared/banks.ts"></entry>
     <entry key="Tokyo Night" where="shared/prefs.ts"></entry>
     <entry key="Tom" where="shared/music.ts"></entry>
@@ -1338,6 +1371,7 @@
     <entry key="Transitions" where="the window of the workshop"></entry>
     <entry key="Translation saved." where="the window of the workshop"></entry>
     <entry key="Transport: the player boards, the trip plays, the player arrives." where="the window of the workshop"></entry>
+    <entry key="Tree" where="shared/doc.ts"></entry>
     <entry key="Tremolo" where="the window of the workshop"></entry>
     <entry key="Triangle" where="shared/music.ts"></entry>
     <entry key="Trousers" where="the window of the workshop"></entry>
@@ -1378,6 +1412,8 @@
     <entry key="Walk on it" where="the window of the workshop"></entry>
     <entry key="Walk to" where="the window of the workshop"></entry>
     <entry key="Walks about in" where="the window of the workshop"></entry>
+    <entry key="Wall" where="shared/doc.ts"></entry>
+    <entry key="Wall 2" where="shared/doc.ts"></entry>
     <entry key="Walls and solid things block the sight" where="the window of the workshop"></entry>
     <entry key="Warden" where="shared/doc.ts"></entry>
     <entry key="Warm" where="the window of the workshop"></entry>
@@ -1433,6 +1469,7 @@
     <entry key="While riding, the water rules do not apply." where="the window of the workshop"></entry>
     <entry key="While you are at it" where="the window of the workshop"></entry>
     <entry key="White" where="the window of the workshop"></entry>
+    <entry key="White rock" where="shared/doc.ts"></entry>
     <entry key="Who" where="the window of the workshop"></entry>
     <entry key="Who asks for what" where="the window of the workshop"></entry>
     <entry key="Who gives it" where="the window of the workshop"></entry>
@@ -1445,6 +1482,7 @@
     <entry key="Wild encounters are on, but no scene has tall grass to hide in." where="the window of the workshop"></entry>
     <entry key="Wild encounters are set, but only the turn-based fighting plays them: pick &quot;Turns, types and capture&quot;, or turn the encounters off." where="the window of the workshop"></entry>
     <entry key="Wild encounters in tall grass" where="the window of the workshop"></entry>
+    <entry key="Window wall" where="shared/doc.ts"></entry>
     <entry key="Wipe from the bottom" where="the window of the workshop"></entry>
     <entry key="Wipe from the left" where="the window of the workshop"></entry>
     <entry key="Wipe from the right" where="the window of the workshop"></entry>
@@ -1452,6 +1490,7 @@
     <entry key="With its people, its doors and its areas" where="the window of the workshop"></entry>
     <entry key="With no answers and no next node, the conversation ends here." where="the window of the workshop"></entry>
     <entry key="Without a mouse: arrows move the cursor, space paints, X erases." where="the window of the workshop"></entry>
+    <entry key="Wood floor" where="shared/doc.ts"></entry>
     <entry key="Work in progress restored" where="the window of the workshop"></entry>
     <entry key="World" where="the page of the window"></entry>
     <entry key="World default" where="the window of the workshop"></entry>

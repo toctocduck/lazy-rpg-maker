@@ -44,6 +44,18 @@ export const PALETTE = {
   stoneDark: '#3c4152',
   stoneLit: '#9aa3b5',
 
+  // Cobbles and gravel, the grounds of a yard. Both keep the ladder of the
+  // stone — dark, base, lit — but the cobbles are warm where the stone is cold,
+  // and the gravel is paler and greyer than the sand, so a yard reads as its own
+  // place and not as a beach or a pavement.
+  cobble: '#a89684',
+  cobbleDark: '#736454',
+  cobbleLit: '#c9b8a4',
+
+  gravel: '#cdcabc',
+  gravelDark: '#a5a294',
+  gravelLit: '#e8e5d8',
+
   // Rock, in the brown of a cliff face: the walls of a cave and of a ruin. The
   // three keep the ladder of the others — dark, base, lit — so a brown wall and
   // a grey one read as two materials and not as two shadows of the same one.
@@ -57,6 +69,32 @@ export const PALETTE = {
   wood: '#a06a3e',
   woodDark: '#54331d',
   woodLit: '#c08a5f',
+
+  // Brick, and the floors of a house. The brick keeps the red of the roof but
+  // sits under a light mortar, so a brick wall reads lighter than a roof does;
+  // the carpet is a wine red, darker than either; and the tile floor is the one
+  // cool light ground, so a kitchen floor never merges into the plaster of its
+  // own walls.
+  brick: '#a04a33',
+  brickDark: '#6d2f1f',
+  brickLit: '#c4714f',
+
+  carpet: '#7d3a44',
+  carpetDark: '#54232c',
+  carpetLit: '#a05a63',
+
+  tile: '#cfdbe0',
+  tileDark: '#a9b8c0',
+  tileLit: '#eaf2f5',
+
+  // The boards of a floor. A floor is the quiet part of a room — the furniture has
+  // to read against it — so these are a warmer and lighter wood than the `wood` of
+  // a table or of a bridge, and the seam between two boards is a shade darker and
+  // never black. A room floored in the same wood as its furniture reads as one
+  // wooden box.
+  plank: '#b98a52',
+  plankDark: '#9a7042',
+  plankLit: '#d3a56e',
 
   // Leaves
   leaf: '#3f8a3c',

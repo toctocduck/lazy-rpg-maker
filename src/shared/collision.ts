@@ -190,6 +190,20 @@ export function tileMask(value: number): Uint8Array {
     case 'Cliff face':
     case 'Cliff with bones':
     case 'Cliff with fossils':
+    // The walls of a room and the furniture in it. A chair is not here: it is the
+    // one piece you can walk through, and a room full of solid chairs is a room
+    // nobody can cross.
+    case 'Brick wall':
+    case 'Plaster wall':
+    case 'Window wall':
+    case 'Bed':
+    case 'Table':
+    case 'Shelf':
+    case 'Counter':
+    case 'Fireplace':
+    // The grounds of a yard that stop the way.
+    case 'Hedge':
+    case 'Fence':
       // These fill the cell: nothing to be clever about.
       fillAll(mask)
       break

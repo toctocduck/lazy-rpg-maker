@@ -21,6 +21,15 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const SHOTS = join(tmpdir(), 'lazy-rpg-maker-shots')
 const ELECTRON = join(ROOT, 'node_modules/electron/dist', process.platform === 'win32' ? 'electron.exe' : 'electron')
 
+// How many grounds the palette holds, read out of the list that declares them.
+// Written as a number it would go stale the first time a ground is added — it had
+// already gone stale once, still saying seventeen when there were twenty-six.
+const GROUNDS = (() => {
+  const source = readFileSync(join(ROOT, 'src/shared/doc.ts'), 'utf8')
+  const list = source.slice(source.indexOf('export const TILES'), source.indexOf('export const GRASS'))
+  return [...list.matchAll(/^\s*name: '((?:[^'\\]|\\.)*)'/gm)].length
+})()
+
 mkdirSync(SHOTS, { recursive: true })
 
 // One pass per process. Two windows in a row inside one process left the second
@@ -405,8 +414,8 @@ async function run(language, port, expected) {
         expected.paint
     )
     check(
-      `${expected.lang}: 17 grounds in the palette`,
-      (await page.evaluate('document.querySelectorAll("#tiles .tile").length')) === 17
+      `${expected.lang}: ${GROUNDS} grounds in the palette`,
+      (await page.evaluate('document.querySelectorAll("#tiles .tile").length')) === GROUNDS
     )
     // The panels of the column can be taken out, dragged and put back: the desk
     // belongs to the person, and a panel out of the column is never lost.

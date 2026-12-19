@@ -313,14 +313,52 @@ a hand that went too far.
 
 ### 6.1 Grounds
 
-Twenty-six grounds: grass, tall grass, path, sand, water, stone, wall, tree,
+Forty-two grounds: grass, tall grass, path, sand, water, stone, wall, tree,
 flowers, roof, bridge, bush, rock, soil for a field, asphalt, sidewalk, a second
 wall with no band at its foot, brown rock, dark rock, white rock, a railing in
-three pieces, and a mountain of raw rock in three faces. Water, both walls, tree,
-roof, bush, rock, the three faces of block, the three of the mountain and the three
-pieces of railing block the way; the rest can be walked on. The
-brush paints the ground under the pointer, the bucket
+three pieces, a mountain of raw rock in three faces, and then the sixteen grounds
+of a house and of a yard — wood floor, tile floor, carpet, brick wall, plaster
+wall, window wall, bed, table, shelf, counter, chair, fireplace, cobbles, gravel,
+hedge, fence. Water, both walls, tree, roof, bush, rock, the three faces of block,
+the three of the mountain, the three pieces of railing, the walls of a room, the
+furniture in it but the chair, the hedge and the fence block the way; the rest can
+be walked on. The brush paints the ground under the pointer, the bucket
 fills a connected area of the same ground, the eraser puts back grass.
+
+**The grounds of a house** are the floors, the walls and the furniture a room is
+made of, and they are grounds like any other: you paint them with the brush, and a
+wall painted with the brush is a wall the hero cannot cross.
+
+- **Wood floor** is warm boards eight pixels wide, with the grain in them and a
+  joint here and there. It is drawn in its own plank tones, lighter and warmer than
+  the wood of a table: a floor is the quiet part of a room, and the furniture has to
+  read against it.
+- **Tile floor** is a checkerboard of pale cool squares, for a kitchen or a
+  hospital. **Carpet** is a dark red rug with the weave showing.
+- **Brick wall** is brick in two courses to the cell, with the joints half a brick
+  out of step from course to course. **Plaster wall** is light plaster with a timber
+  baseboard along its bottom edge: the baseboard is the side the floor is on, so a
+  room reads as a room and not as a grey box. **Window wall** is the same wall with
+  a lit window in the middle — frame, glass, glazing bars — so the north side of a
+  room reads as a wall with windows.
+- **Bed**, **table**, **shelf**, **counter** and **fireplace** are the furniture,
+  seen from above and filling their cell: a bed with its pillow and its blanket, a
+  table with two plates, a bookcase with books in two colours, a counter with a light
+  top, a fireplace with the fire lit. **Chair** is the one piece you can walk
+  through — a room full of solid chairs is a room nobody can cross.
+
+**The grounds of a yard** are **cobbles** (round stones, warm where the stone floor
+is cold), **gravel** (pale chips), **hedge** (a clipped block of the dark green, with
+the light on every tuft) and **fence** (two rails and a post every eight pixels, drawn
+on a lawn of its own).
+
+A piece of furniture fills its cell, and the fence is drawn on grass, for the same
+reason the railing is drawn on stone: **a ground is one picture and cannot borrow the
+ground beneath it**. Paint the floor first and the furniture over it, and remember
+that a table painted on a carpet brings its own patch of floor with it. If you want a
+piece of furniture standing on the floor you have already painted, place the asset of
+the same name instead — a table, a bed and a chair are also characters, and a
+character is drawn over the ground rather than instead of it.
 
 **Brown rock** and **dark rock** are the faces of a cliff and of a cave, cut in two
 courses that run from one cell into the next; **white rock** is dressed stone, for
@@ -354,10 +392,17 @@ A floor is a surface, not a lattice. No ground draws a line that leaves one cell
 and carries on into the cell beside it: twenty of them together would draw the
 grid of the map over the picture, which is the one thing a player sees before
 anything else. A test paints six cells by six of every ground and fails when a
-line of one colour runs two cells long. Walls, roofs and bridges keep their
-courses on purpose: they are a face or a deck, not a floor. The mountain is the
+line of one colour runs two cells long. Walls, roofs, bridges and the plank floor
+keep their courses on purpose: they are a face or a deck, not a floor, and their
+courses are eight pixels apart, so they run on from cell to cell without ever
+drawing the edge of a cell. The mountain is the
 other way round — it keeps a pixel from every edge of its cell, because a cliff
 that lines up with its neighbour is a wall of blocks and not a cliff.
+
+The board of the grounds is written by `npm run screenshots` into
+`screenshots/tiles.png`: every ground at eight times its size, a field of four by
+four cells of each floor, and a room painted with the new ones. It is the picture
+to judge a sixteen pixel drawing by.
 
 ### 6.2 Assets
 
