@@ -1271,6 +1271,11 @@ bust of a portable, the shape a portrait of the trade has. Without it the card
 draws the person big, from their doll or their sheet, which is what a world that
 never heard of portraits gets by itself.
 
+`albumId` is who that person *is*, when the same one stands in twenty chapters
+with an id of their own in each: two bodies that name the same `albumId` are one
+card, with one face, one note and one set of pages. Without it the card is the
+body's own, which is what a world where everybody stands in one place wants.
+
 `inAlbum` decides whether that person is in the book at all. A village of a
 thousand people is not a book of a thousand pages: a crowd that only walks by is
 written `"inAlbum": false` and the number at the foot of the album counts the

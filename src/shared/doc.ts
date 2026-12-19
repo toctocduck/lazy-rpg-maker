@@ -1887,6 +1887,14 @@ export interface Character {
    * everybody, which is what a world written before this field expected.
    */
   inAlbum?: boolean
+  /**
+   * Who this one is, for the album, when the same person stands in twenty
+   * chapters with an id of their own in each. Two bodies that name the same
+   * `albumId` are one card: the face, the note and the pages unlocked are the
+   * person's, not the appearance's. Absent means the id of the body, which is
+   * what a world where everybody stands in one place wants.
+   */
+  albumId?: string
   kind: CharacterKind
   /** Position in tiles: standing in the middle of a tile is fine. */
   x: number
@@ -4921,6 +4929,9 @@ function normalizeCharacters(
           ? raw.portraitPictureId
           : null,
       ...(raw.inAlbum === false ? { inAlbum: false } : {}),
+      ...(typeof raw.albumId === 'string' && raw.albumId.trim()
+        ? { albumId: raw.albumId.trim().slice(0, 40) }
+        : {}),
       kind,
       moves: (MOVES_RULES as string[]).includes(raw.moves as string)
         ? (raw.moves as MovesRule)

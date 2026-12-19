@@ -1851,9 +1851,19 @@ export function journalKey(state: GameState, project: Project, code: string): bo
 export function meet(state: GameState, who: Character): boolean {
   if (!isPerson(who.kind)) return false
   if (who.id === state.heroId) return false
-  if (state.met.includes(who.id)) return false
-  state.met.push(who.id)
+  const key = albumKeyOf(who)
+  if (state.met.includes(key)) return false
+  state.met.push(key)
   return true
+}
+
+/**
+ * La chiave della scheda: la persona, non la sua comparsa. Chi sta in venti
+ * capitoli con venti id diversi si chiama nello stesso modo in tutti e venti, e
+ * nell'album è una scheda sola.
+ */
+export function albumKeyOf(who: Character): string {
+  return who.albumId ?? who.id
 }
 
 /** True when one of the cells of that body is one of the eight around the hero. */
@@ -1876,7 +1886,7 @@ export function meetThoseNear(state: GameState, project: Project): void {
   for (const who of here(project).characters) {
     if (!isPerson(who.kind)) continue
     if (who.id === state.heroId) continue
-    if (state.met.includes(who.id)) continue
+    if (state.met.includes(albumKeyOf(who))) continue
     if (!isVisible(state, who)) continue
     if (!bodyIsNear(col, row, who)) continue
     meet(state, who)
@@ -1913,8 +1923,9 @@ export function dossierCards(state: GameState, project: Project): DossierCard[] 
       if (who.id === state.heroId) continue
       // A person the book is not about is not a card with a question mark on it.
       if (who.inAlbum === false) continue
-      if (known.has(who.id)) continue
-      known.set(who.id, who)
+      const key = albumKeyOf(who)
+      if (known.has(key)) continue
+      known.set(key, who)
     }
   }
   const cards: DossierCard[] = []

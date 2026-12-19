@@ -164,6 +164,35 @@ describe('the album of the characters', () => {
     expect(person(read, 'mage').inAlbum).toBeUndefined()
   })
 
+  it('gives one card to a person who stands in two places', () => {
+    // Lo stesso tizio in due capitoli: due corpi, due id, una scheda sola.
+    const base = village()
+    const twin = JSON.parse(JSON.stringify(base.places[0])) as typeof base.places[0]
+    twin.id = 'p2'
+    twin.name = 'Yard, later'
+    for (const who of twin.characters) {
+      who.id = `later-${who.id}`
+      if (who.id === 'later-mage') who.albumId = 'nonna'
+      if (who.id === 'later-farmer') who.albumId = 'bruno'
+    }
+    const mage = person(base, 'mage')
+    mage.albumId = 'nonna'
+    person(base, 'farmer').albumId = 'bruno'
+    const project = normalizeProject({ ...JSON.parse(JSON.stringify(base)), places: [base.places[0], twin] })
+
+    const state = introduced(project)
+    const cards = dossierCards(state, project)
+    const nonna = cards.filter((one) => one.who.albumId === 'nonna')
+    expect(nonna.length).toBe(1)
+    expect(nonna[0]?.met).toBe(true)
+    expect(nonna[0]?.name).toBe('Nonna')
+    // Il primo corpo incontrato è quello che la scheda mostra.
+    expect(nonna[0]?.who.id).toBe('mage')
+
+    // E il conto non raddoppia: una Nonna, un Bruno.
+    expect(cards.length).toBe(2)
+  })
+
   it('unlocks a note only when its gate holds', () => {
     const project = village()
     const state = introduced(project)
