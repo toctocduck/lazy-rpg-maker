@@ -12,6 +12,7 @@ import {
   FONT_STYLES,
   TEXT_SIZES,
   here,
+  placeCharacter,
   resizeMap,
   type Character,
   type Project
@@ -253,6 +254,24 @@ const SCREENS: { name: string; open: (state: GameState, project: Project) => voi
     name: 'the journal',
     open: (state) => {
       state.journalOpen = true
+    }
+  },
+  {
+    name: 'the album, on the card of somebody met',
+    open: (state, project) => {
+      const who = placeCharacter(project, 'farmer', 2, 2)
+      who.name = 'Bruno'
+      who.note = 'The one who keeps the key, and never says where it is.'
+      who.notes = [{ text: 'He lent it once.', when: { mode: 'all', tests: [] } }]
+      state.met.push(who.id)
+      state.dossierOpen = true
+    }
+  },
+  {
+    name: 'the album, on a card nobody was introduced in',
+    open: (state, project) => {
+      placeCharacter(project, 'farmer', 2, 2)
+      state.dossierOpen = true
     }
   },
   {

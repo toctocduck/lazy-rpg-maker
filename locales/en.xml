@@ -140,6 +140,7 @@
     <entry key="After a drowning or a death" where="the window of the workshop"></entry>
     <entry key="After a new game" where="the window of the workshop"></entry>
     <entry key="Aim for the middle." where="shared/render.ts"></entry>
+    <entry key="Album" where="shared/render.ts"></entry>
     <entry key="All around" where="the window of the workshop"></entry>
     <entry key="All of them" where="the window of the workshop"></entry>
     <entry key="All or any" where="the window of the workshop"></entry>
@@ -222,6 +223,8 @@
     <entry key="Buildings" where="the window of the workshop"></entry>
     <entry key="Built-in drawing" where="the window of the workshop"></entry>
     <entry key="Bus" where="shared/doc.ts"></entry>
+    <entry key="C for the album" where="the page of the window"></entry>
+    <entry key="C: close" where="shared/render.ts"></entry>
     <entry key="Cancel" where="the window of the workshop"></entry>
     <entry key="Cardteller of the Year" where="shared/starter-world.ts"></entry>
     <entry key="Carry {name} to another scene." where="the window of the workshop"></entry>
@@ -719,6 +722,7 @@
     <entry key="Nobody in this scene yet." where="the window of the workshop"></entry>
     <entry key="Nobody is selected. Close this window and pick a character." where="the window of the workshop"></entry>
     <entry key="Nobody lives in this world yet." where="the window of the workshop"></entry>
+    <entry key="Nobody yet." where="shared/render.ts"></entry>
     <entry key="Nobody yet: the sentence names none." where="the window of the workshop"></entry>
     <entry key="Nobody yet: what depends on it is still to be written." where="the window of the workshop"></entry>
     <entry key="Node" where="the window of the workshop"></entry>

@@ -6,6 +6,7 @@ import {
   FEET_IN_CELL,
   KIND_CATEGORY,
   JOURNAL_STATE_NAMES,
+  NOTE_LINES,
   PHASE_NAMES,
   QUEST_KINDS,
   RIDE_SEAT,
@@ -44,6 +45,7 @@ import {
   camera,
   clockText,
   currentPhase,
+  dossierCards,
   isVisible,
   itemById,
   journalEntries,
@@ -64,6 +66,7 @@ import {
   walkFrame,
   type BagEntry,
   type CreatorRow,
+  type DossierCard,
   type GameState,
   type MenuChoice,
   type PauseChoice,
@@ -2626,6 +2629,198 @@ function drawJournal(
   ctx.globalAlpha = 1
 }
 
+/**
+ * The album of the characters: one card at a time, on the box of the journal and
+ * in the same letters, because it is read the same way — a page, not a list.
+ *
+ * A card is a portrait on the left and the words on the right: the name, the line
+ * that says who they are, and the lines the story unlocked. Somebody the hero has
+ * not met is a grey question mark with no name: a book of everybody says how many
+ * are still to come, and says nothing about who they are.
+ */
+function drawDossier(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  width: number,
+  height: number
+): void {
+  if (!state.dossierOpen) return
+  const look = boxLook(project)
+  const pad = 8
+  const x = pad
+  const y = pad
+  const boxWidth = width - pad * 2
+  const boxHeight = height - pad * 2
+
+  paintPanel(ctx, x, y, boxWidth, boxHeight, look, look.fill)
+
+  ctx.textBaseline = 'top'
+  ctx.textAlign = 'left'
+  useText(ctx, project, 11)
+  ctx.fillStyle = look.speaker
+  ctx.textAlign = 'center'
+  writeText(ctx, t('Album').toUpperCase(), x + boxWidth / 2, y + 8, boxWidth - 24)
+  ctx.textAlign = 'left'
+
+  const cards = dossierCards(state, project)
+  useText(ctx, project, 9)
+  const small = lineBox(ctx)
+  const footerY = y + boxHeight - small - 7
+  const top = y + 30
+  const bottom = footerY - 6
+
+  if (!cards.length) {
+    // A world of furniture and beasts has nobody to introduce, and says so.
+    useText(ctx, project, 11)
+    ctx.fillStyle = look.body
+    ctx.globalAlpha = 0.8
+    writeText(ctx, t('Nobody yet.'), x + 12, top + 4)
+    ctx.globalAlpha = 1
+    useText(ctx, project, 9)
+    writeText(ctx, t('C: close'), x + 10, footerY, boxWidth / 2)
+    return
+  }
+
+  const index = Math.min(Math.max(0, state.dossierIndex), cards.length - 1)
+  const card = cards[index]
+  // The portrait is at most 64 pixels of the world — the size a bust of a
+  // portable was drawn at — and smaller when the window has less room.
+  const portrait = Math.max(24, Math.min(64, bottom - top))
+  const frameX = x + 10
+  drawPortrait(ctx, project, card, look, frameX, top, portrait)
+
+  const wordsX = frameX + portrait + 10
+  const wordsWidth = Math.max(24, x + boxWidth - 10 - wordsX)
+
+  useText(ctx, project, 11)
+  ctx.fillStyle = card.met ? look.speaker : look.body
+  writeText(ctx, fitText(ctx, card.name, wordsWidth), wordsX, top)
+  let lineY = top + lineBox(ctx) + 3
+
+  useText(ctx, project, 9)
+  const line = lineBox(ctx)
+  if (card.note) {
+    // Two lines of the box and not one more: a note that runs long is cut where
+    // the frame ends, because the card is a card and not a scroll.
+    for (const one of noteLines(ctx, card.note, wordsWidth, NOTE_LINES)) {
+      if (lineY + line > bottom) break
+      ctx.fillStyle = look.body
+      writeText(ctx, fitText(ctx, one, wordsWidth), wordsX, lineY)
+      lineY += line
+    }
+    lineY += 3
+  }
+  // The lines the story has unlocked so far, in the order they were written.
+  for (const one of card.notes) {
+    if (lineY + line > bottom) break
+    useText(ctx, project, 9)
+    ctx.fillStyle = look.body
+    ctx.globalAlpha = 0.85
+    writeText(ctx, fitText(ctx, one, wordsWidth), wordsX, lineY)
+    ctx.globalAlpha = 1
+    lineY += line + 1
+  }
+
+  // Which card, of how many: the only way to know the book has more in it.
+  useText(ctx, project, 9)
+  ctx.fillStyle = look.speaker
+  ctx.globalAlpha = 0.8
+  writeText(ctx, t('C: close'), x + 10, footerY, boxWidth / 2)
+  ctx.textAlign = 'right'
+  writeText(ctx, `${index + 1}/${cards.length}`, x + boxWidth - 10, footerY, boxWidth / 2)
+  ctx.textAlign = 'left'
+  ctx.globalAlpha = 1
+}
+
+/**
+ * The face of a card: the portrait the world gave it, and the person drawn big
+ * when it has none. Both in whole pixels and never smoothed, in a frame of the
+ * box's own dark, so a light picture still has an edge.
+ */
+function drawPortrait(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  card: DossierCard,
+  look: BoxLook,
+  x: number,
+  y: number,
+  size: number
+): void {
+  ctx.fillStyle = look.border
+  ctx.fillRect(x, y, size, size)
+  ctx.imageSmoothingEnabled = false
+
+  if (!card.met) {
+    // A grey question mark: where a card stands is not a spoiler.
+    useText(ctx, project, Math.max(12, Math.round(size / 2.6)))
+    ctx.fillStyle = look.fill
+    ctx.globalAlpha = 0.55
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    writeText(ctx, '?', x + size / 2, y + size / 2)
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'top'
+    ctx.globalAlpha = 1
+    return
+  }
+
+  // The rim is two pixels: inside it, the picture is the whole story.
+  const inner = Math.max(8, size - 4)
+  const picture = findPicture(project, card.portraitPictureId)
+  const image = picture ? pictureImage(picture) : null
+  if (picture && image) {
+    const box = fitBox('contain', picture.width, picture.height, inner, inner)
+    ctx.drawImage(image, x + 2 + box.x, y + 2 + box.y, box.w, box.h)
+    return
+  }
+  // No portrait: the person, big. A whole zoom, so not a pixel of the drawing is
+  // invented, and the feet on the floor of the frame.
+  const sprite = spriteSizeOf(project, card.who)
+  const zoom = Math.max(1, Math.floor(Math.min(inner / sprite.w, inner / sprite.h)))
+  const w = sprite.w * zoom
+  const h = sprite.h * zoom
+  const left = x + 2 + Math.round((inner - w) / 2)
+  const floor = y + 2 + Math.round((inner - h) / 2) + h
+  drawCharacterSprite(ctx, project, card.who, {
+    direction: 'down',
+    step: 0,
+    x: left + w / 2,
+    y: floor,
+    scale: zoom,
+    shadow: false
+  })
+}
+
+/** How big the drawing of a person is, in the pixels of the world. */
+function spriteSizeOf(project: Project, who: Character): { w: number; h: number } {
+  const sheet = who.sheetId ? findSheet(project, who.sheetId) : null
+  if (sheet) {
+    const box = frameBox(shapeFor(sheet.kind), 0, 0)
+    return { w: box.w, h: box.h }
+  }
+  if (who.doll) return { w: DOLL_WIDTH, h: DOLL_HEIGHT }
+  return { w: ART_TILE, h: CHARACTER_HEIGHT }
+}
+
+/**
+ * The words of a note, on at most `maxLines` lines. A note is cut, never drawn
+ * over the box: what does not fit the frame was written too long, and the card
+ * still has to be readable.
+ */
+function noteLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const mark = textMarks.get(ctx)
+  const scale = mark && PIXEL_FACES.has(mark.project.style.font)
+    ? pixelScaleFor(mark.size)
+    : 1
+  return wrapAt(ctx, text, maxWidth, scale).slice(0, maxLines)
+}
+
 /** A name that would run into the word on the right, cut to fit. */
 function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
   if (textWidth(ctx, text) <= maxWidth) return text
@@ -2966,6 +3161,7 @@ export function drawScene(
   drawZoneCard(ctx, project, state, worldWidth, bar)
   drawBag(ctx, project, state, worldWidth, worldHeight)
   drawJournal(ctx, project, state, worldWidth, worldHeight)
+  drawDossier(ctx, project, state, worldWidth, worldHeight)
   drawNotice(ctx, project, state, worldWidth, bar)
   drawLogo(ctx, project, state, worldWidth, worldHeight)
   drawPicture(ctx, project, state, worldWidth, worldHeight)

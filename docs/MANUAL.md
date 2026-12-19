@@ -1171,6 +1171,72 @@ asks nothing ends at once, and the chapter after it is open from the first minut
 The hour travels in the save when the game keeps it itself; with the clock of the
 machine a save means *now*.
 
+### 13.1 The album of the characters
+
+The **album** is the other page of the same book: a card for each person the
+story has introduced, the way the games of the trade keep a dossier of everybody
+they meet. **C** opens it over the game, and **C** or **Esc** closes it. The
+arrows — or `A` and `D` — turn from one card to the next: one card fills the
+window, because a card is read and not scanned.
+
+A card is a portrait on the left and the words on the right:
+
+- the **name** of the person, as the box says it — their own, then the name of
+  their sheet, and only then the kind of thing they are;
+- the **note**: who they are, on two lines at most. What does not fit is cut,
+  because the card is a frame and the words may not leave it;
+- the **notes** the story has unlocked so far, one under the other.
+
+Somebody is in the album once the hero has **met** them, and not before: talking
+to them, a scene that makes them **appear**, or simply walking up to them — the
+cells the action key already reaches are the cells of a meeting. The cards keep
+the order the meetings happened, and the people still to meet come after them as
+a grey **question mark** with `???` for a name: the book says how many are still
+to be introduced, and says nothing about who they are. The hero is not in it —
+they are the one reading.
+
+It opens in the world and nowhere else: not during a scene, not under a fight,
+not on top of the bag or the journal. It travels in the save, in the order it was
+written, so the album a game closed with is the album it opens with.
+
+Who a person is, what the story will say about them, and the face of the card are
+written on their character, in the file — the window for them is still to come:
+
+```json
+{
+  "id": "nonna",
+  "kind": "mage",
+  "name": "Nonna",
+  "note": "She keeps the key, and never says where.",
+  "notes": [
+    {
+      "text": "She lent the old key.",
+      "when": { "mode": "all", "tests": [
+        { "kind": "flag", "flagId": "f-key", "op": "is", "value": true } ] }
+    },
+    {
+      "text": "She never came back.",
+      "when": { "mode": "all", "tests": [
+        { "kind": "flag", "flagId": "f-end", "op": "is", "value": true } ] }
+    }
+  ],
+  "portraitPictureId": "g1"
+}
+```
+
+`note` is two lines at most; `notes` is eight at most, and each one is behind a
+gate of the usual shape — a flag, an errand — so the line appears the moment the
+gate opens. A note whose gate names something this world no longer has is dropped
+by the file reader: the tests that are gone would leave a gate that is always
+open, and a line written to wait for chapter nine would be there on the first
+morning.
+
+`portraitPictureId` names one of the **pictures** of the world (§23): the card
+draws it in whole pixels, without smoothing, 48 to 64 pixels a side — the half
+bust of a portable, the shape a portrait of the trade has. Without it the card
+draws the person big, from their doll or their sheet, which is what a world that
+never heard of portraits gets by itself.
+
 ## 14. The farm
 
 *Rules → Farm*. Farming is off in every new project: a world without it has no
@@ -2041,6 +2107,7 @@ The map is usable with a mouse, a keyboard, or a controller in play.
 | Open the bag | — | `I` | `Y` or `Select` | `B` |
 | In the bag: use, drop, close | — | `Enter`, `X`, `I` or `Esc` | `A` uses, `B` closes, `Y` closes too (dropping needs the keyboard) | `A`, `B` |
 | Open the journal | — | `J` | — | — |
+| Open the album of the characters | — | `C` | — | — |
 | The menu of the game | — | `M` | `Start` | the menu button |
 | In the menu: choose, back | — | `Enter`, `Esc` | `A` chooses, `B` closes | `A` chooses, `B` or the menu button closes |
 | Back to the editor | — | `Esc` | — | the button in the corner |

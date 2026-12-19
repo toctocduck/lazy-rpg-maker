@@ -12,7 +12,9 @@ import {
   bagKey,
   chooseDialogue,
   closeBag,
+  closeDossier,
   closeJournal,
+  dossierKey,
   createState,
   creatorKey,
   menuConfirm,
@@ -20,6 +22,7 @@ import {
   journalKey,
   menuMove,
   openBag,
+  openDossier,
   openJournal,
   openPause,
   pauseKey,
@@ -47,6 +50,7 @@ import { forgetMusic, musicTick } from '../../shared/sound'
 const TALK_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyE'])
 const BAG_KEYS = new Set(['KeyI'])
 const JOURNAL_KEYS = new Set(['KeyJ'])
+const DOSSIER_KEYS = new Set(['KeyC'])
 const UP_KEYS = new Set(['ArrowUp', 'KeyW'])
 const DOWN_KEYS = new Set(['ArrowDown', 'KeyS'])
 
@@ -57,6 +61,7 @@ export class PlayMode {
   private talkQueued = false
   private bagQueued = false
   private journalQueued = false
+  private dossierQueued = false
   private menuQueued = false
   private previous = 0
   private animation = 0
@@ -116,6 +121,7 @@ export class PlayMode {
     this.talkQueued = false
     this.bagQueued = false
     this.menuQueued = false
+    this.dossierQueued = false
     this.controller.reset()
     this.overlay.classList.remove('hidden')
     if (touchOnly()) {
@@ -217,6 +223,11 @@ export class PlayMode {
       if (state.journalOpen) closeJournal(state)
       else openJournal(state, project)
     }
+    if (this.dossierQueued) {
+      this.dossierQueued = false
+      if (state.dossierOpen) closeDossier(state)
+      else openDossier(state, project)
+    }
     if (this.talkQueued) {
       this.talkQueued = false
       talk(state, project)
@@ -278,6 +289,11 @@ export class PlayMode {
       if (!event.repeat) journalKey(this.state, this.project, event.code)
       return
     }
+    if (this.project && this.state.dossierOpen) {
+      event.preventDefault()
+      if (!event.repeat) dossierKey(this.state, this.project, event.code)
+      return
+    }
     // A question with two answers: the cross picks, the action confirms, and
     // Escape is a no. The world is waiting, so nothing else gets the keys.
     if (this.project && this.state.ask) {
@@ -322,6 +338,11 @@ export class PlayMode {
     if (JOURNAL_KEYS.has(event.code) && project?.journal.enabled) {
       event.preventDefault()
       if (!event.repeat) this.journalQueued = true
+      return
+    }
+    if (DOSSIER_KEYS.has(event.code)) {
+      event.preventDefault()
+      if (!event.repeat) this.dossierQueued = true
       return
     }
     if (TALK_KEYS.has(event.code)) {

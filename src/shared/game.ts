@@ -24,6 +24,7 @@ import {
   zoneAt,
   isWaterAt,
   isSolidTile,
+  isPerson,
   nameOf,
   openingScene,
   portalAt,
@@ -433,6 +434,15 @@ export interface GameState {
   /** The journal screen: whether it is open, and which errand is lit. */
   journalOpen: boolean
   journalIndex: number
+  /**
+   * The people the hero has met, by id, in the order they were met. The album is
+   * read from this list, so a card keeps the place it took and a save keeps the
+   * album it had.
+   */
+  met: string[]
+  /** The album screen: whether it is open, and which card is lit. */
+  dossierOpen: boolean
+  dossierIndex: number
   /** The menu of the game, the one Start opens, or null. */
   pause: { index: number } | null
   /**
@@ -612,6 +622,11 @@ export function createState(
     home: null,
     journalOpen: false,
     journalIndex: 0,
+    // A world that is made is not a world that has begun: the album is empty
+    // until the hero is in it, and the first card is the first person met.
+    met: [],
+    dossierOpen: false,
+    dossierIndex: 0,
     fight: null,
     pause: null,
     heroDoll: null,
@@ -1115,6 +1130,9 @@ function rememberPick(state: GameState, character: Character): void {
 }
 
 export function openBag(state: GameState): void {
+  // The album is a screen of its own: a bag over a card would be two windows at
+  // once, and the card would still be there when the bag closed.
+  if (state.dossierOpen) return
   state.bagOpen = true
   state.bagIndex = 0
 }
@@ -1269,6 +1287,7 @@ export function openPause(state: GameState, _project?: Project): boolean {
   state.pause = { index: 0 }
   state.bagOpen = false
   state.journalOpen = false
+  state.dossierOpen = false
   state.hero.steps = Math.round(state.hero.steps)
   return true
 }
@@ -1714,6 +1733,7 @@ export function clockText(minutes: number): string {
 export function openJournal(state: GameState, project: Project): boolean {
   if (!project.journal.enabled) return false
   if (state.bagOpen || state.dialogue || state.menu) return false
+  if (state.dossierOpen) return false
   if (state.cutscene || state.transition) return false
   state.journalOpen = true
   state.journalIndex = 0
@@ -1761,6 +1781,163 @@ export function journalKey(state: GameState, project: Project, code: string): bo
     case 'Enter':
     case 'Space':
       closeJournal(state)
+      return true
+    default:
+      return true
+  }
+}
+
+// ------------------------------ The album of people ---------------------------
+
+/**
+ * Somebody has been met: the card appears and keeps the place it took, because
+ * the album is read in the order the story introduced its people.
+ *
+ * The hero is not in the book — you are the one reading it — and neither is a
+ * chest, a horse or a lamp: `meet` keeps the people and lets the rest go by, so
+ * every caller can ask it about whatever the hero has just come across.
+ */
+export function meet(state: GameState, who: Character): boolean {
+  if (!isPerson(who.kind)) return false
+  if (who.id === state.heroId) return false
+  if (state.met.includes(who.id)) return false
+  state.met.push(who.id)
+  return true
+}
+
+/** True when one of the cells of that body is one of the eight around the hero. */
+function bodyIsNear(col: number, row: number, who: Character): boolean {
+  return bodyCells(who).some(([c, r]) => Math.abs(c - col) <= 1 && Math.abs(r - row) <= 1)
+}
+
+/**
+ * The people the hero is standing among. Coming up to somebody is meeting them,
+ * with or without a word: the neighbour across the street is not a card until
+ * the hero walks over, and then it is.
+ *
+ * Only the cells the action key already reaches count, so the rule and the
+ * gesture agree, and only the ones really there: a person a flag is hiding is
+ * not met by walking past the place where they would have stood.
+ */
+export function meetThoseNear(state: GameState, project: Project): void {
+  const col = Math.floor(state.hero.x)
+  const row = Math.floor(state.hero.y)
+  for (const who of here(project).characters) {
+    if (!isPerson(who.kind)) continue
+    if (who.id === state.heroId) continue
+    if (state.met.includes(who.id)) continue
+    if (!isVisible(state, who)) continue
+    if (!bodyIsNear(col, row, who)) continue
+    meet(state, who)
+  }
+}
+
+/** One card of the album, with only what the hero has unlocked so far. */
+export interface DossierCard {
+  /** The person, as the world has them now. */
+  who: Character
+  /** The name of the card: the question marks while nobody was met. */
+  name: string
+  /** True once the hero has met them. An unmet card says nothing else. */
+  met: boolean
+  /** Who they are, on one line or two, or an empty string. */
+  note: string
+  /** The extra lines whose gate holds today, in the order they were written. */
+  notes: string[]
+  /** The picture of the portrait, or null for the person drawn big. */
+  portraitPictureId: string | null
+}
+
+/**
+ * The cards of the album: the people met, in the order they were met, and then
+ * the ones the story has not brought yet, as question marks. A book of everybody
+ * is a book you can be proud to fill; a book of the ones already met says
+ * nothing about what is missing.
+ */
+export function dossierCards(state: GameState, project: Project): DossierCard[] {
+  const known = new Map<string, Character>()
+  for (const place of project.places) {
+    for (const who of place.characters) {
+      if (!isPerson(who.kind)) continue
+      if (who.id === state.heroId) continue
+      if (known.has(who.id)) continue
+      known.set(who.id, who)
+    }
+  }
+  const cards: DossierCard[] = []
+  const written = new Set<string>()
+  const cardOf = (who: Character, met: boolean): DossierCard => ({
+    who,
+    name: met ? nameOf(project, who) : '???',
+    met,
+    note: met ? who.note ?? '' : '',
+    notes: met
+      ? (who.notes ?? []).filter((one) => gateHolds(state, one.when)).map((one) => one.text)
+      : [],
+    portraitPictureId: met ? who.portraitPictureId ?? null : null
+  })
+  // The people met come first and in their own order: a card that disappears
+  // into a world order would be a card you cannot find twice.
+  for (const id of state.met) {
+    const who = known.get(id)
+    if (!who || written.has(id)) continue
+    written.add(id)
+    cards.push(cardOf(who, true))
+  }
+  for (const [id, who] of known) {
+    if (written.has(id)) continue
+    cards.push(cardOf(who, false))
+  }
+  return cards
+}
+
+/**
+ * The album, opened by its own key. It is a screen over the world the way the
+ * journal is, and it waits for it in the same way: nobody reads a card in the
+ * middle of a scene, and a fight owns the whole window.
+ */
+export function openDossier(state: GameState, _project?: Project): boolean {
+  if (state.dossierOpen) return false
+  if (state.bagOpen || state.journalOpen || state.pause || state.pick) return false
+  if (state.dialogue || state.menu || state.creator || state.ask) return false
+  if (state.cutscene || state.transition || state.fight) return false
+  state.dossierOpen = true
+  state.dossierIndex = 0
+  return true
+}
+
+export function closeDossier(state: GameState): void {
+  state.dossierOpen = false
+  state.dossierIndex = 0
+}
+
+/**
+ * One key while the album is open: the four ways turn the page, and the key that
+ * opened it closes it again. Everything else is swallowed, so the hero does not
+ * walk about while a card is being read.
+ */
+export function dossierKey(state: GameState, project: Project, code: string): boolean {
+  if (!state.dossierOpen) return false
+  const cards = dossierCards(state, project)
+  const count = cards.length
+  switch (code) {
+    case 'ArrowUp':
+    case 'KeyW':
+    case 'ArrowLeft':
+    case 'KeyA':
+      if (count) state.dossierIndex = (state.dossierIndex - 1 + count) % count
+      return true
+    case 'ArrowDown':
+    case 'KeyS':
+    case 'ArrowRight':
+    case 'KeyD':
+      if (count) state.dossierIndex = (state.dossierIndex + 1) % count
+      return true
+    case 'KeyC':
+    case 'Escape':
+    case 'Enter':
+    case 'Space':
+      closeDossier(state)
       return true
     default:
       return true
@@ -2053,6 +2230,11 @@ function beginStep(state: GameState, project: Project, index: number): void {
       index: 0
     }
     run.waiting = true
+  } else if (step.kind === 'appear') {
+    // A scene that puts somebody on the screen introduces them: the card is
+    // there from that moment, whether or not a word is said.
+    const who = characterById(project, step.characterId)
+    if (who) meet(state, who)
   } else if (step.kind === 'face') {
     const who = characterById(project, step.characterId)
     if (who) actorView(state, who.id).direction = step.direction
@@ -2704,7 +2886,7 @@ export function advance(
   }
   // The bag is a screen of its own: the hero waits, the clock still runs for the
   // notices, and nothing moves.
-  if (state.bagOpen || state.journalOpen || state.pause || state.pick) {
+  if (state.bagOpen || state.journalOpen || state.dossierOpen || state.pause || state.pick) {
     settle(state, project, dt)
     return
   }
@@ -2801,6 +2983,9 @@ function warnAboutGround(
  * will be the place to come back to.
  */
 function settle(state: GameState, project: Project, dt: number): void {
+  // Standing next to somebody is meeting them: this is the frame that turns a
+  // neighbour of the street into a card of the album.
+  meetThoseNear(state, project)
   if (state.notice) {
     state.notice.left -= dt
     if (state.notice.left <= 0) state.notice = null
@@ -3991,6 +4176,7 @@ export function pressKey(state: GameState, project: Project, action: 'act' | 'ba
   if (state.pause) return pauseKey(state, project, code)
   if (state.pick) return pickKey(state, project, code)
   if (state.journalOpen) return journalKey(state, project, code)
+  if (state.dossierOpen) return dossierKey(state, project, code)
   if (state.menu) return action === 'act' ? menuConfirm(state, project) : false
   if (action === 'back') return false
   return talk(state, project)
@@ -4011,7 +4197,7 @@ export function talk(state: GameState, project: Project): boolean {
   }
   // A menu is a menu: the action key belongs to the bag and the journal while
   // they are open.
-  if (state.bagOpen || state.journalOpen) return false
+  if (state.bagOpen || state.journalOpen || state.dossierOpen) return false
   if (state.pause || state.pick) return false
   if (state.menu) return false
   // During a scene the hero does not chat with the neighbours.
@@ -4028,6 +4214,10 @@ export function talk(state: GameState, project: Project): boolean {
     inFrontOf(project, state.hero, state) ??
     besideOf(project, state.hero, state) ??
     nearbyOf(project, state.hero, state)
+  // Whoever answers the key is somebody the hero has met, and the card appears
+  // even when what follows is a chest or a bed: `meet` keeps the people and lets
+  // the furniture go by.
+  if (who) meet(state, who)
   // A bed ends the day, and it answers before anything else: the hero who walks
   // up to it and presses the key means to sleep, not to chat.
   if (who && who.kind === 'bed' && sleepInBed(state, project)) return true

@@ -15,7 +15,8 @@ import {
   MAX_ENERGY,
   farmOf,
   findHero,
-  heroOfWorld
+  heroOfWorld,
+  isPerson
 } from './doc'
 import { normalizeDoll, type Doll } from './doll'
 import type { FlagValue } from './doc'
@@ -52,6 +53,12 @@ export interface SaveData {
   opened: string[]
   /** The people whose scene of the first meeting has already played. */
   faced: string[]
+  /**
+   * The people the hero has met, in the order they were met: the album of the
+   * game. Absent in a save written before there was an album, which is a book of
+   * nobody, and the cards appear from there.
+   */
+  met?: string[]
   /**
    * When each growing thing was picked, in seconds of play. A field that was
    * emptied comes back on its own after the hours it was given.
@@ -363,6 +370,14 @@ export function readSave(data: unknown): SaveData | null {
     }
   }
 
+  const met: string[] = []
+  if (Array.isArray(raw.met)) {
+    for (const id of raw.met) {
+      if (typeof id === 'string' && id) met.push(id)
+      if (met.length >= 1000) break
+    }
+  }
+
   const counted = (source: unknown): Record<string, number> => {
     const seen: Record<string, number> = {}
     if (!source || typeof source !== 'object') return seen
@@ -436,6 +451,7 @@ export function readSave(data: unknown): SaveData | null {
     purse,
     opened,
     faced,
+    met,
     picked,
     fed,
     gathered,
@@ -474,6 +490,7 @@ export function captureSave(state: GameState): SaveData {
     purse: { ...state.purse },
     opened: [...state.opened],
     faced: [...state.faced],
+    met: [...state.met],
     picked: { ...state.picked },
     fed: { ...state.fed },
     gathered: { ...state.gathered },
@@ -596,6 +613,22 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
     )
   )
   state.faced = data.faced.filter((id) => meetings.has(id))
+
+  // The album comes back with the game, in the order it was written: a card of
+  // somebody this world no longer has is not a card of anybody, and a name twice
+  // is one name.
+  const people = new Set(
+    project.places.flatMap((place) =>
+      place.characters.filter((who) => isPerson(who.kind)).map((who) => who.id)
+    )
+  )
+  const met: string[] = []
+  for (const id of data.met ?? []) {
+    if (!people.has(id) || met.includes(id)) continue
+    met.push(id)
+    if (met.length >= 1000) break
+  }
+  state.met = met
 
   // The field: only what still makes sense in this world. A crop whose item is
   // gone, or a cell in a place that no longer exists, is dropped instead of

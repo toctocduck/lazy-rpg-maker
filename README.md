@@ -273,6 +273,24 @@ question: does a person who has never read anything get there on their own?
       only for the lines; `test/shut-door.test.ts` holds the bump, the lines in
       order and the door that says something even when nobody wrote a line.
 
+**The people of the story**
+
+- [x] An album of the characters, the pokédex of a story told in a hundred and
+      forty-nine chapters: **C** opens a card over the game — a portrait on the
+      left and the words on the right — and the arrows turn from one person to
+      the next. A card appears when the hero **meets** somebody: a word, a scene
+      that makes them appear, or simply walking up to them. The people still to
+      meet stand as grey question marks, so the book says how many are left and
+      not who they are, and the cards keep the order the meetings happened. The
+      portrait is a picture of the world drawn big in whole pixels, 48 to 64 a
+      side, with the person itself drawn instead when there is none; the notes
+      are gates like every other, so a card fills up as the story goes, and a
+      note whose gate names nothing is dropped by the file reader. The album
+      travels in the save. `test/dossier.test.ts` holds the meeting, the question
+      mark, the unlocked line, the broken gate, the two lines of the note and
+      the save; the album is among the screens `test/render.test.ts` keeps inside
+      the frame, and manual 13.1 tells it in words.
+
 **The checks**
 
 - [ ] The four finishes of the screen want a pass of their own. Today each one

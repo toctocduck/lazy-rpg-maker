@@ -672,6 +672,14 @@ export const RIDE_SEAT: Record<CharacterKind, number> = {
 
 /** The maximum number of lines one character can say. */
 export const MAX_LINES = 12
+/**
+ * The album of the characters: the line that says who a person is, the lines the
+ * story unlocks later, and how many of those a card holds. Two is what the card
+ * has room for under the name, and eight is what fits under the portrait.
+ */
+export const NOTE_LINES = 2
+export const MAX_NOTE_CHARS = 80
+export const MAX_DOSSIER_NOTES = 8
 /** A story does not need a thousand flags, and a list nobody reads helps nobody. */
 export const MAX_FLAGS = 128
 export const MAX_CONVERSATIONS = 240
@@ -1520,6 +1528,27 @@ export interface EncounterRule {
 export const FOE_KINDS: CharacterKind[] = ['slime', 'moth', 'lizard', 'fish', 'bird', 'golem']
 
 /**
+ * Who gets a card in the album: people. Not the beasts of a farm, not the
+ * furniture of a house and not the vehicles: nobody is introduced to a chest,
+ * and a book of everybody the hero met is a book of the people.
+ */
+export const PEOPLE_KINDS: CharacterKind[] = [
+  'hero',
+  'farmer',
+  'mage',
+  'trainer',
+  'nurse',
+  'doctor',
+  'seller',
+  'warden'
+]
+
+/** True for the kinds somebody can be met as: the album keeps a card for these. */
+export function isPerson(kind: CharacterKind): boolean {
+  return PEOPLE_KINDS.includes(kind)
+}
+
+/**
  * Trainers with a line of sight: an optional rule, off by default, because not
  * every game wants trainers who spot the hero — a game without trainers never
  * sees it. A character with a battle scene that sees the hero starts its fight.
@@ -1813,6 +1842,18 @@ export interface Conversation {
   chainId: string | null
 }
 
+/**
+ * One more line of an album card, waiting for its moment: what the person did,
+ * how they ended. The gate is the one a door and an errand already use, so a
+ * note can wait for a flag or for the state of an errand like anything else.
+ */
+export interface CharacterNote {
+  /** What the card says, one line. */
+  text: string
+  /** When the line is there at all: an empty gate means from the first meeting. */
+  when: Condition
+}
+
 export interface Character {
   id: string
   /**
@@ -1821,6 +1862,24 @@ export interface Character {
    * and the name of the drawing or of the kind stands in, as it always did.
    */
   name?: string
+  /**
+   * Who they are, for the album: the line under the name of their card. Two
+   * lines at most, because that is what the card has room for and a card is not
+   * a page. Optional, like the name.
+   */
+  note?: string
+  /**
+   * The rest of the card, each line behind its own gate: what this one did, how
+   * they ended. The line appears the moment the gate opens, so a card fills up
+   * as the story goes.
+   */
+  notes?: CharacterNote[]
+  /**
+   * The face on the card: one of the project's pictures, drawn as a portrait and
+   * never smoothed. Missing or null draws the person big instead, so every card
+   * has something to show.
+   */
+  portraitPictureId?: string | null
   kind: CharacterKind
   /** Position in tiles: standing in the middle of a tile is fine. */
   x: number
@@ -4716,6 +4775,47 @@ function normalizeLines(data: unknown): string[] {
     .slice(0, MAX_LINES)
 }
 
+/**
+ * The line that says who a person is, for the album. A note written on three
+ * lines keeps the first two, and a note as long as a paragraph is cut: the card
+ * has two lines under the name and the box does not grow.
+ */
+function normalizeNote(data: unknown): string {
+  if (typeof data !== 'string') return ''
+  const lines = data
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .slice(0, NOTE_LINES)
+  return lines.join('\n').slice(0, MAX_NOTE_CHARS).trim()
+}
+
+/**
+ * The lines the story unlocks later, each behind the gate that unlocks it.
+ *
+ * A note whose gate cannot be read is not a note: the tests it named are gone in
+ * this world, and what would be left is a gate that is always open — a line
+ * written to wait for chapter nine, said on the first morning. The rest are kept
+ * in the order they were written, up to the eight a card can hold.
+ */
+function normalizeNotes(data: unknown, gateIds: GateIds): CharacterNote[] {
+  if (!Array.isArray(data)) return []
+  const notes: CharacterNote[] = []
+  for (const entry of data) {
+    const raw = (entry ?? {}) as { text?: unknown; when?: unknown }
+    const text = typeof raw.text === 'string' ? raw.text.trim().replace(/\s+/g, ' ') : ''
+    if (!text) continue
+    const asked = raw.when as Partial<Condition> | null
+    // A gate has to look like a gate. Nothing else opens a line of the album.
+    if (!asked || typeof asked !== 'object' || !Array.isArray(asked.tests)) continue
+    const when = normalizeCondition(asked, gateIds)
+    if (asked.tests.length > 0 && when.tests.length === 0) continue
+    notes.push({ text: text.slice(0, MAX_NOTE_CHARS), when })
+    if (notes.length >= MAX_DOSSIER_NOTES) break
+  }
+  return notes
+}
+
 /** What a container gives: an item id, a currency id, or nothing at all. */
 function normalizeGift(data: unknown): Gift | null {
   const raw = (data ?? null) as Partial<Gift> | null
@@ -4754,6 +4854,7 @@ function normalizeCharacters(
   data: unknown,
   map: GameMap,
   sheetIds: Set<string>,
+  pictureIds: Set<string>,
   sceneIds: Set<string>,
   gateIds: GateIds,
   zoneIds: Set<string>,
@@ -4782,12 +4883,24 @@ function normalizeCharacters(
     born.ids.add(id)
     const sheetId =
       typeof raw.sheetId === 'string' && sheetIds.has(raw.sheetId) ? raw.sheetId : null
+    // The album of this card: the line that says who they are, the ones the
+    // story unlocks later, and the face it draws. All three are optional, so a
+    // world written before the album is a world with a plain card.
+    const note = normalizeNote(raw.note)
     const who: Character = {
       id,
       // A name is only a name: read if it is there, dropped if it is not.
       ...(typeof raw.name === 'string' && raw.name.trim()
         ? { name: raw.name.trim().slice(0, 40) }
         : {}),
+      ...(note ? { note } : {}),
+      notes: normalizeNotes(raw.notes, gateIds),
+      // A portrait is one of the pictures of this world, or it is the person
+      // drawn big: a name that is no picture would leave the card empty.
+      portraitPictureId:
+        typeof raw.portraitPictureId === 'string' && pictureIds.has(raw.portraitPictureId)
+          ? raw.portraitPictureId
+          : null,
       kind,
       moves: (MOVES_RULES as string[]).includes(raw.moves as string)
         ? (raw.moves as MovesRule)
@@ -5959,6 +6072,7 @@ export function normalizeProject(data: unknown): Project {
       source.characters,
       map,
       assetIds,
+      pictureIds,
       sceneIds,
       gateIds,
       new Set(zones.map((zone) => zone.id)),

@@ -11,7 +11,9 @@ import {
   advance,
   bagKey,
   closeBag,
+  closeDossier,
   closeJournal,
+  dossierKey,
   createState,
   creatorKey,
   menuConfirm,
@@ -19,6 +21,7 @@ import {
   journalKey,
   menuMove,
   openBag,
+  openDossier,
   openJournal,
   openPause,
   pauseKey,
@@ -45,6 +48,7 @@ import { drawScene, menuHitTest, sceneHeight, sceneWidth, type Viewport } from '
 const TALK_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'KeyE'])
 const BAG_KEYS = new Set(['KeyI'])
 const JOURNAL_KEYS = new Set(['KeyJ'])
+const DOSSIER_KEYS = new Set(['KeyC'])
 const UP_KEYS = new Set(['ArrowUp', 'KeyW'])
 const DOWN_KEYS = new Set(['ArrowDown', 'KeyS'])
 
@@ -70,6 +74,7 @@ export class GameLoop {
   private talkQueued = false
   private bagQueued = false
   private journalQueued = false
+  private dossierQueued = false
   private menuQueued = false
   private previous = 0
   private cols = 20
@@ -185,6 +190,11 @@ export class GameLoop {
       if (!event.repeat) journalKey(state, project, event.code)
       return
     }
+    if (state.dossierOpen) {
+      event.preventDefault()
+      if (!event.repeat) dossierKey(state, project, event.code)
+      return
+    }
     if (BAG_KEYS.has(event.code)) {
       event.preventDefault()
       if (!event.repeat) this.bagQueued = true
@@ -200,6 +210,11 @@ export class GameLoop {
     if (JOURNAL_KEYS.has(event.code) && project.journal.enabled) {
       event.preventDefault()
       if (!event.repeat) this.journalQueued = true
+      return
+    }
+    if (DOSSIER_KEYS.has(event.code)) {
+      event.preventDefault()
+      if (!event.repeat) this.dossierQueued = true
       return
     }
     if (TALK_KEYS.has(event.code)) {
@@ -254,6 +269,11 @@ export class GameLoop {
       this.journalQueued = false
       if (state.journalOpen) closeJournal(state)
       else openJournal(state, project)
+    }
+    if (this.dossierQueued) {
+      this.dossierQueued = false
+      if (state.dossierOpen) closeDossier(state)
+      else openDossier(state, project)
     }
     if (this.talkQueued) {
       this.talkQueued = false
