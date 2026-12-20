@@ -2948,6 +2948,15 @@ export type PlaceLook = 'none' | 'noir' | 'mars'
 export type Weather = 'none' | 'rain' | 'snow'
 
 export const PLACE_LOOKS: PlaceLook[] = ['none', 'noir', 'mars']
+
+/**
+ * Quanto può essere lungo il nome interno di una scena. Era dodici, e dodici
+ * bastavano finché le scene si chiamavano `p3`: un mondo scritto da un generatore
+ * chiama la piazza `p-hub-piazza` e la sala del castello `p-castello-sala`, e con
+ * il tetto a dodici ogni porta lunga diventava una porta che non porta da nessuna
+ * parte. Quaranta caratteri contengono un nome parlante e restano corti.
+ */
+export const MAX_PLACE_ID = 40
 /**
  * The weather a scene can have, in the order the list of settings offers it.
  * One table, so a new sky arrives in the window and in the file at the same
@@ -6742,7 +6751,9 @@ function normalizePortals(
         typeof raw.sceneId === 'string' && sceneIds.has(raw.sceneId) ? raw.sceneId : null,
       // The place is checked once every place has an id: a door to nowhere is
       // read as a door that stays here.
-      placeId: typeof raw.placeId === 'string' ? raw.placeId : null,
+      // Il nome della scena si taglia con la stessa misura con cui si tagliano i
+      // nomi delle scene: una porta che nomina un posto lungo deve trovarlo.
+      placeId: typeof raw.placeId === 'string' ? raw.placeId.trim().slice(0, MAX_PLACE_ID) : null,
       ...(condition.tests.length ? { condition } : {}),
       lines: normalizeLines(raw.lines)
     })
@@ -7472,7 +7483,7 @@ export function normalizeProject(data: unknown): Project {
   sources.forEach((source, index) => {
     const map = maps[index]
     let id =
-      typeof source.id === 'string' && source.id.trim() ? source.id.trim().slice(0, 12) : ''
+      typeof source.id === 'string' && source.id.trim() ? source.id.trim().slice(0, MAX_PLACE_ID) : ''
     if (!id) id = `p${index + 1}`
     if (placeIds.has(id)) id = `${id}-${index + 1}`
     placeIds.add(id)
