@@ -2512,7 +2512,7 @@ The map is usable with a mouse, a keyboard, or a controller in play.
 | Remove a portal | right click it with the portal tool | `Esc` cancels | — | — |
 | The size of the map, the transition | *The map* view | — | — | — |
 | Cutscenes, quests, music, rules, bag | the bar of the views | — | — | — |
-| Play | the Play button | `F5` | — | — |
+| Play: a new game from the beginning, in the scene the hero is drawn in, with title and introduction | the Play button | `F5` | — | — |
 | Play from here: the scene in hand, no title, no introduction | right click on the map | `F6` | — | — |
 | Find a scene, a thing, a rule or a command | the magnifier in the header | `Ctrl+K` | — | — |
 | Walk | — | arrows or `WASD` | d-pad or left stick | d-pad |

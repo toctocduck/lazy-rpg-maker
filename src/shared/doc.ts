@@ -3449,6 +3449,18 @@ export function heroOfWorld(project: Project): Character | null {
 }
 
 /**
+ * The place a new game begins in: the one the hero is drawn in. The scene the
+ * editor happens to have open (`activePlaceId`) is a window, not a beginning,
+ * so "new game" never starts there unless the caller asks for it by name.
+ */
+export function placeOfHero(project: Project): Place | null {
+  for (const place of project.places) {
+    if (place.characters.some((c) => c.kind === 'hero')) return place
+  }
+  return null
+}
+
+/**
  * A name never used before in any scene, so two people never share one.
  *
  * The rule is about the world and not about the map: the hero, a save, an

@@ -27,6 +27,8 @@ import {
   isPerson,
   nameOf,
   openingScene,
+  placeById,
+  placeOfHero,
   portalAt,
   portalGate,
   TILE_INDEX,
@@ -646,17 +648,27 @@ export function placeSong(project: Project): string | null {
 export function createState(
   project: Project,
   store: SaveStore | null = null,
-  slots: SaveSlots | null = null
+  slots: SaveSlots | null = null,
+  startPlaceId?: string
 ): GameState {
+  // A new game begins where the hero is drawn — the beginning of the world —
+  // never in whatever scene the editor had open, which is what activePlaceId
+  // holds. Only a caller that names a place (Play from here) starts there.
+  // The place the game is in is the one `here` reads, so the two are made to
+  // agree here, the same way a landing and a loaded save make them agree.
+  const begin = startPlaceId
+    ? placeById(project, startPlaceId)
+    : (placeOfHero(project) ?? here(project))
+  if (project.activePlaceId !== begin.id) project.activePlaceId = begin.id
   // Where the hero stands is this scene's business; who the hero is, is the
   // world's. A scene that does not draw them still knows whose walk, look and
   // name the player carries, so the body is never mistaken for a villager.
-  const drawn = findHero(project)
+  const drawn = begin.characters.find((c) => c.kind === 'hero') ?? null
   const hero = drawn ?? heroOfWorld(project)
-  const x = drawn ? drawn.x + 0.5 : here(project).map.cols / 2
-  const y = drawn ? drawn.y + FEET_IN_CELL : here(project).map.rows / 2
+  const x = drawn ? drawn.x + 0.5 : begin.map.cols / 2
+  const y = drawn ? drawn.y + FEET_IN_CELL : begin.map.rows / 2
   return {
-    placeId: project.activePlaceId,
+    placeId: begin.id,
     hero: {
       x,
       y,

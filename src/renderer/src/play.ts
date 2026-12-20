@@ -107,7 +107,14 @@ export class PlayMode {
     // game uses, so the menu can offer "continue" here too.
     const store = localStore(saveKey(this.project), browserStorage())
     const slots = localSlots(saveKey(this.project), browserStorage())
-    this.state = createState(this.project, store, slots)
+    // "Play from here" starts in the scene in hand; a full Play starts where
+    // the hero is drawn, so a new game always begins at the beginning.
+    this.state = createState(
+      this.project,
+      store,
+      slots,
+      options.here ? this.project.activePlaceId : undefined
+    )
     // A new session starts with a quiet room, whatever was playing before.
     forgetMusic()
     if (options.here) {

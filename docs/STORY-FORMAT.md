@@ -283,6 +283,9 @@ one in `activePlaceId`; the game keeps the id of the one the hero is in, in the 
 and in the live state, which is why a door can leave for another scene. An interior
 is a place like any other: a house, a cellar, the deck of a ship are scenes of their
 own, and the door that opens onto one carries a `placeId` like any other door.
+`activePlaceId` is only the scene the editor has open: a new game begins in the
+place the hero is drawn in, whichever scene that id names, and *Play from here*
+in the editor is the one command that starts elsewhere.
 
 ```json
 {
