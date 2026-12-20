@@ -366,7 +366,7 @@ describe('a map smaller than the frame', () => {
     })
   })
 
-  it('is centred, with the black split evenly on every side', () => {
+  it('is anchored under the hearts bar, with the edge of the map filling the frame', () => {
     const sheet = paint((state, project) => {
       project.rules = { ...project.rules, health: 'hearts' }
       // The hero in the top-left corner: the camera used to follow them and
@@ -374,18 +374,17 @@ describe('a map smaller than the frame', () => {
       state.hero = { ...state.hero, x: 0.5, y: 0.5 }
     }, 10, 8)
 
-    // The ground is one 16-by-16 picture per cell: eighty cells, all drawn.
+    // The ground is one 16-by-16 picture per cell of the window: the map is
+    // smaller than the frame, and its edge fills what is left — no black.
     const tiles = sheet.world.filter((box) => box.w === TILE && box.h === TILE)
-    expect(tiles.length).toBe(10 * 8)
+    expect(tiles.length).toBe(FRAME_COLS * (FRAME_ROWS - 1))
     const left = Math.min(...tiles.map((box) => box.x))
     const right = Math.max(...tiles.map((box) => box.x + box.w))
     const top = Math.min(...tiles.map((box) => box.y))
     const bottom = Math.max(...tiles.map((box) => box.y + box.h))
-    expect(right - left).toBe(10 * TILE)
-    expect(bottom - top).toBe(8 * TILE)
-    // The black around the map is even: as much on the left as on the right,
-    // and as much above (under the bar of the hearts) as below.
-    expect(Math.abs(left - (FRAME.width - right))).toBeLessThanOrEqual(1)
-    expect(Math.abs(top - HUD_BAR - (FRAME.height - bottom))).toBeLessThanOrEqual(1)
+    expect(left).toBe(0)
+    expect(top).toBe(HUD_BAR)
+    expect(right - left).toBe(FRAME.width)
+    expect(bottom - top).toBe(FRAME.height - HUD_BAR)
   })
 })

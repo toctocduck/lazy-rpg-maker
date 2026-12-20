@@ -1499,51 +1499,65 @@ describe('the game window', () => {
     expect(tiny.rows).toBe(FRAME_ROWS)
   })
 
-  it('fits the picture to a tablet or a phone, and keeps the frame on a monitor', () => {
-    // A monitor keeps the whole zoom and its frame, whatever the backdrop it
-    // leaves: that is the crisp picture, and the one a desk is for.
+  it('fills the window on every machine: the frame follows the glass and the picture meets its edges', () => {
+    // A wide monitor gets a wider frame, so no backdrop bars flank the picture.
     const big = fitStage(2560, 1440, 1)
+    expect(big.cols).toBe(32)
+    expect(big.rows).toBe(FRAME_ROWS)
     expect(big.scale).toBe(5)
-    expect(big.edgeToEdge).toBe(false)
-    expect(big.cssWidth).toBe(FRAME_COLS * 16 * 5)
+    expect(big.edgeToEdge).toBe(true)
+    expect(big.cssWidth).toBe(2560)
+    expect(big.cssHeight).toBe(1440)
 
     const desk = fitStage(1440, 860, 1)
-    expect(desk.edgeToEdge).toBe(false)
-    expect(desk.scale).toBe(2)
-    expect(desk.cssWidth).toBe(FRAME_COLS * 16 * 2)
+    expect(desk.cols).toBe(30)
+    expect(desk.edgeToEdge).toBe(true)
+    expect(desk.cssWidth).toBeLessThanOrEqual(1440)
+    expect(desk.cssHeight).toBe(860)
 
-    // A small desktop window keeps it too, because the zoom nearly fills it.
+    // A small desktop window is filled the same way.
     const small = fitStage(800, 600, 1)
-    expect(small.edgeToEdge).toBe(false)
-    expect(small.cssWidth).toBe(FRAME_COLS * 16 * 2)
+    expect(small.cssWidth).toBe(800)
+    expect(small.cssHeight).toBe(600)
 
-    // A tablet in landscape: two whole zooms would leave half the glass empty,
-    // so the picture is fitted — taller than a whole zoom, and drawn at enough
-    // detail that the browser only shrinks it.
+    // A tablet in landscape: the frame widens and the picture takes the width,
+    // drawn at enough detail that the browser only shrinks it.
     const tablet = fitStage(1280, 800, 2, true)
     expect(tablet.edgeToEdge).toBe(true)
-    expect(tablet.cssWidth).toBe(888)
-    expect(tablet.cssHeight).toBe(800)
+    expect(tablet.cssWidth).toBe(1280)
+    expect(tablet.cssHeight).toBeLessThanOrEqual(800)
     expect(tablet.scale).toBeGreaterThanOrEqual(3)
 
-    // A phone in portrait: the width is the limit, and the picture takes all
-    // of it, at a zoom the glass can show without inventing a pixel.
+    // A phone in portrait: the frame grows taller and the width is taken whole.
     const phone = fitStage(390, 844, 3, true)
-    expect(phone.edgeToEdge).toBe(true)
+    expect(phone.cols).toBe(FRAME_COLS)
+    expect(phone.rows).toBe(26)
     expect(phone.cssWidth).toBe(390)
-    expect(phone.cssHeight).toBe(351)
-    expect(phone.scale).toBeLessThanOrEqual(4)
+    expect(phone.cssHeight).toBeLessThanOrEqual(844)
+    expect(phone.scale).toBeLessThanOrEqual(8)
 
-    // A landscape phone fills the height and leaves the sides dark.
+    // A landscape phone fills the height; the frame caps at MAX_FRAME_COLS.
     const sideways = fitStage(844, 390, 3, true)
+    expect(sideways.cols).toBe(34)
     expect(sideways.cssHeight).toBe(390)
-    expect(sideways.cssWidth).toBeLessThan(844)
+    expect(sideways.cssWidth).toBeLessThanOrEqual(844)
 
-    // Nothing collapses in a tiny window, and nothing is drawn above four.
+    // Nothing collapses in a tiny window, and the zoom never passes the cap.
     const tiny = fitStage(200, 150, 3, true)
     expect(tiny.scale).toBeGreaterThanOrEqual(1)
     expect(tiny.cssWidth).toBeLessThanOrEqual(200)
-    expect(fitStage(4000, 3000, 3, true).scale).toBeLessThanOrEqual(4)
+    expect(fitStage(4000, 3000, 3, true).scale).toBeLessThanOrEqual(8)
+
+    // On every shape the picture fills at least one edge of the window, and
+    // the frame never shrinks below the Game Boy shape.
+    for (const [w, h] of [[2560, 1440], [1440, 860], [800, 600], [1280, 800], [390, 844], [844, 390], [200, 150]] as const) {
+      const stage = fitStage(w, h, 1)
+      expect(stage.cssWidth === w || stage.cssHeight === h).toBe(true)
+      expect(stage.cssWidth).toBeLessThanOrEqual(w)
+      expect(stage.cssHeight).toBeLessThanOrEqual(h)
+      expect(stage.cols).toBeGreaterThanOrEqual(FRAME_COLS)
+      expect(stage.rows).toBeGreaterThanOrEqual(FRAME_ROWS)
+    }
   })
 })
 

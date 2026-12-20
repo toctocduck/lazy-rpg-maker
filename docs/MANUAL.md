@@ -2535,28 +2535,21 @@ same time.
 
 ### 25.1 How big the picture is
 
-The game is always seen through the same window of twenty by eighteen tiles, so a
-scene looks the same on every machine. What changes is how big that window is
-drawn. A world with hearts keeps the first of those eighteen tiles for the bar,
-and the map is looked at through the seventeen under it.
+The game is seen through a window of at least twenty by eighteen tiles. On a
+wide screen the window widens — up to thirty-four tiles across — and on a tall
+one it grows taller — up to twenty-six rows — so the picture meets the edges of
+the glass instead of floating in a box of backdrop. What never changes is the
+zoom rule: the canvas holds whole device pixels and the browser only ever
+shrinks it, so a world pixel is never invented to fill a gap. Nothing is
+cropped and nothing is stretched: the picture fills the width when the screen
+is wider than the frame, and the height when it is not. A world with hearts
+keeps the first tile row for the white bar, and the map is looked at through
+the rows under it.
 
-**On a monitor** the picture keeps a whole-number zoom — two world pixels are
-exactly two pixels — and floats in its frame in the middle of the screen, even
-when that leaves a wide backdrop around it. That is the crisp picture, and the
-one a desk is for.
-
-**On a phone or a tablet** the picture is fitted instead: as big as the glass
-allows, in both directions, and drawn at a zoom high enough that the browser only
-ever shrinks it. Nothing is cropped and nothing is stretched: it fills the height
-when the screen is wider than it is tall, and the width when it is not. The frame,
-the shadow and the bar of keys go with it, and only the way out stays. The pad of
-the game keeps to the dark bands beside the picture, and takes a strip at the
-bottom when there are no bands.
-
-What makes a screen a small one is either its size — narrower than 900 pixels or
-shorter than 600 — or its **main pointer being a finger**. A phone and a monitor
-of the same width are told apart that way, so a desktop with a touch screen keeps
-the framed picture of a desktop.
+A map smaller than the window sits at the top left, right under the bar of the
+hearts, and the ground past its edge repeats the edge tile: the wall of a room
+goes on, the grass of a field goes on, and no black frame floats around a
+small map.
 
 ## 26. Problems and their answers
 

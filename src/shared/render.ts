@@ -167,12 +167,10 @@ export function chooseViewport(width: number, height: number): Viewport {
   return { cols: FRAME_COLS, rows: FRAME_ROWS, scale }
 }
 
-/** The widest a world pixel may be drawn when the picture is fitted to a screen. */
-const FIT_MAX_SCALE = 4
-
-/** Under this width or height a window cannot spare room for a frame. */
-export const SMALL_STAGE_WIDTH = 900
-export const SMALL_STAGE_HEIGHT = 600
+/** The widest the frame may grow on a wide window, in tiles. */
+export const MAX_FRAME_COLS = 34
+/** The tallest the frame may grow on a tall window, in tiles. */
+export const MAX_FRAME_ROWS = 26
 
 export interface Stage extends Viewport {
   /** How big the canvas is shown, in CSS pixels. */
@@ -180,8 +178,8 @@ export interface Stage extends Viewport {
   cssHeight: number
   /**
    * True when the picture takes the whole window instead of floating in a
-   * frame: the screen is small enough that the frame would be the bigger of
-   * the two.
+   * frame. The frame now always follows the shape of the window, so the
+   * picture meets the edges of the glass on every machine.
    */
   edgeToEdge: boolean
 }
@@ -190,46 +188,29 @@ export interface Stage extends Viewport {
  * The size of the frame on a screen, for the window that shows a game: the
  * editor's Play mode and the page an exported game is.
  *
- * A whole zoom is the crisp one, and it is what a monitor gets: the picture
- * floats in its frame, in the middle of the screen, exactly as it always did.
+ * The frame follows the shape of the window: a wide glass gets a wider frame,
+ * a tall one a taller one, so the picture fills the screen instead of
+ * floating in a box of backdrop. The frame never shrinks below the Game Boy
+ * shape of twenty by eighteen tiles.
  *
- * A phone or a tablet is a different machine: twenty tiles of sixteen pixels
- * are not much wider than the glass, and a whole zoom there leaves the game in
- * a little box. So on a screen that is small, or whose main pointer is a
- * finger, the frame is fitted instead: as big as the screen allows, in both
- * directions, and drawn at a zoom high enough that the browser only ever
- * shrinks it — a world pixel is never invented to fill a gap.
- *
- * `density` is the device pixels per CSS pixel, which decides how much detail
- * the canvas should hold before the screen shrinks it. `finger` says the main
- * way of pointing is a thumb, which is what tells a tablet apart from a
- * monitor of the same size.
+ * The canvas holds whole device pixels — the browser only ever shrinks it, a
+ * world pixel is never invented to fill a gap — and the CSS size takes the
+ * fractional rest, so the picture meets the edges of the window. `density`
+ * is the device pixels per CSS pixel, which decides how much detail the
+ * canvas should hold before the screen shrinks it.
  */
-export function fitStage(width: number, height: number, density = 1, finger = false): Stage {
-  const naturalW = FRAME_COLS * TILE_SIZE
-  const naturalH = FRAME_ROWS * TILE_SIZE
+export function fitStage(width: number, height: number, density = 1, _finger = false): Stage {
+  const aspect = width / Math.max(1, height)
+  const base = FRAME_COLS / FRAME_ROWS
+  const cols = aspect > base ? Math.min(MAX_FRAME_COLS, Math.max(FRAME_COLS, Math.round(FRAME_ROWS * aspect))) : FRAME_COLS
+  const rows = aspect > base ? FRAME_ROWS : Math.min(MAX_FRAME_ROWS, Math.max(FRAME_ROWS, Math.round(FRAME_COLS / aspect)))
+  const naturalW = cols * TILE_SIZE
+  const naturalH = rows * TILE_SIZE
   const fit = Math.min(width / naturalW, height / naturalH)
-  const whole = Math.min(MAX_SCALE, Math.floor(fit))
-  const framed = (): Stage => ({
-    cols: FRAME_COLS,
-    rows: FRAME_ROWS,
-    scale: whole,
-    cssWidth: naturalW * whole,
-    cssHeight: naturalH * whole,
-    edgeToEdge: false
-  })
-  const cramped = finger || width < SMALL_STAGE_WIDTH || height < SMALL_STAGE_HEIGHT
-  // A monitor keeps the whole zoom, even when it leaves a wide backdrop: that
-  // is the crisp picture, and it is what a desk is for.
-  if (!cramped) return framed()
-  // On a small screen a whole zoom is still kept while it nearly fills the
-  // glass: at most a tenth of the room goes to the backdrop.
-  if (whole >= 1 && whole >= fit * 0.9) return framed()
-  const wanted = Math.ceil(fit * Math.max(1, Math.min(3, density)))
-  const scale = Math.max(1, Math.min(FIT_MAX_SCALE, wanted))
+  const scale = Math.max(1, Math.min(MAX_SCALE, Math.ceil(fit * Math.max(1, Math.min(3, density)))))
   return {
-    cols: FRAME_COLS,
-    rows: FRAME_ROWS,
+    cols,
+    rows,
     scale,
     cssWidth: Math.max(1, Math.floor(naturalW * fit)),
     cssHeight: Math.max(1, Math.floor(naturalH * fit)),
@@ -757,10 +738,10 @@ function drawGround(
   state: GameState,
   view: View
 ): void {
-  const firstCol = Math.max(0, Math.floor(view.x))
-  const firstRow = Math.max(0, Math.floor(view.y))
-  const lastCol = Math.min(here(project).map.cols - 1, Math.ceil(view.x + view.cols))
-  const lastRow = Math.min(here(project).map.rows - 1, Math.ceil(view.y + view.rows))
+  const firstCol = Math.floor(view.x)
+  const firstRow = Math.floor(view.y)
+  const lastCol = Math.ceil(view.x + view.cols) - 1
+  const lastRow = Math.ceil(view.y + view.rows) - 1
   const season = seasonOf(project, state.day)
   const farm = farmOf(project).enabled
   const tilled = farm ? new Set(state.tilled) : null
@@ -770,15 +751,20 @@ function drawGround(
 
   for (let row = firstRow; row <= lastRow; row++) {
     for (let col = firstCol; col <= lastCol; col++) {
+      // Past the edge of the map the ground is the edge of the map, clamped:
+      // the wall of a room goes on, the grass of a field goes on, and no
+      // black frame floats around a map smaller than the window.
+      const atCol = Math.min(Math.max(col, 0), map.cols - 1)
+      const atRow = Math.min(Math.max(row, 0), map.rows - 1)
       const tileFrame = Math.floor(state.clock / IDLE_FRAME_SECONDS) % 2
-      const key = cropKey(state.placeId, col, row)
+      const key = cropKey(state.placeId, atCol, atRow)
       const turned = tilled?.has(key) === true
-      const value = turned ? TILE_INDEX.soil : tileAt(map, col, row)
-      const image = tileImage(value, tileVariantAt(col, row), tileFrame, season)
+      const value = turned ? TILE_INDEX.soil : tileAt(map, atCol, atRow)
+      const image = tileImage(value, tileVariantAt(atCol, atRow), tileFrame, season)
       const x = col * TILE_SIZE
       const y = row * TILE_SIZE
       ctx.drawImage(image, x, y)
-      drawShore(ctx, map, col, row, value, x, y, season)
+      if (col === atCol && row === atRow) drawShore(ctx, map, col, row, value, x, y, season)
       // What is growing stands on the ground and under the people: a field is
       // something the hero walks past, not a thing in the way.
       const planted = farm ? state.crops[key] : undefined
@@ -1980,7 +1966,9 @@ function drawHudBar(
   height: number
 ): void {
   const look = boxLook(project)
-  ctx.fillStyle = look.fill
+  // The strip is a white bar, not a hole in the map: the hearts and the badge
+  // read on it whatever the box style of the world is.
+  ctx.fillStyle = '#f5f0e2'
   ctx.fillRect(0, 0, width, height)
   // A line under it, so the strip reads as a bar and not as a hole in the map.
   ctx.fillStyle = look.border
@@ -3648,11 +3636,13 @@ export function drawScene(
   const rowsForWorld = Math.max(1, options.rows - Math.round(bar / TILE_SIZE))
 
   const view = camera(state, project, options.cols, rowsForWorld)
-  // When the world is smaller than the viewport, it sits in the middle.
-  const offsetX = ((options.cols - view.cols) * TILE_SIZE) / 2
+  // A map smaller than the window sits at the top left, under the bar of the
+  // hearts: the ground fills what is left with the edge of the map, so no
+  // black frame floats around a small room.
+  const offsetX = 0
   // The bar of the hearts takes the top of the window: what is left is the room
-  // the world is drawn in, and the world sits in the middle of it.
-  const offsetY = bar + ((rowsForWorld - view.rows) * TILE_SIZE) / 2
+  // the world is drawn in, and the world starts right under it.
+  const offsetY = bar
 
   ctx.setTransform(scale, 0, 0, scale, 0, 0)
   // One save for the whole world: the camera and the two cuts both end with it,
@@ -3668,13 +3658,15 @@ export function drawScene(
     offsetX - view.x * TILE_SIZE + state.screen.shakeX,
     offsetY - view.y * TILE_SIZE + state.screen.shakeY
   )
-  // Nothing of the world is drawn past the edge of the map: the black beyond
-  // the camera's window stays black, even when the window looks past the map.
+  // The ground is drawn over the whole window, not only the part of the map
+  // the camera looks at: past the edge of the map it repeats the edge tile.
+  drawGround(ctx, project, state, { ...view, cols: options.cols, rows: rowsForWorld })
+  // Past the edge of the map the ground is the edge of the map: the floor or
+  // the wall goes on, and only the things that stand on the map stop there.
   const map = here(project).map
   ctx.beginPath()
   ctx.rect(0, 0, map.cols * TILE_SIZE, map.rows * TILE_SIZE)
   ctx.clip()
-  drawGround(ctx, project, state, view)
   drawPortals(ctx, project, view, options.now)
   drawCharacters(ctx, project, state, view)
   drawMelee(ctx, project, state)
