@@ -1306,6 +1306,31 @@ export function wrapLines(
   return lines
 }
 
+/** One page of a text, and where it sits in the run of them. */
+export interface Page {
+  /** The lines this page shows, and how many lines a page can hold. */
+  lines: string[]
+  room: number
+  /** How many pages the whole text takes, and which one this is, from zero. */
+  pages: number
+  page: number
+}
+
+/**
+ * The page of a text that is showing, chosen from how many lines fit the box.
+ *
+ * A text too long for its box is read a page at a time, game boy fashion: as
+ * many lines as the room allows, and the rest on the next page, so nothing is
+ * thrown away and nothing is drawn outside the box. A page number nobody could
+ * have asked for is brought back inside the run instead of leaving an empty box
+ * on the screen.
+ */
+export function paginate(lines: string[], room: number, page = 0): Page {
+  const holds = Math.max(1, Math.floor(room))
+  const pages = Math.max(1, Math.ceil(lines.length / holds))
+  const at = Math.max(0, Math.min(Math.floor(page) || 0, pages - 1))
+  return { lines: lines.slice(at * holds, at * holds + holds), room: holds, pages, page: at }
+}
 
 function drawDialogue(
   ctx: CanvasRenderingContext2D,
@@ -1323,6 +1348,9 @@ function drawDialogue(
   const lineHeight = 23
   const x = padding
   const boxWidth = Math.max(120, width - padding * 2)
+  // The room any box of words may use: inside the frame, under the strip of the
+  // hearts, never nearer an edge than the padding every box keeps.
+  const free = freeArea(project, width, height, padding)
 
   // The answers take room of their own, and they take it from the first line of
   // the node, not from the moment they appear: a page count that changed under
@@ -1333,28 +1361,38 @@ function drawDialogue(
   const answerHeight = answers.length ? 14 + answers.length * rowHeight + 4 : 0
   const answerGap = answerHeight ? 8 : 0
 
-  // The text decides how big the box is, and if it is taller than the window it
-  // is read a page at a time instead of being cut. Nothing is ever lost.
+  // The text decides how big the box is, but the free area decides how much of
+  // it the box may take. What does not fit is read a page at a time instead of
+  // the box growing until it meets the bar of the hearts and runs off the top:
+  // the lines that are left wait for the action key, and none is lost.
   ctx.textBaseline = 'top'
   useText(ctx, project)
   const lines = wrapLines(ctx, dialogue.lines[dialogue.index] ?? '', boxWidth - 44)
-  const room = Math.max(
-    1,
-    Math.floor((height - padding * 2 - 60 - answerHeight - answerGap) / lineHeight)
+  // A speaker above the words, a breath under them: the rest is theirs.
+  const head = dialogue.speaker ? 44 : 26
+  const tail = 26
+  // The lowest row the box may reach, once the answers have taken theirs.
+  const foot = Math.max(
+    free.top + head + tail,
+    height - padding - (awaiting ? answerHeight + answerGap : 0)
   )
-  const pages = Math.max(1, Math.ceil(lines.length / room))
-  // The engine reads this back when the action key is pressed.
-  dialogue.pages = pages
-  const page = Math.max(0, Math.min(dialogue.page ?? 0, pages - 1))
-  const shown = lines.slice(page * room, page * room + room)
+  const paged = paginate(
+    lines,
+    Math.floor((foot - free.top - head - tail) / lineHeight),
+    dialogue.page ?? 0
+  )
+  // The engine reads these back when the action key is pressed.
+  dialogue.pages = paged.pages
+  dialogue.page = paged.page
+  const shown = paged.lines
 
+  // Upward from where the box has always stood, and never past the top of the
+  // free area: a box that met the bar would have to grow the other way.
   const boxHeight = Math.min(
-    height - padding * 2,
-    34 + (dialogue.speaker ? 26 : 8) + Math.max(1, shown.length) * lineHeight + 10
+    foot - free.top,
+    head + Math.max(1, shown.length) * lineHeight + tail
   )
-  // While reading, the box sits at the bottom; when the answers arrive, the box
-  // steps up to make room for them instead of being pushed off the screen.
-  const y = height - boxHeight - padding - (awaiting ? answerHeight + answerGap : 0)
+  const y = Math.max(free.top, foot - boxHeight)
 
   ctx.fillStyle = look.fill
   if (look.radius > 0) {
@@ -1382,10 +1420,16 @@ function drawDialogue(
 
   // Where you are in a long line: two of three, and it is not a secret. It is
   // written from the right edge inwards, or it would be printed outside the box.
-  if (pages > 1) {
+  if (paged.pages > 1) {
     ctx.fillStyle = look.speaker
     ctx.textAlign = 'right'
-    writeText(ctx, `${page + 1}/${pages}`, x + boxWidth - 22, y + 16, boxWidth / 2)
+    writeText(
+      ctx,
+      `${paged.page + 1}/${paged.pages}`,
+      x + boxWidth - 22,
+      y + 16,
+      boxWidth / 2
+    )
     ctx.textAlign = 'left'
   }
 
@@ -1447,19 +1491,59 @@ function drawAsk(
   const rowHeight = 18
   const x = padding
   const boxWidth = Math.max(120, width - padding * 2)
+  // The question and its answers share the free area, so neither can sit behind
+  // the bar of the hearts or run off the bottom of the screen.
+  const free = freeArea(project, width, height, padding)
 
   ctx.textBaseline = 'top'
   useText(ctx, project)
   const lines = wrapLines(ctx, ask.text, boxWidth - 36)
   const answers = [t('Yes'), t('No')]
   const answerHeight = 10 + answers.length * rowHeight
-  const boxHeight = Math.min(height - padding * 2, 22 + Math.max(1, lines.length) * lineHeight)
-  const y = height - boxHeight - padding - answerHeight - 4
+  // The lowest row the question may reach, above the panel of the answers.
+  const foot = Math.max(free.top + lineHeight, height - padding - answerHeight - 4)
+  // A question longer than one box is read a page at a time. The count of pages
+  // rides above the words and takes a line of its own, so the room is measured
+  // again once a page is not enough: a question in two pages stays in two.
+  const head = 12
+  let paged = paginate(
+    lines,
+    Math.floor((foot - free.top - head - 10) / lineHeight),
+    ask.page ?? 0
+  )
+  if (paged.pages > 1) {
+    paged = paginate(
+      lines,
+      Math.floor((foot - free.top - head - lineHeight - 10) / lineHeight),
+      paged.page
+    )
+  }
+  // The engine reads these back: the action key turns the page before it answers.
+  ask.pages = paged.pages
+  ask.page = paged.page
+  const title = paged.pages > 1 ? head + lineHeight : head
+  const boxHeight = Math.min(
+    foot - free.top,
+    title + Math.max(1, paged.lines.length) * lineHeight + 10
+  )
+  const y = Math.max(free.top, foot - boxHeight)
 
   paintPanel(ctx, x, y, boxWidth, boxHeight, look, look.fill)
+  if (paged.pages > 1) {
+    ctx.fillStyle = look.speaker
+    ctx.textAlign = 'right'
+    writeText(
+      ctx,
+      `${paged.page + 1}/${paged.pages}`,
+      x + boxWidth - 16,
+      y + 4,
+      boxWidth / 2
+    )
+    ctx.textAlign = 'left'
+  }
   ctx.fillStyle = look.body
-  lines.forEach((line, index) => {
-    if (line) writeText(ctx, line, x + 18, y + 12 + index * lineHeight, boxWidth - 36)
+  paged.lines.forEach((line, index) => {
+    if (line) writeText(ctx, line, x + 18, y + title + index * lineHeight, boxWidth - 36)
   })
 
   const boxY = height - answerHeight - padding
@@ -1753,6 +1837,42 @@ export const HUD_BAR = TILE_SIZE
 /** How tall the bar is for a world: nothing while the rules hide the hearts. */
 export function hudBar(project: Project): number {
   return project.rules.health === 'hearts' ? HUD_BAR : 0
+}
+
+/**
+ * The room a box of words may use.
+ *
+ * Inside the frame, under the strip of the hearts when the world shows them, and
+ * never a pixel nearer an edge than the margin it is given. Every box that
+ * writes something is measured against it, so no box can sit behind the bar or
+ * hang off the bottom of the screen, however long the text it was handed.
+ */
+export interface FreeArea {
+  /** The top left corner a box may start at, and the room it has. */
+  x: number
+  y: number
+  w: number
+  h: number
+  /** The first and the last row a box may reach: the top is under the bar. */
+  top: number
+  bottom: number
+}
+
+/** Measures the free area of a frame, in the frame's own pixels. */
+export function freeArea(
+  project: Project,
+  width: number,
+  height: number,
+  margin = 8
+): FreeArea {
+  const edge = Math.max(0, margin)
+  // The bar is part of the frame and not of the room: a box that started under
+  // it would be read through the hearts.
+  const top = Math.min(Math.max(0, height), hudBar(project) + edge)
+  const bottom = Math.max(top, height - edge)
+  const left = Math.min(Math.max(0, width), edge)
+  const right = Math.max(left, width - edge)
+  return { x: left, y: top, w: right - left, h: bottom - top, top, bottom }
 }
 
 function drawHudBar(
@@ -2079,7 +2199,8 @@ function drawZoneCard(
  * A message takes as many lines as it needs: the line of a shut door is written
  * by the maker and can be longer than the screen, and it reads wrapped inside a
  * box that fits, never on one line running off both edges. No line is ever
- * clipped horizontally, and the box never runs off the bottom either.
+ * clipped horizontally, no box crosses the bar of the hearts, and a message
+ * longer than the free area is read a page at a time, so nothing is left out.
  */
 function drawNotice(
   ctx: CanvasRenderingContext2D,
@@ -2100,16 +2221,24 @@ function drawNotice(
   // The lines the message breaks into, each one narrower than the screen: a
   // word longer than a line is broken letter by letter, so nothing overflows.
   const lines = wrapLines(ctx, text, Math.max(24, width - (margin + padding) * 2))
+  // The room the message may use: under the bar of the hearts, with the margin
+  // every band keeps, and never a row of the bar itself.
+  const free = freeArea(project, width, height, margin)
   // While the name of the area is up, the message goes under it instead of
   // through it.
-  const y = top + (state.zoneCard ? 40 : 14)
-  // What would not fit under the bottom edge is left out, with a line of dots
-  // to say there was more: a message that disappears is worse than a shorter one.
-  const room = Math.max(1, Math.floor((height - y - margin - 8) / lineHeight))
-  const shown = lines.slice(0, room)
-  if (shown.length < lines.length && shown.length > 0) {
-    shown[shown.length - 1] = `${shown[shown.length - 1]}…`
-  }
+  const y = Math.max(free.top, top + (state.zoneCard ? 40 : 14))
+  // What does not fit in the room that is left is read a page at a time, the way
+  // a dialogue is: a message that disappears is worse than one read twice.
+  const paged = paginate(
+    lines,
+    Math.floor((free.bottom - y - 10) / lineHeight),
+    notice.page ?? 0
+  )
+  // The engine reads these back: the message turns its own pages, and the action
+  // key turns them faster.
+  notice.pages = paged.pages
+  notice.page = paged.page
+  const shown = paged.lines
   // The box is as wide as the longest line, and never wider than the screen.
   const widest = shown.reduce((w, line) => Math.max(w, textWidth(ctx, line)), 0)
   const boxWidth = Math.min(width - margin * 2, Math.ceil(widest) + padding * 2)

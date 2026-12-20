@@ -414,7 +414,7 @@ export interface GameState {
    */
   riding: string | null
   /** A short message on screen, like "you cannot swim". */
-  notice: { text: string; left: number } | null
+  notice: Notice | null
   /** A question with two answers, like "get on?", or null. */
   ask: Ask | null
   /**
@@ -553,6 +553,27 @@ export interface Ask {
   mountId: string
   /** True while the light is on the first answer. */
   yes: boolean
+  /**
+   * Which page of a long question, from zero, and how many there are. A question
+   * longer than its box is read a page at a time; the action key turns the page
+   * and only answers on the last one.
+   */
+  page?: number
+  pages?: number
+}
+
+/**
+ * A short message on screen, like "you cannot swim", and where it is in its own
+ * pages: a message longer than the room under the bar of the hearts is read a
+ * page at a time, each page for as long as a short message.
+ */
+export interface Notice {
+  text: string
+  /** Seconds left on the page that is showing. */
+  left: number
+  /** Which page is up, from zero, and how many the drawing needed. */
+  page?: number
+  pages?: number
 }
 
 /**
@@ -3386,6 +3407,22 @@ export function tell(state: GameState, text: string): void {
 }
 
 /**
+ * Turns the page of a message that did not fit its box, and says whether the
+ * press was spent on it. A message of one page has nothing to turn: the press
+ * belongs to the world.
+ */
+export function turnNotice(state: GameState): boolean {
+  const notice = state.notice
+  if (!notice) return false
+  const pages = Math.max(1, notice.pages ?? 1)
+  const page = Math.max(0, notice.page ?? 0)
+  if (page + 1 >= pages) return false
+  notice.page = page + 1
+  notice.left = NOTICE_SECONDS
+  return true
+}
+
+/**
  * Pushes against ground this one may not walk on: say so.
  *
  * Three different reasons, three different sentences: a body that cannot swim,
@@ -3426,7 +3463,19 @@ function settle(state: GameState, project: Project, dt: number): void {
   advanceLine(state, project)
   if (state.notice) {
     state.notice.left -= dt
-    if (state.notice.left <= 0) state.notice = null
+    if (state.notice.left <= 0) {
+      // A message longer than its box is read a page at a time, and every page
+      // stays up for as long as a short message would: nothing of it is left
+      // unseen, and the action key can turn the pages sooner.
+      const pages = Math.max(1, state.notice.pages ?? 1)
+      const page = Math.max(0, state.notice.page ?? 0)
+      if (page + 1 < pages) {
+        state.notice.page = page + 1
+        state.notice.left = NOTICE_SECONDS
+      } else {
+        state.notice = null
+      }
+    }
   }
   if (state.zoneCard) {
     state.zoneCard.left -= dt
@@ -3825,10 +3874,22 @@ export function moveAsk(state: GameState, delta: number): boolean {
  * Answers the question. Yes climbs on — and may still be refused, with a reason,
  * because a boat on the grass is a boat nobody can use. No says nothing: the
  * world goes on and the question is over.
+ *
+ * A question the box could not hold is read a page at a time first: the same
+ * press that turns the page of a dialogue turns the page of the question, and
+ * only on the last page is it an answer. A no is a no at once.
  */
 export function answerAsk(state: GameState, project: Project, yes: boolean): boolean {
   const ask = state.ask
   if (!ask) return false
+  if (yes) {
+    const pages = Math.max(1, ask.pages ?? 1)
+    const page = Math.max(0, ask.page ?? 0)
+    if (page + 1 < pages) {
+      ask.page = page + 1
+      return true
+    }
+  }
   state.ask = null
   if (!yes) return true
   const who = here(project).characters.find((entry) => entry.id === ask.mountId)
@@ -4898,6 +4959,10 @@ export function talk(state: GameState, project: Project): boolean {
     advanceDialogue(state, project)
     return true
   }
+  // A message the box could not hold is read a page at a time: the same press
+  // that turns the page of a dialogue turns the page of a message, while there
+  // is a page left to turn. A message of one page is no business of the key.
+  if (turnNotice(state)) return true
   // A menu is a menu: the action key belongs to the bag and the journal while
   // they are open.
   if (state.bagOpen || state.journalOpen || state.dossierOpen) return false

@@ -1912,9 +1912,20 @@ the code points the maker needs into `src/shared/font-unscii.ts`.
 ### 17.1 Nothing is cut off
 
 A dialogue box is not a fixed window with text falling out of the bottom: it
-measures the words first and grows to hold them. If a line is taller than the game
-window — a long one, or a small window — it is read a page at a time, with `2/3`
-in the corner, and the action key turns the page before it turns the line.
+measures the words first and grows to hold them, upward from where it always
+stood. The three boxes that write something — the dialogue, the question with two
+answers and the short message of the world — are measured against the free area of
+the frame: the room inside the window, under the strip of the hearts, with the
+margin the box always kept. A box is never taller than that room, never crosses the
+bar of the hearts and never leaves the screen.
+
+A text that does not fit the room is read a page at a time, with `2/3` in the
+corner, and the action key turns the page before it turns the line. The question
+with two answers is read the same way: the action key turns its pages and only
+answers on the last one, while a no is a no at once. The short message of the
+world turns its own pages on the clock — every page stays up for as long as a
+short message would, so a message of two hundred lines is sixteen pages that all
+get read — and the action key turns them faster.
 
 The same rule holds everywhere a word is drawn: the title of the game, the name of
 an item in the bag, a line of a save slot, a card of the opening. A line too wide
@@ -2485,8 +2496,10 @@ hand, whatever view is on screen. If the project is empty, the hero is on an emp
 meadow — that is a project, not a fault.
 
 **A line is too long for the box.** It is not cut: the box grows, or the line is
-read a page at a time. If it ends with dots, the text is wider than any size the
-box can hold at the smallest size — shorten the line.
+read a page at a time. A box never grows past the room under the bar of the
+hearts, so a very long line is simply more pages. If a line ends with dots, the
+text is wider than any size the box can hold at the smallest size — shorten the
+line.
 
 **A sprite is refused.** The message says the size that was found and the size
 that was expected: 48 × 96 for a walker, 16 × 24 for anything that stays put.
