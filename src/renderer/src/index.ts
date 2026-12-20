@@ -1748,9 +1748,9 @@ const rulesHandlers: RulesHandlers = {
     buildRules(state.project, rulesHandlers)
     scheduleSave()
   },
-  setJournal(enabled) {
+  setJournal(key, value) {
     begin(t('Changed a rule'))
-    state.project.journal.enabled = enabled
+    state.project.journal[key] = value
     state.history.commit(state.project)
     buildRules(state.project, rulesHandlers)
     scheduleSave()

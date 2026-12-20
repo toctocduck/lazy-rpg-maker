@@ -307,6 +307,7 @@ export function createCardtellerProject(): Project {
         characters: [],
         zones: [{ id: 'z1', name: t('The village'), col: 1, row: 1, cols: AGE_COLS - 2, rows: AGE_ROWS - 2, ink: 0 }],
         portals: [],
+        onEnter: [],
         parentId: null,
         song: 'song-present'
       },
@@ -317,6 +318,7 @@ export function createCardtellerProject(): Project {
         characters: [],
         zones: [{ id: 'z2', name: t('The village long ago'), col: 1, row: 1, cols: AGE_COLS - 2, rows: AGE_ROWS - 2, ink: 3 }],
         portals: [],
+        onEnter: [],
         parentId: null,
         song: 'song-past'
       },
@@ -327,6 +329,7 @@ export function createCardtellerProject(): Project {
         characters: [],
         zones: [],
         portals: [],
+        onEnter: [],
         parentId: 'p1',
         song: null
       }
@@ -383,7 +386,7 @@ export function createCardtellerProject(): Project {
     conversations: [],
     time: { mode: 'off', startHour: 10, daySeconds: 600, tint: false },
     farm: { ...DEFAULT_FARM },
-    journal: { ...DEFAULT_JOURNAL, enabled: true },
+    journal: { ...DEFAULT_JOURNAL, enabled: true, pages: [] },
     menu: { ...DEFAULT_MENU },
     music: {
       enabled: true,

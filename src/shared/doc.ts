@@ -1003,6 +1003,24 @@ export const MAX_STEPS = 120
 export const MAX_ZONES = 24
 
 /**
+ * The book of the journal, as many passages as a world accepts and as many beats
+ * as one passage holds. A page of the book is a section of it and not a whole
+ * chapter, so the ceilings are the ones a file could ever reach by accident:
+ * the largest book written so far is a hundred and sixty-one passages and a
+ * thousand five hundred and fifty-one beats in all, the longest of them sixteen.
+ */
+export const MAX_JOURNAL_PAGES = 400
+export const MAX_PAGE_LINES = 240
+export const MAX_PAGE_TEXT = 600
+
+/**
+ * The effects a place may run on arrival. A mute arrival scene is a list of
+ * steps and not a handful of choices, so this is the ceiling of a scene and not
+ * the one of an answer: a place writes the state of the world in one go.
+ */
+export const MAX_ENTER_EFFECTS = 240
+
+/**
  * How the world behaves when the rules are not about a single cell.
  *
  * The point of this block is that a maker can be elastic and still refuse the
@@ -1513,12 +1531,46 @@ export interface MenuConfig {
 
 export const DEFAULT_MENU: MenuConfig = { style: 'sidebar' }
 
+/**
+ * One page of the journal that is not an errand: a passage of the book the
+ * player carries, with the lines of it in the order they are said.
+ *
+ * The shape is not a new one. The gate is the same `Condition` a door, a card
+ * and a line of the album use, and a line is a beat of a `say` step — who says
+ * it, and what they say — without the scene around it. A page is there when its
+ * gate holds, in the order the file writes it, and what does not fit the screen
+ * is read a page at a time, the way a long dialogue is.
+ */
+export interface JournalPage {
+  /** What `journalRead` remembers, and what a save keeps: a page is read by id. */
+  id: string
+  /** The title of the page, as `Quest.name` is the title of an errand. */
+  title: string
+  /** When the page is there at all: an empty gate means from the first minute. */
+  when: Condition
+  /** The beats of the page, in the order they are read. */
+  lines: { who: string; text: string }[]
+}
+
 /** The journal: a page of errands the player can open in the game. */
 export interface JournalConfig {
   enabled: boolean
+  /**
+   * The book the player carries: the passages that are there when their gate
+   * holds. Empty in every world written before the field existed, which is a
+   * journal of errands and nothing else, exactly as it was.
+   */
+  pages: JournalPage[]
+  /**
+   * A book with a star in the strip at the top of the screen while the journal
+   * has an entry nobody has read. Off unless the author asks: a badge is a
+   * promise that there is something to read, and a game that never writes a page
+   * should not make it.
+   */
+  badge: boolean
 }
 
-export const DEFAULT_JOURNAL: JournalConfig = { enabled: false }
+export const DEFAULT_JOURNAL: JournalConfig = { enabled: false, pages: [], badge: false }
 
 // ------------------------------ Quests ---------------------------------------
 // An errand is a small state machine: somebody offers it, the hero does the
@@ -2981,6 +3033,15 @@ export interface Place {
   characters: Character[]
   /** The doors that leave this place, or move inside it. */
   portals: Portal[]
+  /**
+   * What the world writes down when the hero arrives here, once per entry: the
+   * same `Effect` an answer and an `effect` step carry, applied the moment the
+   * trip lands, and when a new game begins in this place. A place that has to
+   * say who is in the map, which act is closed or which milestone is lit writes
+   * it here instead of in a silent scene tied to a door: a door stays a door,
+   * and the state belongs to the place it describes.
+   */
+  onEnter: Effect[]
   /** The named areas of the map: the road, the wood, the town. */
   zones: Zone[]
   /**
@@ -3108,11 +3169,25 @@ export function forEachCharacter(project: Project, visit: (who: Character) => vo
 }
 
 /**
+ * Visits everything a place writes when the hero arrives, in every place of the
+ * world. It is one walk and not one per caller: a rule that says "everything
+ * that named it goes" and a check that asks who writes a flag both read the
+ * arrivals of a world through this, so an effect can never hide in a place that
+ * one of them forgot to look at.
+ */
+export function forEachEnterEffect(project: Project, visit: (effect: Effect) => void): void {
+  for (const place of project.places) {
+    for (const effect of place.onEnter ?? []) visit(effect)
+  }
+}
+
+/**
  * Visits every gate of the world: what a thing appears on, what an answer is
- * offered on, what a door opens on, and what a chain waits for before the next
- * one of it opens. A flag or an errand that goes takes its questions with it
- * wherever they were asked, so a rule that says "everything that named it goes"
- * walks this and not the scene that happens to be open.
+ * offered on, what a door opens on, what a page of the journal is there on, and
+ * what a chain waits for before the next one of it opens. A flag or an errand
+ * that goes takes its questions with it wherever they were asked, so a rule that
+ * says "everything that named it goes" walks this and not the scene that happens
+ * to be open.
  *
  * A door is here for the same reason a prop is: a gate that named a flag nobody
  * wrote is a door that never opens, and the editor's checks can only say so if
@@ -3129,6 +3204,10 @@ export function forEachGate(project: Project, visit: (gate: Condition) => void):
     // flag it names is a flag somebody reads.
     for (const override of place.groundOverrides ?? []) visit(override.when)
   }
+  // A page of the journal is there when its gate holds, so the gate is a gate
+  // like any other: deleting a flag takes it out of a page, and a flag a page
+  // asks about is a flag somebody reads.
+  for (const page of project.journal.pages ?? []) visit(page.when)
   forEveryChoice(project, (choice) => visit(choice.when))
   for (const chain of project.chains) {
     if (chain.done) visit(chain.done)
@@ -3210,6 +3289,8 @@ export function createPlace(name: string, cols = DEFAULT_COLS, rows = DEFAULT_RO
     map: createMap(cols, rows),
     characters: [],
     portals: [],
+    // A new place writes nothing on arrival: the maker says what it writes.
+    onEnter: [],
     zones: [],
     parentId: null,
     song: null,
@@ -3516,8 +3597,22 @@ export function removeFlag(project: Project, flagId: string): void {
     )
   })
   // A scene that wrote it loses the step: a line that writes a flag nobody wrote
-  // is a line that does nothing, in the middle of a cutscene.
+  // is a line that does nothing, in the middle of a cutscene. A place that wrote
+  // it on arrival loses the effect for the same reason.
   for (const scene of project.scenes) dropFlagSteps(scene.steps, flagId)
+  dropEnterEffects(project, (effect) => effect.kind === 'flag' && effect.flagId === flagId)
+}
+
+/**
+ * Takes one named effect out of what every place writes when the hero arrives.
+ * It is the same cleanup a deleted flag makes in a scene step, done for the list
+ * that belongs to a place: a promise to write a name the world no longer has is
+ * a line that does nothing.
+ */
+function dropEnterEffects(project: Project, drop: (effect: Effect) => boolean): void {
+  for (const place of project.places) {
+    place.onEnter = (place.onEnter ?? []).filter((effect) => !drop(effect))
+  }
 }
 
 function dropFlagSteps(steps: SceneStep[], flagId: string): void {
@@ -3544,6 +3639,7 @@ export function removeQuest(project: Project, questId: string): void {
       (effect) => !(effect.kind === 'quest' && effect.questId === questId)
     )
   })
+  dropEnterEffects(project, (effect) => effect.kind === 'quest' && effect.questId === questId)
 }
 
 /** Deletes an item. A chest that held it gives nothing, rather than pointing into the void. */
@@ -3552,6 +3648,11 @@ export function removeItem(project: Project, itemId: string): void {
   forEachCharacter(project, (character) => {
     if (character.gives?.itemId === itemId) character.gives = null
   })
+  // A hand that gives or takes a thing that is gone opens on nothing.
+  dropEnterEffects(
+    project,
+    (effect) => (effect.kind === 'give' || effect.kind === 'take') && effect.itemId === itemId
+  )
 }
 
 /** Deletes a coin. A chest that held it gives nothing. */
@@ -3560,6 +3661,10 @@ export function removeCurrency(project: Project, currencyId: string): void {
   forEachCharacter(project, (character) => {
     if (character.gives?.currencyId === currencyId) character.gives = null
   })
+  dropEnterEffects(
+    project,
+    (effect) => effect.kind === 'money' && effect.currencyId === currencyId
+  )
 }
 
 /**
@@ -4386,6 +4491,8 @@ export function removeScene(project: Project, id: string): boolean {
     if (character.battleSceneId === id) character.battleSceneId = null
     if (character.faceSceneId === id) character.faceSceneId = null
   }
+  // A place that played it on arrival keeps the rest of what it writes.
+  dropEnterEffects(project, (effect) => effect.kind === 'scene' && effect.sceneId === id)
   return project.scenes.length !== before
 }
 
@@ -4417,7 +4524,16 @@ export function cloneProject(project: Project): Project {
     title: { ...project.title },
     time: { ...project.time },
     farm: { ...project.farm },
-    journal: { ...project.journal },
+    journal: {
+      ...project.journal,
+      // The book is part of the project and undo must not reach into it: a page
+      // carries its gate and its beats, and both are copied.
+      pages: (project.journal.pages ?? []).map((page) => ({
+        ...page,
+        when: cloneCondition(page.when),
+        lines: page.lines.map((line) => ({ ...line }))
+      }))
+    },
     menu: { ...project.menu },
     music: {
       enabled: project.music.enabled,
@@ -4471,6 +4587,9 @@ export function clonePlace(place: Place): Place {
         }),
     map: { cols: place.map.cols, rows: place.map.rows, ground: [...place.map.ground] },
     characters: place.characters.map((c) => cloneCharacter(c)),
+    // What the place writes on arrival is a list of effects, and an effect
+    // carries a value: copied one by one, or undo would reach into the place.
+    onEnter: (place.onEnter ?? []).map((effect) => ({ ...effect })),
     zones: place.zones.map((zone) => ({ ...zone })),
     portals: place.portals.map((portal) => clonePortal(portal))
   }
@@ -5357,6 +5476,11 @@ export function checkProject(project: Project): Issue[] {
       ])
     ])
   )
+  // A scene an arrival plays is used as much as one a door opens: a place that
+  // writes the story on its doorstep is not a scene nobody can reach.
+  forEachEnterEffect(project, (effect) => {
+    if (effect.kind === 'scene') used.add(effect.sceneId)
+  })
   for (const scene of project.scenes) {
     if (!used.has(scene.id)) {
       issues.push({ level: 'info', key: 'scene-unused', values: { name: scene.name } })
@@ -5591,6 +5715,13 @@ export function checkProject(project: Project): Issue[] {
     if (step.kind === 'effect' && step.effect.kind === 'flag') {
       writtenFlags.add(step.effect.flagId)
     }
+  })
+  // A place writes the story too, on the arrival that opens it: the mute scene
+  // a door used to carry was the same flags, so a chapter that closes on an
+  // arrival must be counted as written and not reported as a promise nobody
+  // keeps. The walk is the one every check reads the arrivals through.
+  forEachEnterEffect(project, (effect) => {
+    if (effect.kind === 'flag') writtenFlags.add(effect.flagId)
   })
   for (const flag of project.flags) {
     if (!readFlags.has(flag.id)) {
@@ -6132,6 +6263,13 @@ function pruneStepEffects(project: Project): void {
     return items.has(effect.itemId)
   }
   for (const scene of project.scenes) pruneStepEffectList(scene.steps, keep)
+  // A place writes the state of the world on arrival with the same list an
+  // answer and a step use, so it is held to the same rule: what names something
+  // the world does not have is dropped, rather than waiting in the file to do
+  // nothing at the worst moment.
+  for (const place of project.places) {
+    place.onEnter = (place.onEnter ?? []).filter(keep)
+  }
 }
 
 function pruneStepEffectList(steps: SceneStep[], keep: (effect: Effect) => boolean): void {
@@ -6959,9 +7097,59 @@ function normalizeFarm(data: unknown): FarmConfig {
   }
 }
 
-function normalizeJournal(data: unknown): JournalConfig {
+function normalizeJournal(data: unknown, ids: GateIds): JournalConfig {
   const raw = (data ?? {}) as Partial<JournalConfig>
-  return { enabled: raw.enabled === true }
+  return {
+    enabled: raw.enabled === true,
+    // The badge is a permission and not a consequence: a journal turned on in a
+    // world that never asked for the star has none, which is what every project
+    // written before the field existed means.
+    badge: raw.badge === true,
+    pages: normalizeJournalPages(raw.pages, ids)
+  }
+}
+
+/**
+ * The pages of the journal, read from a file.
+ *
+ * A page without a title is nobody's page and one without a line says nothing,
+ * so both go. The gate is the same `Condition` every other gate is, which means
+ * a test that names something the world does not have is dropped here like a
+ * test of a door. The beats are a `say` step without the scene around it: who
+ * speaks, and what they say.
+ */
+function normalizeJournalPages(data: unknown, ids: GateIds): JournalPage[] {
+  if (!Array.isArray(data)) return []
+  const pages: JournalPage[] = []
+  const seen = new Set<string>()
+  for (const entry of data) {
+    if (typeof entry !== 'object' || entry === null) continue
+    const raw = entry as Partial<JournalPage>
+    const title = typeof raw.title === 'string' ? raw.title.trim().slice(0, 60) : ''
+    if (!title) continue
+    let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim().slice(0, 40) : ''
+    if (!id || seen.has(id)) id = nextFreeId(seen, 'd')
+    seen.add(id)
+    const lines: { who: string; text: string }[] = []
+    if (Array.isArray(raw.lines)) {
+      for (const one of raw.lines) {
+        if (typeof one !== 'object' || one === null) continue
+        const line = one as { who?: unknown; text?: unknown }
+        const text =
+          typeof line.text === 'string' ? line.text.trim().slice(0, MAX_PAGE_TEXT) : ''
+        if (!text) continue
+        lines.push({
+          who: typeof line.who === 'string' ? line.who.trim().slice(0, 40) : '',
+          text
+        })
+        if (lines.length >= MAX_PAGE_LINES) break
+      }
+    }
+    if (!lines.length) continue
+    pages.push({ id, title, when: normalizeCondition(raw.when, ids), lines })
+    if (pages.length >= MAX_JOURNAL_PAGES) break
+  }
+  return pages
 }
 
 function normalizeMenu(data: unknown): MenuConfig {
@@ -7318,11 +7506,24 @@ export function normalizeProject(data: unknown): Project {
     const look: PlaceLook = source.look === 'noir' ? 'noir' : 'none'
     const weather: Weather = weatherOf(source.weather)
     const groundOverrides = normalizeGroundOverrides(source.groundOverrides, map, gateIds)
+    // What the place writes on arrival. The ids are not read yet — the flags,
+    // the things and the errands come after the places — so the effects are kept
+    // as they were written and `pruneStepEffects` drops the ones that name
+    // something the world does not have, exactly as it does for a scene.
+    const onEnter: Effect[] = []
+    if (Array.isArray(source.onEnter)) {
+      for (const entry of source.onEnter) {
+        const effect = stepEffect(entry)
+        if (effect) onEnter.push(effect)
+        if (onEnter.length >= MAX_ENTER_EFFECTS) break
+      }
+    }
     places.push({
       id,
       name,
       map,
       characters,
+      onEnter,
       zones,
       portals,
       parentId,
@@ -7412,13 +7613,17 @@ export function normalizeProject(data: unknown): Project {
   // every place count: a giver can live in another scene.
   const quests = normalizeQuests(raw.quests, everybody, items, coins, places, chains)
   const flags = normalizeFlags(raw.flags, chains)
-  const conversations = normalizeConversations(raw.conversations, everybody, chains, {
+  // What a gate and an effect may name, once every list of the world exists:
+  // the conversations, the pages of the journal and the arrival of a place all
+  // read the same sets, so a name means the same thing wherever it is said.
+  const known = {
     flags: new Set(flags.map((flag) => flag.id)),
     items: new Set(items.map((item) => item.id)),
     quests: new Set(quests.map((quest) => quest.id)),
     scenes: new Set(scenes.map((scene) => scene.id)),
     currencies: new Set(coins.currencies.map((coin) => coin.id))
-  })
+  }
+  const conversations = normalizeConversations(raw.conversations, everybody, chains, known)
 
   const activePlaceId =
     typeof raw.activePlaceId === 'string' && places.some((place) => place.id === raw.activePlaceId)
@@ -7450,7 +7655,7 @@ export function normalizeProject(data: unknown): Project {
     chains,
     time: normalizeTime(raw.time),
     farm: normalizeFarm(raw.farm),
-    journal: normalizeJournal(raw.journal),
+    journal: normalizeJournal(raw.journal, known),
     menu: normalizeMenu(raw.menu),
     music
   }

@@ -117,6 +117,7 @@ import {
   type WaterRule,
   type SightRule,
   type FarmConfig,
+  type JournalConfig,
   type ItemJob,
   ITEM_JOBS,
   ITEM_JOB_NAMES,
@@ -2250,7 +2251,7 @@ export interface RulesHandlers {
   importLogo(): void
   setTime<K extends keyof TimeConfig>(key: K, value: TimeConfig[K]): void
   setFarm<K extends keyof FarmConfig>(key: K, value: FarmConfig[K]): void
-  setJournal(enabled: boolean): void
+  setJournal<K extends keyof JournalConfig>(key: K, value: JournalConfig[K]): void
   setMenu(style: MenuStyle): void
   setMusic(enabled: boolean): void
   setDefaultSong(id: string | null): void
@@ -3287,10 +3288,28 @@ export function buildRules(project: Project, handlers: RulesHandlers): void {
     ],
     project.journal.enabled ? 'on' : 'off'
   )
-  journal.addEventListener('change', () => handlers.setJournal(journal.value === 'on'))
+  journal.addEventListener('change', () => handlers.setJournal('enabled', journal.value === 'on'))
   panel.append(field(t('The journal'), journal))
   if (project.journal.enabled) {
     panel.append(make('p', 'muted', t('Opened with J. Each errand shows what is still to be done.')))
+    // The badge is the author's permission and not a consequence of the journal
+    // being on: a game that never writes a page should not promise one.
+    const badge = selectOf(
+      [
+        { value: 'on', label: t('Yes: a book with a star when there is news') },
+        { value: 'off', label: t('No badge') }
+      ],
+      project.journal.badge ? 'on' : 'off'
+    )
+    badge.addEventListener('change', () => handlers.setJournal('badge', badge.value === 'on'))
+    panel.append(field(t('The badge'), badge))
+    // The pages of the book are written in the file, not painted here: what the
+    // window can say is how many there are, so a maker opening a world from
+    // somebody else knows the journal is not only a list of errands.
+    const pages = (project.journal.pages ?? []).length
+    if (pages) {
+      panel.append(make('p', 'muted', t('Pages in the book: {n}', { n: pages })))
+    }
   }
 
   // -------------------------------- the farm --------------------------------

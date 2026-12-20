@@ -714,6 +714,7 @@
     <entry key="Next" where="the window of the workshop"></entry>
     <entry key="Nine slots on a grid" where="shared/doc.ts"></entry>
     <entry key="No" where="the window of the workshop"></entry>
+    <entry key="No badge" where="the window of the workshop"></entry>
     <entry key="No battle scene yet. Create one in the Rules window." where="the window of the workshop"></entry>
     <entry key="No battle scene: the fight happens on the map." where="the window of the workshop"></entry>
     <entry key="No chapters yet: the line above makes the first one." where="the window of the workshop"></entry>
@@ -862,6 +863,7 @@
     <entry key="Or start from a shape:" where="the window of the workshop"></entry>
     <entry key="Orange" where="the window of the workshop"></entry>
     <entry key="Organ" where="shared/banks.ts"></entry>
+    <entry key="Pages in the book: {n}" where="the window of the workshop"></entry>
     <entry key="Paint" where="the page of the window"></entry>
     <entry key="Painted a stroke" where="the window of the workshop"></entry>
     <entry key="Pan" where="the window of the workshop"></entry>
@@ -1156,6 +1158,7 @@
     <entry key="That project is not on the list." where="main/index.ts"></entry>
     <entry key="The action key swings at this one, and walking past it costs a heart." where="the window of the workshop"></entry>
     <entry key="The air turns cold. This is the past." where="shared/template-vuvuzela.ts"></entry>
+    <entry key="The badge" where="the window of the workshop"></entry>
     <entry key="The bag" where="the window of the workshop"></entry>
     <entry key="The battle cutscene {name} has no characters in it." where="the window of the workshop"></entry>
     <entry key="The beast {name} of an encounter table is not in the fight data, so it is skipped: write it in combat.gen1.fighters." where="the window of the workshop"></entry>
@@ -1548,6 +1551,7 @@
     <entry key="Yes or no, starts as {value}" where="shared/trame.ts"></entry>
     <entry key="Yes." where="the window of the workshop"></entry>
     <entry key="Yes: a bed ends the day and becomes home" where="the window of the workshop"></entry>
+    <entry key="Yes: a book with a star when there is news" where="the window of the workshop"></entry>
     <entry key="Yes: a page with the quests" where="the window of the workshop"></entry>
     <entry key="Yes: days, seasons and a field" where="the window of the workshop"></entry>
     <entry key="Yes: four seasons, each with its own colours" where="the window of the workshop"></entry>
@@ -1723,7 +1727,9 @@
     <entry key="Energy" where="shared/render.ts"></entry>
     <entry key="Enter: choose · Esc: back" where="shared/render.ts"></entry>
     <entry key="Enter: choose · Up and down: the other rows" where="shared/render.ts"></entry>
+    <entry key="Enter: read" where="shared/render.ts"></entry>
     <entry key="Enter: use · X: drop · I: close" where="shared/render.ts"></entry>
+    <entry key="Esc: back · J: close" where="shared/render.ts"></entry>
     <entry key="Friends" where="shared/render.ts"></entry>
     <entry key="Got away safely!" where="shared/game.ts"></entry>
     <entry key="HP" where="shared/render.ts"></entry>
@@ -1754,6 +1760,7 @@
     <entry key="Nothing to do yet." where="shared/render.ts"></entry>
     <entry key="On the body" where="shared/render.ts"></entry>
     <entry key="On the legs" where="shared/render.ts"></entry>
+    <entry key="Page" where="shared/render.ts"></entry>
     <entry key="Press a key to go on." where="shared/render.ts"></entry>
     <entry key="Press on the mark." where="shared/render.ts"></entry>
     <entry key="Read a save file…" where="shared/render.ts"></entry>

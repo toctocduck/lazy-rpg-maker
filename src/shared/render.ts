@@ -25,6 +25,7 @@ import {
   type EmoteSign,
   type FontStyle,
   type GameMap,
+  type JournalPage,
   type PictureFit,
   type Project,
   inMap,
@@ -51,6 +52,7 @@ import {
   isVisible,
   itemById,
   journalEntries,
+  journalHasNews,
   openChapter,
   menuEntries,
   partyLine,
@@ -1860,15 +1862,79 @@ function drawHeart(
 }
 
 /**
+ * A book with a star: there is something new in the journal.
+ *
+ * The whole drawing is a grid of twelve by twelve pixels, painted as whole
+ * rectangles like the heart and every other asset of the game, so it stays
+ * crisp at any zoom and needs nothing loaded. At twelve pixels a pixel is a
+ * pixel: the book is a rectangle with a spine and two lines of page, and the
+ * star is a four-pointed plus on the corner that cannot be mistaken for a part
+ * of the book. The four inks are the ones the box of the world already uses —
+ * the cover and the pages from `body`, the spine and the edge from `border`,
+ * the lines from `fill` — and the star is the gold of the errands, because the
+ * badge is news and not a piece of the frame.
+ */
+const BOOK_STAR_PIXELS = [
+  '..........s.',
+  '.........sss',
+  '..........s.',
+  '.ooooooooo..',
+  '.oobbbbbbo..',
+  '.oobbbbbbo..',
+  '.oobpppppo..',
+  '.oobbbbbbo..',
+  '.oobbbbbbo..',
+  '.oobpppppo..',
+  '.oobbbbbbo..',
+  '.ooooooooo..'
+]
+
+function drawBookStar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  look: BoxLook
+): void {
+  const scale = size / BOOK_STAR_PIXELS.length
+  const inks: Record<string, string> = {
+    o: look.border,
+    b: look.body,
+    p: look.fill,
+    s: PALETTE.gold
+  }
+  for (let row = 0; row < BOOK_STAR_PIXELS.length; row++) {
+    for (let col = 0; col < BOOK_STAR_PIXELS[row].length; col++) {
+      const cell = BOOK_STAR_PIXELS[row][col]
+      const ink = inks[cell]
+      if (!ink) continue
+      ctx.fillStyle = ink
+      ctx.fillRect(
+        Math.round(x + col * scale),
+        Math.round(y + row * scale),
+        Math.ceil(scale),
+        Math.ceil(scale)
+      )
+    }
+  }
+}
+
+/**
  * The strip the hearts live in: one tile at the top of the window, painted in
  * the colours of the boxes. It is not part of the world, so the world is drawn
  * under it, and the health of the hero never lies over the map.
  */
 export const HUD_BAR = TILE_SIZE
 
-/** How tall the bar is for a world: nothing while the rules hide the hearts. */
+/**
+ * How tall the bar is for a world: nothing while the rules hide the hearts and
+ * nothing would ever light the badge. A bar that appeared with the first unread
+ * page would move the world under the player, so the strip is there as soon as
+ * the badge is a thing this world can show.
+ */
 export function hudBar(project: Project): number {
-  return project.rules.health === 'hearts' ? HUD_BAR : 0
+  if (project.rules.health === 'hearts') return HUD_BAR
+  return project.journal.enabled && project.journal.badge ? HUD_BAR : 0
 }
 
 /**
@@ -1921,21 +1987,41 @@ function drawHudBar(
   ctx.fillRect(0, height - 1, width, 1)
 }
 
+/**
+ * The top strip: the hearts on the left, the badge of the journal on the right.
+ * The two never touch — a heart is `size + gap` wide and the badge keeps six
+ * pixels from the edge — so a world with many hearts never draws one over the
+ * other, and the badge is left out rather than squeezed when the strip is too
+ * narrow for both.
+ */
 function drawHud(
   ctx: CanvasRenderingContext2D,
   project: Project,
   state: GameState,
+  width: number,
   height: number
 ): void {
   if (height <= 0) return
   const look = boxLook(project)
-  const total = project.rules.hearts
   const size = 12
   const gap = 4
   const y = Math.round((height - size) / 2)
-  for (let i = 0; i < total; i++) {
-    drawHeart(ctx, 6 + i * (size + gap), y, size, i < state.hp, look.body)
+  if (project.rules.health === 'hearts') {
+    const total = project.rules.hearts
+    for (let i = 0; i < total; i++) {
+      drawHeart(ctx, 6 + i * (size + gap), y, size, i < state.hp, look.body)
+    }
   }
+  if (!journalHasNews(state, project)) return
+  // The right end of the strip, and never over a heart: the hearts are the left
+  // end and the badge is the right one, as far apart as the frame allows.
+  const badgeX = width - size - 6
+  const heartsEnd =
+    project.rules.health === 'hearts'
+      ? 6 + Math.max(0, project.rules.hearts) * (size + gap) - gap
+      : 0
+  if (badgeX < heartsEnd + 2) return
+  drawBookStar(ctx, badgeX, y, size, look)
 }
 
 /** How a row of the game menu reads. */
@@ -2800,11 +2886,20 @@ function drawJournal(
   if (!state.journalOpen) return
   const look = boxLook(project)
   const rows = journalEntries(state, project)
+  // A page whose gate closed while the book was open takes its row with it: the
+  // cursor is read inside the list that is there now, never past its end.
+  const index = rows.length ? Math.min(state.journalIndex, rows.length - 1) : 0
+  const chosen = rows[index] ?? null
   const pad = 8
-  const x = pad
-  const y = pad
-  const boxWidth = width - pad * 2
-  const boxHeight = height - pad * 2
+  // The box is measured on the free area of the frame and not on the whole
+  // picture: the strip at the top is the bar, and a page of the book read behind
+  // it would be a page read through the hearts. In a world with no bar this is
+  // the same box the journal always had.
+  const free = freeArea(project, width, height, pad)
+  const x = free.x
+  const y = free.y
+  const boxWidth = free.w
+  const boxHeight = free.h
 
   paintPanel(ctx, x, y, boxWidth, boxHeight, look, look.fill)
 
@@ -2821,12 +2916,30 @@ function drawJournal(
   ctx.textAlign = 'center'
   writeText(ctx, t('Journal').toUpperCase(), x + boxWidth / 2, y + 8, boxWidth - 24)
   const titleHeight = lineBox(ctx)
+  ctx.textAlign = 'left'
   if (hour) {
     useText(ctx, project, 10)
     ctx.fillStyle = look.body
     ctx.textAlign = 'right'
     writeText(ctx, hour, x + boxWidth - 10, y + 8 + titleHeight + 2)
     ctx.textAlign = 'left'
+  }
+
+  // A page of the book is read on a screen of its own: the list gives way to
+  // the text, the way a dialogue does.
+  if (chosen?.kind === 'page' && state.journalPage >= 0) {
+    drawJournalPage(
+      ctx,
+      project,
+      state,
+      chosen.page,
+      look,
+      x,
+      y + 30 + (hour ? titleHeight + 4 : 0),
+      boxWidth,
+      y + boxHeight
+    )
+    return
   }
 
   // The chapter the story has got to, when the world has chapters: a line under
@@ -2858,14 +2971,14 @@ function drawJournal(
   } else {
     let first = 0
     if (rows.length > visible) {
-      first = Math.min(Math.max(0, state.journalIndex - Math.floor(visible / 2)), rows.length - visible)
+      first = Math.min(Math.max(0, index - Math.floor(visible / 2)), rows.length - visible)
     }
     const last = Math.min(rows.length, first + visible)
-    for (let index = first; index < last; index += 1) {
-      const quest = rows[index]
-      const rowY = top + (index - first) * rowHeight
-      const chosen = index === state.journalIndex
-      if (chosen) {
+    for (let at = first; at < last; at += 1) {
+      const entry = rows[at]
+      const rowY = top + (at - first) * rowHeight
+      const lit = at === index
+      if (lit) {
         ctx.globalAlpha = 0.18
         ctx.fillStyle = look.speaker
         ctx.fillRect(x + 6, rowY - 3, boxWidth - 12, rowHeight - 4)
@@ -2879,20 +2992,30 @@ function drawJournal(
         ctx.fill()
       }
       useText(ctx, project, 10)
-      ctx.fillStyle = chosen ? look.speaker : look.body
-      writeText(ctx, fitText(ctx, quest.name, boxWidth - 90), x + 20, rowY)
+      ctx.fillStyle = lit ? look.speaker : look.body
+      writeText(ctx, fitText(ctx, entry.title, boxWidth - 90), x + 20, rowY)
       useText(ctx, project, 9)
       ctx.fillStyle = look.body
-      ctx.globalAlpha = chosen ? 1 : 0.75
+      ctx.globalAlpha = lit ? 1 : 0.75
       ctx.textAlign = 'right'
-      writeText(ctx, t(JOURNAL_STATE_NAMES[state.quests[quest.id] ?? 'offered']), x + boxWidth - 10, rowY + 1)
+      // An errand says how far it has got; a page of the book says what it is,
+      // because the row at its right has no state to tell.
+      const mark =
+        entry.kind === 'quest'
+          ? t(JOURNAL_STATE_NAMES[state.quests[entry.quest.id] ?? 'offered'])
+          : t('Page')
+      writeText(ctx, mark, x + boxWidth - 10, rowY + 1)
       ctx.textAlign = 'left'
       ctx.globalAlpha = 1
-      // What kind of errand it is, under the name: a little reminder of what the
-      // giver asked for.
+      // Under the name: what kind of errand it is, or the first beat of the page,
+      // which is the one line that says whether it is worth opening.
       useText(ctx, project, 9)
       ctx.globalAlpha = 0.7
-      writeText(ctx, t(QUEST_KINDS[quest.kind].name), x + 20, rowY + 12)
+      const under =
+        entry.kind === 'quest'
+          ? t(QUEST_KINDS[entry.quest.kind].name)
+          : fitText(ctx, entry.page.lines[0]?.text ?? '', boxWidth - 40)
+      writeText(ctx, under, x + 20, rowY + 12)
       ctx.globalAlpha = 1
     }
   }
@@ -2900,7 +3023,98 @@ function drawJournal(
   useText(ctx, project, 9)
   ctx.fillStyle = look.speaker
   ctx.globalAlpha = 0.8
-  writeText(ctx, t('J: close'), x + 10, y + boxHeight - lineBox(ctx) - 7)
+  const footY = y + boxHeight - lineBox(ctx) - 7
+  writeText(ctx, t('J: close'), x + 10, footY)
+  ctx.globalAlpha = 1
+  if (chosen?.kind === 'page') {
+    ctx.globalAlpha = 0.8
+    ctx.textAlign = 'right'
+    writeText(ctx, t('Enter: read'), x + boxWidth - 10, footY)
+    ctx.textAlign = 'left'
+    ctx.globalAlpha = 1
+  }
+}
+
+/**
+ * One page of the book, on the box of the journal: the title of the page, then
+ * its beats — who speaks, and what is said, wrapped the way a dialogue wraps —
+ * as many as fit the room, the rest on the next page.
+ *
+ * The ceiling is the one every box of words has had since 0.139.0: the text
+ * starts under the bar of the frame and stops above the footer, measured in
+ * `lineBox` steps, and `paginate` decides where the page ends. A passage of a
+ * book is longer than a screen and shorter than the box allows only by chance;
+ * no line of it is ever drawn through the hearts, off the bottom, or thrown away.
+ */
+function drawJournalPage(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  state: GameState,
+  page: JournalPage,
+  look: BoxLook,
+  x: number,
+  top: number,
+  boxWidth: number,
+  boxBottom: number
+): void {
+  ctx.textBaseline = 'top'
+  ctx.textAlign = 'left'
+  useText(ctx, project, 11)
+  ctx.fillStyle = look.speaker
+  const titleHeight = lineBox(ctx)
+  writeText(ctx, fitText(ctx, page.title, boxWidth - 24), x + 12, top)
+
+  // The room of the beats: from under the title to above the two lines of the
+  // reader, measured with the face of the body so a page is always whole rows.
+  useText(ctx, project, 10)
+  const lineHeight = lineBox(ctx) + 3
+  const bodyTop = top + titleHeight + 6
+  useText(ctx, project, 9)
+  const footHeight = lineBox(ctx) + 7
+  const bodyBottom = boxBottom - footHeight - 2
+  const room = Math.max(1, Math.floor((bodyBottom - bodyTop) / lineHeight))
+
+  // One row per spoken line, one per wrapped line of text, and a breath between
+  // two beats: the rows are what `paginate` counts, so a page can never end in
+  // the middle of a name.
+  useText(ctx, project, 10)
+  const shown: { who: string; text: string }[] = []
+  for (const line of page.lines) {
+    if (line.who) shown.push({ who: line.who, text: '' })
+    for (const text of wrapLines(ctx, line.text, boxWidth - 24)) {
+      shown.push({ who: '', text })
+    }
+    shown.push({ who: '', text: '' })
+  }
+  shown.pop()
+  const paged = paginate(shown.map((row) => row.text), room, state.journalPage)
+  // The page number is the one the screen really shows: a count that shrank
+  // under the player's finger must not leave an empty box.
+  state.journalPage = paged.page
+  const first = paged.page * paged.room
+  const pageRows = shown.slice(first, first + paged.room)
+  for (let at = 0; at < pageRows.length; at += 1) {
+    const row = pageRows[at]
+    const rowY = bodyTop + at * lineHeight
+    if (row.who) {
+      useText(ctx, project, 9)
+      ctx.fillStyle = look.speaker
+      writeText(ctx, fitText(ctx, row.who, boxWidth - 24), x + 12, rowY + 1)
+      continue
+    }
+    useText(ctx, project, 10)
+    ctx.fillStyle = look.body
+    writeText(ctx, row.text, x + 12, rowY, boxWidth - 24)
+  }
+
+  useText(ctx, project, 9)
+  ctx.fillStyle = look.speaker
+  ctx.globalAlpha = 0.8
+  const footY = boxBottom - lineBox(ctx) - 7
+  writeText(ctx, t('Esc: back · J: close'), x + 10, footY)
+  ctx.textAlign = 'right'
+  writeText(ctx, `${paged.page + 1}/${paged.pages}`, x + boxWidth - 10, footY)
+  ctx.textAlign = 'left'
   ctx.globalAlpha = 1
 }
 
@@ -3472,7 +3686,7 @@ export function drawScene(
   }
   drawDialogue(ctx, project, state, worldWidth, worldHeight, options.now)
   drawAsk(ctx, project, state, worldWidth, worldHeight)
-  drawHud(ctx, project, state, bar)
+  drawHud(ctx, project, state, worldWidth, bar)
   // The name of the area belongs to the world: the bag, the journal and the menu
   // are screens over it, and a card floating on top of them would be a pane of
   // glass in a window.

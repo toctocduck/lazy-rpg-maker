@@ -856,6 +856,16 @@ an area that is joined to another one can wait for the story as well. A path tha
 refuses does not move the hero off the border, so nobody is stranded on the wrong
 side of a scene.
 
+**A place that writes on arrival.** The state of the world — a flag set, an errand
+opened, a thing given or taken — used to need a scene with no words in it, played
+by the door of arrival. A place can now carry an `onEnter` list of effects in the
+file, and the game applies it the moment the hero arrives: once per entry, with a
+fade and without one, and also when a new game begins in that place. A door stays
+a door — it carries nothing, and the writing belongs to the place it opens onto.
+The window does not paint this list: it is written in the file, and
+*STORY-FORMAT.md* says how. It is the same `Effect` an answer offers, and the
+checks count a flag written there as written.
+
 The ship nests the way the S.S. Anne did: the gangway opens onto a **deck**, the
 deck is a scene, and the cabins are doors inside that scene. The wizard builds the
 deck when there is none — a 10 × 8 scene with a stone floor, a wall around it, a
@@ -1363,6 +1373,24 @@ The **journal** is off by default. When it is on, **J** opens a page over the ga
 the errands taken on and waiting to be closed come first, then the ones behind,
 each with its state in one word. What has not been offered yet is not the player's
 business. It is a list of what you promised, with no compass and no markers.
+
+After the errands come the **pages of the book**, if the world has any: a page is
+there when its gate holds, and the list keeps the order the file writes. **Enter**
+opens the page under the cursor; the arrows — or Enter — turn its text a page at a
+time, **Esc** goes back to the list and **J** closes the journal. A passage longer
+than the box is read a page at a time and never runs behind the strip at the top
+or past the footer: it has the same ceiling, and the same pagination, as a long
+dialogue. Where the file writes a page is in *STORY-FORMAT.md*; the window shows
+how many pages a world carries, under *Rules → Time*.
+
+The **badge** is a second permission, off by default: when it is on and the
+journal has an entry nobody has read, a small **book with a gold star** appears at
+the right end of the strip at the top, never over the hearts. Opening the journal
+marks what it shows as read, so the star goes away and does not come back for an
+entry already read; a page whose gate opens later brings it back. It is never the
+way the story is delivered — the text is in the journal, the badge only says that
+there is something to read. A world with the badge on has the strip even when its
+rules show no hearts, so the world does not move when the star comes and goes.
 
 When the story has chapters, the page also says which chapter is open — *Chapter 2:
 The old key* — under the title. A chapter is open when the ones before it have

@@ -60,6 +60,7 @@ import {
   type Pocket,
   type Quest,
   type QuestState,
+  type JournalPage,
   type Choice,
   type Condition,
   type Conversation,
@@ -499,9 +500,21 @@ export interface GameState {
    * bed they last slept in, or null when they never slept anywhere.
    */
   home: { placeId: string; x: number; y: number } | null
-  /** The journal screen: whether it is open, and which errand is lit. */
+  /** The journal screen: whether it is open, and which entry is lit. */
   journalOpen: boolean
   journalIndex: number
+  /**
+   * Which text page of the entry being read, from zero, or -1 while the list of
+   * entries is showing. A page of the book is longer than the box and is read a
+   * page at a time, exactly as a long line of dialogue is.
+   */
+  journalPage: number
+  /**
+   * The ids of the journal entries the player has already opened the book on:
+   * the badge in the top bar is drawn while an entry is not in this list, and a
+   * name that is here never comes back. It travels in the save.
+   */
+  journalRead: string[]
   /**
    * The people the hero has met, by id, in the order they were met. The album is
    * read from this list, so a card keeps the place it took and a save keeps the
@@ -718,6 +731,10 @@ export function createState(
     home: null,
     journalOpen: false,
     journalIndex: 0,
+    journalPage: -1,
+    // A book nobody has opened yet has nothing read in it, and the badge is the
+    // one place that says so.
+    journalRead: [],
     // A world that is made is not a world that has begun: the album is empty
     // until the hero is in it, and the first card is the first person met.
     met: [],
@@ -1411,7 +1428,7 @@ export function openPause(state: GameState, _project?: Project): boolean {
   if (state.menu || state.dialogue || state.cutscene || state.transition) return false
   state.pause = { index: 0 }
   state.bagOpen = false
-  state.journalOpen = false
+  closeJournal(state)
   state.dossierOpen = false
   state.hero.steps = Math.round(state.hero.steps)
   return true
@@ -1907,27 +1924,62 @@ export function clockText(minutes: number): string {
   return (hour < 10 ? '0' : '') + hour + ':' + (minute < 10 ? '0' : '') + minute
 }
 
+/**
+ * One row of the journal: an errand the player has taken on, or a page of the
+ * book whose gate holds. Both have an id and a title, which is all the screen
+ * and the badge need; what tells them apart is the `kind`.
+ */
+export type JournalEntry =
+  | { kind: 'quest'; id: string; title: string; quest: Quest }
+  | { kind: 'page'; id: string; title: string; page: JournalPage }
+
+/**
+ * The most ids the journal remembers as read. It is a list and not a counter:
+ * a page already opened never comes back as news. The ceiling is above any book
+ * a world of this size could hold, and a save from elsewhere is cut to it.
+ */
+export const MAX_JOURNAL_READ = 1000
+
 export function openJournal(state: GameState, project: Project): boolean {
   if (!project.journal.enabled) return false
   if (state.bagOpen || state.dialogue || state.menu) return false
   if (state.dossierOpen) return false
   if (state.cutscene || state.transition) return false
   state.journalOpen = true
-  state.journalIndex = 0
+  state.journalPage = -1
+  const entries = journalEntries(state, project)
+  // The cursor starts on the first entry nobody has read, which is where the
+  // badge was pointing: a book of a hundred and sixty-one pages opens on the
+  // one that is new, not on the first one ever written. A book read through
+  // opens at the top, as it always did.
+  const firstUnread = entries.findIndex((entry) => !state.journalRead.includes(entry.id))
+  state.journalIndex = firstUnread > 0 ? firstUnread : 0
+  // Opening the book is reading it: every entry the page is showing is marked,
+  // so the badge goes away now and never comes back for the same name. What a
+  // gate opens later is new again, which is the whole point of the star.
+  const read = [...state.journalRead]
+  for (const entry of entries) {
+    if (!read.includes(entry.id)) read.push(entry.id)
+    if (read.length >= MAX_JOURNAL_READ) break
+  }
+  state.journalRead = read.slice(-MAX_JOURNAL_READ)
   return true
 }
 
 export function closeJournal(state: GameState): void {
   state.journalOpen = false
   state.journalIndex = 0
+  state.journalPage = -1
 }
 
 /**
  * What the journal has to say: the errands that have been taken on, the ones
- * waiting to be closed first, then the ones that are done. What has not been
- * offered yet is not the player's business.
+ * waiting to be closed first, then the ones that are done, and after them the
+ * pages of the book whose gate holds, in the order the file writes them. What
+ * has not been offered yet is not the player's business, and neither is a page
+ * whose moment has not come.
  */
-export function journalEntries(state: GameState, project: Project): Quest[] {
+export function journalEntries(state: GameState, project: Project): JournalEntry[] {
   const taken: Quest[] = []
   const ready: Quest[] = []
   const done: Quest[] = []
@@ -1937,26 +1989,101 @@ export function journalEntries(state: GameState, project: Project): Quest[] {
     else if (now === 'ready') ready.push(quest)
     else if (now === 'done') done.push(quest)
   }
-  return [...ready, ...taken, ...done]
+  const entries: JournalEntry[] = [...ready, ...taken, ...done].map((quest) => ({
+    kind: 'quest' as const,
+    id: quest.id,
+    title: quest.name,
+    quest
+  }))
+  for (const page of project.journal.pages ?? []) {
+    if (!checkCondition(state, page.when)) continue
+    entries.push({ kind: 'page', id: page.id, title: page.title, page })
+  }
+  return entries
 }
 
-/** One key while the journal is open: it moves, and it closes, and that is all. */
+/** The entries the player has not opened the journal on: the badge shows for these. */
+export function unreadJournal(state: GameState, project: Project): JournalEntry[] {
+  return journalEntries(state, project).filter((one) => !state.journalRead.includes(one.id))
+}
+
+/**
+ * Whether the bar of the game draws the book and its star: the journal has to be
+ * on, the author has to have asked for the badge, and something on the page has
+ * to be unread.
+ */
+export function journalHasNews(state: GameState, project: Project): boolean {
+  if (!project.journal.enabled || !project.journal.badge) return false
+  return unreadJournal(state, project).length > 0
+}
+
+/**
+ * One key while the journal is open.
+ *
+ * The list moves and closes as it always did, and the action key opens the page
+ * under the cursor instead of closing when that row is a page of the book. While
+ * a page is being read the arrows turn its text a page at a time, Escape goes
+ * back to the list, and J closes the journal — the keys of the screen never
+ * change meaning under the player without a line on the screen saying so.
+ */
 export function journalKey(state: GameState, project: Project, code: string): boolean {
   if (!state.journalOpen) return false
   const rows = journalEntries(state, project)
+  // A page whose gate closed while the journal was open takes its row with it:
+  // the cursor is brought back inside the list instead of pointing at nothing.
+  if (rows.length) state.journalIndex = Math.min(state.journalIndex, rows.length - 1)
+  else state.journalIndex = 0
+  const chosen = rows[state.journalIndex] ?? null
+  if (state.journalPage >= 0 && chosen?.kind === 'page') {
+    switch (code) {
+      case 'ArrowUp':
+      case 'KeyW':
+      case 'ArrowLeft':
+      case 'KeyA':
+        state.journalPage = Math.max(0, state.journalPage - 1)
+        return true
+      case 'ArrowDown':
+      case 'KeyS':
+      case 'ArrowRight':
+      case 'KeyD':
+      case 'Enter':
+      case 'Space':
+        state.journalPage += 1
+        return true
+      case 'Escape':
+        // Back to the list, without closing the book.
+        state.journalPage = -1
+        return true
+      case 'KeyJ':
+        closeJournal(state)
+        return true
+      default:
+        return true
+    }
+  }
   switch (code) {
     case 'ArrowUp':
     case 'KeyW':
       if (rows.length) state.journalIndex = (state.journalIndex - 1 + rows.length) % rows.length
+      state.journalPage = -1
       return true
     case 'ArrowDown':
     case 'KeyS':
       if (rows.length) state.journalIndex = (state.journalIndex + 1) % rows.length
+      state.journalPage = -1
+      return true
+    case 'Enter':
+    case 'Space':
+      // A page is something to read; an errand has already said everything it
+      // has to say on the row itself, so the key closes the journal as before.
+      if (chosen?.kind === 'page') {
+        state.journalPage = 0
+        return true
+      }
+      closeJournal(state)
       return true
     case 'KeyJ':
     case 'Escape':
-    case 'Enter':
-    case 'Space':
       closeJournal(state)
       return true
     default:
@@ -2198,6 +2325,7 @@ export function startTrip(state: GameState, project: Project, portal: Portal): v
   const transition = transitionOf(project, portal)
   if (transition === 'none') {
     land(state, project, portal.toCol, portal.toRow, portal.toDirection, portal.placeId)
+    enterPlace(state, project)
     if (portal.sceneId) startScene(state, project, portal.sceneId)
     return
   }
@@ -2273,6 +2401,31 @@ function land(
 }
 
 /**
+ * What a place writes down when the hero arrives: the same `Effect` an answer
+ * and an `effect` step carry, applied in one frame and in the order the place
+ * wrote them.
+ *
+ * It runs at the landing of a trip — with a fade and without one — and when a
+ * new game begins in the place. It is where the state of the world belongs now:
+ * a door no longer has to carry a silent scene that sets flags, and a place
+ * that says who is in the map, which act is over or which milestone is lit says
+ * it here. The effects of an arrival change the story, so on a trip the save
+ * the landing took is written again once they have run: a game closed on the
+ * doorstep comes back to the world it left. A loaded game does not pass through
+ * this: the save already carries what the arrival wrote.
+ */
+function enterPlace(state: GameState, project: Project, write = true): void {
+  const effects = here(project).onEnter ?? []
+  if (!effects.length) return
+  for (const effect of effects) applyEffect(state, project, effect)
+  // A new game has no save of its own yet — the first landing writes one — and
+  // an autosave written while the maker of heroes is still finishing would keep
+  // the world's face instead of the player's. So the arrival of a new game
+  // writes the state and leaves the saving to the road.
+  if (write) saveNow(state)
+}
+
+/**
  * Where a trip really ends. The cell the door names is used as it is when a hero
  * can stand on it; a cell of solid rock is not a floor, so the landing moves to
  * the first free cell beside it, the one in front of the door first.
@@ -2324,6 +2477,10 @@ function advanceTrip(state: GameState, project: Project, dt: number): void {
       if (project.music.enabled && run.song !== undefined) state.song = run.song
     } else {
       land(state, project, run.toCol, run.toRow, run.toDirection, run.placeId)
+      // The place writes the state of the world as the hero touches it, before
+      // the screen comes back: a mute arrival scene did this until now, and a
+      // door had to carry it.
+      enterPlace(state, project)
     }
     run.phase = 'in'
     run.elapsed = 0
@@ -2615,6 +2772,10 @@ export function startWorld(state: GameState, project: Project): void {
   Object.assign(state, createState(project, store, slots))
   // The game begins here, which is the moment the place has a tune.
   state.song = placeSong(project)
+  // A new game arrives in the place it begins in: what that place writes on
+  // arrival is written now, before the introduction speaks. A loaded game does
+  // not pass through here — the save already carries what the arrival wrote.
+  enterPlace(state, project, false)
   const intro = findScene(project, project.title.introSceneId)
   if (intro) startScene(state, project, intro.id)
 }

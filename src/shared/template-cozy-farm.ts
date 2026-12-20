@@ -245,6 +245,7 @@ export function createCozyFarmProject(): Project {
           { id: 'z3', name: t('The pond'), col: 4, row: 17, cols: 11, rows: 4, ink: 2 }
         ],
         portals: [],
+        onEnter: [],
         parentId: null,
         song: null
       },
@@ -255,6 +256,7 @@ export function createCozyFarmProject(): Project {
         characters: [],
         zones: [],
         portals: [],
+        onEnter: [],
         parentId: 'p1',
         song: null
       }
@@ -406,7 +408,7 @@ export function createCozyFarmProject(): Project {
       waterCost: 1,
       harvestCost: 1
     },
-    journal: { ...DEFAULT_JOURNAL, enabled: true },
+    journal: { ...DEFAULT_JOURNAL, enabled: true, pages: [] },
     menu: { ...DEFAULT_MENU },
     music: { enabled: true, songs: [farmSong()], defaultSongId: 'song-farm' },
     quests: [],

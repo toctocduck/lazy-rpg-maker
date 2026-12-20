@@ -367,6 +367,93 @@ This is the step that lets a cutscene advance the story: before it existed a sce
 could show everything and change nothing, and a flag could only be written by
 answering a question.
 
+### The pages of the journal
+
+A journal is not only a list of errands. `journal.pages` is the book the player
+carries: each page is a title, the gate that says when it is there, and the beats
+that are read, in order.
+
+```json
+{
+  "journal": {
+    "enabled": true,
+    "badge": true,
+    "pages": [
+      {
+        "id": "diario-sc-c1",
+        "title": "Grisbino e i suoi amici",
+        "when": {
+          "mode": "all",
+          "tests": [{ "kind": "flag", "flagId": "trama.atto1", "op": "is", "value": true }]
+        },
+        "lines": [
+          { "who": "Grisbino", "text": "Io so prendere i topi meglio di chiunque, ma la notte sogno le note basse." },
+          { "who": "Alex", "text": "Io ci metto la chitarra elettrica e i pedalini magici." }
+        ]
+      }
+    ]
+  }
+}
+```
+
+- **`when` is the gate of the whole app.** A page is there only while its
+  condition holds, exactly as a prop appears, a door opens and a line of the
+  album is unlocked. An empty gate means from the first minute, and a test that
+  names a flag, an errand or a thing the file does not have is dropped when the
+  file is read, like a test of a door.
+- **`lines` is a `say` step without the scene around it**: `who` speaks, `text`
+  is what they say. The journal draws the title and then the beats in order; a
+  passage longer than the box is read a page at a time with the same `freeArea`
+  and `paginate` a long dialogue uses, so nothing goes behind the bar and
+  nothing is cut.
+- **A page is read by id.** `journalRead` in the save remembers the entries the
+  player has opened the journal on, and the badge in the top bar is drawn while
+  one of them is not in that list. Opening the journal marks every entry it
+  shows as read, so the star goes away and never comes back for the same page;
+  a page whose gate opens later is new again.
+- **The badge is a permission.** `journal.badge` is off unless it is written:
+  a world that never writes a page is a world that should not promise one. When
+  it is on, a small book with a gold star sits at the right end of the strip at
+  the top, never over the hearts; the strip is there even in a world whose rules
+  show no hearts, so the world does not move when the star comes and goes.
+
+The editor's *Rules → Time* shows how many pages a world carries and lets the
+author turn the badge on; the pages themselves are written in the file, because
+they are the book and a book is not painted.
+
+### A place writes on arrival
+
+A scene step is not the only way to write the state of the world. `onEnter` on a
+place is a list of effects the world applies when the hero arrives, with no
+scene, no line and nothing for a door to carry:
+
+```json
+{
+  "id": "p2",
+  "name": "The harbour",
+  "onEnter": [
+    { "kind": "flag", "flagId": "trama.atto2", "op": "set", "value": true },
+    { "kind": "flag", "flagId": "musk.nome", "op": "set", "value": true }
+  ]
+}
+```
+
+It is the same `Effect` an answer and an `effect` step carry — the six kinds are
+all of it — and it runs once per entry, at the landing of the trip, with a fade
+and without one: after `land` and before the arrival scene a portal may name. A
+new game that begins in the place enters it too, and writes the same list before
+the introduction speaks; a loaded game does not, because the save already
+carries what the arrival wrote. The effects change the story, so the save the
+landing wrote is written again once they have run. A place that has to say who
+is in the map, which act is closed or which milestone is lit says it here; the
+doors of the file go back to carrying nothing at all.
+
+As with a scene step, an effect that names a flag, a thing, an errand, a coin or
+a scene the file does not have is dropped when the file is read; deleting a flag
+takes it out of the arrival too; and the checks count a flag written here as
+written. A new place starts with an empty list, and a file written before the
+field existed opens with every place writing nothing on arrival.
+
 ## Areas with a name
 
 A zone is a named rectangle of a scene: the road, the wood, the square. It carries
@@ -430,7 +517,8 @@ water rule cannot both hold.
   "placeId": "p1",
   "hero": { "x": 6.5, "y": 8.75, "direction": "down" },
   "flags": { "f1": true, "f2": 3, "f3": "Ada" },
-  "usedChoices": ["c1"]
+  "usedChoices": ["c1"],
+  "journalRead": ["diario-sc-c1"]
 }
 ```
 
@@ -444,6 +532,11 @@ what the save remembers — and only when the type still matches. A flag of a ve
 that no longer exists is forgotten, and a flag added in a later version starts
 where the world says it starts. `usedChoices` is capped at five hundred entries,
 which is more answers than a game of this size has.
+
+`journalRead` is the memory of the journal: the ids of the entries the player
+has opened it on, capped at a thousand. A save written before the journal had a
+memory has no field, and reads as a book nobody has opened — the badge appears
+once, honestly, the next time there is something new.
 
 A world with the farm on writes five more fields, all optional, because a game
 without a farm never fills them:
@@ -504,10 +597,12 @@ Two questions are asked of that graph:
 | `portal-orphan-gate` | a door waits for a flag, an errand or a thing the file does not have, so it never opens |
 
 A gate is a gate wherever it is written, so every check reads the gates of the
-conversations, the characters, the portals and the chains through the one walk
-`forEachGate` makes, rather than through a list written a second time. A flag
-written by a scene step counts as written, because a cutscene that writes a flag is
-the answer to "who writes this?".
+conversations, the characters, the portals, the pages of the journal and the
+chains through the one walk `forEachGate` makes, rather than through a list
+written a second time. A flag written by a scene step counts as written, because
+a cutscene that writes a flag is the answer to "who writes this?" — and so does a
+flag written by the `onEnter` of a place, which is the same promise made on
+arrival.
 
 None of them stops the game. A flag written for a chapter not built yet is a
 promise, not a mistake, and the checks are there to be read, not obeyed.

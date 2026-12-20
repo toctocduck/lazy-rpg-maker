@@ -2084,9 +2084,10 @@ describe('old projects and new fields', () => {
     expect(here(project).characters[1].direction).toBe('down')
     // A world written before openings existed opens with nothing before it.
     expect(project.title).toEqual({ menu: false, introSceneId: null, logoPictureId: null })
-    // And one written before the clock keeps no hours, and shows no journal.
+    // And one written before the clock keeps no hours, and shows no journal:
+    // the book is empty and the badge was never asked for.
     expect(project.time).toEqual({ mode: 'off', startHour: 9, daySeconds: 600, tint: true })
-    expect(project.journal).toEqual({ enabled: false })
+    expect(project.journal).toEqual({ enabled: false, pages: [], badge: false })
     expect(project.menu).toEqual({ style: 'sidebar' })
   })
 

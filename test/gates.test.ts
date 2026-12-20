@@ -120,6 +120,7 @@ function world(portal: Partial<Portal> = {}): Project {
     map: { ...ground, cols: 10, rows: 10 },
     characters: [],
     portals: [],
+    onEnter: [],
     zones: [],
     parentId: null,
     song: null,

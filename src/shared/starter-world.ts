@@ -244,6 +244,7 @@ export function createStarterProject(): Project {
           { id: 'z2', name: t('The pond'), col: 4, row: 17, cols: 11, rows: 5, ink: 0 }
         ],
         portals: [],
+        onEnter: [],
         parentId: null,
         song: null
       },
@@ -254,6 +255,7 @@ export function createStarterProject(): Project {
         characters: [],
         zones: [],
         portals: [],
+        onEnter: [],
         parentId: 'p1',
         song: null
       }
@@ -303,7 +305,7 @@ export function createStarterProject(): Project {
     // The starter village shows both: a journal to open, and a sun that sets.
     time: { mode: 'off', startHour: 9, daySeconds: 600, tint: true },
     farm: { ...DEFAULT_FARM },
-    journal: { enabled: true },
+    journal: { ...DEFAULT_JOURNAL, enabled: true, pages: [] },
     menu: { ...DEFAULT_MENU },
     // No music: the example is a place to look at and to hear nothing in. A song
     // written here would play from the first step of a new game, and a demo that
@@ -593,7 +595,7 @@ export function createEmptyProject(): Project {
     title: { ...DEFAULT_TITLE },
     time: { ...DEFAULT_TIME },
     farm: { ...DEFAULT_FARM },
-    journal: { ...DEFAULT_JOURNAL },
+    journal: { ...DEFAULT_JOURNAL, pages: [] },
     menu: { ...DEFAULT_MENU },
     music: { ...DEFAULT_MUSIC, songs: [] },
     flags: [],

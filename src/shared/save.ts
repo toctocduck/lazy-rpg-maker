@@ -21,6 +21,7 @@ import {
 import { normalizeDoll, type Doll } from './doll'
 import type { FlagValue } from './doc'
 import {
+  MAX_JOURNAL_READ,
   MAX_PARTY,
   rebuildLine,
   startingFlags,
@@ -79,6 +80,13 @@ export interface SaveData {
   bondDay?: Record<string, number>
   /** How far each errand had got. */
   quests: Record<string, QuestState>
+  /**
+   * The journal entries that have been read: the errands and the pages of the
+   * book the player has already opened the journal on. Absent in a save written
+   * before the journal had a memory, which is a book where nothing is read —
+   * and the badge appears once, honestly, the next time there is something new.
+   */
+  journalRead?: string[]
   /** The hour of the world, in minutes since midnight. */
   minutes: number
   /** Which day of the world it is: the first morning is day one. */
@@ -398,6 +406,17 @@ export function readSave(data: unknown): SaveData | null {
     }
   }
 
+  // What the journal has already been opened on: a list of ids, and a name that
+  // is not a name is dropped. The ceiling is the one the game keeps, so a save
+  // written elsewhere can never fill the book with more than it holds.
+  const journalRead: string[] = []
+  if (Array.isArray(raw.journalRead)) {
+    for (const id of raw.journalRead) {
+      if (typeof id === 'string' && id && !journalRead.includes(id)) journalRead.push(id)
+      if (journalRead.length >= MAX_JOURNAL_READ) break
+    }
+  }
+
   const counted = (source: unknown): Record<string, number> => {
     const seen: Record<string, number> = {}
     if (!source || typeof source !== 'object') return seen
@@ -489,6 +508,7 @@ export function readSave(data: unknown): SaveData | null {
     bonds,
     bondDay,
     quests,
+    journalRead,
     minutes: wholeNumber(raw.minutes, 0, 1439) ?? 0,
     day: wholeNumber(raw.day, 1, 999999) ?? 1,
     energy: wholeNumber(raw.energy, 0, MAX_ENERGY) ?? 0,
@@ -533,6 +553,7 @@ export function captureSave(state: GameState): SaveData {
     bonds: { ...state.bonds },
     bondDay: { ...state.bondDay },
     quests: { ...state.quests },
+    journalRead: [...state.journalRead],
     minutes: state.minutes,
     day: state.day,
     energy: state.energy,
@@ -704,6 +725,10 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
     if (kept) quests[quest.id] = kept
   }
   state.quests = quests
+  // The book comes back read where it was read: a save with no list is a book
+  // nobody has opened, which is exactly what a save from before the journal had
+  // a memory means.
+  state.journalRead = [...(data.journalRead ?? [])].slice(-MAX_JOURNAL_READ)
 
   // The flags come back to the values they were born with, and only then take
   // what the save remembers: a flag of a version that no longer exists is gone,
@@ -770,6 +795,7 @@ export function applySave(state: GameState, project: Project, data: SaveData | n
   state.bagIndex = 0
   state.journalOpen = false
   state.journalIndex = 0
+  state.journalPage = -1
   state.screen.fadeAlpha = 0
   state.screen.shakeX = 0
   state.screen.shakeY = 0

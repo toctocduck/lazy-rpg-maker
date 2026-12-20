@@ -31,8 +31,10 @@
     <entry key="Language">Lingua</entry>
     <entry key="More">Altro</entry>
     <entry key="New project">Nuovo progetto</entry>
+    <entry key="No badge">Senza badge</entry>
     <entry key="No problems found.">Nessun problema trovato.</entry>
     <entry key="Open project…">Apri progetto…</entry>
+    <entry key="Pages in the book: {n}">Pagine nel libro: {n}</entry>
     <entry key="Play">Gioca</entry>
     <entry key="Preferences">Preferenze</entry>
     <entry key="Quests">Missioni</entry>
@@ -41,6 +43,7 @@
     <entry key="Rules">Regole</entry>
     <entry key="Save">Salva</entry>
     <entry key="Scene">Scena</entry>
+    <entry key="The badge">Il badge</entry>
     <entry key="The phrases are written in English, and a language that says nothing shows them as they are.">Le frasi sono scritte in inglese: una lingua che non dice nulla le mostra così come sono.</entry>
     <entry key="Theme">Tema</entry>
     <entry key="These belong to the editor, not to the game you are making.">Queste appartengono all’editor, non al gioco che stai facendo.</entry>
@@ -61,6 +64,7 @@
     <entry key="The beast {name} of an encounter table is not in the fight data, so it is skipped: write it in combat.gen1.fighters.">La bestia {name} di una tabella di incontri non è nei dati della lotta, quindi viene saltata: scrivila in combat.gen1.fighters.</entry>
     <entry key="The slots are read in order: the same beast in two slots comes out twice as often.">Le caselle si leggono in ordine: la stessa bestia in due caselle esce il doppio delle volte.</entry>
     <entry key="Wild encounters">Incontri selvatici</entry>
+    <entry key="Yes: a book with a star when there is news">Sì: un libro con una stellina quando c’è qualcosa di nuovo</entry>
     <entry key="{weight} of 256">{weight} di 256</entry>
     <!-- The names of the grounds, as the palette shows them. -->
     <entry key="Asphalt">Asfalto</entry>
@@ -154,7 +158,9 @@
     <entry key="Energy">Energia</entry>
     <entry key="Enter: choose · Esc: back">Invio: scegli · Esc: indietro</entry>
     <entry key="Enter: choose · Up and down: the other rows">Invio: scegli · Su e giù: le altre righe</entry>
+    <entry key="Enter: read">Invio: leggi</entry>
     <entry key="Enter: use · X: drop · I: close">Invio: usa · X: getta · I: chiudi</entry>
+    <entry key="Esc: back · J: close">Esc: indietro · J: chiudi</entry>
     <entry key="Friends">Amici</entry>
     <entry key="Got away safely!">La fuga è riuscita!</entry>
     <entry key="HP">PS</entry>
@@ -185,6 +191,7 @@
     <entry key="Nothing to do yet.">Ancora niente da fare.</entry>
     <entry key="On the body">Sul corpo</entry>
     <entry key="On the legs">Sulle gambe</entry>
+    <entry key="Page">Pagina</entry>
     <entry key="Press a key to go on.">Premi un tasto per continuare.</entry>
     <entry key="Press on the mark.">Premi sul segno.</entry>
     <entry key="Read a save file…">Lettura di un salvataggio…</entry>
