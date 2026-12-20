@@ -632,6 +632,12 @@ const WALL_HUNG: CharacterKind[] = ['window']
  * sheet when the card has one and the sheet is loaded, its doll when it has one,
  * and the drawing of its kind otherwise. The overworld and the battle both draw
  * from this frame, so a body is the same picture everywhere it stands.
+ *
+ * The order is the one lookOf hands a card over in — the sheet first, then the
+ * hero the player made, then the doll of the card, then the drawing of its kind —
+ * so the two can never disagree about who is being drawn: what the sheet says is
+ * read before anything else, and a card that names one is drawn from it here and
+ * in the battle alike.
  */
 export interface SpriteFrame {
   image: CanvasImageSource
@@ -946,14 +952,25 @@ function heroOpacity(state: GameState): number {
 /**
  * The card a body is drawn from.
  *
- * The hero the player made wins over the drawing and the sheet of the world:
- * they asked to be that person. A scene that made the player somebody else wins
- * over both — the face of the maker's hero is not the face of the body a chapter
- * put them in — so the recipe is worn by the hero's own card and by nothing else.
+ * One order, and it is the same one spriteFrameOf draws in, because the map and
+ * the battle ask the same question of the same helper: the sheet of the card,
+ * then the hero the player made, then the doll of the card, then the drawing of
+ * its kind. A card that names a sheet therefore keeps it — a cat whose card has
+ * a hand-drawn sheet is a cat in the field and in the battle, and no recipe of
+ * the maker's is put over that face. The recipe of the maker is worn only by a
+ * card that has nothing drawn of its own.
+ *
+ * A scene that made the player somebody else wins over both — the face of the
+ * maker's hero is not the face of the body a chapter put them in — so the recipe
+ * is worn by the hero's own card and by nothing else.
  */
 export function lookOf(character: Character, state: GameState, isHero: boolean): Character {
   if (!isHero || !state.heroDoll) return character
   if (character.kind !== 'hero') return character
+  // A sheet is the first place a body is drawn from, so a card that names one is
+  // handed over exactly as its card says and the recipe of the maker never gets
+  // between the maker and the drawing they imported.
+  if (character.sheetId) return character
   return { ...character, doll: state.heroDoll, sheetId: null }
 }
 

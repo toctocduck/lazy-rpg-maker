@@ -28,7 +28,7 @@ import {
   type Fight
 } from '../src/shared/fight'
 import { advance, createState, startScene, type GameState } from '../src/shared/game'
-import { drawScene } from '../src/shared/render'
+import { drawScene, lookOf } from '../src/shared/render'
 import { sheetImage } from '../src/shared/sheets'
 
 // ------------------------------ the recording canvas ------------------------------
@@ -342,6 +342,47 @@ describe('the battle draws the body the player is walking as', () => {
     expect([call.sx, call.sy, call.sw, call.sh]).toEqual([box.x, box.y, box.w, box.h])
   })
 
+  it('keeps the sheet of a body play-as put in place, on the map and in the battle', () => {
+    const project = world(
+      [
+        { id: 'hero', kind: 'hero', x: 2, y: 2, direction: 'down', lines: [] },
+        { id: 'nonna', kind: 'farmer', name: 'Nonna', x: 5, y: 4, direction: 'left', lines: [] },
+        { id: 'foe', kind: 'mage', x: 6, y: 4, direction: 'left', lines: [] }
+      ],
+      [{ kind: 'play-as', characterId: 'nonna' }]
+    )
+    const { sheet, image } = loadSheet(project, 'nonna-sheet-shared', 'Nonna')
+    const nonna = card(project, 'nonna')
+    nonna.sheetId = sheet.id
+    nonna.doll = { ...DEFAULT_DOLL, hair: 'bun' }
+    const state = play(createState(project), project)
+    expect(state.heroId).toBe('nonna')
+    state.heroDoll = { ...DEFAULT_DOLL, hair: 'long' }
+    state.clock = 0
+
+    // The card the body came with is handed over exactly as it is: no face of
+    // the maker's is put on somebody a chapter handed the player.
+    expect(lookOf(nonna, state, true)).toBe(nonna)
+
+    // The map draws that body from its sheet, in the row of the way it looks...
+    const onMap = draw(project, state).filter((call) => call.clip > 0 && call.image === image)
+    expect(onMap.length).toBe(1)
+    const box = frameBox(shapeFor(sheet.kind), directionRow('left'), 0)
+    expect([onMap[0].sx, onMap[0].sy, onMap[0].sw, onMap[0].sh]).toEqual([
+      box.x,
+      box.y,
+      box.w,
+      box.h
+    ])
+
+    // ...and the battle draws the same body from the same sheet.
+    state.fight = aFight('foe', 'mage')
+    const call = spriteAt(draw(project, state), heroSpot())
+    expect(call.image).toBe(image)
+    expect(call.image).not.toBe(dollFrame(nonna.doll, 'right', 0))
+    expect(call.image).not.toBe(characterImage('hero', 'right', 0))
+  })
+
   it('wears the maker doll only when the body really is the maker hero', () => {
     const project = world([
       { id: 'hero', kind: 'hero', x: 2, y: 2, direction: 'down', lines: [] },
@@ -357,24 +398,52 @@ describe('the battle draws the body the player is walking as', () => {
     expect(call.image).toBe(dollFrame(made, 'right', 0))
   })
 
-  it('lets the maker doll win over the sheet of the hero card, as the map does', () => {
+  it('fights in the sheet of its own card even when the maker made a hero', () => {
     const project = world([
       { id: 'hero', kind: 'hero', x: 2, y: 2, direction: 'down', lines: [] },
       { id: 'foe', kind: 'mage', x: 5, y: 2, direction: 'left', lines: [] }
     ])
-    const { sheet, image } = loadSheet(project, 'hero-sheet', 'Hero sheet')
-    card(project, 'hero').sheetId = sheet.id
+    // The card of the cat: a hero, a sheet of his own, and a recipe behind it.
+    const { sheet, image } = loadSheet(project, 'grisbino-sheet', 'Grisbino')
+    const hero = card(project, 'hero')
+    hero.sheetId = sheet.id
+    hero.doll = { ...DEFAULT_DOLL, hair: 'bun' }
+    // And the player made a hero of their own, which used to cover all of it.
     const made: Doll = { ...DEFAULT_DOLL, hair: 'long' }
     const state = createState(project)
     state.heroDoll = made
     state.fight = aFight('foe', 'mage')
     state.clock = 0
 
-    // lookOf gives the maker's recipe to the hero's own card and to nothing
-    // else, sheet included: the battle obeys the same rule as the overworld.
+    // The sheet of the card is the first thing a body is drawn from: the battle
+    // shows the cat, not the generic human the recipe makes of him.
+    const call = spriteAt(draw(project, state), heroSpot())
+    expect(call.image).toBe(image)
+    const box = frameBox(shapeFor(sheet.kind), directionRow('right'), 0)
+    expect([call.sx, call.sy, call.sw, call.sh]).toEqual([box.x, box.y, box.w, box.h])
+    expect(call.image).not.toBe(dollFrame(made, 'right', 0))
+    expect(call.image).not.toBe(dollFrame(hero.doll, 'right', 0))
+    expect(call.image).not.toBe(characterImage('hero', 'right', 0))
+  })
+
+  it('wears the maker doll over the doll of a hero card that has no sheet', () => {
+    const project = world([
+      { id: 'hero', kind: 'hero', x: 2, y: 2, direction: 'down', lines: [] },
+      { id: 'foe', kind: 'mage', x: 5, y: 2, direction: 'left', lines: [] }
+    ])
+    // A card with a recipe of its own and no drawing imported: the maker's hero
+    // comes second, before the doll of the card, exactly as the order says.
+    const heroDoll: Doll = { ...DEFAULT_DOLL, hair: 'bun', top: 'coat' }
+    card(project, 'hero').doll = heroDoll
+    const made: Doll = { ...DEFAULT_DOLL, hair: 'long' }
+    const state = createState(project)
+    state.heroDoll = made
+    state.fight = aFight('foe', 'mage')
+    state.clock = 0
+
     const call = spriteAt(draw(project, state), heroSpot())
     expect(call.image).toBe(dollFrame(made, 'right', 0))
-    expect(call.image).not.toBe(image)
+    expect(call.image).not.toBe(dollFrame(heroDoll, 'right', 0))
   })
 
   it('keeps the hit-stop jolt on the sprite of the card', () => {
