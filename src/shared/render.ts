@@ -121,7 +121,7 @@ import {
 import { directionRow, frameBox, shapeFor } from './assets'
 import { CURSOR_MIDDLE, CURSOR_ZONE, cursorAt, fightChoices, type Fight } from './fight'
 import { pictureImage, sheetImage } from './sheets'
-import { finishPixels, noirPixels } from './look'
+import { finishPixels, marsPixels, noirPixels } from './look'
 import { PALETTE } from './palette'
 import {
   drawPixelText,
@@ -3612,6 +3612,8 @@ export function drawScene(
   // La luce e il tempo della scena: due cose che si vedono sopra il disegno.
   const place = here(project)
   const noir = (place.look ?? 'none') === 'noir'
+  // Marte è rosso: la tinta si dà alla mappa, e solo a lei.
+  const mars = (place.look ?? 'none') === 'mars'
   // Quello che cade dal cielo: due disegni diversi, e la pioggia non è la neve
   // con un altro colore.
   const weather = place.weather ?? 'none'
@@ -3619,7 +3621,7 @@ export function drawScene(
   const worldHeight = options.rows * TILE_SIZE
   // Il bianco e nero è un filtro sui pixel, quindi la scena passa per la stessa
   // cartolina della finitura: disegnata alle sue misure, poi convertita.
-  const small = finish === 'none' && !noir ? null : finishCanvas(worldWidth, worldHeight)
+  const small = finish === 'none' && !noir && !mars ? null : finishCanvas(worldWidth, worldHeight)
   const smallInk = small?.getContext('2d') ?? null
   // A finish is a post card: the whole frame is drawn at the world's size, and
   // only then is it put through the inks and stretched to the window.
@@ -3690,6 +3692,13 @@ export function drawScene(
   // The name of the area belongs to the world: the bag, the journal and the menu
   // are screens over it, and a card floating on top of them would be a pane of
   // glass in a window.
+  // La tinta di Marte si dà qui: il mondo è disegnato, le caselle no. La barra
+  // dei cuori sta sopra la prima riga e resta com'è.
+  if (mars) {
+    const frame = ctx.getImageData(0, 0, worldWidth, worldHeight)
+    marsPixels(frame.data, worldWidth, worldHeight, bar)
+    ctx.putImageData(frame, 0, 0)
+  }
   drawZoneCard(ctx, project, state, worldWidth, bar)
   drawBag(ctx, project, state, worldWidth, worldHeight)
   drawJournal(ctx, project, state, worldWidth, worldHeight)
@@ -3707,7 +3716,7 @@ export function drawScene(
   // than the frame is covered too.
   drawOverlay(ctx, project, state, worldWidth, worldHeight)
 
-  if (smallInk && (finished || noir)) {
+  if (smallInk && (finished || noir || mars)) {
     const frame = smallInk.getImageData(0, 0, worldWidth, worldHeight)
     if (finished) finishPixels(frame.data, worldWidth, worldHeight, finish)
     // Una scena può avere tutte e due: una finitura a pochi inchi, in grigio.

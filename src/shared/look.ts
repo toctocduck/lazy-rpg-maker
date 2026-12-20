@@ -270,6 +270,48 @@ export function finishPixels(
  */
 export const NOIR_CONTRAST = 1.18
 
+/**
+ * Il rosso di Marte, in place: la stessa idea del noir, ma al posto del grigio
+ * c'è una rampa di rossi — il cielo di polvere, la sabbia bruciata, la pietra
+ * che resta chiara. Si tinge **solo la mappa**: la barra dei cuori e le caselle
+ * si disegnano dopo, e restano i loro colori, perché un mondo rosso non deve
+ * rendere illeggibile un cuore.
+ *
+ * `fromRow` è la prima riga da tingere: la striscia in alto è dell'interfaccia.
+ */
+export const MARS_RAMP: Array<[number, number, number]> = [
+  [22, 7, 5],
+  [74, 20, 11],
+  [140, 48, 22],
+  [196, 96, 48],
+  [232, 158, 108],
+  [248, 208, 166]
+]
+
+export function marsPixels(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  fromRow = 0
+): void {
+  const last = MARS_RAMP.length - 1
+  for (let y = fromRow; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const at = (y * width + x) * 4
+      const luma = (0.299 * data[at] + 0.587 * data[at + 1] + 0.114 * data[at + 2]) / 255
+      const spot = Math.max(0, Math.min(1, luma)) * last
+      const low = Math.floor(spot)
+      const high = Math.min(last, low + 1)
+      const mix = spot - low
+      const a = MARS_RAMP[low]
+      const b = MARS_RAMP[high]
+      data[at] = a[0] + (b[0] - a[0]) * mix
+      data[at + 1] = a[1] + (b[1] - a[1]) * mix
+      data[at + 2] = a[2] + (b[2] - a[2]) * mix
+    }
+  }
+}
+
 export function noirPixels(data: Uint8ClampedArray, width: number, height: number): void {
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {

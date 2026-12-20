@@ -455,13 +455,14 @@ export function buildWorld(project: Project, handlers: WorldHandlers): void {
   const look = selectOf(
     [
       { value: 'none', label: t('As it is painted') },
-      { value: 'noir', label: t('Black and white, like a noir') }
+      { value: 'noir', label: t('Black and white, like a noir') },
+      { value: 'mars', label: t('Red, like Mars') }
     ],
     place.look ?? 'none'
   )
   look.dataset.field = 'Look of the scene'
   look.addEventListener('change', () =>
-    handlers.setPlaceLook(place.id, look.value === 'noir' ? 'noir' : 'none')
+    handlers.setPlaceLook(place.id, look.value === 'noir' ? 'noir' : look.value === 'mars' ? 'mars' : 'none')
   )
   const weather = selectOf(
     WEATHERS.map((one) => ({ value: one, label: weatherLabel(one) })),

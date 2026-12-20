@@ -2941,13 +2941,13 @@ export interface Scene {
  * people and its own doors, and it is edited on its own. A world with one place
  * is the smallest game there is; a world with twenty is a country.
  */
-/** Come una scena si vede: com'è dipinta, o nel grigio di un noir. */
-export type PlaceLook = 'none' | 'noir'
+/** Come una scena si vede: com'è dipinta, nel grigio di un noir, o nel rosso di Marte. */
+export type PlaceLook = 'none' | 'noir' | 'mars'
 
 /** Che cosa cade su una scena mentre l'eroe la attraversa. */
 export type Weather = 'none' | 'rain' | 'snow'
 
-export const PLACE_LOOKS: PlaceLook[] = ['none', 'noir']
+export const PLACE_LOOKS: PlaceLook[] = ['none', 'noir', 'mars']
 /**
  * The weather a scene can have, in the order the list of settings offers it.
  * One table, so a new sky arrives in the window and in the file at the same
@@ -7503,7 +7503,7 @@ export function normalizeProject(data: unknown): Project {
       typeof source.song === 'string' && (source.song === '' || songIds.has(source.song))
         ? source.song
         : null
-    const look: PlaceLook = source.look === 'noir' ? 'noir' : 'none'
+    const look: PlaceLook = source.look === 'noir' ? 'noir' : source.look === 'mars' ? 'mars' : 'none'
     const weather: Weather = weatherOf(source.weather)
     const groundOverrides = normalizeGroundOverrides(source.groundOverrides, map, gateIds)
     // What the place writes on arrival. The ids are not read yet — the flags,
