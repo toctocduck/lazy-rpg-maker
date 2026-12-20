@@ -931,6 +931,362 @@ function drawFence(ctx: Ctx): void {
   }
 }
 
+// The signature grounds of a scenario: the fire a hell is made of, the aftermath of
+// it, the winter places, the crystal of a wizard's castle, the board of a cyber
+// world, the pale of a dream, the flooded field of a river and the floor of an
+// infernal room. They are appended after every ground that came before, so the
+// number written into an old map still means what it meant.
+
+/**
+ * A lake of fire. The melt is the base and the cooled crust floats on it as plates
+ * of their own size, at a place of their own in every cell: the melt runs on from
+ * cell to cell, so the lake is one lake, and a plate is an island in it. A plate
+ * that kept to the same spot in every cell would read as a lattice. The bright of
+ * the melt moves a pixel with the frame: a field of it that stood still would be a
+ * red floor with a pattern on it.
+ */
+function drawLava(ctx: Ctx, seed: number, frame = 0): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.lava)
+  const random = seeded(seed)
+  const plates = 2 + Math.floor(random() * 2)
+  for (let i = 0; i < plates; i++) {
+    // Three pixels in from the edge at least, so a plate never leans on the edge of
+    // its cell and never draws a seam with the cell beside it.
+    const radius = 1 + Math.floor(random() * 2)
+    const x = 3 + Math.floor(random() * (ART_TILE - 6))
+    const y = 3 + Math.floor(random() * (ART_TILE - 6))
+    disc(ctx, x, y, radius, P.lavaDark)
+  }
+  // The hot of the melt, at three places of its own in every cell, each a pixel
+  // further along with the frame: a fixed place would draw a dotted line every
+  // sixteen pixels, which is the grid of the map in another dress. Every dash stays
+  // short and inside the cell, so no line runs out of it either.
+  for (let i = 0; i < 3; i++) {
+    const width = 2 + Math.floor(random() * 2)
+    const x = 1 + Math.floor(random() * (ART_TILE - width - 2)) + frame
+    const y = 1 + Math.floor(random() * (ART_TILE - 2))
+    rect(ctx, x, y, width, 1, P.lavaLit)
+  }
+  for (let i = 0; i < 3; i++) {
+    px(ctx, 1 + Math.floor(random() * 14), 1 + Math.floor(random() * 14), P.lavaDark)
+  }
+}
+
+/**
+ * A field of cinders: the warm charcoal of a fire that has gone out, with the
+ * sparks still in it. The sparks swap with the frame, so the field glows unevenly
+ * instead of blinking all at once.
+ */
+function drawEmbers(ctx: Ctx, seed: number, frame = 0): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.ember)
+  const random = seeded(seed)
+  // Lumps of cinder: two pixels of ink each, never in a row with the next one.
+  for (let i = 0; i < 3; i++) {
+    rect(ctx, 1 + Math.floor(random() * 12), 1 + Math.floor(random() * 14), 2, 1, P.ink)
+  }
+  // The sparks at a place of their own in every cell, and each pair swapping its two
+  // colours with the frame: a constellation fixed in every cell is a pattern, and a
+  // cinder field has no pattern in it.
+  const sparks = 4 + Math.floor(random() * 2)
+  for (let i = 0; i < sparks; i++) {
+    const x = 1 + Math.floor(random() * 13)
+    const y = 1 + Math.floor(random() * 14)
+    const hot = (i + frame) % 2 === 0
+    px(ctx, x, y, hot ? P.lavaLit : P.lava)
+    px(ctx, x + 1, y, hot ? P.lava : P.lavaLit)
+  }
+}
+
+/**
+ * The ground a fire leaves: charred earth with the cracks of the heat in it and the
+ * dust of the ash that has settled. It is the quiet version of the embers, and the
+ * ground to paint a burnt field with.
+ */
+function drawScorched(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.ember)
+  const random = seeded(seed)
+  // Two cracks, each an elbow of two short runs: a crack that reached the edge of
+  // the cell would draw the grid of the map over the field.
+  for (let i = 0; i < 2; i++) {
+    const x = 2 + Math.floor(random() * 9)
+    const y = 2 + Math.floor(random() * 7)
+    rect(ctx, x, y, 1, 3, P.ink)
+    rect(ctx, x, y + 2, 3, 1, P.ink)
+  }
+  // The ash: a patch of the dark with the pale of it above, and a dusting of the
+  // pale on its own. Five marks, scattered, none of them a line.
+  for (let i = 0; i < 2; i++) {
+    const x = 1 + Math.floor(random() * 12)
+    const y = 1 + Math.floor(random() * 13)
+    rect(ctx, x, y, 2, 1, P.ashDark)
+    px(ctx, x, y - 1, P.ash)
+  }
+  for (let i = 0; i < 3; i++) {
+    px(ctx, 1 + Math.floor(random() * 14), 1 + Math.floor(random() * 14), P.ash)
+  }
+}
+
+/**
+ * Ash: the pale grey that settles on a burnt place, in soft drifts with the light
+ * of the dust on their top edge. It is the one pale grey ground that is not a
+ * pavement: the drifts have no chips and no joints in them.
+ */
+function drawAsh(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.ash)
+  const random = seeded(seed)
+  for (let i = 0; i < 5; i++) {
+    const x = 1 + Math.floor(random() * 11)
+    const y = 2 + Math.floor(random() * 12)
+    const w = 3 + Math.floor(random() * 3)
+    rect(ctx, x, y, w, 1, P.ashDark)
+    px(ctx, x, y - 1, P.ashLit)
+  }
+  for (let i = 0; i < 6; i++) {
+    px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.ashDark)
+  }
+  for (let i = 0; i < 3; i++) {
+    px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.ashLit)
+  }
+}
+
+/**
+ * A frozen lake: the pale blue of the ice over the deeper blue of the water it was.
+ * The dark of the water shows in a patch or two of its own in every cell, so the
+ * sheet is one sheet of ice with the depth under it; the cracks and the glints are
+ * short on purpose, because a fracture that ran from cell to cell would draw the
+ * grid of the map on the ice.
+ */
+function drawIce(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.ice)
+  const random = seeded(seed)
+  // The water that is still visible under the sheet, where it is thin.
+  const deep = 1 + Math.floor(random() * 2)
+  for (let i = 0; i < deep; i++) {
+    const radius = 1 + Math.floor(random() * 2)
+    disc(
+      ctx,
+      3 + Math.floor(random() * (ART_TILE - 6)),
+      3 + Math.floor(random() * (ART_TILE - 6)),
+      radius,
+      P.iceDark
+    )
+  }
+  // A fracture: an elbow of two short runs, and the glint of the light on it.
+  const x = 2 + Math.floor(random() * 8)
+  const y = 2 + Math.floor(random() * 6)
+  rect(ctx, x, y, 4, 1, P.iceDark)
+  rect(ctx, x + 3, y, 1, 3, P.iceDark)
+  rect(ctx, 3, 6, 2, 1, P.iceLit)
+  rect(ctx, 9, 14, 3, 1, P.iceLit)
+  for (let i = 0; i < 2; i++) {
+    px(ctx, 1 + Math.floor(random() * 14), 1 + Math.floor(random() * 14), P.iceLit)
+  }
+}
+
+/**
+ * The field the snow weather falls on: nearly white, with the blue of the shadow
+ * under every drift and a fleck of the ice in it. It takes no season and no sun,
+ * which is what makes it a winter place rather than a pale lawn.
+ */
+function drawSnow(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.snow)
+  const random = seeded(seed)
+  for (let i = 0; i < 5; i++) {
+    const x = 1 + Math.floor(random() * 10)
+    const y = 2 + Math.floor(random() * 12)
+    const w = 3 + Math.floor(random() * 4)
+    rect(ctx, x, y, w, 1, P.snowDark)
+    px(ctx, x + 1, y - 1, P.white)
+  }
+  // A fleck of the sky in the snow, and the sparkle of the light on the crust.
+  for (let i = 0; i < 3; i++) {
+    px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.ice)
+  }
+  for (let i = 0; i < 2; i++) {
+    px(ctx, Math.floor(random() * ART_TILE), Math.floor(random() * ART_TILE), P.white)
+  }
+}
+
+/** A diamond of whole pixels: one facet of a crystal, or one shard of it. */
+function diamondAt(ctx: Ctx, cx: number, cy: number, radius: number, colour: string): void {
+  for (let y = -radius; y <= radius; y++) {
+    const half = radius - Math.abs(y)
+    rect(ctx, cx - half, cy + y, half * 2 + 1, 1, colour)
+  }
+}
+
+/**
+ * The floor of a wizard's castle: a dark bed of rock with the facets of the crystal
+ * set in it, each one lit on its top left and dark on its underside. The facets are
+ * diamonds, not tiles, so a hall of it is a floor of stones and not a chessboard.
+ */
+function drawCrystalFloor(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.crystalDark)
+  const random = seeded(seed)
+  const facets = 2 + Math.floor(random() * 2)
+  for (let i = 0; i < facets; i++) {
+    // The facet is set at a place of its own and kept a pixel clear of the edge of
+    // the cell: a hall of one facet repeated is a mosaic of stamps. Two of them fill
+    // the cell the way a floor of cut stone does, and the third is a shard.
+    const radius = 2 + Math.floor(random() * 2)
+    const x = 2 + radius + Math.floor(random() * (ART_TILE - 2 * radius - 2))
+    const y = 2 + radius + Math.floor(random() * (ART_TILE - 2 * radius - 2))
+    diamondAt(ctx, x, y, radius, P.crystal)
+    // The light of a facet is on the row above its point, two pixels in from the
+    // left: the same side the sun is on in every other drawing of the program.
+    px(ctx, x - radius + 1, y - 1, P.crystalLit)
+    if (radius > 1) px(ctx, x - radius + 2, y, P.crystalLit)
+  }
+  for (let i = 0; i < 3; i++) {
+    px(ctx, 1 + Math.floor(random() * 14), 1 + Math.floor(random() * 14), P.crystalLit)
+  }
+}
+
+/**
+ * The board of a machine: a dark green-black with the traces of it in the neon and
+ * the pads at their ends. A trace is an elbow that stays inside its cell — a bus
+ * that ran across the cell edge would draw the grid of the map over the board —
+ * and it is turned a different way from cell to cell, so a floor of it reads as a
+ * circuit and not as a woven mat.
+ */
+function drawCircuitFloor(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.circuit)
+  const random = seeded(seed)
+  const across = random() > 0.5
+  const x = 2 + Math.floor(random() * 5)
+  const y = 2 + Math.floor(random() * 5)
+  const len = 4 + Math.floor(random() * 4)
+  const farX = across ? x + len : x
+  const farY = across ? y : y + len
+  // The trace, then its other leg, and a pad at each end of it.
+  rect(ctx, x, y, across ? len : 1, across ? 1 : len, P.circuitLit)
+  rect(ctx, farX, farY, across ? 1 : len, across ? len : 1, P.circuitLit)
+  disc(ctx, x, y, 1, P.circuitGlow)
+  px(ctx, x, y, P.circuitLit)
+  disc(ctx, farX, farY, 1, P.circuitGlow)
+  px(ctx, farX, farY, P.circuitLit)
+  // Two solder points of the same trace, so the cell is not one clean elbow.
+  px(ctx, 1 + Math.floor(random() * 14), 1 + Math.floor(random() * 14), P.circuitLit)
+}
+
+/**
+ * The floor of a dream: a lavender so pale it is almost paper, with a swirl of its
+ * shadow in it and one sparkle of gold. It is the lightest ground in the palette
+ * and the only one that looks like it might not hold your weight.
+ */
+function drawCloudFloor(ctx: Ctx, seed: number, frame = 0): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.cloud)
+  const random = seeded(seed)
+  // A swirl: five pixels that rise and fall again, a pixel at a time.
+  const x = 2 + Math.floor(random() * 6)
+  const y = 3 + Math.floor(random() * 8)
+  const rise = [0, -1, -1, 0, 1]
+  rise.forEach((dy, i) => px(ctx, x + i, y + dy, P.cloudDark))
+  px(ctx, x + 6, y + 1, P.cloudDark)
+  // The light on the top of the cloud, and the sparkle that says it is a dream.
+  const shift = frame
+  rect(ctx, 3 + shift, 13, 3, 1, P.white)
+  rect(ctx, 10 - shift, 1, 2, 1, P.white)
+  px(ctx, 9 + Math.floor(random() * 5), 6 + Math.floor(random() * 6), P.gold)
+}
+
+/**
+ * The flooded field of a river: an olive ground with the pools of the mud in it, a
+ * blade or two of the scum on top and one sheen where the water stands. The pools
+ * are round and at a place of their own in every cell, which is how a flooded field
+ * is: one wet field with the water standing in it here and not there.
+ */
+function drawMarsh(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.marsh)
+  const random = seeded(seed)
+  const pools = 2 + Math.floor(random() * 2)
+  for (let i = 0; i < pools; i++) {
+    const radius = 1 + Math.floor(random() * 2)
+    disc(
+      ctx,
+      3 + Math.floor(random() * (ART_TILE - 6)),
+      3 + Math.floor(random() * (ART_TILE - 6)),
+      radius,
+      P.marshDark
+    )
+  }
+  // The reeds of the field: two or three pixels of the pale, standing, never a run.
+  for (let i = 0; i < 4; i++) {
+    const x = 1 + Math.floor(random() * 14)
+    const y = 2 + Math.floor(random() * 11)
+    rect(ctx, x, y, 1, 2 + (i % 2), P.marshLit)
+  }
+  // One sheen of standing water, and the fleck of the light on it.
+  const x = 2 + Math.floor(random() * 10)
+  const y = 2 + Math.floor(random() * 11)
+  rect(ctx, x, y, 3, 1, P.waterLit)
+  px(ctx, x + 3, y, P.marshDark)
+}
+
+/**
+ * A bed of reeds along the water: the stems in the two greens of the season, with
+ * the head of the seed in the brown of the wood. The water is the base, because a
+ * ground is one picture and cannot borrow the water beneath it, and the bed blocks
+ * the way like the hedge does.
+ */
+function drawReeds(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.water)
+  const random = seeded(seed)
+  // Four or five stems of different heights, at a place of their own in every cell:
+  // a bed of reeds is what grew there, not a row and a copy of the row.
+  const stems = 4 + Math.floor(random() * 2)
+  for (let i = 0; i < stems; i++) {
+    const x = 1 + Math.floor(random() * 13)
+    const top = 1 + Math.floor(random() * 4)
+    // Five to twelve pixels of stem, and never past the bottom of the cell: a reed
+    // that ended outside it would be a reed the cell next door grew.
+    const height = 5 + Math.floor(random() * Math.min(8, 11 - top))
+    const lean = random() > 0.7 ? 1 : 0
+    rect(ctx, x, top, 1, height, P.leafDark)
+    rect(ctx, x + lean, top + 2, 1, height - 3, P.leaf)
+    if (height > 9) rect(ctx, x + lean, top + 1, 2, 1, P.woodDark)
+  }
+  // A shadow of the bed on the water, under the stems: two short marks, because a
+  // line along the bottom would be the edge of the cell.
+  rect(ctx, 1 + Math.floor(random() * 8), 14, 3, 1, P.leafDark)
+  rect(ctx, 2 + Math.floor(random() * 9), 15, 4, 1, P.leafDark)
+}
+
+/**
+ * The floor of an infernal room: flesh, warm and greasy, marbled with the pale of
+ * the fat and creased where the dark runs through it. It is a floor and not a
+ * wound, so the marbling is drawn the way marble is drawn — three lengths of the
+ * pale, each with a turn in it, none of them reaching the edge of the cell.
+ */
+function drawFlesh(ctx: Ctx, seed: number): void {
+  rect(ctx, 0, 0, ART_TILE, ART_TILE, P.flesh)
+  const random = seeded(seed)
+  // The marbling, one length to a band of the cell: three marks that all landed in
+  // the top half would leave the bottom of the floor a slab of plain pink.
+  const bands: Array<[number, number]> = [
+    [2, 4],
+    [7, 9],
+    [11, 13]
+  ]
+  for (const [top, bottom] of bands) {
+    const x = 1 + Math.floor(random() * 6)
+    const y = top + Math.floor(random() * (bottom - top))
+    const w = 4 + Math.floor(random() * 3)
+    rect(ctx, x, y, w, 1, P.cream)
+    px(ctx, x + w, y + 1, P.cream)
+  }
+  // The creases: the dark of the flesh, in short runs that follow the marbling.
+  for (let i = 0; i < 3; i++) {
+    const x = 2 + Math.floor(random() * 10)
+    const y = 1 + Math.floor(random() * 13)
+    rect(ctx, x, y, 2 + Math.floor(random() * 2), 1, P.fleshDark)
+  }
+  // The grease: the light on the top of it, at two places.
+  for (let i = 0; i < 2; i++) {
+    px(ctx, 2 + Math.floor(random() * 12), 2 + Math.floor(random() * 12), P.fleshLit)
+  }
+}
+
 /**
  * The drawing of every ground. The index is the position in TILES, and the list is
  * exported so a test can prove that no ground is left without a drawing: `tileImage`
@@ -980,7 +1336,22 @@ export const TILE_DRAWINGS: Array<(ctx: Ctx, seed: number, frame?: number) => vo
   drawCobbles,
   drawGravel,
   drawHedge,
-  drawFence
+  drawFence,
+  // The signature grounds of a scenario, in the order TILES holds them: the fire of
+  // the inferno, its aftermath, the winter, the castle, the machine, the dream, the
+  // river and the infernal room.
+  drawLava,
+  drawEmbers,
+  drawScorched,
+  drawAsh,
+  drawIce,
+  drawSnow,
+  drawCrystalFloor,
+  drawCircuitFloor,
+  drawCloudFloor,
+  drawMarsh,
+  drawReeds,
+  drawFlesh
 ]
 
 // ------------------------------- The seasons ---------------------------------

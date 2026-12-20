@@ -116,7 +116,7 @@ function field(index, x, top) {
   })
 }
 
-band('The sixteen new grounds, at eight times their size', 'gold frame = new')
+band('The ' + NEW.length + ' new grounds, at eight times their size', 'gold frame = new')
 {
   const perRow = 8
   const side = ART_TILE * SCALE
@@ -140,12 +140,17 @@ band('The grounds already in the palette, to judge the new ones against')
 
 band('A field of four by four cells, each with the variant its place is given', 'does it tile?')
 {
+  // Five to a row: a floor is shown four cells by four, so a row of them is wide
+  // enough, and the band grows downward when a palette grows.
+  const perRow = 5
   const side = ART_TILE * FIELD_SCALE * CELLS
   const floors = NEW.filter(({ tile }) => !tile.solid)
   floors.forEach(({ index }, i) => {
-    field(index, PAD + i * (side + GAP), at())
+    const col = i % perRow
+    if (col === 0 && i > 0) y += side + LABEL + GAP
+    field(index, PAD + col * (side + GAP), at())
   })
-  y += side + LABEL + GAP
+  if (floors.length) y += side + LABEL + GAP
 }
 
 band('A room and a yard, painted with the new grounds', 'the way a map reads')

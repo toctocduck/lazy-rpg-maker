@@ -175,6 +175,7 @@
     <entry key="Arrows, WASD or a controller" where="the page of the window"></entry>
     <entry key="As it is painted" where="the window of the workshop"></entry>
     <entry key="As you like." where="the window of the workshop"></entry>
+    <entry key="Ash" where="shared/doc.ts"></entry>
     <entry key="Ask an AI for help" where="the window of the workshop"></entry>
     <entry key="Asked by {name}" where="shared/trame.ts"></entry>
     <entry key="Asphalt" where="shared/doc.ts"></entry>
@@ -269,6 +270,7 @@
     <entry key="Choose up to {max}: the drum track plus melody tracks." where="the window of the workshop"></entry>
     <entry key="Chorus" where="the window of the workshop"></entry>
     <entry key="Chrome" where="the window of the workshop"></entry>
+    <entry key="Circuit floor" where="shared/doc.ts"></entry>
     <entry key="Clap" where="shared/music.ts"></entry>
     <entry key="Claude" where="shared/ai.ts"></entry>
     <entry key="Clean, as drawn" where="shared/look.ts"></entry>
@@ -287,6 +289,7 @@
     <entry key="Close this window and drag it on the map to put it anywhere else. It is already in the scene." where="the window of the workshop"></entry>
     <entry key="Closed hat" where="shared/music.ts"></entry>
     <entry key="Closing circle" where="the window of the workshop"></entry>
+    <entry key="Cloud floor" where="shared/doc.ts"></entry>
     <entry key="Cobbles" where="shared/doc.ts"></entry>
     <entry key="Coin" where="shared/template-combat-beasts.ts"></entry>
     <entry key="Coin {n}" where="the window of the workshop"></entry>
@@ -335,6 +338,7 @@
     <entry key="Create “{name}”" where="the window of the workshop"></entry>
     <entry key="Crop" where="shared/doc.ts"></entry>
     <entry key="Crush" where="the window of the workshop"></entry>
+    <entry key="Crystal floor" where="shared/doc.ts"></entry>
     <entry key="Cutscene {n}" where="the window of the workshop"></entry>
     <entry key="Cutscenes" where="the window of the workshop"></entry>
     <entry key="Dark" where="the window of the workshop"></entry>
@@ -390,6 +394,7 @@
     <entry key="Electron" where="the window of the workshop"></entry>
     <entry key="Elevator" where="shared/doc.ts"></entry>
     <entry key="Ember" where="shared/fight.ts"></entry>
+    <entry key="Embers" where="shared/doc.ts"></entry>
     <entry key="Emerald: pockets and counts" where="the window of the workshop"></entry>
     <entry key="Emptied a block" where="the window of the workshop"></entry>
     <entry key="Emptied the world" where="the window of the workshop"></entry>
@@ -451,6 +456,7 @@
     <entry key="Fit the picture" where="the window of the workshop"></entry>
     <entry key="Fix it" where="the window of the workshop"></entry>
     <entry key="Flag {n}" where="the window of the workshop"></entry>
+    <entry key="Flesh floor" where="shared/doc.ts"></entry>
     <entry key="Flowers" where="shared/doc.ts"></entry>
     <entry key="Flute" where="shared/banks.ts"></entry>
     <entry key="Fold the group" where="the window of the workshop"></entry>
@@ -552,6 +558,7 @@
     <entry key="I will catch them all." where="shared/template-combat-beasts.ts"></entry>
     <entry key="I will come back every day." where="shared/template-cozy-farm.ts"></entry>
     <entry key="I will walk both ages." where="shared/template-vuvuzela.ts"></entry>
+    <entry key="Ice" where="shared/doc.ts"></entry>
     <entry key="Icon" where="the window of the workshop"></entry>
     <entry key="Import" where="the window of the workshop"></entry>
     <entry key="Import MIDI" where="the window of the workshop"></entry>
@@ -602,6 +609,7 @@
     <entry key="Language" where="the window of the workshop"></entry>
     <entry key="Large" where="the window of the workshop"></entry>
     <entry key="Last used" where="the window of the workshop"></entry>
+    <entry key="Lava" where="shared/doc.ts"></entry>
     <entry key="Lawn and leaves follow the season. Water, rocks, buildings and people keep their colours." where="the window of the workshop"></entry>
     <entry key="Lazy RPG Maker" where="the page of the window"></entry>
     <entry key="Lazy RPG Maker project" where="main/index.ts"></entry>
@@ -650,6 +658,7 @@
     <entry key="Mark a zone of the map (Z)" where="the page of the window"></entry>
     <entry key="Mark an area on the map first: the area is the pen this one walks in." where="the window of the workshop"></entry>
     <entry key="Marked a zone" where="the window of the workshop"></entry>
+    <entry key="Marsh" where="shared/doc.ts"></entry>
     <entry key="Medium" where="the window of the workshop"></entry>
     <entry key="Melody" where="shared/music.ts"></entry>
     <entry key="Menu" where="the page of the window"></entry>
@@ -935,6 +944,7 @@
     <entry key="Redo {what} (Ctrl+Shift+Z)" where="the window of the workshop"></entry>
     <entry key="Redone." where="the window of the workshop"></entry>
     <entry key="Redone: {what}" where="the window of the workshop"></entry>
+    <entry key="Reeds" where="shared/doc.ts"></entry>
     <entry key="Remove" where="the window of the workshop"></entry>
     <entry key="Remove from the world" where="the window of the workshop"></entry>
     <entry key="Remove the pattern" where="the window of the workshop"></entry>
@@ -993,6 +1003,7 @@
     <entry key="Scene on arrival" where="the window of the workshop"></entry>
     <entry key="Scene {n}" where="the window of the workshop"></entry>
     <entry key="Scooter" where="shared/doc.ts"></entry>
+    <entry key="Scorched ground" where="shared/doc.ts"></entry>
     <entry key="Search a phrase" where="the window of the workshop"></entry>
     <entry key="Search a scene by name or code…" where="the window of the workshop"></entry>
     <entry key="Seconds" where="the window of the workshop"></entry>
@@ -1039,6 +1050,7 @@
     <entry key="Small" where="the window of the workshop"></entry>
     <entry key="Snare" where="shared/music.ts"></entry>
     <entry key="Snow" where="the window of the workshop"></entry>
+    <entry key="Snow field" where="shared/doc.ts"></entry>
     <entry key="So you really did it." where="shared/template-combat-beasts.ts"></entry>
     <entry key="Soil" where="shared/doc.ts"></entry>
     <entry key="Solarized light" where="shared/prefs.ts"></entry>

@@ -214,6 +214,11 @@ export function tileMask(value: number): Uint8Array {
     // The grounds of a yard that stop the way.
     case 'Hedge':
     case 'Fence':
+    // A lake of fire fills the cell, and so does a bed of reeds: what crosses the
+    // first is a bridge, and what crosses the second is a boat or a hero who has
+    // found another way round.
+    case 'Lava':
+    case 'Reeds':
       // These fill the cell: nothing to be clever about.
       fillAll(mask)
       break

@@ -127,12 +127,31 @@ const NEW: Array<[string, number, boolean]> = [
   ['Fence', 41, true]
 ]
 
+// The signature grounds of a scenario, appended after the yard: the fire of the
+// inferno and its aftermath, the winter, the castle, the machine, the dream, the
+// river and the infernal room. They have a test file of their own; what matters
+// here is that they are after the yard and that they moved nothing.
+const APPENDED: Array<[string, number]> = [
+  ['Lava', 42],
+  ['Embers', 43],
+  ['Scorched ground', 44],
+  ['Ash', 45],
+  ['Ice', 46],
+  ['Snow field', 47],
+  ['Crystal floor', 48],
+  ['Circuit floor', 49],
+  ['Cloud floor', 50],
+  ['Marsh', 51],
+  ['Reeds', 52],
+  ['Flesh floor', 53]
+]
+
 /** The floors: the walkable grounds a map is painted over in areas. */
 const FLOORS = ['Wood floor', 'Tile floor', 'Carpet', 'Cobbles', 'Gravel']
 
 describe('the grounds of a house and of a yard', () => {
   it('are sixteen, after every ground that came before them', () => {
-    expect(TILES.length).toBe(BEFORE.length + NEW.length)
+    expect(TILES.length).toBe(BEFORE.length + NEW.length + APPENDED.length)
     for (const [name, index, solid] of NEW) {
       expect(indexOf(name), name).toBe(index)
       expect(TILES[index].solid, name).toBe(solid)

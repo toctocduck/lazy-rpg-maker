@@ -10,13 +10,17 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  CHARACTERS,
   ENCOUNTER_TERRAINS,
+  FOE_KINDS,
   GEN1_SLOT_WEIGHTS,
+  KIND_CATEGORY,
   TILE_INDEX,
   checkProject,
   encounterTableFor,
   gen1Table,
   here,
+  isPerson,
   levelOfSlot,
   normalizeProject,
   setTile,
@@ -24,11 +28,12 @@ import {
   slotOfTable,
   terrainOfTile,
   type Character,
+  type CharacterKind,
   type EncounterTable,
   type Project
 } from '../src/shared/doc'
 import { createState, maybeEncounter, maybeSightFight, talk } from '../src/shared/game'
-import { xorshift32, seedOf } from '../src/shared/fight'
+import { xorshift32, seedOf, type FighterData } from '../src/shared/fight'
 import { applySave, captureSave, readSave } from '../src/shared/save'
 import { createProjectOfSize } from '../src/shared/starter-world'
 
@@ -626,5 +631,109 @@ describe('a trainer, which is a character and not a table', () => {
     state.hero.y = 6
     state.hero.direction = 'up'
     expect(talk(state, project)).toBe(false)
+  })
+})
+
+// A table names a beast by the id of a fighter, and the battle draws a frame of the
+// palette: the body comes from the slot. A game of fifty-four beasts using twenty-eight
+// drawings must show the dog as a dog and the raviolo as a raviolo, and the only thing
+// that may fall back on the green slime is a fighter the palette never drew at all.
+describe('the body a beast of a table is drawn as', () => {
+  /** One fighter, in the shape of a §6.2 one, for the tables below. */
+  const FIGHTER: FighterData = {
+    types: ['NORMAL'],
+    base: [40, 45, 40, 50, 35],
+    moves: ['TACKLE']
+  }
+
+  /** A step onto the tall grass with one table, and the state it left. */
+  function stepInto(project: Project, slots: EncounterTable['slots']) {
+    project.combat.encounters = {
+      chance: 0,
+      foes: [],
+      tables: [{ placeId: here(project).id, terrain: 'tall-grass', rate: 256, slots }]
+    }
+    const state = createState(project)
+    state.hero.x = 5.5
+    state.hero.y = 5
+    state.lastCell = null
+    state.wildSeed = 12345
+    maybeEncounter(state, project, 0)
+    return state
+  }
+
+  it('is every creature of the palette, and no person, prop or vehicle', () => {
+    expect(FOE_KINDS).toContain('slime')
+    expect(FOE_KINDS).toContain('dog')
+    expect(FOE_KINDS).toContain('spider')
+    expect(FOE_KINDS).toContain('robot')
+    expect(FOE_KINDS).not.toContain('hero')
+    expect(FOE_KINDS).not.toContain('sign')
+    expect(FOE_KINDS).not.toContain('table')
+    expect(FOE_KINDS).not.toContain('horse')
+    // Derived from the shelf and from the people, not written out a second time: a
+    // creature drawn tomorrow is a foe the day it exists, and no list goes stale.
+    const shelf = (Object.keys(CHARACTERS) as CharacterKind[]).filter(
+      (kind) => KIND_CATEGORY[kind] === 'character' && !isPerson(kind)
+    )
+    expect(FOE_KINDS).toEqual(shelf)
+  })
+
+  it('keeps any kind of the palette as the body of a slot, whatever shelf it sits on', () => {
+    for (const kind of Object.keys(CHARACTERS) as CharacterKind[]) {
+      const back = normalizeProject({
+        name: 'Bodies',
+        combat: {
+          kind: 'turn-types',
+          encounters: {
+            chance: 0,
+            foes: [],
+            tables: [
+              {
+                placeId: null,
+                terrain: 'tall-grass',
+                rate: 10,
+                slots: [{ foe: 'bestia', kind, minLevel: 2, maxLevel: 2, weight: 256 }]
+              }
+            ]
+          }
+        }
+      })
+      expect(back.combat.encounters.tables?.[0]?.slots[0]?.kind, kind).toBe(kind)
+    }
+  })
+
+  it('fights a slot named after a kind of the palette as that kind', () => {
+    for (const foe of ['sheep', 'raviolo', 'dog'] as CharacterKind[]) {
+      const project = world()
+      project.combat.gen1 = { fighters: { [foe]: FIGHTER } }
+      const state = stepInto(project, [{ foe, minLevel: 2, maxLevel: 2, weight: 256 }])
+      expect(fightOf(state)?.foeKind, foe).toBe(foe)
+      expect(fightOf(state)?.battle?.foe.fighterId).toBe(foe)
+    }
+  })
+
+  it('draws the body a slot names even when the fighter is a name of its own', () => {
+    const project = world()
+    project.combat.gen1 = { fighters: { cinghiale: FIGHTER, albero: FIGHTER } }
+    const pig = stepInto(project, [
+      { foe: 'cinghiale', kind: 'pig', minLevel: 2, maxLevel: 2, weight: 256 }
+    ])
+    expect(fightOf(pig)?.foeKind).toBe('pig')
+    const tree = stepInto(project, [
+      { foe: 'albero', kind: 'tree', minLevel: 2, maxLevel: 2, weight: 256 }
+    ])
+    expect(fightOf(tree)?.foeKind).toBe('tree')
+    // ...and the kind is still there after the file has been through the reader: the
+    // slime used to come back the moment a project with a dog in it was saved.
+    const back = normalizeProject(JSON.parse(JSON.stringify(project)))
+    expect(back.combat.encounters.tables?.[0]?.slots[0]?.kind).toBe('tree')
+  })
+
+  it('falls back on the slime only for a fighter the palette never drew', () => {
+    const project = world()
+    project.combat.gen1 = { fighters: { bestia: FIGHTER } }
+    const state = stepInto(project, [{ foe: 'bestia', minLevel: 2, maxLevel: 2, weight: 256 }])
+    expect(fightOf(state)?.foeKind).toBe('slime')
   })
 })

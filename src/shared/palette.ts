@@ -116,6 +116,61 @@ export const PALETTE = {
   cream: '#f2e7cd',
   gold: '#e8c451',
 
+  // The fire of the inferno. The lava is the brightest red the palette has, and
+  // its crust is dark enough to hold it: a field of it is the one thing on a map
+  // that reads hotter than a roof. The lit one is what a flame is at one pixel to
+  // the tile, and it is the reason the two of them are here at all.
+  lava: '#d9471a',
+  lavaDark: '#7c2410',
+  lavaLit: '#f7c948',
+
+  // The aftermath of that fire: the warm charcoal of a cinder field, and the grey
+  // of the ash that settles on it. The ash is colder and darker than the gravel,
+  // so a burnt yard and a pale yard are two different places.
+  ember: '#3b2a24',
+  ash: '#a9a49a',
+  ashDark: '#6d6862',
+  ashLit: '#d7d3c9',
+
+  // Ice and snow: a lake that stopped, and the field the weather falls on. The ice
+  // is the deeper of the two, because a frozen pond still has to read as water.
+  ice: '#9fd2e6',
+  iceDark: '#5f9fc4',
+  iceLit: '#e4f4fc',
+  snow: '#eff5fa',
+  snowDark: '#c6d6e4',
+
+  // The crystal of a wizard's castle: a violet of its own, far enough from the
+  // violet of a robe that a mage standing on it does not disappear into it.
+  crystal: '#8a4a8c',
+  crystalDark: '#552b5a',
+  crystalLit: '#c483c8',
+
+  // The board of a machine: a near-black teal with the trace of it and the pale
+  // of a node. The green is the only neon in the palette, and that is the point:
+  // a cyber world has one colour that does not belong to a landscape.
+  circuit: '#152a30',
+  circuitLit: '#3fd8a8',
+  circuitGlow: '#d8fff0',
+
+  // The dream: a lavender so pale it is almost the paper, with the grey of its own
+  // shadow. It is the lightest ground there is, and the one with no weight.
+  cloud: '#e6e2f4',
+  cloudDark: '#c0bade',
+
+  // The marsh: an olive browner than any lawn, with the mud under it and the scum
+  // on top. The three keep the ladder, so a flooded field beside a meadow reads as
+  // two grounds and not as two greens.
+  marsh: '#5b6b3e',
+  marshDark: '#39472a',
+  marshLit: '#8d9c62',
+
+  // The flesh of the infernal rooms: a warm meat-red, greasy where the light hits
+  // it, marbled with the pale of the fat. It is a floor and not a wound.
+  flesh: '#a8564d',
+  fleshDark: '#6b2f2c',
+  fleshLit: '#cf8b7d',
+
   // People
   skin: '#f2c9a0',
   tunic: '#3f6fd0',

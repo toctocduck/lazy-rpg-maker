@@ -318,17 +318,20 @@ a hand that went too far.
 
 ### 6.1 Grounds
 
-Forty-two grounds: grass, tall grass, path, sand, water, stone, wall, tree,
+Fifty-four grounds: grass, tall grass, path, sand, water, stone, wall, tree,
 flowers, roof, bridge, bush, rock, soil for a field, asphalt, sidewalk, a second
 wall with no band at its foot, brown rock, dark rock, white rock, a railing in
-three pieces, a mountain of raw rock in three faces, and then the sixteen grounds
+three pieces, a mountain of raw rock in three faces, then the sixteen grounds
 of a house and of a yard — wood floor, tile floor, carpet, brick wall, plaster
 wall, window wall, bed, table, shelf, counter, chair, fireplace, cobbles, gravel,
-hedge, fence. Water, both walls, tree, roof, bush, rock, the three faces of block,
-the three of the mountain, the three pieces of railing, the walls of a room, the
-furniture in it but the chair, the hedge and the fence block the way; the rest can
-be walked on. The brush paints the ground under the pointer, the bucket
-fills a connected area of the same ground, the eraser puts back grass.
+hedge, fence — and then the twelve that give a scenario its signature: lava,
+embers, scorched ground, ash, ice, snow field, crystal floor, circuit floor,
+cloud floor, marsh, reeds and flesh floor. Water, both walls, tree, roof, bush,
+rock, the three faces of block, the three of the mountain, the three pieces of
+railing, the walls of a room, the furniture in it but the chair, the hedge, the
+fence, the lava and the reeds block the way; the rest can be walked on. The brush
+paints the ground under the pointer, the bucket fills a connected area of the same
+ground, the eraser puts back grass.
 
 **The grounds of a house** are the floors, the walls and the furniture a room is
 made of, and they are grounds like any other: you paint them with the brush, and a
@@ -356,6 +359,36 @@ wall painted with the brush is a wall the hero cannot cross.
 is cold), **gravel** (pale chips), **hedge** (a clipped block of the dark green, with
 the light on every tuft) and **fence** (two rails and a post every eight pixels, drawn
 on a lawn of its own).
+
+**The grounds that give a scenario its signature** are the twelve that turn a map
+into a place. **Lava** is a lake of fire: the melt as the base, so the lake runs on
+from cell to cell, and the cooled crust floating on it as plates of their own size,
+with the hot of the melt shifting a pixel between the two frames. It blocks the way —
+a lake of fire is crossed on a bridge, which is what a bridge is for — and it draws
+its own dark rim where it meets a dry ground, the way water draws a bank. **Embers**
+is the cinder field a fire leaves: warm charcoal with the sparks still in it, and the
+sparks swap between the frames. **Scorched ground** is the same fire after the rain:
+charred earth with the cracks of the heat in it and the dust of the ash. **Ash** is
+the pale grey that settles on it, in soft drifts with the light on their top edge.
+**Ice** is a lake that stopped — the pale blue over the deeper blue of the water it
+was, with the depth showing in a patch or two of every cell — and **snow field** is
+the ground the snow weather falls on: nearly white, with the blue of the shadow under
+every drift. **Crystal floor** is the
+floor of a wizard's castle: a dark bed of rock with the facets of the crystal set in
+it as diamonds, each one lit on its top left. **Circuit floor** is the board of a
+machine — near-black teal, a neon trace with a pad at each end of it, turned a
+different way from cell to cell. **Cloud floor** is the floor of a dream: a lavender
+so pale it is almost paper, with a swirl of its shadow and one sparkle of gold.
+**Marsh** is the flooded field of a river: an olive ground with the pools of the mud
+in it, the scum standing in blades and one sheen of water. **Reeds** is the bed along
+the water — the stems in the two greens of the season, the head of the seed in the
+brown of the wood — drawn on the water it grows out of, and it blocks the way like
+the hedge. **Flesh floor** is the greasy floor of an infernal room: a warm meat-red,
+marbled with the pale of the fat and creased where the dark runs through it.
+
+Lava, marsh and water are the three grounds that behave like a liquid at their edge: a
+lake of fire, a flooded field and a pond each lay their own dark along the side where
+they meet another ground, and a field of one of them has no seams at all.
 
 A piece of furniture fills its cell, and the fence is drawn on grass, for the same
 reason the railing is drawn on stone: **a ground is one picture and cannot borrow the
@@ -390,8 +423,9 @@ roof the hero cannot cross, which is what makes them useful as a barrier and
 useless as scenery. A house seen from outside is a building, not paint (see
 [6.3](#63-buildings)).
 
-Grounds with the **animated** flag — grass, tall grass, flowers, water — switch
-between two frames; stone, asphalt, sidewalk and buildings stand still.
+Grounds with the **animated** flag — grass, tall grass, flowers, water, lava,
+embers and the cloud floor — switch between two frames; stone, asphalt, sidewalk and
+buildings stand still.
 
 A floor is a surface, not a lattice. No ground draws a line that leaves one cell
 and carries on into the cell beside it: twenty of them together would draw the
@@ -1678,10 +1712,13 @@ every step, 0 keeps that ground quiet on purpose.
 The three other beasts of the sample are three more entries of the same shape. The
 `foe` is a fighter id and not a kind: the beast's types, stats and moves are its
 own, and only the slot says when it comes out. A fighter named after a kind of the
-palette (`slime`, `moth`, `lizard`, `fish`, `bird`, `golem`) is drawn as that kind;
-any other name is drawn as the kind the slot carries in `kind`, and as a slime when
-it carries none. A slot naming a fighter the world does not have is skipped, and the
-checks say which one to write.
+palette is drawn as that kind — any kind, from the slime to the dog, the bat and the
+raviolo, because the drawing of a table is not the flat rule's business — and any
+other name is drawn as the kind the slot carries in `kind`, and as a slime when it
+carries none. The kinds the flat rule offers are `FOE_KINDS`: every creature on the
+character shelf that is not a person, derived from `CHARACTERS` and `KIND_CATEGORY`
+rather than written out, so a creature drawn tomorrow is a foe the day it exists. A slot naming a fighter the world does not
+have is skipped, and the checks say which one to write.
 
 The player side of a wild fight is the encounter named `wild` in `foes` — who the
 player is and how the beast cycles its moves — and the gentle first encounter when
@@ -2338,8 +2375,10 @@ goes on the legs, the two colours, *Surprise me* for a hero nobody drew by hand,
 
 The recipe travels inside the save, so the hero you made is still there when you
 come back. A save written before this existed simply brings the world's hero back.
-The recipe wins over everything else: a sprite sheet or a doll the world gave the
-hero steps aside for the person the player asked to be.
+The recipe comes second: a card that names a sprite sheet keeps it, in the field
+and in the battle, because a drawing somebody imported is the last word on how a
+body looks. With no sheet of its own, the hero's card wears the person the player
+asked to be, over the doll the world gave it.
 
 ## 23. Your own sprites and pictures
 

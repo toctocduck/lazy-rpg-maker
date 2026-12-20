@@ -244,6 +244,64 @@ export const TILES: TileDefinition[] = [
   {
     name: 'Fence',
     solid: true
+  },
+  // The signature grounds of a scenario: the fire a hell is made of and the
+  // aftermath of it, the winter places, the crystal of a wizard's castle, the board
+  // of a cyber world, the pale of a dream, the flooded field of a river and the
+  // greasy floor of an infernal room. Appended, as every ground before them was: a
+  // map painted yesterday keeps every number it wrote.
+  //
+  // Lava blocks the way — a lake of fire is crossed on a bridge, which is what a
+  // bridge is for — and so do the reeds, which are a hedge that grows out of the
+  // water. The rest are floors, and the feet of a character stand on them like on
+  // any other ground: the marsh is water you can walk in, not water that takes you.
+  {
+    name: 'Lava',
+    solid: true
+  },
+  {
+    name: 'Embers',
+    solid: false
+  },
+  {
+    name: 'Scorched ground',
+    solid: false
+  },
+  {
+    name: 'Ash',
+    solid: false
+  },
+  {
+    name: 'Ice',
+    solid: false
+  },
+  {
+    name: 'Snow field',
+    solid: false
+  },
+  {
+    name: 'Crystal floor',
+    solid: false
+  },
+  {
+    name: 'Circuit floor',
+    solid: false
+  },
+  {
+    name: 'Cloud floor',
+    solid: false
+  },
+  {
+    name: 'Marsh',
+    solid: false
+  },
+  {
+    name: 'Reeds',
+    solid: true
+  },
+  {
+    name: 'Flesh floor',
+    solid: false
   }
 ]
 
@@ -1792,6 +1850,10 @@ export interface EncounterSlot {
    * The body it is drawn as, when the fighter is not named after a kind of
    * thing. A fighter called `slime` is drawn as a slime; one called `grisbino`
    * is drawn as whatever this says, and as a slime when it says nothing.
+   *
+   * Any kind of the palette, not only a beast: a table that names a tree, a
+   * raviolo or a scooter is drawn as that tree, that raviolo or that scooter.
+   * What the battle draws is not the flat rule's business.
    */
   kind?: CharacterKind
   /** The lowest level it comes out at, 1 to 100. */
@@ -1863,9 +1925,6 @@ export const MAX_ENCOUNTER_SLOTS = 10
  */
 export const MAX_ENCOUNTER_TABLES = 32
 
-/** The creatures of the palette: the ones that can be met in the grass. */
-export const FOE_KINDS: CharacterKind[] = ['slime', 'moth', 'lizard', 'fish', 'bird', 'golem']
-
 /**
  * Who gets a card in the album: people. Not the beasts of a farm, not the
  * furniture of a house and not the vehicles: nobody is introduced to a chest,
@@ -1881,6 +1940,24 @@ export const PEOPLE_KINDS: CharacterKind[] = [
   'seller',
   'warden'
 ]
+
+/**
+ * The beasts of the palette: the creatures that can be met in the grass, in a cave
+ * or in a battle.
+ *
+ * Derived from the two tables that already say what a kind is — `CHARACTERS` and
+ * `KIND_CATEGORY` — and not written out again: every kind on the character shelf
+ * that is not a person. A whitelist spelled by hand is a whitelist that goes stale,
+ * and a stale one drew a dog, a pig and a spider as the same green slime for as long
+ * as nobody looked. A creature drawn tomorrow is a foe the day it exists.
+ *
+ * The shelf is the rule: a horse, a boat and a scooter carry you and are vehicles,
+ * so they are not here — but a table may still name one (see `wildKindOf` in
+ * game.ts), because drawing a named beast as itself is not this list's business.
+ */
+export const FOE_KINDS: CharacterKind[] = (Object.keys(CHARACTERS) as CharacterKind[]).filter(
+  (kind) => KIND_CATEGORY[kind] === 'character' && !PEOPLE_KINDS.includes(kind)
+)
 
 /** True for the kinds somebody can be met as: the album keeps a card for these. */
 export function isPerson(kind: CharacterKind): boolean {
@@ -3822,7 +3899,22 @@ export const TILE_INDEX = {
   cobbles: 38,
   gravel: 39,
   hedge: 40,
-  fence: 41
+  fence: 41,
+  // The signature grounds of a scenario, after the yard: the fire of the inferno and
+  // its aftermath, the winter, the castle, the machine, the dream, the river and the
+  // infernal room. The numbers of the grounds above are the ones old maps carry.
+  lava: 42,
+  embers: 43,
+  scorched: 44,
+  ash: 45,
+  ice: 46,
+  snow: 47,
+  crystal: 48,
+  circuit: 49,
+  cloud: 50,
+  marsh: 51,
+  reeds: 52,
+  flesh: 53
 } as const
 
 /**
@@ -7091,12 +7183,11 @@ function normalizeEncounterTables(input: unknown): EncounterTable[] {
         const weight = wholeNumber(slot.weight, 0, 0, 256)
         if (weight <= 0) continue
         const beast: EncounterSlot = { foe: slot.foe.trim().slice(0, 40), minLevel, maxLevel, weight }
-        if (
-          typeof slot.kind === 'string' &&
-          (FOE_KINDS as string[]).includes(slot.kind)
-        ) {
-          beast.kind = slot.kind as CharacterKind
-        }
+        // The kind is the body the battle draws, and every kind of the palette is
+        // a body: a table that names a tree or a raviolo keeps it, and is drawn as
+        // the tree or the raviolo. FOE_KINDS is what the flat rule offers a maker,
+        // not what a table is allowed to draw.
+        if (isCharacterKind(slot.kind)) beast.kind = slot.kind
         slots.push(beast)
         if (slots.length >= MAX_ENCOUNTER_SLOTS) break
       }

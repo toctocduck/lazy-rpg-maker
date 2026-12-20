@@ -780,6 +780,19 @@ function drawGround(
 }
 
 /**
+ * The grounds wet enough to have a bank of their own, with the colour of the bank:
+ * the water, the marsh the river leaves behind and the lava of the inferno. Each one
+ * lays its own dark along the side where it meets another ground, so a pond, a
+ * flooded field and a lake of fire all have a shore — and a field of one of them has
+ * no seams at all.
+ */
+const SHORES: Array<{ tile: number; colour: string }> = [
+  { tile: TILE_INDEX.water, colour: PALETTE.waterDark },
+  { tile: TILE_INDEX.marsh, colour: PALETTE.marshDark },
+  { tile: TILE_INDEX.lava, colour: PALETTE.lavaDark }
+]
+
+/**
  * The line where one ground meets another: a pond gets a dark rim on the water
  * side, and the lawn that touches it (or the sand) gets a shaded edge. Two
  * grounds that butt against each other with hard pixels read as a drawing of a
@@ -800,21 +813,23 @@ function drawShore(
   const down = at(col, row + 1)
   const left = at(col - 1, row)
   const right = at(col + 1, row)
-  const water = TILE_INDEX.water
-  const dry = (other: number): boolean => other !== water
-  if (value === water) {
-    ctx.fillStyle = PALETTE.waterDark
-    if (dry(up)) ctx.fillRect(x, y, TILE_SIZE, 1)
-    if (dry(left)) ctx.fillRect(x, y, 1, TILE_SIZE)
-    if (dry(right)) ctx.fillRect(x + TILE_SIZE - 1, y, 1, TILE_SIZE)
-    if (dry(down)) ctx.fillRect(x, y + TILE_SIZE - 1, TILE_SIZE, 1)
+  const shore = SHORES.find((one) => one.tile === value)
+  if (shore) {
+    const bank = (other: number): boolean => other !== value
+    ctx.fillStyle = shore.colour
+    if (bank(up)) ctx.fillRect(x, y, TILE_SIZE, 1)
+    if (bank(left)) ctx.fillRect(x, y, 1, TILE_SIZE)
+    if (bank(right)) ctx.fillRect(x + TILE_SIZE - 1, y, 1, TILE_SIZE)
+    if (bank(down)) ctx.fillRect(x, y + TILE_SIZE - 1, TILE_SIZE, 1)
     return
   }
   const sand = TILES.findIndex((tile) => tile.name === 'Sand')
   if (value !== TILE_INDEX.grass && value !== TILE_INDEX.path) return
   // Grass that runs along water or sand, and the road that runs along the lawn:
-  // a darker edge on the side where the two grounds meet.
-  const edge = (other: number): boolean => other === water || other === sand
+  // a darker edge on the side where the two grounds meet. A lawn that meets the
+  // marsh or the lava is a scorched bank too, and gets the same edge.
+  const edge = (other: number): boolean =>
+    other === TILE_INDEX.water || other === TILE_INDEX.marsh || other === TILE_INDEX.lava || other === sand
   ctx.fillStyle = value === TILE_INDEX.path ? PALETTE.sandDark : seasonColour(season, 'grassDark')
   if (value === TILE_INDEX.path) {
     const lawn = (other: number): boolean => other === TILE_INDEX.grass

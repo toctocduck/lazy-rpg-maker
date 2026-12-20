@@ -31,7 +31,6 @@ import {
   portalGate,
   TILE_INDEX,
   GRASS,
-  FOE_KINDS,
   MAX_SEASON_DAYS,
   farmOf,
   daysTurn,
@@ -4554,11 +4553,13 @@ function wildByte(state: GameState): number {
 
 /**
  * The body a beast of a table is drawn as. A fighter named after a kind of the
- * palette is that kind; anything else wears the kind the slot names, or a slime
- * when it names none, because the battle draws a frame and not a sheet.
+ * palette is that kind — any kind, whatever shelf of the palette it sits on, so a
+ * `dog` is a dog and a `raviolo` is a raviolo — and anything else wears the kind the
+ * slot names. A slime is what is left when the slot names nothing the palette ever
+ * drew, because the battle draws a frame and not a sheet.
  */
 function wildKindOf(slot: EncounterSlot): CharacterKind {
-  if ((FOE_KINDS as string[]).includes(slot.foe)) return slot.foe as CharacterKind
+  if (slot.foe in CHARACTERS) return slot.foe as CharacterKind
   return slot.kind ?? 'slime'
 }
 

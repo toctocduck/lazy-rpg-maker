@@ -120,6 +120,18 @@
     <entry key="Shorts">Pantaloncini</entry>
     <entry key="A skirt">Una gonna</entry>
     <entry key="Trousers">Pantaloni</entry>
+    <entry key="Lava">Lava</entry>
+    <entry key="Embers">Braci</entry>
+    <entry key="Scorched ground">Terra bruciata</entry>
+    <entry key="Ash">Cenere</entry>
+    <entry key="Ice">Ghiaccio</entry>
+    <entry key="Snow field">Distesa di neve</entry>
+    <entry key="Crystal floor">Pavimento di cristallo</entry>
+    <entry key="Circuit floor">Pavimento a circuiti</entry>
+    <entry key="Cloud floor">Pavimento di nuvole</entry>
+    <entry key="Marsh">Palude</entry>
+    <entry key="Reeds">Canneto</entry>
+    <entry key="Flesh floor">Pavimento di carne</entry>
   </section>
   <section name="game">
     <entry key="A clean hit on the middle!">Un colpo perfetto al centro!</entry>
