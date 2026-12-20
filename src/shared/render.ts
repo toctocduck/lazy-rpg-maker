@@ -3061,8 +3061,14 @@ function drawJournalPage(
   ctx.textAlign = 'left'
   useText(ctx, project, 11)
   ctx.fillStyle = look.speaker
-  const titleHeight = lineBox(ctx)
-  writeText(ctx, fitText(ctx, page.title, boxWidth - 24), x + 12, top)
+  // The title goes to the next line instead of ending in dots: a page that
+  // begins cut is a page the maker never wrote whole. Three lines are the most
+  // a title gets; the room of the beats is measured from wherever it ends.
+  const titleRows = wrapLines(ctx, page.title, boxWidth - 24).slice(0, 3)
+  const titleHeight = titleRows.length * lineBox(ctx)
+  for (let at = 0; at < titleRows.length; at += 1) {
+    writeText(ctx, titleRows[at], x + 12, top + at * lineBox(ctx))
+  }
 
   // The room of the beats: from under the title to above the two lines of the
   // reader, measured with the face of the body so a page is always whole rows.
