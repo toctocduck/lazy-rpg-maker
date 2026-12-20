@@ -96,6 +96,15 @@ time, so they carry no licence and need no credit. The four system faces of a ga
   embeds no engine, so nothing was copied; the freeze on a hit is here since 0.62.0.
 - **jsgame-libretro** (MIT, monteslu): the core that runs a cartridge in RetroArch.
 - **Electron**, **Vite** and **TypeScript**: the ground everything stands on.
+- **PokeVerse — The Complete Open Source Pokémon Development Kit** (MIT,
+  KishoreMuruganantham): read for two things only — the order of the steps of a
+  first-generation damage roll, and the shape of a weighted encounter table (ten
+  slots in 256ths, each with its level band). Both were rebuilt as integer
+  arithmetic written for this project, in `src/shared/fight.ts` and in
+  `src/shared/doc.ts` (`GEN1_SLOT_WEIGHTS`, `GEN1_GRASS_RATE`), and checked against
+  worked examples in the tests. No line of its Ruby, no map, no creature, no name
+  and no data of it is here. Its code is MIT; the creatures and the names inside it
+  are not its to give, which is one more reason nothing of them travelled.
 
 ### The games
 

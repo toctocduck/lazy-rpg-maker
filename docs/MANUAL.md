@@ -1646,6 +1646,12 @@ burn, poison, paralysis and sleep; and one seeded random, stored in the battle,
 so a fight replays identically. All the arithmetic is integer, as the cartridge
 of 1998 did it. There is no ball: a fight is won, lost or fled.
 
+None of this arithmetic is invented here. It is the cartridge's, rebuilt from its
+documented behaviour and read against [PokeVerse](https://github.com/KishoreMuruganantham/PokeVerse-The-Complete-Open-Source-Pokemon-Development-Kit),
+an open-source kit of the same generation. Nothing of that kit is in this program —
+not a line of its code, not one of its creatures, not one of its names: what was
+taken is the shape of the rules, and `CREDITS.md` says so.
+
 The moves, the fighters and the encounters are data, not code. The program
 defaults are the three encounters of the design (a Stray at 6, a Heron at 10, a
 Keeper at 12, against the hero at 8, 10 and 12), and every kind of character
